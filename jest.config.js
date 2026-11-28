@@ -22,7 +22,18 @@ module.exports = {
   ],
   // O preset só mapeia transform pra '\.[jt]sx?$' — @firebase/util publica um .mjs
   // (dist/postinstall.mjs) que fica de fora dessa regex e chega cru (ESM) no require() do Jest.
+  //
+  // Leitor H-seg (src/domain/seven-segment): no contexto vm do Jest, cada consulta à global `Math`
+  // custa ~60x mais que em Node, e os laços por pixel do decodificador levavam ~5,5 s por leitura
+  // contra ~0,6 s em Node. O transform dá a esses dois módulos uma referência local ao mesmo `Math`,
+  // sem tocar na fonte nem no algoritmo (ver tools/jest/local-math.transformer.cjs). As chaves do
+  // projeto vêm antes das do preset (jest-config mergeOptionWithPreset) e a primeira regex que casa
+  // vence. As opções são as mesmas do babel-jest do jest-expo.
   transform: {
+    '[\\\\/]src[\\\\/]domain[\\\\/]seven-segment[\\\\/](?:decode-seven-segment|image-ops)\\.ts$': [
+      '<rootDir>/tools/jest/local-math.transformer.cjs',
+      require('jest-expo/jest-preset').transform['\\.[jt]sx?$'][1],
+    ],
     '^.+\\.mjs$': 'babel-jest',
   },
 };
