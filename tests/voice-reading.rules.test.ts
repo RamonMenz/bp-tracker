@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 
-import { assertFails, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
+import { assertFails, assertSucceeds, initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import {
   doc, serverTimestamp, setDoc, Timestamp,
 } from 'firebase/firestore';
@@ -117,10 +117,12 @@ describe('Voz Web e Android · rascunho de reconhecimento SIMULADO, repositório
   });
 
   it.each([{ transcript: 'sintética' }, { confidence: 0.99 }])('as regras rejeitam metadados do reconhecedor: %o', async metadata => {
-    await assertFails(setDoc(doc(mockFirestore, readingsCollectionPath(ALICE), 'com-metadados'), {
-      systolic: 135, diastolic: 85, pulse: 72, note: null, source: 'voice',
+    const valid = {
+      systolic: 135, diastolic: 85, pulse: 72, note: null, source: 'voice', sessionReadings: null,
       measuredAt: Timestamp.fromDate(SYNTHETIC_DRAFT.measuredAt), createdAt: serverTimestamp(),
-      ...metadata,
-    }));
+    };
+    const path = readingsCollectionPath(ALICE);
+    await assertSucceeds(setDoc(doc(mockFirestore, path, 'sem-metadados'), valid));
+    await assertFails(setDoc(doc(mockFirestore, path, 'com-metadados'), { ...valid, ...metadata }));
   });
 });

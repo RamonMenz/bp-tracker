@@ -38,7 +38,7 @@ async function start(t: Awaited<ReturnType<typeof setup>>) {
 }
 test('porta final -> parser TASK-14 -> revisão TASK-15; só gesto explícito confirma em memória', async () => {
   const t = await setup(); expect(loadAndroidVoiceBinding).not.toHaveBeenCalled();
-  await start(t); expect(loadAndroidVoiceBinding).toHaveBeenCalledWith(true);
+  await start(t); expect(loadAndroidVoiceBinding).toHaveBeenCalledWith();
   expect(t.result.current.state.phase).toBe('listening'); expect(t.result.current.review.state.draft).toBeNull();
   await act(() => { t.result.current.finish(); }); expect(t.result.current.review.state.confirmed).toBeNull();
   await act(async () => { t.deliver(); await flush(); });
@@ -148,14 +148,14 @@ test('modo recognition com reconhecedor SIMULADO descarta final quando o context
   });
   const t = await setup({ mode: 'recognition', confirmation, isCurrent: () => active, isDatePickerOpen: () => false, onSaved });
   await start(t);
-  expect(loadAndroidVoiceBinding).toHaveBeenCalledWith(false);
-  await act(async () => { t.deliver(clinicalFinal); await flush(); });
+  expect(loadAndroidVoiceBinding).toHaveBeenCalledWith();
+  await act(async () => { t.deliver(final); await flush(); });
   expect(t.result.current.review.state.draft).toMatchObject({ systolic: '120', diastolic: '80', pulse: '72' });
   expect(writer).not.toHaveBeenCalled();
 
   await start(t);
   active = false;
-  await act(async () => { t.deliver(clinicalFinal); await flush(); });
+  await act(async () => { t.deliver(final); await flush(); });
   expect(t.ports.close).toHaveBeenCalledTimes(2);
   expect(t.result.current.review.state.draft).toBeNull();
   expect(writer).not.toHaveBeenCalled();

@@ -1,10 +1,9 @@
-import type { FinalTranscript } from '@/domain/assisted-entry';
-
-import type { createVoiceSession as Create, VoiceState } from './voice-session';
+import { interpretFinalHypotheses } from './voice-hypotheses';
+import type { createVoiceSessionWithResult as Create, VoiceState } from './voice-session';
 import { createWebVoicePorts, type LocalWebSpeech, type LocalWebSpeechConstructor } from './web-voice.web';
 
 let create: typeof Create;
-beforeEach(() => { jest.resetModules(); create = jest.requireActual<typeof import('./voice-session')>('./voice-session').createVoiceSession; });
+beforeEach(() => { jest.resetModules(); create = jest.requireActual<typeof import('./voice-session')>('./voice-session').createVoiceSessionWithResult; });
 afterEach(() => jest.useRealTimers());
 async function flush() { for (let i = 0; i < 45; i++) await Promise.resolve(); }
 function result(text: string, isFinal = true, alternatives = [text]) {
@@ -26,7 +25,7 @@ function rig() {
   const env = { secure: jest.fn(() => true), constructorForSpeech: jest.fn((): LocalWebSpeechConstructor | undefined => FakeSpeech), now: () => 1793001600000 };
   const ports = createWebVoicePorts(env);
   const final = jest.fn();
-  const session = create(ports, next => { state = next; }, final);
+  const session = create(ports, next => { state = next; }, interpretFinalHypotheses, final);
   return { session, ports, env, final, Speech: FakeSpeech, instances, state: () => state,
     speech: () => instances[instances.length - 1],
     listening: async () => { session.start(); await flush(); instances.at(-1)?.onstart?.(); } };
@@ -36,11 +35,15 @@ test('sem ação não consulta/cria/captura; apenas local disponível inicia, fi
   const t = rig(); expect(t.instances).toHaveLength(0); expect(t.Speech.available).not.toHaveBeenCalled();
   await t.listening(); const speech = t.speech();
   expect(t.Speech.available).toHaveBeenCalledWith({ langs: ['pt-BR'], processLocally: true });
-  expect(speech).toMatchObject({ processLocally: true, lang: 'pt-BR', continuous: false, interimResults: false, maxAlternatives: 1 });
+  expect(speech).toMatchObject({ processLocally: true, lang: 'pt-BR', continuous: false, interimResults: false, maxAlternatives: 5 });
   speech.onresult?.(event('doze por oito')); await flush(); expect(t.final).not.toHaveBeenCalled();
   speech.onend?.(); await t.session.settled();
-  const final: FinalTranscript = { kind: 'transcript', final: true, locale: 'pt-BR', capturedAtMs: 1793001600000, text: 'doze por oito' };
-  expect(t.final).toHaveBeenCalledWith(t.state().attemptId, final); expect(speech.start).toHaveBeenCalledTimes(1);
+  expect(t.final).toHaveBeenCalledWith(t.state().attemptId, {
+    candidates: expect.objectContaining({ capturedAtMs: 1793001600000, fields: expect.objectContaining({
+      systolic: { status: 'candidate', value: 120, basis: 'colloquial-pair' },
+    }) }),
+    diagnostic: { count: 1, agreed: true },
+  }); expect(speech.start).toHaveBeenCalledTimes(1);
   expect(speech.onresult).toBeNull(); expect(speech.onend).toBeNull(); expect(speech.onerror).toBeNull();
 });
 test('contexto inseguro não consulta constructor nem reconhecimento', async () => {
@@ -94,15 +97,38 @@ test('parcial não é resultado final; final segmentado completo não perde corr
   speech.onresult?.({ resultIndex: 0, results: [result('doze por oito')] });
   speech.onresult?.({ resultIndex: 1, results: [result('doze por oito'), result('não, quatorze por nove')] });
   speech.onend?.(); await t.session.settled();
-  expect(t.final.mock.calls[0][1].text).toBe('doze por oito não, quatorze por nove');
+  expect(t.final.mock.calls[0][1].candidates.fields.systolic).toMatchObject({ status: 'uncertain' });
 });
+test('combina segmentos finais quando todas as alternativas formam a mesma interpretação', async () => {
+  const t = rig(); await t.listening(); const speech = t.speech();
+  speech.onresult?.({ resultIndex: 0, results: [result('', true, ['doze por oito', '12 por 8'])] });
+  speech.onresult?.({ resultIndex: 1, results: [
+    result('', true, ['12 por 8', 'doze por oito']), result('pulso 72'),
+  ] });
+  speech.onend?.(); await t.session.settled();
+  expect(t.state()).toMatchObject({ phase: 'reviewing', issue: null });
+  expect(t.final.mock.calls[0][1].candidates.fields).toMatchObject({
+    systolic: { value: 120 }, diastolic: { value: 80 }, pulse: { value: 72 },
+  });
+  expect(JSON.stringify(t.final.mock.calls)).not.toContain('doze por oito');
+});
+
+test('recusa combinações de segmentos acima do limite antes de usar qualquer hipótese', async () => {
+  const t = rig(); await t.listening(); const speech = t.speech();
+  speech.onresult?.({ resultIndex: 0, results: [
+    result('', true, ['doze por oito', '12 por 8', 'Doze por oito']), result('', true, ['pulso 72', 'pulso setenta e dois']),
+  ] });
+  speech.onend?.(); await t.session.settled();
+  expect(t.state().issue).toBe('ambiguous-result');
+  expect(t.final).not.toHaveBeenCalled();
+});
+
 test('parcial sem final ou silêncio termina sem candidatos', async () => {
   const t = rig(); await t.listening(); t.speech().onresult?.(event('120 por 80', false)); t.speech().onend?.();
   await t.session.settled(); expect(t.final).not.toHaveBeenCalled(); expect(t.state().issue).toBe('no-result');
 });
-test.each(['alternatives','changed-final','gap','too-long','malformed'])('resultado %s não vira candidato', async variant => {
+test.each(['changed-final','gap','too-long','malformed'])('resultado %s não vira candidato', async variant => {
   const t = rig(); await t.listening(); const speech = t.speech();
-  if (variant === 'alternatives') speech.onresult?.({ resultIndex: 0, results: [result('', true, ['doze por oito','treze por nove'])] });
   if (variant === 'changed-final') { speech.onresult?.(event('doze por oito')); speech.onresult?.(event('treze por nove')); }
   if (variant === 'gap') speech.onresult?.({ resultIndex: 1, results: [result('doze', false), result('por oito')] });
   if (variant === 'too-long') speech.onresult?.(event('x'.repeat(2001)));

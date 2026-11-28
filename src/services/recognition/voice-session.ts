@@ -1,6 +1,3 @@
-import type { FinalTranscript } from '@/domain/assisted-entry';
-import { decodeFinalTranscript } from '@/domain/final-transcript';
-
 import { VoiceCaptureError, voiceCode, type VoiceCapturePorts, type VoiceCaptureCode } from './voice-capture-contract';
 
 export type VoicePhase = 'idle' | 'checking' | 'permission' | 'preparing' | 'opening' | 'listening' | 'recognizing' | 'closing' | 'reviewing' | 'cancelled' | 'failed' | 'blocked';
@@ -41,15 +38,6 @@ async function within(work: Promise<boolean>, ms: number): Promise<boolean> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   try { return await Promise.race([work, new Promise<boolean>(resolve => { timer = setTimeout(() => resolve(false), ms); })]); }
   finally { clearTimeout(timer); }
-}
-
-/** Só FinalTranscript após fechamento. Sem transcrição/hipóteses em estado React ou escrita. */
-export function createVoiceSession(ports: VoiceCapturePorts, onState: (state: VoiceState) => void,
-  onFinal: (attemptId: number, final: FinalTranscript) => void) {
-  return createVoiceSessionWithResult(ports, onState, raw => {
-    const final = decodeFinalTranscript(raw);
-    return final && { value: final };
-  }, onFinal);
 }
 
 type DecodedResult<T> = { value: T; issue?: VoiceCaptureCode };
