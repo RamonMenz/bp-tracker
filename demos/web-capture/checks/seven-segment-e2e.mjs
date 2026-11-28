@@ -108,7 +108,7 @@ try {
   if (results.synthetic.join('/') !== '120/80/72') fail('sintetico-sem-camera');
 
   // 2) Câmera falsa com visor sintético encaixado na guia, nos dois modelos.
-  for (const [device, label, values] of [['gtech', 'G-Tech BSPII', ['135', '85', '64']],
+  for (const [device, label, values] of [['gtech', 'G-Tech BSPII', ['146', '85', '64']],
     ['generic', 'Aparelho genérico (o das fotos de teste)', ['142', '91', '77']]]) {
     await radio(label).click();
     await page.evaluate(scene => { window.__scene = scene; }, { device, values });

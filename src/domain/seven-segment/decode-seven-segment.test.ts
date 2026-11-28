@@ -39,7 +39,7 @@ describe('decodeSevenSegment (candidato não habilitado)', () => {
   });
 
   test('"1" de centena encoberto por reflexo saturado deixa o campo vazio', () => {
-    const image = syntheticDisplay('gtech', ['138', '84', '70']);
+    const image = syntheticDisplay('gtech', ['146', '84', '70']);
     const { top, height } = fieldGeometry('gtech', 0);
     // Reflexo cobrindo toda a posição da centena: o "1" some, sobram dois dígitos legíveis.
     paint(image, slotX(height)(2) - 4, top - 4, 0.5 * height + 8, height + 8, 255);
@@ -67,14 +67,14 @@ describe('decodeSevenSegment (candidato não habilitado)', () => {
   });
 
   test('zero à esquerda e quantidade inválida de dígitos não viram candidatos', () => {
-    const fields = decodeSevenSegment(syntheticDisplay('gtech', ['05', '8', '123']), 'gtech');
+    const fields = decodeSevenSegment(syntheticDisplay('gtech', ['05', '8', '124']), 'gtech');
     expect(fields.systolic.status).toBe('uncertain');
     expect(fields.diastolic.status).toBe('uncertain');
-    expect(fields.pulse).toEqual(candidate(123));
+    expect(fields.pulse).toEqual(candidate(124));
   });
 
   test('não modifica a imagem de entrada', () => {
-    const image = syntheticDisplay('generic', ['121', '79', '64']);
+    const image = syntheticDisplay('generic', ['131', '79', '64']);
     const copy = Uint8Array.from(image.data);
     decodeSevenSegment(image, 'generic');
     expect(image.data).toEqual(copy);
