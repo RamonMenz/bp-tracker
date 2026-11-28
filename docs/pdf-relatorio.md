@@ -204,6 +204,25 @@ Sem funcionalidade nova. Cada item virou teste automatizado ou verificação rep
 - **Projeto próprio no emulador:** a suíte usa o projeto `demo-aferi-pdf20`. Na primeira tentativa, as duas suítes rodaram em paralelo no mesmo projeto e o `clearFirestore` de uma apagou dados da outra, derrubando também um teste antigo.
 - **Rede da CLI:** durante o `test:rules`, o `firebase-tools` tentou acessar `firebase-public.firebaseio.com`, uma consulta da própria CLI. O proxy da sessão recusou. Nenhum teste depende disso.
 
+> **Nota de 28/11/2026 — teste intermitente no CI (PDF-20, §9.3).** O teste "escritas CONCORRENTES
+> com a leitura" falhou de forma intermitente no job "Security Rules" (PRs #108 e #110) e passou
+> em nova execução. A falha **não era de asserção**: o log do CI mostra o stream `Listen` do
+> Firestore recebendo `RESOURCE_EXHAUSTED: Received message larger than max (143572205 vs
+> 17825792)` (um quadro gRPC corrompido; o limite de 17 MiB é do SDK) e, em seguida, o teste
+> estourando os 5 s do Jest. O SDK trata esse código como transitório e reconecta com o backoff
+> máximo, então o `getDocs` fica pendurado. Causa provável (não provada): é o único teste com dois
+> clientes ativos ao mesmo tempo, que compartilham a conexão HTTP/2 do `grpc-js`, num runner de
+> poucos vCPUs que também roda as outras suítes de rules em paralelo. Não reproduziu aqui (3/3
+> antes da mudança, e 6/6 com CPU limitada a 2 núcleos e carga extra). **Mitigação:**
+> `jest.retryTimes(2, { logErrorsBeforeRetry: true })` apenas no describe do PDF-20, ligado no
+> `beforeAll` e zerado no `afterAll` (verificado: um teste de outro describe que falha continua
+> falhando sem nova tentativa). Nenhuma asserção foi alterada (retrato coerente, versão antiga OU
+> nova, nunca meio-termo); uma falha real de asserção falha nas três tentativas, e cada tentativa
+> aparece no log. Rules, produto e as outras suítes não foram tocados. Depois da mudança,
+> `npm run test:rules` passou 5 de 5 (3 suítes, 94 testes); isso não prova a causa, porque o
+> problema não aparecia localmente de qualquer forma. Se voltar a falhar nas três tentativas,
+> a causa é outra e o relatório do CI traz o motivo.
+
 ### 9.4 PDF-11/13: rede e logs
 
 **Teste automatizado** (`src/features/report/report-privacy.test.ts`, ambiente node). Percorre o caminho real hook → repositório → modelo → jsPDF:
