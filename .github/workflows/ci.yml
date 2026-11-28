@@ -89,6 +89,9 @@ jobs:
       - name: Testes (Jest)
         run: npm test -- --ci
 
+      - name: Guarda de flags assistidas em produção
+        run: node --test tools/assisted-prod-flags.test.cjs
+
       - name: Bundle Web sem voz por padrão (VOZ-01)
         run: node tools/voz-produto/bundle-off.check.cjs
 

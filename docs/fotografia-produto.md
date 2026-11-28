@@ -53,7 +53,10 @@
 - **Guarda de produção.** A guarda que bloqueia build com flag assistida `true` sem
   `ASSISTED_ENTRY_PRODUCTION_ACK=homologacao` é de outro agente. Ela casa com
   `/^EXPO_PUBLIC_.*_(VOICE|PHOTO)_ENABLED$/`, padrão que cobre `EXPO_PUBLIC_WEB_PHOTO_ENABLED`, e não
-  foi duplicada aqui. Situação na staging: ver "Registro para o relatório final".
+  foi duplicada aqui. Ela chegou à staging pelo PR #109 (`tools/assisted-prod-flags.check.cjs`,
+  chamada pelo `app.config.ts` e pelo build da Vercel). Verificado com a função real: produção com
+  `EXPO_PUBLIC_WEB_PHOTO_ENABLED=true` é bloqueada; com `ASSISTED_ENTRY_PRODUCTION_ACK=homologacao`,
+  liberada.
 
 **Fora de escopo, sem mudanças:** Android e `native-modules/`, o algoritmo H-seg, `interpretPhoto`,
 rules e schema (já aceitam `photo`), dependências, `tasks.md`. A flag não foi ligada em nenhum
@@ -128,9 +131,9 @@ Segue a [D-003](relatorio/decisoes-e-evidencias.md#d-003--26112026--homologaçã
 backend de produção, **frontend local**, **segunda conta Google de teste** e nada promovido na
 Vercel. As rules já aceitam `photo`, então **não é preciso publicá-las** para este ensaio.
 
-1. Em `.env.local` (gitignored), acrescente `EXPO_PUBLIC_WEB_PHOTO_ENABLED=true`. Se a guarda de
-   produção do outro agente já estiver na staging, siga a instrução dela
-   (`ASSISTED_ENTRY_PRODUCTION_ACK=homologacao`).
+1. Em `.env.local` (gitignored), acrescente `EXPO_PUBLIC_WEB_PHOTO_ENABLED=true`. No frontend local
+   (`expo start`), a guarda de produção não atua. Ela só exige `ASSISTED_ENTRY_PRODUCTION_ACK=homologacao`
+   em build de produção (Vercel/EAS), que este roteiro não usa.
 2. `npx expo start --web -c` e abra `http://localhost:8081` no **computador**. A câmera exige
    contexto seguro, e `localhost` conta como seguro. Para o **celular**, use o encaminhamento de
    porta do Chrome (`chrome://inspect/#devices` → Port forwarding `8081` → `localhost:8081`) ou
@@ -170,8 +173,9 @@ leitura salva uma única vez.
   **SINTÉTICO**; rules executadas no emulador; e2e no Chromium do contêiner com câmera simulada,
   sem rede externa, escrita HTTP ou armazenamento, e sem valores no console. Resultados numéricos
   na descrição do PR.
-- **Guarda de produção (outro agente):** não estava em `origin/staging` quando esta branch foi
-  atualizada. A flag desta entrega casa com o padrão informado, `_PHOTO_ENABLED`.
+- **Guarda de produção (outro agente, PR #109):** já está na staging e cobre a flag desta entrega
+  (`_PHOTO_ENABLED`). Verificado com a função real: produção com a flag `true` e sem o ACK é
+  bloqueada.
 - **Validação pendente:** ensaio do autor com a conta de teste (roteiro acima), fotos novas pelo
   protocolo de [fotografia-lab.md](fotografia-lab.md) §11 e decisão da orientadora. A fotografia
   **não** está concluída.

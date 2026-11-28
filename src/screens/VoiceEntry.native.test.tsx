@@ -38,11 +38,13 @@ jest.mock('./loadAndroidVoice', () => ({
 
 const VERIFY = 'Verificar voz local';
 const ENTRY = 'Registrar por voz';
+const PENDING = 'Medição confirmada, aguardando sincronização';
 const CONFIRM = 'Confirmar e salvar medição';
 const READY = { code: 'ready' };
 const FINAL = {
-  kind: 'transcript', final: true, locale: 'pt-BR', capturedAtMs: 1793001600000,
-  text: 'doze por oito, pulso setenta e dois', confidence: 0.99,
+  kind: 'transcript-hypotheses', final: true, locale: 'pt-BR', capturedAtMs: 1793001600000,
+  hypotheses: ['doze por oito, pulso setenta e dois', '12 por 8, pulso 72'],
+  confidence: 0.99,
 };
 const onSaved = jest.fn();
 const mockAdd = jest.mocked(addReading);
@@ -55,7 +57,8 @@ const simulatedNativeVoice = {
   availability: jest.fn(async () => READY),
   requestMicrophonePermission: jest.fn<Promise<boolean>, []>(),
   prepare: jest.fn<Promise<unknown>, [number]>(),
-  start: jest.fn((id: number) => new Promise(resolve => {
+  start: jest.fn(),
+  startWithHypotheses: jest.fn((id: number) => new Promise(resolve => {
     deliver = resolve;
     sendStatus({ attemptId: id, status: 'listening' });
   })),
@@ -153,7 +156,7 @@ describe('V3 Android · módulo reconhecedor SIMULADO', () => {
     expect(screen.queryByRole('button', { name: ENTRY })).toBeNull();
     expect(mockLoadRegistration).not.toHaveBeenCalled();
     expect(simulatedNativeVoice.requestMicrophonePermission).not.toHaveBeenCalled();
-    expect(simulatedNativeVoice.start).not.toHaveBeenCalled();
+    expect(simulatedNativeVoice.startWithHypotheses).not.toHaveBeenCalled();
   });
 
   it('verifica uma vez sob demanda e só pede microfone em Começar a falar', async () => {
@@ -174,7 +177,7 @@ describe('V3 Android · módulo reconhecedor SIMULADO', () => {
     expect(await screen.findByRole('button', { name: 'Começar a falar' })).toBeOnTheScreen();
     expect(mockLoadRegistration).toHaveBeenCalledTimes(1);
     expect(simulatedNativeVoice.requestMicrophonePermission).not.toHaveBeenCalled();
-    expect(simulatedNativeVoice.start).not.toHaveBeenCalled();
+    expect(simulatedNativeVoice.startWithHypotheses).not.toHaveBeenCalled();
   });
 
   it('descarta a verificação tardia ao trocar de conta', async () => {
@@ -194,10 +197,14 @@ describe('V3 Android · módulo reconhecedor SIMULADO', () => {
   it('edita, confirma uma vez e entrega a medição só após o ACK', async () => {
     let acknowledge!: (id: string) => void;
     let grant!: (allowed: boolean) => void;
-    mockAdd.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve; }));
+    mockAdd.mockImplementationOnce((_uid, _input, submitted) => {
+      submitted?.();
+      return new Promise(resolve => { acknowledge = resolve; });
+    });
     simulatedNativeVoice.requestMicrophonePermission.mockImplementationOnce(() => new Promise(resolve => { grant = resolve; }));
     await render(view());
     const start = await openVoice();
+    expect(screen.getByText('Voz (homologação)')).toBeOnTheScreen();
     await fireEvent.press(start);
     await fireEvent.press(start);
     await appState('blur'); // Desfoque produzido pelo próprio diálogo de permissão.
@@ -207,13 +214,14 @@ describe('V3 Android · módulo reconhecedor SIMULADO', () => {
     await fireEvent.press(finish);
     expect(simulatedNativeVoice.requestMicrophonePermission).toHaveBeenCalledTimes(1);
     expect(simulatedNativeVoice.prepare).toHaveBeenCalledTimes(1);
-    expect(simulatedNativeVoice.start).toHaveBeenCalledTimes(1);
+    expect(simulatedNativeVoice.startWithHypotheses).toHaveBeenCalledTimes(1);
+    expect(simulatedNativeVoice.start).not.toHaveBeenCalled();
     expect(simulatedNativeVoice.finish).toHaveBeenCalledTimes(1);
     await finishWith();
     expect(mockAdd).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Sistólica').props.value).toBe('120');
     expect(screen.getByLabelText('Observação').props.value).toBe('');
-    expect(screen.queryByText(FINAL.text)).toBeNull();
+    expect(screen.queryByText(FINAL.hypotheses[0])).toBeNull();
     await fireEvent.changeText(screen.getByLabelText('Sistólica'), '135');
     const confirm = screen.getByRole('button', { name: CONFIRM });
     await fireEvent.press(confirm);
@@ -222,7 +230,7 @@ describe('V3 Android · módulo reconhecedor SIMULADO', () => {
     expect(mockAdd).toHaveBeenCalledWith('alice-sintetica', {
       systolic: 135, diastolic: 80, pulse: 72, note: null, measuredAt: new Date(FINAL.capturedAtMs),
       source: 'voice', sessionReadings: null,
-    });
+    }, expect.any(Function));
     expect(onSaved).not.toHaveBeenCalled();
     await act(() => acknowledge('leitura-sintetica'));
     expect(onSaved).toHaveBeenCalledTimes(1);
@@ -232,7 +240,7 @@ describe('V3 Android · módulo reconhecedor SIMULADO', () => {
   it('cancelar a captura fecha o microfone e ignora resposta tardia', async () => {
     await render(view());
     await startVoice();
-    const [id] = simulatedNativeVoice.start.mock.calls[0];
+    const [id] = simulatedNativeVoice.startWithHypotheses.mock.calls[0];
     await press('Cancelar');
     await finishWith();
     expect(simulatedNativeVoice.cancel).toHaveBeenCalledTimes(1);
@@ -264,10 +272,10 @@ describe('V3 Android · módulo reconhecedor SIMULADO', () => {
     await act(() => { picker.onChange(measuredAt); picker.onClose(); });
     expect(mockAdd).not.toHaveBeenCalled();
     await press(CONFIRM);
-    expect(mockAdd).toHaveBeenCalledWith('alice-sintetica', expect.objectContaining({ measuredAt }));
+    expect(mockAdd).toHaveBeenCalledWith('alice-sintetica', expect.objectContaining({ measuredAt }), expect.any(Function));
   });
 
-  it.each([['silêncio', { code: 'no-result' }], ['falha', { code: 'engine-failed', message: FINAL.text }],
+  it.each([['silêncio', { code: 'no-result' }], ['falha', { code: 'engine-failed', message: FINAL.hypotheses[0] }],
     ['parcial', { ...FINAL, final: false }], ['interrupção de áudio', { code: 'interrupted' }],
   ])('descarta %s sem revisão ou escrita', async (_reason, result) => {
     await render(view());
@@ -278,13 +286,57 @@ describe('V3 Android · módulo reconhecedor SIMULADO', () => {
     expect(mockAdd).not.toHaveBeenCalled();
   });
 
+  it.each([['', 'doze por oito'], ['doze por oito', 'treze por nove']])(
+    'recusa hipóteses divergentes no produto (%#)', async (...hypotheses) => {
+      await render(view());
+      await startVoice();
+      await finishWith({ ...FINAL, hypotheses });
+      expect(await screen.findByRole('alert')).toHaveTextContent(/hipóteses diferentes/);
+      expect(screen.queryByRole('button', { name: CONFIRM })).toBeNull();
+      expect(mockAdd).not.toHaveBeenCalled();
+    },
+  );
+
+  it('preserva a tela se o diálogo de permissão colocar o app em background', async () => {
+    let grant!: (value: boolean) => void;
+    simulatedNativeVoice.requestMicrophonePermission.mockImplementationOnce(() => new Promise(resolve => { grant = resolve; }));
+    await render(view());
+    await fireEvent.press(await openVoice());
+    await screen.findByText('Aguardando permissão de microfone…');
+    await appState('change', 'background');
+    await act(() => grant(true));
+    await appState('change', 'active');
+    expect(simulatedNativeVoice.prepare).not.toHaveBeenCalled();
+    expect(simulatedNativeVoice.startWithHypotheses).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: VERIFY })).toBeNull();
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Falar novamente' }));
+    await screen.findByRole('button', { name: 'Terminar fala' });
+    expect(simulatedNativeVoice.checkLocalLanguage).toHaveBeenCalledTimes(1);
+    expect(simulatedNativeVoice.startWithHypotheses).toHaveBeenCalledTimes(1);
+    await press('Cancelar');
+  });
+
+  it('oferece permissão explícita se o serviço a exigir para verificar o idioma', async () => {
+    simulatedNativeVoice.checkLocalLanguage.mockResolvedValue({ code: 'permission-required' });
+    simulatedNativeVoice.prepare.mockResolvedValue({ code: 'model-missing' });
+    await render(view());
+    const start = await openVoice();
+    expect(simulatedNativeVoice.requestMicrophonePermission).not.toHaveBeenCalled();
+    await fireEvent.press(start);
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Pacote pt-BR local ausente/);
+    expect(simulatedNativeVoice.requestMicrophonePermission).toHaveBeenCalledTimes(1);
+    expect(simulatedNativeVoice.prepare).toHaveBeenCalledTimes(1);
+    expect(simulatedNativeVoice.startWithHypotheses).not.toHaveBeenCalled();
+  });
+
   it('permissão negada mantém o manual e não prepara ou abre o microfone', async () => {
     simulatedNativeVoice.requestMicrophonePermission.mockResolvedValueOnce(false);
     await render(view());
     await fireEvent.press(await openVoice());
     expect(await screen.findByRole('alert')).toHaveTextContent(/Permissão de microfone negada\./);
     expect(simulatedNativeVoice.prepare).not.toHaveBeenCalled();
-    expect(simulatedNativeVoice.start).not.toHaveBeenCalled();
+    expect(simulatedNativeVoice.startWithHypotheses).not.toHaveBeenCalled();
     expect(mockAdd).not.toHaveBeenCalled();
   });
 
@@ -300,7 +352,7 @@ describe('V3 Android · módulo reconhecedor SIMULADO', () => {
     await finishWith();
     if (reason === 'segundo plano') await appState('change');
     expect(simulatedNativeVoice.cancel).toHaveBeenCalledTimes(1);
-    expect(simulatedNativeVoice.start).toHaveBeenCalledTimes(1);
+    expect(simulatedNativeVoice.startWithHypotheses).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: CONFIRM })).toBeNull();
     expect(mockAdd).not.toHaveBeenCalled();
   });
@@ -310,7 +362,7 @@ describe('V3 Android · módulo reconhecedor SIMULADO', () => {
     await startVoice();
     await finishWith();
     const confirm = await screen.findByRole('button', { name: CONFIRM });
-    mockEpoch = null;
+    mockEpoch = { id: 2 };
     await fireEvent.press(confirm);
     signInAs('alice-sintetica', 2);
     await rerender(view());
@@ -318,17 +370,24 @@ describe('V3 Android · módulo reconhecedor SIMULADO', () => {
     expect(mockAdd).not.toHaveBeenCalled();
   });
 
-  it('descarta o ACK após sair da tela com uma escrita já confirmada', async () => {
+  it('informa sincronização pendente ao deixar a tela com uma escrita já entregue', async () => {
     let acknowledge!: (id: string) => void;
-    mockAdd.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve; }));
-    const { rerender } = await render(view());
+    mockAdd.mockImplementationOnce((_uid, _input, submitted) => {
+      submitted?.();
+      return new Promise(resolve => { acknowledge = resolve; });
+    });
+    await render(view());
     await startVoice();
     await finishWith();
     await press(CONFIRM);
     expect(mockAdd).toHaveBeenCalledTimes(1);
-    mockIsFocused = false;
-    await rerender(view());
+    expect(screen.queryByText(PENDING)).toBeNull();
+    await appState('change', 'background');
+    await appState('change', 'active');
+    expect(await screen.findByText(PENDING)).toBeOnTheScreen();
+    expect(mockAdd).toHaveBeenCalledTimes(1);
     await act(() => acknowledge('leitura-sintetica'));
+    expect(screen.queryByText(PENDING)).toBeNull();
     expect(onSaved).not.toHaveBeenCalled();
     expect(screen.queryByLabelText('Sistólica')).toBeNull();
   });

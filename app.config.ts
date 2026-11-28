@@ -1,5 +1,11 @@
 import type { ConfigContext, ExpoConfig } from 'expo/config';
 
+// No worker EAS, EAS_BUILD_PROFILE identifica o perfil que está gerando o binário.
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { assertAssistedProductionFlags } = require('./tools/assisted-prod-flags.check.cjs') as {
+  assertAssistedProductionFlags: (env: NodeJS.ProcessEnv) => void;
+};
+
 // Config pública por design — o que protege os dados são as Security Rules + App Check, não esconder a apiKey; o `.env.local` segue gitignored só para não fixar no repositório a qual projeto Firebase (dev/prod) cada ambiente aponta.
 type FirebaseExtra = {
   apiKey: string;
@@ -63,8 +69,7 @@ const sentry = {
   dsn: optionalEnv('EXPO_PUBLIC_SENTRY_DSN'),
 };
 
-// `export default` aqui é exigido pelo Expo para app.config.ts — é a exceção à regra de exports nomeados.
-export default ({ config }: ConfigContext): ExpoConfig => ({
+const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
   name: 'BP Tracker',
   slug: 'bp-tracker',
@@ -135,3 +140,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     },
   },
 });
+
+// O Expo pode reutilizar o módulo ao ler a configuração com outro ambiente.
+export default (context: ConfigContext): ExpoConfig => {
+  assertAssistedProductionFlags(process.env);
+  return getAppConfig(context);
+};
