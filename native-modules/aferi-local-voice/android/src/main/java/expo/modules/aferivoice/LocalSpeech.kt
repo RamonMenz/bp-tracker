@@ -67,13 +67,16 @@ class LocalSpeech(private val context: Context, private val status: (Int, String
   fun checkLocalLanguage(id: Int, promise: Promise) = checkSupport(id, promise, forCapture = false)
   fun prepare(id: Int, promise: Promise) = checkSupport(id, promise, forCapture = true)
 
+  private fun hasMicrophonePermission() =
+    ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
+
   private fun checkSupport(id: Int, promise: Promise, forCapture: Boolean) {
     if (cleanupBlocked) { promise.resolve(mapOf("code" to "cleanup-failed")); return }
     val validId = if (forCapture) id > 0 else id < 0
     if (!validId || owner != null || activeId != 0) { promise.resolve(mapOf("code" to "resource-busy")); return }
     val available = availability()
     if (available != "ready") { promise.resolve(mapOf("code" to available)); return }
-    if (forCapture && ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+    if (forCapture && !hasMicrophonePermission()) {
       promise.resolve(mapOf("code" to "permission-denied")); return
     }
     owner = this; activeId = id; phase = "preparing"; pending = promise; verified = false
@@ -94,8 +97,17 @@ class LocalSpeech(private val context: Context, private val status: (Int, String
             val target = pending; pending = null; target?.resolve(mapOf("code" to "ready"))
           } catch (_: Exception) { complete(mapOf("code" to "language-unverified")) }
         }
-        override fun onError(error: Int) { if (current(id) && phase == "preparing") complete(mapOf("code" to "language-unverified")) }
+        override fun onError(error: Int) {
+          if (current(id) && phase == "preparing") {
+            val code = if (!forCapture && error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS && !hasMicrophonePermission())
+              "permission-required" else "language-unverified"
+            complete(mapOf("code" to code))
+          }
+        }
       })
+    } catch (_: SecurityException) {
+      val code = if (!forCapture && !hasMicrophonePermission()) "permission-required" else "local-unavailable"
+      complete(mapOf("code" to code))
     } catch (_: Exception) { complete(mapOf("code" to "local-unavailable")) }
   }
   private fun capturing(id: Int) =
@@ -140,7 +152,7 @@ class LocalSpeech(private val context: Context, private val status: (Int, String
           val hypotheses = mutableSetOf<String>()
           for (hypothesis in resultsList) {
             val text = hypothesis.trim()
-            if (text.isNotEmpty()) hypotheses.add(text)
+            hypotheses.add(text)
             if (text.length > MAX_HYPOTHESIS_LENGTH || hypotheses.size > MAX_HYPOTHESES) {
               complete(mapOf("code" to "no-result"))
               return
@@ -157,7 +169,7 @@ class LocalSpeech(private val context: Context, private val status: (Int, String
     if (!current(id) || phase != "prepared" || !verified) { promise.resolve(mapOf("code" to "language-unverified")); return }
     pending = promise
     if (availability() != "ready") { complete(mapOf("code" to "local-unavailable")); return }
-    if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+    if (!hasMicrophonePermission()) {
       complete(mapOf("code" to "permission-denied")); return
     }
     try {

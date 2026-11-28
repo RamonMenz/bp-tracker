@@ -5,6 +5,7 @@ import { AppState, Platform } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { isAndroidVoiceEnabled, useAssistedWriteContext } from '@/features/assisted-entry/useAssistedWriteContext';
+import { usePendingVoiceSync } from '@/features/assisted-entry/voice-sync-status';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
 
 import type { VoiceEntryProps } from './VoiceEntry.types';
@@ -13,7 +14,7 @@ import { loadAndroidVoiceCapability, loadAndroidVoiceRegistration } from './load
 export type { VoiceEntryProps } from './VoiceEntry.types';
 
 type Registration = typeof import('./AndroidVoiceRegistration').AndroidVoiceRegistration;
-type Availability = 'unchecked' | 'unavailable' | 'ready';
+type Availability = 'unchecked' | 'unavailable' | 'ready' | 'permission-required';
 type PendingAction = { cancel?: () => Promise<boolean> };
 
 function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
@@ -24,6 +25,7 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
   const [isLoading, setIsLoading] = useState(false);
   const [hasLoadError, setHasLoadError] = useState(false);
   const active = useRef(false);
+  const permissionPending = useRef(false);
   const pending = useRef<PendingAction | null>(null);
 
   useLayoutEffect(() => {
@@ -40,6 +42,9 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
         active.current = true;
       } else {
         invalidate();
+        // O hook interrompe a tentativa no background. Preserve a tela para um novo toque
+        // depois de fechar o diálogo, sem voltar à verificação nem retomar a escuta.
+        if (permissionPending.current) return;
         setAvailability('unchecked');
         setRegistrationView(null);
         setIsLoading(false);
@@ -85,8 +90,8 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
         if (!isPending(action)) return;
         const check = checkAndroidVoiceCapability();
         action.cancel = check.cancel;
-        const ready = await check.result;
-        if (isPending(action)) setAvailability(ready ? 'ready' : 'unavailable');
+        const outcome = await check.result;
+        if (isPending(action)) setAvailability(outcome);
       } catch {
         if (isPending(action)) setAvailability('unavailable');
       }
@@ -106,19 +111,27 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
   }
 
   if (RegistrationView) {
-    return <RegistrationView getCurrentContext={currentContext}
-      onClose={capabilityLost => {
-        if (capabilityLost) setAvailability('unavailable');
-        setRegistrationView(null);
-      }}
-      onSaved={reading => {
-        if (!isCurrent()) return;
-        setRegistrationView(null);
-        onSaved(reading);
-      }} />;
+    return (
+      <RegistrationView
+        getCurrentContext={currentContext}
+        onPermissionPending={pending => { permissionPending.current = pending; }}
+        onClose={capabilityLost => {
+          if (capabilityLost) setAvailability('unavailable');
+          setRegistrationView(null);
+        }}
+        onSaved={reading => {
+          if (!isCurrent()) return;
+          setRegistrationView(null);
+          onSaved(reading);
+        }}
+      />
+    );
   }
-  if (availability === 'ready') {
+  if (availability === 'ready' || availability === 'permission-required') {
     return <>
+      {availability === 'permission-required'
+        ? <Text>O Android precisa da permissão de microfone para verificar o pacote de voz local.</Text>
+        : null}
       <Button label="Registrar por voz" variant="secondary" loading={isLoading} onPress={open} />
       {hasLoadError ? <Text accessibilityRole="alert">Não foi possível abrir o registro por voz. Tente novamente ou use o registro manual.</Text> : null}
     </>;
@@ -132,8 +145,15 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
 function FocusedVoiceEntry(props: VoiceEntryProps) {
   const isFocused = useIsFocused();
   const { sessionEpoch, canUseVoice, getCurrentContext } = useAssistedWriteContext(isAndroidVoiceEnabled);
+  const hasPendingSync = usePendingVoiceSync(sessionEpoch);
   if (!isFocused || !canUseVoice || !sessionEpoch) return null;
-  return <AvailableVoiceEntry key={sessionEpoch.id} getCurrentContext={getCurrentContext} {...props} />;
+  return <>
+    <Text>Voz (homologação)</Text>
+    {hasPendingSync
+      ? <Text accessibilityLiveRegion="polite" role="status">Medição confirmada, aguardando sincronização</Text>
+      : null}
+    <AvailableVoiceEntry key={sessionEpoch.id} getCurrentContext={getCurrentContext} {...props} />
+  </>;
 }
 
 export function VoiceEntry(props: VoiceEntryProps) {

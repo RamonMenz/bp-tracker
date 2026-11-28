@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 
-import { createVoiceSession, type VoiceState } from '@/services/recognition/voice-session';
+import { interpretFinalHypotheses } from '@/services/recognition/voice-hypotheses';
+import { createVoiceSessionWithResult, type VoiceState } from '@/services/recognition/voice-session';
 import { createWebVoicePorts, type WebVoiceModelState } from '@/services/recognition/web-voice.web';
 
 import { useVoiceReview, type VoiceReviewOptions } from './useVoiceReview';
@@ -15,17 +16,20 @@ export function useWebVoiceReview(options: WebVoiceReviewOptions = { mode: 'prev
   const [ports] = useState(createWebVoicePorts);
   const [modelState, setModelState] = useState<WebVoiceModelState | null>(null);
   const activeInstallation = useRef<ReturnType<typeof ports.installModel>>(null);
-  const session = useRef<ReturnType<typeof createVoiceSession> | null>(null);
+  const session = useRef<ReturnType<typeof createVoiceSessionWithResult> | null>(null);
   const isCurrent = () => options.mode === 'preview' || options.isCurrent();
   useLayoutEffect(() => {
-    const capture = createVoiceSession({
+    const capture = createVoiceSessionWithResult({
       ...ports,
       start: id => isCurrent() ? ports.start(id) : Promise.resolve({ code: 'cancelled' }),
     }, next => {
       setState(next);
       if (next.phase === 'failed' || next.phase === 'blocked' || next.phase === 'cancelled') review.cancel();
-    }, (_id, final) => {
-      if (isCurrent()) review.receiveFinal(attempt.current, final, 'recognition');
+    }, interpretFinalHypotheses, (_id, { candidates }) => {
+      if (isCurrent() && candidates) {
+        const receive = options.mode === 'preview' ? review.receivePreview : review.receiveRecognized;
+        receive(attempt.current, candidates);
+      }
     });
     session.current = capture;
     const stop = () => { ports.cancelModelInstallation(); review.cancel(); void capture.cancel(); };
