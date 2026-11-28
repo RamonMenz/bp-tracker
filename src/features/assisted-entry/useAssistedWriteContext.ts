@@ -15,6 +15,11 @@ export function isAndroidVoiceEnabled(): boolean {
   return Constants.expoConfig?.extra?.androidVoiceEnabled === true;
 }
 
+/** Fotografia Web EXPERIMENTAL (homologação, leitor H-seg). Desligada sem `true` explícito. */
+export function isWebPhotoEnabled(): boolean {
+  return Constants.expoConfig?.extra?.webPhotoEnabled === true;
+}
+
 export function useAssistedWriteContext(isVoiceEnabled = isWebVoiceEnabled) {
   const { user, sessionEpoch, getSessionEpoch, isLoading } = useSession();
   const { hasConsent, getHasConsent } = useContext(ConsentGateContext);

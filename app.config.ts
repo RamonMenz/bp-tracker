@@ -125,6 +125,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     sentry,
     webVoiceEnabled: process.env.EXPO_PUBLIC_WEB_VOICE_ENABLED === 'true',
     androidVoiceEnabled: process.env.EXPO_PUBLIC_ANDROID_VOICE_ENABLED === 'true',
+    // Fotografia Web EXPERIMENTAL (homologação; leitor H-seg fora da decisão técnica congelada).
+    webPhotoEnabled: process.env.EXPO_PUBLIC_WEB_PHOTO_ENABLED === 'true',
     // Gerado por `eas build:configure` (config dinâmica não aceita escrita automática do eas-cli
     // — precisa entrar aqui manualmente). Liga este projeto ao projeto EAS
     // @ramoncode/bp-tracker; sem isso `eas build`/`eas init` não sabem para onde enviar o build.
