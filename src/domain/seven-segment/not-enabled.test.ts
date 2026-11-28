@@ -15,6 +15,11 @@ const IMPORT = /seven-segment/;
 /** Único importador permitido no produto. Mudar esta lista exige registro no README deste diretório. */
 const ALLOWED_PRODUCT_IMPORTERS = ['src/services/recognition/web-photo-hseg.web.ts'];
 const PRODUCT_MODULE = /web-photo-hseg/;
+/**
+ * Testes autorizados a SIMULAR o decodificador (só via jest.mock/jest.requireActual, nunca import).
+ * Arquivos de teste não entram no bundle. Mudar esta lista exige registro no README.
+ */
+const ALLOWED_TEST_MOCKS = ['src/screens/PhotoEntry.web.test.tsx'];
 
 function sources(dir: string): string[] {
   return readdirSync(dir).flatMap(name => {
@@ -33,16 +38,24 @@ test.each(['app', 'native-modules'])('nenhum arquivo de %s/ referencia src/domai
   expect(offenders).toEqual([]);
 });
 
-test('em src/, só o adaptador de fotografia da lista explícita referencia src/domain/seven-segment', () => {
+test('em src/, só o adaptador e os testes das listas explícitas referenciam src/domain/seven-segment', () => {
   const own = join(ROOT, 'src', 'domain', 'seven-segment');
   const importers = sources(join(ROOT, 'src'))
     .filter(path => !path.startsWith(own) && IMPORT.test(readFileSync(path, 'utf8')))
     .map(rel);
-  expect(importers).toEqual(ALLOWED_PRODUCT_IMPORTERS);
+  expect(importers).toEqual([...ALLOWED_PRODUCT_IMPORTERS, ...ALLOWED_TEST_MOCKS].sort());
+});
+
+test('os testes da lista só simulam o decodificador por jest.mock/jest.requireActual, sem import', () => {
+  for (const file of ALLOWED_TEST_MOCKS) {
+    const lines = readFileSync(join(ROOT, file), 'utf8').split('\n').filter(line => IMPORT.test(line));
+    expect(lines.length).toBeGreaterThan(0);
+    for (const line of lines) expect(line).toMatch(/jest\.(?:mock|requireActual)\('@\/domain\/seven-segment\/decode-seven-segment'/);
+  }
 });
 
 test('a guarda enxerga os arquivos que deve vigiar', () => {
   expect(sources(join(ROOT, 'app')).length).toBeGreaterThan(0);
   expect(sources(join(ROOT, 'native-modules')).length).toBeGreaterThan(0);
-  for (const allowed of ALLOWED_PRODUCT_IMPORTERS) expect(statSync(join(ROOT, allowed)).isFile()).toBe(true);
+  for (const allowed of [...ALLOWED_PRODUCT_IMPORTERS, ...ALLOWED_TEST_MOCKS]) expect(statSync(join(ROOT, allowed)).isFile()).toBe(true);
 });

@@ -1,7 +1,13 @@
 // Fotografia Web EXPERIMENTAL · câmera, vídeo e canvas SIMULADOS (rotulados). O que é real: entrada,
-// carga sob demanda, tela, hook, sessão, recorte pela guia, leitor H-seg congelado, revisão e porta de
-// confirmação da V2. O repositório é simulado. O visor é SINTÉTICO, com valores inventados e pintado
-// direto no getImageData simulado. Não há foto real.
+// carga sob demanda, tela, hook, sessão, recorte pela guia, revisão e porta de confirmação da V2. O
+// repositório é simulado. O visor é SINTÉTICO, com valores inventados e pintado direto no
+// getImageData simulado. Não há foto real.
+//
+// Decodificador: nos testes de FLUXO ele é SIMULADO e devolve o que foi pintado. Cada leitura real
+// custa cerca de 0,6 s de CPU síncrona, e no CI isso estourava o tempo. O decodificador simulado
+// ainda recebe a imagem recortada e confere seu tamanho. Os casos rotulados "DECODIFICAÇÃO REAL"
+// usam o H-seg congelado de verdade, do visor pintado até a escrita. A cobertura do algoritmo fica
+// no teste do próprio decodificador, no diretório do leitor.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { UseSessionResult } from '@/features/auth/useSession';
@@ -40,6 +46,23 @@ jest.mock('@/services/recognition/web-photo-hseg.web', () => {
   };
 });
 
+// Decodificador SIMULADO por padrão; `mockDecoder.real = true` usa o H-seg congelado. Única referência
+// deste teste ao diretório do leitor (lista explícita de testes em not-enabled.test.ts).
+const mockDecoder = { real: false, calls: [] as { width: number; height: number; device: string }[] };
+jest.mock('@/domain/seven-segment/decode-seven-segment', () => {
+  const actual = jest.requireActual('@/domain/seven-segment/decode-seven-segment');
+  return {
+    ...actual,
+    decodeSevenSegment: (image: { width: number; height: number }, device: Device) => {
+      mockDecoder.calls.push({ width: image.width, height: image.height, device });
+      if (mockDecoder.real) return actual.decodeSevenSegment(image, device);
+      const [systolic, diastolic, pulse] = mockCamera.scene.values.map(value => value === ''
+        ? { status: 'uncertain', reason: 'simulado' } : { status: 'candidate', value: Number(value) });
+      return { systolic, diastolic, pulse };
+    },
+  };
+});
+
 // ---- Visor SINTÉTICO (mesma geometria da demo; valores inventados) ----
 const ROWS: Record<Device, [number, number][]> = {
   gtech: [[0.05, 0.3], [0.44, 0.3], [0.78, 0.19]],
@@ -48,7 +71,13 @@ const ROWS: Record<Device, [number, number][]> = {
 const SEGMENTS: Record<string, string> = {
   0: 'abcdef', 1: 'bc', 2: 'abdeg', 3: 'abcdg', 4: 'bcfg', 5: 'acdfg', 6: 'acdefg', 7: 'abc', 8: 'abcdefg', 9: 'abcdfg',
 };
+// Fixtures reaproveitadas: o mesmo visor (modelo, valores e tamanho) é pintado uma única vez.
+const PAINTED = new Map<string, Uint8ClampedArray>();
 function syntheticLcdRgba(width: number, height: number, device: Device, values: [string, string, string]) {
+  const key = `${device}:${values.join('/')}:${width}x${height}`;
+  const cached = PAINTED.get(key);
+  // Cópia: o adaptador zera o RGBA depois de converter para cinza.
+  if (cached) return Uint8ClampedArray.from(cached);
   const gray = new Uint8Array(width * height).fill(190);
   const fill = (x0: number, y0: number, w: number, h: number) => {
     for (let y = Math.max(0, Math.round(y0)); y < Math.min(height, Math.round(y0 + h)); y++) {
@@ -71,7 +100,8 @@ function syntheticLcdRgba(width: number, height: number, device: Device, values:
   });
   const rgba = new Uint8ClampedArray(width * height * 4);
   for (let i = 0; i < gray.length; i++) { rgba[4 * i] = rgba[4 * i + 1] = rgba[4 * i + 2] = gray[i]; rgba[4 * i + 3] = 255; }
-  return rgba;
+  PAINTED.set(key, rgba);
+  return Uint8ClampedArray.from(rgba);
 }
 
 // ---- Câmera SIMULADA ----
@@ -162,6 +192,8 @@ beforeEach(() => {
   mockAdd.mockResolvedValue('reading-synthetic');
   mockCamera.scene = { device: 'gtech', values: ['120', '80', '72'] };
   mockCamera.frameError = null;
+  mockDecoder.real = false;
+  mockDecoder.calls = [];
   mockCamera.tracks = [];
   mockCamera.canvases = [];
   mockCamera.video = simulatedVideo() as unknown as HTMLVideoElement;
@@ -205,8 +237,9 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     expect(mockCamera.environment.getUserMedia).not.toHaveBeenCalled();
   });
 
-  it('lê, revisa, confirma uma única vez com origem photo e a data da captura, e libera a câmera', async () => {
+  it('DECODIFICAÇÃO REAL · lê, revisa, confirma uma única vez com origem photo e a data da captura, e libera a câmera', async () => {
     mockExpoExtra.webPhotoEnabled = true;
+    mockDecoder.real = true;
     let acknowledge!: (id: string) => void;
     mockAdd.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve; }));
     await render(view());
@@ -215,6 +248,7 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     await fireEvent.press(capture);
     const confirm = await screen.findByRole('button', { name: CONFIRM }, SLOW);
     expect(mockCamera.environment.getUserMedia).toHaveBeenCalledTimes(1);
+    expect(mockDecoder.calls).toEqual([{ width: 400, height: 540, device: 'gtech' }]);
     expect(released()).toBe(true);
     expect(mockAdd).not.toHaveBeenCalled();
     expect([value('Sistólica'), value('Diastólica'), value('Pulso')]).toEqual(['120', '80', '72']);
@@ -235,8 +269,9 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     expect(logError).not.toHaveBeenCalled();
   });
 
-  it('lê o outro modelo com gabarito quando escolhido', async () => {
+  it('DECODIFICAÇÃO REAL · lê o outro modelo com gabarito quando escolhido', async () => {
     mockExpoExtra.webPhotoEnabled = true;
+    mockDecoder.real = true;
     mockCamera.scene = { device: 'generic', values: ['142', '91', '77'] };
     await render(view());
     await fireEvent.press(await screen.findByRole('button', { name: ENTRY }));
@@ -245,10 +280,12 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     await fireEvent.press(await screen.findByRole('button', { name: 'Capturar' }));
     await screen.findByRole('button', { name: CONFIRM }, SLOW);
     expect([value('Sistólica'), value('Diastólica'), value('Pulso')]).toEqual(['142', '91', '77']);
+    expect(mockDecoder.calls).toEqual([{ width: 400, height: 520, device: 'generic' }]);
   });
 
-  it('campo incerto chega vazio e pulso ausente não bloqueia a confirmação', async () => {
+  it('DECODIFICAÇÃO REAL · campo incerto chega vazio e pulso ausente não bloqueia a confirmação', async () => {
     mockExpoExtra.webPhotoEnabled = true;
+    mockDecoder.real = true;
     mockCamera.scene = { device: 'gtech', values: ['120', '80', ''] };
     await render(view());
     await captured();
@@ -338,6 +375,7 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     await fireEvent.press(screen.getByRole('button', { name: 'Capturar' }));
     await screen.findByRole('button', { name: CONFIRM }, SLOW);
     expect([value('Sistólica'), value('Diastólica'), value('Pulso')]).toEqual(['118', '76', '64']);
+    expect(mockDecoder.calls).toHaveLength(2);
     expect(mockAdd).not.toHaveBeenCalled();
   });
 

@@ -64,7 +64,7 @@ ambiente.
 | Verificação | Como | Natureza |
 |---|---|---|
 | Bundle sem fotografia (FOT-01) | `node tools/fotografia-produto/bundle-off.check.cjs`: export Web de produção com a flag ausente; inspeciona código e source maps de todos os chunks. Formulário manual presente; entrada, tela, hook, adaptador, `getUserMedia`, worker de OCR (`safe-worker.js`/Tesseract), H-seg e textos ausentes. O `new Worker(` que já existe no bundle legado (compressão do replay do Sentry e jsPDF) não é da fotografia e não é contado. No CI. `--expect-on` liga a flag e exige os módulos (prova de que a guarda os enxerga) | Bundle real |
-| Tela e hook | `src/screens/PhotoEntry.web.test.tsx`: câmera, vídeo e canvas **SIMULADOS**, visor **SINTÉTICO** pintado no `getImageData` simulado. Entrada, carga sob demanda, sessão, recorte, H-seg, revisão e porta são reais; o repositório é simulado | Integração em Jest |
+| Tela e hook | `src/screens/PhotoEntry.web.test.tsx`: câmera, vídeo e canvas **SIMULADOS**, visor **SINTÉTICO** pintado no `getImageData` simulado (fixture reaproveitada). Entrada, carga sob demanda, sessão, recorte, revisão e porta são reais; o repositório é simulado. Nos testes de fluxo o decodificador é **simulado** e confere o tamanho do recorte; três casos rotulados "DECODIFICAÇÃO REAL" usam o H-seg congelado | Integração em Jest |
 | Rules | `tests/photo-reading.rules.test.ts`, com `@firebase/rules-unit-testing`, porta e repositório reais no emulador e rascunho **SIMULADO**. Escrita única `photo` sem metadados do leitor, pulso vazio como `null`, fila offline vazia antes da confirmação (inclusive após nova foto), epoch, flag desligada, proveniência sintética, outra conta, anônimo e rejeição de `rawText`/`confidence`/`image`/`device` | Emulador |
 | E2E no Chromium | `node tools/fotografia-produto/e2e/e2e.mjs`: harness com a tela **real**, sessão simulada, repositório em memória, CSP restritiva (`worker-src 'none'`) e câmera = stream de canvas com visor **SINTÉTICO** | Navegador real, câmera simulada |
 | Guarda do diretório | `not-enabled.test.ts`, com mutação manual: import temporário em `app/` e em outro arquivo de `src/` fez a guarda falhar | Estática |
@@ -76,6 +76,15 @@ FOT-01 verde, e `--expect-on` expôs 9 módulos de fotografia; e2e verde nos doi
 os descartes, com 0 requisição externa, 0 escrita HTTP, 0 armazenamento, 0 valor no console e 0
 exceção. Mutação da guarda do diretório: falhou ao receber imports temporários em `app/` e em
 `src/lib/`.
+
+**Tempo de CI (correção de 28/11/2026):** no Jest, cada decodificação custava ~5,5 s, contra ~0,6 s
+em Node, porque o contexto `vm` encarece a consulta à global `Math` nos laços por pixel. Isso foi
+diagnosticado com microbenchmarks: 5 milhões de `Math.max` levaram 479 ms com a global e 8 ms com
+referência local. A correção é um transform só de teste para os dois módulos do leitor (ver o
+[README](../src/domain/seven-segment/README.md)), mais o decodificador simulado nos testes de fluxo.
+Medido localmente, em sequência: `PhotoEntry.web.test.tsx` caiu de 80,8 s para ~7 s e
+`decode-seven-segment.test.ts` de 172,9 s para ~19 s, sem remover nenhum caso. Nenhum timeout foi
+aumentado.
 
 Reprodução, a partir da raiz, com dependências instaladas (o emulador exige Java 21):
 
