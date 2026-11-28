@@ -151,6 +151,26 @@ describe('getReadingsForReport no emulador — retrato congelado (PDF-20)', () =
     expect(firstModel.table.rows.map((row) => row[2])).toEqual(['102', '120', '130', '140', '103']);
   });
 
+  // Falha de TRANSPORTE intermitente no CI (PRs #108 e #110), nunca de asserção: o stream Listen do
+  // gRPC (grpc-js) recebe um quadro corrompido ("RESOURCE_EXHAUSTED: Received message larger than
+  // max (143572205 vs 17825792)"; o limite de 17 MiB é do SDK, o tamanho é lixo de enquadramento).
+  // O SDK trata RESOURCE_EXHAUSTED como erro transitório e reconecta com o backoff MÁXIMO, então o
+  // `getDocs` fica pendurado e o teste estoura os 5 s do Jest. O teste é o único que mantém dois
+  // clientes escrevendo/lendo ao mesmo tempo sobre a mesma conexão HTTP/2 (o grpc-js compartilha o
+  // canal entre instâncias do mesmo destino e o SDK não expõe opções de canal), com o runner de 2
+  // vCPUs também rodando as outras suítes de rules em paralelo; não reproduz local (3/3 e sob
+  // carga). Por isso a nova tentativa vale SÓ neste describe: `jest.retryTimes` é global do arquivo
+  // e lido ao iniciar o describe (depois dos `beforeAll`), então liga no `beforeAll` e zera no
+  // `afterAll`. As asserções do teste não foram alteradas; uma falha de asserção real continua
+  // falhando nas três tentativas, e `logErrorsBeforeRetry` deixa cada tentativa no log do CI.
+  beforeAll(() => {
+    jest.retryTimes(2, { logErrorsBeforeRetry: true });
+  });
+
+  afterAll(() => {
+    jest.retryTimes(0);
+  });
+
   it('escritas CONCORRENTES com a leitura: o retrato é um estado coerente e o modelo é calculado só sobre ele', async () => {
     const otherDevice = asGoogleUser(ALICE).firestore();
 
