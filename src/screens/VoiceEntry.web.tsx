@@ -21,11 +21,11 @@ const CAPABILITY_MESSAGES: Record<Exclude<WebVoiceCapability['code'], 'available
   'process-locally-unavailable': 'A API deste navegador não oferece a opção processLocally para reconhecer voz no dispositivo.',
   downloadable: 'O pacote pt-BR para voz local ainda não está instalado.',
   downloading: 'O navegador está baixando o pacote pt-BR para voz local.',
-  'language-unverified': 'Não foi possível verificar o reconhecimento local em português (Brasil) neste navegador.',
+  'available-missing': 'A API de voz deste navegador não oferece a função para verificar o reconhecimento local em português (Brasil).',
+  unavailable: 'O navegador informou que o reconhecimento local em português (Brasil) está indisponível.',
+  'check-failed': 'Ocorreu um erro ao verificar o reconhecimento local em português (Brasil) neste navegador.',
+  'unexpected-value': 'O navegador retornou uma resposta inesperada ao verificar a voz local em português (Brasil).',
 };
-
-// Sem ação possível neste navegador: diz para onde ir, em vez de deixar só o diagnóstico.
-const UNAVAILABLE_CODES = new Set<string>(['insecure-context', 'api-unavailable', 'process-locally-unavailable', 'language-unverified']);
 
 function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
   getCurrentContext: () => AssistedWriteContext;
@@ -94,7 +94,10 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
       {modelState !== 'installing' ? <Text accessibilityLiveRegion="polite" role="status">{CAPABILITY_MESSAGES[code]}</Text> : null}
       {code === 'downloadable' && modelState !== 'installing'
         ? <Text>O navegador baixa o pacote uma vez; depois, a fala é reconhecida neste aparelho.</Text> : null}
-      {UNAVAILABLE_CODES.has(code) ? <Text>O registro manual acima continua disponível.</Text> : null}
+      {code !== 'checking' && code !== 'downloadable' && code !== 'downloading' ? <>
+        <Text>Código do diagnóstico: {code}</Text>
+        <Text>O registro manual acima continua disponível.</Text>
+      </> : null}
       {canInstall || modelState === 'installing' ? <Button label="Instalar pacote pt-BR local" variant="secondary"
         loading={modelState === 'installing'} onPress={install} /> : null}
       {modelState === 'installing' ? <Button label="Cancelar instalação" variant="ghost" onPress={cancel} /> : null}
