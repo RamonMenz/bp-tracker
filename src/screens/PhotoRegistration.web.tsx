@@ -42,6 +42,7 @@ const CAMERA_CSS = `
 .aferi-cam:focus{outline:none}
 .aferi-cam-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
 .aferi-cam-viewer{position:relative;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.aferi-cam-labels{flex:1 1 160px;min-width:0}
 .aferi-cam-hint{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:center;pointer-events:none}
 .aferi-cam-side-hint{display:none}
 .aferi-cam-bottom{display:flex;flex-direction:column;align-items:center;gap:12px;
@@ -50,13 +51,13 @@ const CAMERA_CSS = `
   .aferi-cam{grid-template-columns:minmax(0,1fr) minmax(200px,38%);grid-template-rows:auto minmax(0,1fr)}
   .aferi-cam-viewer{grid-column:1;grid-row:1 / span 2;padding-left:env(safe-area-inset-left)}
   .aferi-cam-top{grid-column:2;grid-row:1;flex-direction:column;align-items:stretch}
+  .aferi-cam-labels{flex:0 0 auto}
   .aferi-cam-bottom{grid-column:2;grid-row:2;justify-content:center}
   .aferi-cam-hint{display:none}
   .aferi-cam-side-hint{display:block}
 }
 @media (orientation:landscape) and (max-height:420px){.aferi-cam-side-hint,.aferi-cam-model{display:none}}
 @media (max-height:480px){.aferi-cam-hint{display:none}}
-.aferi-cam-labels{flex:1 1 160px;min-width:0}
 @media (prefers-reduced-motion:reduce){.aferi-cam *{animation:none!important;transition:none!important}}
 `;
 const ON_DARK = '#FFFFFF';
