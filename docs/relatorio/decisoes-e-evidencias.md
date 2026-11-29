@@ -215,3 +215,179 @@ Formato: `AAAA-MM-DD — responsável — o que foi feito — evidência (arquiv
   leitura de código — testes **não reexecutados** nesta sessão; ensaios de aparelho e navegador
   transcritos dos registros, não reproduzidos; nenhuma caixa marcada, nenhuma funcionalidade
   declarada concluída; horas e despesas não informadas; nada publicado.
+- 2026-11-28 — Claude Code (atualização do relatório final) — decisões D-010 a D-013, evidências
+  E-036 a E-048 e pendências Q-022 a Q-025 (seção "Entradas de 28/11/2026", abaixo); capítulos
+  do relatório atualizados — verificação por `git` (histórico completo, `origin/staging @ f8cfdee`),
+  GitHub (PRs #95 a #104, check-runs e logs do CI do #103) e leitura dos documentos — testes
+  **não reexecutados**; relatos do autor transcritos e marcados como tais; nada publicado.
+- 2026-11-29 — Claude Code (relatório final, 3ª atualização) — D-014 a D-019, E-049 a E-063,
+  Q-026 a Q-032 e marcos em 29/11 (seção "Entradas de 29/11/2026") — verificação por `git`
+  (`origin/staging @ 525289b`), GitHub (PRs #104 a #112, logs dos jobs de CI e da EAS) e leitura de
+  código e documentos; testes **não reexecutados**; rules, App Check e Web de produção são relatos
+  do autor; nada publicado.
+
+---
+
+## Entradas de 28/11/2026
+
+Base: `origin/staging @ f8cfdee` (merge do PR #102), histórico completo. A árvore de
+`origin/main @ 3153c05` (merge do PR #103) é idêntica (`git diff 3153c05 f8cfdee` vazio). Horários
+dos merges em UTC, como o GitHub os informa (todos em 27/11/2026, também no horário de Brasília).
+
+### Decisões
+
+#### D-010 — 27/11/2026 — `RECORD_AUDIO` declarado no produto Android
+- **Decisão (aceita pelo autor, segundo o documento da V3):** o produto passa a autolinkar
+  `aferi-local-voice` (e não `aferi-photo-capture`) e declara `RECORD_AUDIO` também na configuração
+  Expo do app, para constar no manifesto gerado pelo prebuild. Só afeta builds nativos novos.
+- **Fonte:** [voz-android-produto.md](../voz-android-produto.md) §Decisões; PR [#101](https://github.com/RamonMenz/bp-tracker/pull/101).
+
+#### D-011 — 27/11/2026 — Aceitar hipóteses Android só com interpretação unânime
+- **Fato que motivou (relato do autor):** E-042. **Decisão de projeto:** o reconhecedor entrega até
+  cinco hipóteses finais distintas; o JS interpreta todas com o parser; a revisão só abre se as
+  interpretações coincidirem integralmente; senão, `ambiguous-result`. Não escolhe a primeira.
+- **Alcance:** a demo usa o conjunto de hipóteses; o modo `recognition` do produto mantém o contrato
+  de transcrição única (task-12 §27/11).
+- **Fonte:** PR [#102](https://github.com/RamonMenz/bp-tracker/pull/102); [task-12 §27/11](../task-12-voz-android.md#27112026--concordância-das-hipóteses-finais).
+
+#### D-012 — 27/11/2026 — Levar `staging` para `main`
+- **Decisão (autor):** PR [#103](https://github.com/RamonMenz/bp-tracker/pull/103), mesclado em
+  27/11/2026 às 22:55 UTC (`3153c05`, autor do merge: o autor do projeto). Segundo o corpo do PR,
+  a Vercel de produção é alimentada por `main`, e o merge publica o site Web com o PDF Web e a
+  correção do Sentry; a voz fica no código atrás de flags desligadas; o merge **não** publica rules
+  nem Functions.
+- **Não verificado:** a configuração da Vercel (fora do repositório) e a ausência das flags de voz
+  em produção (Q-025). Q-020 fica **respondida apenas pela afirmação do PR**.
+- **Contexto:** a pausa da fotografia (D-001) e a homologação em produção com conta de teste (D-003)
+  continuam valendo e não foram alteradas.
+
+#### D-013 — 27/11/2026 — Correções de Q-013 e Q-017 pelo código
+- **Decisão:** Q-017 foi resolvida corrigindo o código, não a documentação (PR [#97](https://github.com/RamonMenz/bp-tracker/pull/97)).
+  Q-013/Q-018 foram resolvidas redigindo a mensagem antes do Crashlytics (PR [#98](https://github.com/RamonMenz/bp-tracker/pull/98)).
+  Perda aceita: o texto da mensagem some também do console do Crashlytics (diagnóstico por tipo,
+  stack e `scope`, como na Web).
+
+### Evidências
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-036 | PR [#95](https://github.com/RamonMenz/bp-tracker/pull/95), mesclado em 27/11 (02:27 UTC): `poppler-utils` instalado no job App; sem poppler e com `CI`, os 8 testes de conteúdo do PDF **falham** em vez de serem pulados. Log do job App do #95: 1.001 testes, nenhum pulado. **Supera Q-015 e E-032 no CI** | `.github/workflows/ci.yml`; `render-report-pdf.test.ts`; run `45928245875` |
+| E-037 | PR #97 (18:31 UTC): `render` passa pelo mesmo prazo único de 30 s, contado do início da preparação; novo teste falhava antes (`Expected: "idle"`, `Received: "preparing"`); 1.002 testes/85 suítes (reportado). **Supera E-033 e Q-017** | `useReportPdf.ts`; `useReportPdf.test.ts` ("prazo no import do jsPDF/AutoTable"); nota em `pdf-relatorio.md` §8.1 |
+| E-038 | PR #98 (18:56 UTC): `redactError` em `crashReporter.native.ts` entrega ao Crashlytics uma cópia com a mensagem fixa `[mensagem removida por privacidade]`, sem `cause` nem propriedades extras; 4 testes com sentinelas, 3 falhavam antes. **Supera E-034 e Q-013/Q-018 no adapter.** Não verificado: chegada a um Crashlytics real. Resíduo: handlers globais da biblioteca (Q-022) | `crashReporter.native.test.ts`; [sentry-privacidade.md](../sentry-privacidade.md) nota de 27/11 |
+| E-039 | PR #99 (19:08 UTC), V2 Web: entrada "Registrar por voz" atrás de `EXPO_PUBLIC_WEB_VOICE_ENABLED` (desligada por padrão), capacidade local pt-BR exigida, carregamento sob demanda, `source: 'voice'` só após confirmação explícita e ACK. Guarda VOZ-01 no CI (export sem a flag não contém código de voz). Testes com reconhecedor **SIMULADO** (1.026 testes/86 suítes, reportado); rules de voz no emulador do CI (94 testes/3 suítes). **Nenhum ensaio com voz real nem login** | [voz-produto.md](../voz-produto.md); `tools/voz-produto/bundle-off.check.cjs` |
+| E-040 | PR #100 (22:07 UTC), P3 PDF Android: `expo-print ~57.0.1` (57.0.2 no lock), template HTML/CSS com o mesmo modelo, entrega por folha de compartilhamento, temporários no cache com limpeza. 1.094 aprovados e 3 pulados (opt-in Chromium)/90 suítes (reportado). Defeito achado e corrigido: o descarte do resultado tardio apagava o arquivo adotado antes do compartilhamento. Bundle `.hbc` +213.799 B (+99.998 gzip). **Nada validado em aparelho**; exige build EAS novo | [pdf-android.md](../pdf-android.md) §6, §8, §11 |
+| E-041 | PR #101 (22:16 UTC), V3 Android: entrada atrás de `EXPO_PUBLIC_ANDROID_VOICE_ENABLED`; autolinking lista `aferi-local-voice` e não `aferi-photo-capture`; prebuild com config fictícia declara `RECORD_AUDIO` e não `CAMERA`; guarda VOZ-01 no export Android. Testes com reconhecedor **SIMULADO** (1.049/87, reportado). **Kotlin do produto não compilado; nenhum ensaio em aparelho** | [voz-android-produto.md](../voz-android-produto.md) |
+| E-042 | **Rodada Android de 27/11 (relato do autor):** no Samsung, as duas formas curtas sem pulso falharam em **10 de 10** tentativas (0 acertos), com predomínio de `ambiguous-result` e algumas revisões vazias; as mesmas formas com "pulso setenta e dois" acertaram **6 de 6**. A inspeção do código confirmou que duas strings distintas bastavam para recusar o resultado antes do parser. Commit e hash do APK dessa rodada **não registrados** (Q-023) | [task-12 §27/11](../task-12-voz-android.md#27112026--concordância-das-hipóteses-finais) |
+| E-043 | PR #102 (22:26 UTC): consenso de interpretações (D-011); testes com a porta nativa simulada; 1.131 testes/90 suítes (reportado). **Compilação Kotlin e eficácia no Samsung não verificadas** | PR #102; `android-voice-session.test.ts`, `useAndroidVoiceReview.test.ts` |
+| E-044 | CI do PR #103 (run `46077186975`, árvore = `staging @ f8cfdee`): **App** verde, Jest com **91 suítes (90 aprovadas, 1 pulada) e 1.134 testes (1.131 aprovados, 3 pulados)**; os 3 pulados são, por inferência, a suíte opt-in `report-html.chromium.test.ts` (3 testes opt-in segundo `pdf-android.md` §11); guardas VOZ-01 Web e Android no log; **Security Rules** 94/94 em 3 suítes; Functions e Bridge OCR verdes | GitHub `get_check_runs` do #103; logs dos jobs `140767551459` e `140767551810` (conferidos nesta redação) |
+| E-045 | **Validação do PDF Web pelo autor em fluxo logado (relato do autor):** 53 registros no período "Tudo", com os 5 primeiros e os 5 últimos conferidos; período "Personalizado"; 7 e 30 dias com 8 registros de teste e números esperados conferidos; impressão colorida e em cinza legível; registros de teste removidos depois, com o total de volta a 53. **Fonte:** corpo do PR #103 (53 registros, "Tudo", "Personalizado", 7 e 30 dias, dados de teste removidos) e relato do autor na solicitação de 28/11 (demais detalhes). Não reproduzido pelos agentes; navegador, conta usada, ambiente (frontend local ou produção) e data **não registrados**. Responde Q-014 (53 registros, abaixo do limite de 3.000) e parte de Q-011 | PR #103; Q-011, Q-014 |
+| E-046 | **Aparelho da V1 de voz (informação do autor, 28/11):** Samsung Galaxy S25 FE, Android 17/API 37; Chrome 158 no ensaio Web (E-028). Não se registrou se é o mesmo aparelho físico da fotografia (`SM-S731B`) | relato do autor; E-027, E-028 |
+| E-047 | PR [#104](https://github.com/RamonMenz/bp-tracker/pull/104) (`feat/eas-standalone`, perfil EAS `standalone-teste` com a voz Android ligada só nele) **aberto, não mesclado** em 28/11. Não conta como entrega | GitHub `list_pull_requests` |
+| E-048 | Contagens em 28/11: `staging` com **430** commits e **101** merges de PR; `origin/main..origin/staging` = **0** (era 186 em E-030); `3f8220f..staging` = **220** commits; `src/`, `app/`, `functions/` e `firestore.rules` mudaram em **139 arquivos (+15.069/−74)** desde `3f8220f`. Supera as contagens de E-030 | `git rev-list --count`, `git diff --shortstat 3f8220f origin/staging -- src app functions firestore.rules` |
+
+### Pendências
+
+| ID | Pendência | Referência |
+|---|---|---|
+| Q-022 | **(decisão)** O `@react-native-firebase/crashlytics` instala, ao carregar, handlers globais de erro JS fatal e de promise rejeitada que enviam `error.message` cru sem passar pelo adapter redigido (E-038). Desligar via `firebase.json` ou trocar o handler global | Constituição §2; [sentry-privacidade.md](../sentry-privacidade.md#nota-de-2026-11-27--lado-nativo-crashlytics) |
+| Q-023 | **(autor)** Rastreabilidade da rodada Android de 27/11 (0 de 10 sem pulso; 6 de 6 com pulso, E-042) e da rodada refeita a partir de `staging`: **o repositório não registra** o commit compilado nem o SHA-256 do APK. Registrar os dois para fechar Q-016 | Q-016; [task-12 §27/11](../task-12-voz-android.md#27112026--concordância-das-hipóteses-finais) |
+| Q-024 | **(autor)** Validação em aparelho e navegador pendente para: correção por consenso (#102, E-043); V2 Web com voz real e login (#99, E-039); V3 Android com Dev Client novo (#101, E-041); PDF Android com build EAS novo (#100, E-040). Nenhum desses tem evidência fora de dublês | VOZ-*, PDF-*; [pdf-android §9](../pdf-android.md#9-o-que-o-autor-precisa-conferir-no-aparelho-samsung) |
+| Q-025 | **(autor)** Conferir que `EXPO_PUBLIC_WEB_VOICE_ENABLED` e `EXPO_PUBLIC_ANDROID_VOICE_ENABLED` **não existem** nas variáveis de produção da Vercel, como pede o PR #103. Nada no repositório comprova isso | D-012; E-044 |
+
+### Marcos do TAP × estado em 28/11/2026 (complementa M-001 a M-005, sem alterá-los)
+
+| ID | Marco | Estado em 28/11/2026 |
+|---|---|---|
+| M-001 | 27/10 — duas modalidades integradas e casos coletados | **Não atendido no prazo.** Voz integrada ao produto atrás de flags desligadas em 27/11 (#99, #101), sem validação; fotografia fora do produto; nenhum corpus |
+| M-002 | 10/11 — comparação concluída | **Não atendida** (nenhuma comparação executada) |
+| M-003 | 24/11 — PDF operante; referencial, método e desenvolvimento redigidos | **Não atendido no prazo.** PDF Web no produto desde 26/11 (#87) e validado pelo autor em fluxo logado depois disso (E-045, data não registrada); Android implementado em 27/11 (#100), não validado; rascunho do relatório em 27/11 (#96) |
+
+---
+
+## Entradas de 29/11/2026
+
+Base: `origin/staging @ 525289b` (merge do PR #110), histórico completo. `origin/main @ 9a5574d`
+(merge do PR #112) tem árvore idêntica (`git diff origin/main origin/staging` vazio). Horários dos
+merges em UTC, como o GitHub informa. **Relato do autor** indica fato informado pelo autor na
+solicitação de 29/11/2026, não reproduzido pelos agentes.
+
+### Decisões
+
+#### D-014 — 28/11/2026 — Retomada da fotografia em laboratório
+- **Decisão (autor):** retomar a investigação de fotografia em laboratório, com 20 fotos próprias,
+  pré-registro e divisão AJUSTE/AVALIAÇÃO, sem trocar motor nem mudar o produto (PRs #107, #108).
+  É a retomada prevista em D-001, por autorização do autor; a pausa operacional de novas capturas
+  no aparelho continua.
+- **Fonte:** [fotografia-lab.md](../fotografia-lab.md) §0 e §1.
+
+#### D-015 — 28/11/2026 — Entrada experimental de fotografia Web, fora da decisão congelada
+- **Decisão (autor, ensaio):** a Web ganha "Registrar por fotografia" com o H-seg v2 **congelado**,
+  atrás de `EXPO_PUBLIC_WEB_PHOTO_ENABLED` (desligada por padrão), com o rótulo
+  "Fotografia (homologação, experimental)" (PR #110).
+- **Não significa:** adoção do H-seg, troca do Tesseract.js ou do ML Kit, nem fotografia concluída.
+  A spec de fotografia §6.1 continua vigente; a adoção depende da orientadora (P02, P106, P048).
+- **Fonte:** [fotografia-produto.md](../fotografia-produto.md).
+
+#### D-016 — 28–29/11/2026 — Homologação em produção com flags temporárias protegidas
+- **Decisão de projeto (#109):** em produção (`VERCEL_ENV=production` ou perfil EAS `production`),
+  qualquer `EXPO_PUBLIC_*_(VOICE|PHOTO)_ENABLED=true` bloqueia o build, salvo
+  `ASSISTED_ENTRY_PRODUCTION_ACK=homologacao` (`tools/assisted-prod-flags.check.cjs`, chamado pelo
+  `vercel.json` e pelo `app.config.ts`).
+- **Decisão (autor, relato):** homologar no ambiente de produção com conta de teste e flags
+  temporárias protegidas por esse ACK. Complementa D-003: a salvaguarda (1), "frontend local, sem
+  promover nada na Vercel", deixa de valer para esses ensaios.
+- **Também do autor (relato):** aceitar a declaração de `RECORD_AUDIO` no produto (confirma D-010).
+
+#### D-017 — 28/11/2026 — Segundo release `staging` → `main`
+- **Decisão (autor):** PR [#112](https://github.com/RamonMenz/bp-tracker/pull/112), mesclado em
+  29/11/2026 às 02:06 UTC (28/11, 23:06 em Brasília), `9a5574d`. Leva à Web de produção: voz com
+  consenso e fotografia experimental, ambas desligadas por padrão, e a guarda de produção. Não
+  publica rules nem Functions.
+
+#### D-018 — 29/11/2026 — Publicar as rules pelo console, no celular
+- **Decisão e ação (autor, relato):** publicar `firestore.rules` no console do Firebase pelo celular
+  (E-060). Nenhum agente publicou nada.
+
+#### D-019 — 29/11/2026 — Não gastar outro build EAS por enquanto
+- **Decisão (autor, relato):** manter o APK `055bd125…` (E-058) e concentrar os ensaios na Web
+  até nova decisão.
+
+### Evidências
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-049 | PR #104 mesclado em 28/11 (17:13 UTC): perfil EAS `standalone-teste` (APK release com JS embutido, voz Android ligada só nele) e workflow com pré-voo nativo gratuito, log da EAS e inspeção do APK. Primeiro build `257aeb67…` (27/11) **FINISHED**: `RECORD_AUDIO` e `POST_NOTIFICATIONS`, sem `CAMERA`, Kotlin do `aferi-local-voice` compilado. Supera E-047 | [eas-standalone.md](../eas-standalone.md) §6; GitHub Actions run `46080650099` |
+| E-050 | PR #106 mesclado em 28/11 (17:18 UTC): revisão cruzada dos PRs #99, #101 e #102, **só por leitura** (nenhum teste executado). Veredito: **bloquear a habilitação das flags**; código aprovado com ressalvas com as flags desligadas; nenhuma violação da constituição. Achados A1 (alta), M1–M4 (média), B1–B6 (baixa), T1–T6 (testes). Classificação em E-051 | [revisao-cruzada-voz.md](../revisao-cruzada-voz.md) |
+| E-051 | **Situação dos achados em 29/11 (conferida no código e nos documentos do #109):** tratados no #109: A1 (Web `maxAlternatives = 5`, Android `startWithHypotheses` no produto), B1, M3, M4, T1 (`mockEpoch = { id: 2 }`), T5 (controle positivo); M1 e M2 tratados **no código**, mas sem evidência em aparelho; T2, T3 e T6 tratados segundo `voz-produto.md` (T6: quatro valores de flag desligada; lista de módulos da regex não conferida); B3 tratado só no texto ("aceite vigente da sessão"); B4 registrado (D-010). **Pendentes:** B2 (`blur` da janela na Web; o hook só reage a `visibilitychange`/`pagehide`), B5, B6 (P01, Q-004) e T4 (nenhum teste executável do `LocalSpeech.kt`; o módulo não tem `checks/`) | `grep maxAlternatives src/services/recognition/web-voice.web.ts`; `git show --stat 13191b6`; `ls native-modules/aferi-local-voice` |
+| E-052 | PR #107 mesclado em 28/11 (14:49 UTC): laboratório de fotografia, parte 1. 20 fotos do autor (13 de AJUSTE, 7 reservadas para AVALIAÇÃO única, commit `75adad8`). Na avaliação reservada: Tesseract.js `eng` **0/21** campos; `ssd_int` 0/21; `7seg`/`ssd` inconclusivos (abortam no núcleo WASM); **H-seg v1 16/21 campos, 0 errado-válido, 6/7 pares**; pulso 3/7. ML Kit: análise só documental, causa inconclusiva. Fotos fora do repositório | [fotografia-lab.md](../fotografia-lab.md) §6, §7 |
+| E-053 | PR #108 mesclado em 28/11 (18:12 UTC): parte 2. (1) Correção do `interpretPhoto`: dígito isolado junto ao rótulo vira campo vazio; 6 de 54 testes falhavam antes. (2) Protocolo de validação independente pré-registrado (≥ 30 fotos ligadas, zero errado-válido como condição necessária, par exato ≥ 60%), **não executado**. (3) H-seg v2 **em AJUSTE nas 20 fotos já vistas**: 51/57 campos, 0 errado-válido, 16/19 pares; LOO igual. **Não é validação.** (4) Achado de segurança: com o modelo trocado, um "7" virava "1" (2 errado-válido); guarda "um-ou-sete" antes do congelamento. (5) Candidato TS em `src/domain/seven-segment/`, não habilitado | [fotografia-lab.md](../fotografia-lab.md) §10–§17 |
+| E-054 | PR #109 mesclado em 28/11 (20:21 UTC): consenso de hipóteses no produto (Web e Android), aviso "Medição confirmada, aguardando sincronização", guarda de produção (D-016), rótulo "Voz (homologação)", tratamento de M1/M2 no Android. Testes com reconhecedor **SIMULADO**: 1.167 aprovados e 3 pulados (reportado). Rules não executadas localmente (JAR do emulador) | PR #109; [voz-produto.md](../voz-produto.md); [voz-android-produto.md](../voz-android-produto.md) §28/11 |
+| E-055 | PR #110 mesclado em 28/11 (21:39 UTC): fotografia Web no produto atrás de flag (D-015). Guarda FOT-01 no CI; tela com câmera **SIMULADA** e visor **SINTÉTICO**; e2e em Chromium local com 0 requisições externas e 0 armazenamento (fora do CI). **Correção do tempo do CI:** no Jest, cada consulta à global `Math` custava cerca de 60 vezes mais no contexto `vm` (5 milhões de `Math.max`: 479 ms contra 8 ms); um transformador só de teste (`tools/jest/local-math.transformer.cjs`) levou o job App de mais de 5 min (estouro) para 3 min 23 s, sem remover casos | PR #110; [fotografia-produto.md](../fotografia-produto.md) |
+| E-056 | **CI intermitente no job Security Rules.** Falhas na 1ª tentativa do #108 (run `46169821348`, job `141055484630`) e no head `71b3cc9` do #110 (run `46181413824`, job `141091591195`): `RESOURCE_EXHAUSTED: Received message larger than max` no stream do Firestore, 1 teste falho (PDF-20). Não reproduzido localmente (3 de 3; 6 de 6 com CPU limitada). PR #111 (21:31 UTC) aplica `jest.retryTimes(2)` só naquele describe; causa **não provada**. No mesmo run do #110, o job App também falhou por tempo (E-055) | logs dos jobs citados (conferidos); [pdf-relatorio.md](../pdf-relatorio.md) nota de 28/11 |
+| E-057 | CI do PR #112 (run `46203560107`, árvore = `staging @ 525289b`): **App** verde, **94 suítes (93 aprovadas, 1 pulada) e 1.188 testes (1.185 aprovados, 3 pulados)**; **Security Rules** 107/107 em 4 suítes; Functions e Bridge OCR verdes | logs dos jobs `141160970469` e `141160970287` (conferidos nesta redação) |
+| E-058 | **EAS, build `055bd125-881c-4986-af91-20b641c8a3d2`** (run `46194971570`, 28/11, `staging @ 525289b`): sucesso. Pré-voo no GitHub com `:aferi-local-voice:compileReleaseKotlin` e `BUILD SUCCESSFUL in 5m 19s`; builder da EAS com a mesma tarefa e `BUILD SUCCESSFUL in 12m 21s`. APK com `RECORD_AUDIO` e `POST_NOTIFICATIONS`, sem `CAMERA`; voz no bundle e módulo de voz nos dex. Um disparo anterior (run `46193650267`, branch `main @ 3153c05`) falhou no `eas env:pull` do job `development`, porque `main` ainda tinha o workflow antigo; nenhum build foi criado. **O APK não foi validado em aparelho** | logs dos jobs `141133999797`, `141135823744` e `141129859193` (conferidos) |
+| E-059 | **Observação do autor no APK `257aeb67…` de 27/11** (Samsung Galaxy S25 FE, Android 17): conceder o microfone devolvia a tela ao formulário e exigia nova verificação, o que **confirma M1** nesse aparelho; "Registrar por voz" apareceu depois de "Verificar voz local", então a consulta prévia não foi recusada (o ramo de recusa de M2 só foi exercitado com simulador). A correção de M1 no #109 **não foi verificada em aparelho** | [voz-android-produto.md](../voz-android-produto.md) §28/11 |
+| E-060 | **Rules em produção (relato do autor):** as rules publicadas no console eram de 15/10/2026, anteriores a `photo`/`voice`. Em 29/11/2026 o autor publicou o conteúdo de `firestore.rules`, conferindo uma cópia prévia, o número de linhas e a data. Segundo o autor, só duas edições em relação às publicadas: `d.source in ['manual', 'photo', 'voice']` e `source` imutável no update. No repositório, o arquivo tem 156 linhas e a regra está em `firestore.rules:114`. **Responde a parte de rules de Q-021**; `onUserDelete` continua sem verificação | `wc -l firestore.rules`; relato do autor |
+| E-061 | **App Check sem enforcement (relato do autor):** o App Check não está configurado no console. O código roda em modo monitor (`appCheck.native.ts:39`, `appCheck.web.ts:49`), então o app funciona; a proteção do Firestore hoje é **só login + rules** | relato do autor; leitura dos arquivos citados |
+| E-062 | **Web de produção após o #112 (relato do autor):** o autor ligou temporariamente `EXPO_PUBLIC_WEB_PHOTO_ENABLED` e viu a entrada de fotografia; a entrada de **voz Web não apareceu**. Hipóteses, **não testadas**: (a) variável ausente ou com erro; (b) navegador do celular sem reconhecimento local pt-BR disponível. Lacuna de produto confirmada no código: a instalação explícita do pacote local existe só na demo (`voz-produto.md`: "a instalação explícita continua no cliente de avaliação da V1"). **Em investigação, sem resultado** | relato do autor; [voz-produto.md](../voz-produto.md) §Decisões |
+| E-063 | Contagens em 29/11: `staging` com **468** commits e **108** merges de PR; 219 commits com autor "Claude"; `origin/main..origin/staging` = 0; desde `3f8220f`, `src/`, `app/`, `functions/` e `firestore.rules` mudaram em **155 arquivos (+17.060/−76)**. Supera E-048 | `git rev-list --count`; `git diff --shortstat 3f8220f origin/staging -- src app functions firestore.rules` |
+
+### Pendências
+
+| ID | Pendência | Referência |
+|---|---|---|
+| Q-026 | **(autor)** A mensagem à orientadora **ainda não foi enviada** (relato do autor). Ela reúne Q-001, Q-002, Q-006, o critério de privacidade da voz (VOZ-13/15, Q-019), P01 (Q-004) e, agora, o tratamento do H-seg (D-015) | Q-001, Q-002, Q-004, Q-006, Q-019 |
+| Q-027 | **(autor)** Ensaios em andamento, **sem resultados**: PDF Android e voz Android no APK `055bd125…`, voz Web e fotografia Web em produção com conta de teste. Atualiza Q-024 | Q-024; E-058, E-062 |
+| Q-028 | **(autor)** Validação independente do H-seg v2 com **fotos novas**, pelo protocolo pré-registrado | [fotografia-lab.md](../fotografia-lab.md) §11 |
+| Q-029 | **(investigação)** Por que a voz Web não apareceu em produção (E-062); decidir se o produto deve oferecer a instalação explícita do pacote pt-BR (D-004) | E-062; D-004 |
+| Q-030 | **(decisão)** App Check sem enforcement (E-061): configurar e ligar, ou declarar o limite | E-061; CLAUDE.md §4.4 |
+| Q-031 | **(decisão)** Achados pendentes da revisão cruzada: B2, B5, B6 e T4 (E-051); M1 e M2 dependem de ensaio no aparelho | E-050, E-051 |
+| Q-032 | **(autor)** Confirmar que `EXPO_PUBLIC_WEB_PHOTO_ENABLED` e `ASSISTED_ENTRY_PRODUCTION_ACK` foram removidos de Production na Vercel depois do ensaio, ou registrar por quanto tempo ficam | D-016; Q-025 |
+
+### Marcos do TAP × estado em 29/11/2026 (complementa M-001 a M-005, sem alterá-los)
+
+| ID | Marco | Estado em 29/11/2026 |
+|---|---|---|
+| M-001 | 27/10 — integração e casos coletados | **Não atendido no prazo.** Voz (27–28/11) e fotografia Web experimental (28/11) no produto atrás de flags; nenhum corpus rotulado para comparação; 20 fotos de laboratório do autor (fora do repositório) |
+| M-002 | 10/11 — comparação concluída | **Não atendida.** Primeira comparação de abordagens em laboratório em 28/11 (Tesseract.js × H-seg, E-052), com amostra pequena e um autor; não é a comparação da TASK-20 |
+| M-004 | 08/12 — avaliação 03 | 9 dias corridos |

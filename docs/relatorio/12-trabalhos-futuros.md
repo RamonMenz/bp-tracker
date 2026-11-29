@@ -2,22 +2,29 @@
 
 [← 11. Referências](11-referencias.md) · [Índice](README.md)
 
+> **Resumo.** Antes de 08/12, a prioridade é validar em aparelho o que já está no produto: a correção da voz, a V2, a V3 e o PDF Android. Depois vêm a decisão sobre a fotografia, o corpus e as comparações.
+
 Itens derivados das pendências registradas, sem prazo nem compromisso. Os que dependem de decisão da orientadora estão marcados como tal. Nenhum deles foi autorizado por este documento.
 
 ## 12.1 Para fechar as entregas deste ciclo, se o prazo e a orientadora permitirem
 
-1. **PDF:** validar a Web em fluxo logado com dados reais (só leitura), num Chrome com visualizador de PDF, com impressão A4 e em cinza e com leitor de tela real (Q-011, Q-014). Decidir entre corrigir o código e corrigir a documentação do prazo de 30 s (Q-017). Implementar o PDF Android com `expo-print` se houver Dev Client do produto (P3, TASK-24, Q-010).
-2. **Voz no produto:** V2 (Web atrás de flag desligada por padrão) e V3 (Android com rebuild do Dev Client), com os testes de confirmação, cancelamento e troca de conta previstos na [reavaliação §6](../reavaliacao-2026-11-26.md). Antes de habilitar, definir com a orientadora o critério de privacidade do serviço do sistema (Q-019) e o aceite de P01 (Q-004).
-3. **Reprodutibilidade da V1:** repetir o build a partir de um commit publicado (por exemplo, `1140197` ou posterior) e registrar o hash (Q-016). Tabular as tentativas por frase.
-4. **Privacidade nativa:** decidir se a mensagem de erro também será redigida antes do Crashlytics (Q-013/Q-018).
-5. **Produção:** verificar a publicação das rules com `photo`/`voice`, a Function `onUserDelete` e a branch de produção da Vercel, sempre por ação expressa do autor (Q-020, Q-021).
+1. **Enviar a mensagem à orientadora** (Q-026): estado da fotografia e do H-seg, precedência de P116, comparação mínima, critério de privacidade da voz (VOZ-13/15) e P01.
+2. **Voz Android:** instalar o APK `055bd125…`, registrar o SHA-256 e executar o roteiro de [voz-android-produto §28/11](../voz-android-produto.md#28112026--preparação-para-homologação): recusar e conceder o microfone (M1), frases com e sem pulso (consenso), cancelamento e aviso de sincronização, com a conta de teste.
+3. **Voz Web:** investigar por que a entrada não apareceu em produção (Q-029) e decidir se o produto oferece a instalação explícita do pacote pt-BR (D-004).
+4. **PDF Android:** no mesmo APK, roteiro de [pdf-android §9](../pdf-android.md#9-o-que-o-autor-precisa-conferir-no-aparelho-samsung): leitor externo, A4, paginação, cinza, temporários, tempo com 1.095 e 3.000 registros e TalkBack.
+5. **PDF Web:** registrar ambiente e data da validação do autor (E-045); testar leitor de tela real, navegador móvel e prévia com visualizador de PDF (Q-011).
+6. **Achados restantes da revisão cruzada:** B2, B5, B6 e T4 (Q-031).
+7. **Produção:** decidir sobre o App Check (Q-030); verificar a Function `onUserDelete` (Q-021); remover a flag e o ACK depois dos ensaios (Q-032); decidir sobre os handlers globais do Crashlytics (Q-022).
 
-## 12.2 Fotografia (depende da orientadora, Q-001/Q-002)
+## 12.2 Fotografia (depende da orientadora, Q-001/Q-002/Q-026)
 
-- Primeira ação já prevista: aplicar o **Tesseract.js aos cartões sintéticos existentes** (spec de fotografia §6.3), o que é comparação e não troca de motor, **somente com autorização expressa do autor** (D-001).
-- Reensaiar o visor real (G-Tech BSPII) com diagnóstico, num segundo modelo de aparelho.
-- Avaliar, como mudança de decisão sujeita à governança (P02), um reconhecedor específico de sete segmentos ou ajuste fino. Os correlatos [R7]–[R9] indicam que é aí que estão os bons resultados. O TAP exclui treino do zero e admite ajuste fino só se o cronograma permitir (P041).
+- **Validar o H-seg v2 com fotos novas** pelo protocolo pré-registrado: ≥ 30 fotos ligadas de ≥ 20 medições, ≥ 3 desligadas, zero errado-válido como condição necessária ([fotografia-lab §11](../fotografia-lab.md#11-protocolo-de-validação-independente-fotos-novas), Q-028).
+- Ensaiar a entrada experimental da Web no celular, com a conta de teste, registrando C/E/– por campo ([fotografia-produto](../fotografia-produto.md#roteiro-para-o-autor-testar-em-produção-conta-de-teste)).
+- Se a orientadora aceitar a mudança de abordagem (P02, P106, P048): estudar o porte do H-seg para o Android ([fotografia-lab §15](../fotografia-lab.md#15-android--estudo-de-porte-sem-alterar-native-modules)) e o tratamento de aparelhos sem gabarito.
+- Ensaiar o ML Kit no aparelho para distinguir as hipóteses da causa da falha; reensaiar o visor real num segundo modelo de aparelho.
 - Investigar a telemetria e o ID de instância do ML Kit e do DataTransport com ferramenta qualificada antes de qualquer habilitação clínica.
+
+*Nota:* a primeira ação prevista em 28/11 (aplicar o Tesseract.js) foi feita no laboratório, em fotos reais (E-052).
 
 ## 12.3 Comparação e corpus (TASK-16, 17, 20, 21)
 
@@ -30,3 +37,5 @@ Itens derivados das pendências registradas, sem prazo nem compromisso. Os que d
 - Conversão deste relatório em artigo no formato SBC (P039).
 - Indicadores agregados de adesão sobre os lembretes configurados (P028) e telemetria anônima e agregada das novas modalidades (P026).
 - Acessibilidade do próprio PDF (marcação, PDF/UA) e navegação por teclado completa nos rádios da Web.
+- Refatorar o renderizador jsPDF para usar as funções de geometria compartilhadas com o template Android ([pdf-android §2](../pdf-android.md#2-decisões)).
+- Instalação explícita do modelo pt-BR no Android (`triggerModelDownload`, D-004), hoje ausente.
