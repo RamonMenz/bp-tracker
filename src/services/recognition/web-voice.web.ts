@@ -1,6 +1,5 @@
-import type { FinalTranscript } from '@/domain/assisted-entry';
-
 import { VoiceCaptureError, VOICE_MESSAGES, type VoiceCapturePorts, type VoiceCaptureCode } from './voice-capture-contract';
+import { MAX_VOICE_HYPOTHESES } from './voice-hypotheses';
 import { browserSpeechConstructor, localModelOptions } from './web-voice-capability.web';
 
 export const WEB_VOICE_MESSAGES: Record<VoiceCaptureCode, string> = { ...VOICE_MESSAGES,
@@ -56,7 +55,7 @@ const fail = (code: VoiceCaptureCode) => ({ code });
 interface Scope {
   speech: LocalWebSpeech; Speech: LocalWebSpeechConstructor; id: number; verified: boolean; started: boolean;
   ended: boolean; closing: boolean; abortSent: boolean; capturedAtMs: number;
-  chunks: Map<number, string>; resolve: ((value: unknown) => void) | null;
+  chunks: Map<number, Set<string>>; resolve: ((value: unknown) => void) | null;
   query: Promise<unknown> | null; end: Promise<void>; acknowledge: () => void; close: Promise<boolean> | null;
 }
 
@@ -80,7 +79,7 @@ export function createWebVoicePorts(environment: WebVoiceEnvironment = browser):
   function validLocal(run: Scope): boolean {
     return 'processLocally' in run.speech && run.speech.processLocally === true
       && run.speech.lang.toLowerCase() === 'pt-br'
-      && run.speech.continuous === false && run.speech.interimResults === false && run.speech.maxAlternatives === 1;
+      && run.speech.continuous === false && run.speech.interimResults === false && run.speech.maxAlternatives === MAX_VOICE_HYPOTHESES;
   }
   function collect(run: Scope, event: unknown) {
     if (scope !== run || run.closing || run.ended || !run.resolve) return;
@@ -94,24 +93,47 @@ export function createWebVoicePorts(environment: WebVoiceEnvironment = browser):
         if (result?.isFinal === false) continue; // Parcial não vira erro, candidato ou texto na UI.
         if (result?.isFinal !== true) throw new VoiceCaptureError('engine-failed');
         const alternatives = result.length;
-        if (typeof alternatives !== 'number' || !Number.isInteger(alternatives) || alternatives < 1 || alternatives > 5) throw new VoiceCaptureError('ambiguous-result');
+        if (typeof alternatives !== 'number' || !Number.isInteger(alternatives) || alternatives < 1 || alternatives > MAX_VOICE_HYPOTHESES) throw new VoiceCaptureError('ambiguous-result');
         const texts = new Set<string>();
         for (let j = 0; j < alternatives; j++) {
           const text = record(result[j])?.transcript;
-          if (typeof text !== 'string' || !text.trim() || text.length > 2000) throw new VoiceCaptureError('no-result');
+          if (typeof text !== 'string' || text.length > 2000) throw new VoiceCaptureError('no-result');
           texts.add(text.trim());
         }
-        if (texts.size !== 1) throw new VoiceCaptureError('ambiguous-result');
-        const text = [...texts][0];
-        if (run.chunks.has(i) && run.chunks.get(i) !== text) throw new VoiceCaptureError('ambiguous-result');
-        run.chunks.set(i, text);
+        const previous = run.chunks.get(i);
+        if (previous && (previous.size !== texts.size || [...texts].some(text => !previous.has(text)))) {
+          throw new VoiceCaptureError('ambiguous-result');
+        }
+        run.chunks.set(i, texts);
       }
-      if ([...run.chunks.values()].join(' ').length > 2000) throw new VoiceCaptureError('no-result');
       // Não resolve aqui: aguarda todos os segmentos finais e onend como ACK de encerramento.
     } catch (error) {
       run.chunks.clear(); settle(run, fail(error instanceof VoiceCaptureError ? error.code : 'engine-failed'));
     }
   }
+  function finalHypotheses(run: Scope) {
+    const chunks = [...run.chunks].sort(([a], [b]) => a - b);
+    if (!chunks.length || chunks.some(([index], offset) => index !== offset)) return fail('no-result');
+
+    let hypotheses = new Set(['']);
+    // Cada combinação representa uma hipótese para a fala inteira. Acima do limite,
+    // recusar a tentativa sem descartar alternativas pela ordem do motor.
+    for (const [, alternatives] of chunks) {
+      const expanded = new Set<string>();
+      for (const prefix of hypotheses) {
+        for (const alternative of alternatives) {
+          const text = [prefix, alternative].filter(Boolean).join(' ');
+          if (text.length > 2000) return fail('no-result');
+          expanded.add(text);
+          if (expanded.size > MAX_VOICE_HYPOTHESES) return fail('ambiguous-result');
+        }
+      }
+      hypotheses = expanded;
+    }
+    return { kind: 'transcript-hypotheses', final: true, locale: 'pt-BR',
+      capturedAtMs: run.capturedAtMs, hypotheses: [...hypotheses] };
+  }
+
   async function availability(): Promise<unknown> {
     try {
       if (scope || installation) return fail('resource-busy');
@@ -127,7 +149,7 @@ export function createWebVoicePorts(environment: WebVoiceEnvironment = browser):
       scope = run; // Registra propriedade antes de configurar/consultar APIs potencialmente falhas.
       if (!('processLocally' in speech)) return fail('local-unavailable');
       speech.processLocally = true; speech.lang = 'pt-BR'; speech.continuous = false;
-      speech.interimResults = false; speech.maxAlternatives = 1;
+      speech.interimResults = false; speech.maxAlternatives = MAX_VOICE_HYPOTHESES;
       return validLocal(run) ? { code: 'ready' } : fail('local-unavailable');
     } catch { return fail('local-unavailable'); }
   }
@@ -209,11 +231,7 @@ export function createWebVoicePorts(environment: WebVoiceEnvironment = browser):
           run.ended = true; run.acknowledge();
           if (run.closing) { detach(run); return; }
           if (!run.closing && run.resolve) {
-            const chunks = [...run.chunks].sort(([a], [b]) => a - b);
-            const text = chunks.map(([, text]) => text).join(' ');
-            const contiguous = chunks.every(([index], offset) => index === offset);
-            const final: FinalTranscript = { kind: 'transcript', final: true, locale: 'pt-BR', capturedAtMs: run.capturedAtMs, text };
-            settle(run, text && contiguous ? final : fail('no-result'));
+            settle(run, finalHypotheses(run));
           }
           run.chunks.clear();
         };

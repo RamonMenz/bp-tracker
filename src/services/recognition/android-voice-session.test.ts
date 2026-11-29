@@ -73,7 +73,7 @@ test.each(['no-result','interrupted','ambiguous-result','engine-failed','permiss
 });
 test.each([
   null, { ...final, final: false }, { ...final, locale: 'pt-PT' }, { ...final, capturedAtMs: Infinity },
-  { ...final, hypotheses: [] }, { ...final, hypotheses: [' '] }, { ...final, hypotheses: [false] },
+  { ...final, hypotheses: [] }, { ...final, hypotheses: [false] },
   { ...final, hypotheses: ['12 por 8', '12 por 8'] }, { ...final, hypotheses: ['12 por 8', 'x'.repeat(2001)] },
   { ...final, hypotheses: ['1', '2', '3', '4', '5', '6'] },
 ])('saída inválida/parcial não atravessa fronteira final (%#)', async value => {

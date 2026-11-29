@@ -3,8 +3,7 @@ import { AppState } from 'react-native';
 
 import { createAndroidVoiceSession, type AndroidVoiceDiagnostic, type VoiceState } from '@/services/recognition/android-voice-session';
 import { loadAndroidVoiceBinding } from '@/services/recognition/voice-android';
-import type { AndroidVoicePorts } from '@/services/recognition/voice-capture-contract';
-import { createVoiceSession } from '@/services/recognition/voice-session';
+import { VoiceCaptureError, type AndroidVoicePorts } from '@/services/recognition/voice-capture-contract';
 
 import { useVoiceReview, type VoiceReviewOptions } from './useVoiceReview';
 
@@ -14,32 +13,42 @@ type AndroidVoiceReviewOptions = (Extract<VoiceReviewOptions, { mode: 'preview' 
   | (Extract<VoiceReviewOptions, { mode: 'recognition' }> & {
     isCurrent: () => boolean;
     isDatePickerOpen: () => boolean;
+    onPermissionPending?: (pending: boolean) => void;
   });
 
-function access(withHypotheses: boolean) {
+function access() {
   let binding: AndroidVoicePorts | null = null;
-  return { get: () => binding ??= loadAndroidVoiceBinding(withHypotheses), optional: () => binding };
+  return { get: () => binding ??= loadAndroidVoiceBinding(), optional: () => binding };
 }
 export function useAndroidVoiceReview(options: AndroidVoiceReviewOptions = { mode: 'preview' }) {
   const [settings] = useState(() => options);
-  const { receivePreview, ...review } = useVoiceReview(settings);
+  const { receivePreview, receiveRecognized, ...review } = useVoiceReview(settings);
   const onDiagnostic = settings.mode === 'preview' ? settings.onDiagnostic : undefined;
   const [state, setState] = useState<VoiceState>({ phase: 'idle', attemptId: 0, issue: null });
-  const [handles] = useState(() => access(settings.mode === 'preview'));
+  const [handles] = useState(access);
   const attempt = useRef(0);
-  const session = useRef<ReturnType<typeof createVoiceSession> | null>(null);
+  const session = useRef<ReturnType<typeof createAndroidVoiceSession> | null>(null);
   const isCurrent = () => settings.mode === 'preview' || settings.isCurrent();
 
   useLayoutEffect(() => {
     const cancelled = { code: 'cancelled' };
     let permissionPending = false;
+    let permissionInterrupted = false;
     const ports: AndroidVoicePorts = {
       availability: () => handles.get().availability(),
       requestPermission: async () => {
         if (!isCurrent()) return false;
         permissionPending = true;
-        try { return await handles.get().requestPermission(); }
-        finally { permissionPending = false; }
+        permissionInterrupted = false;
+        if (settings.mode === 'recognition') settings.onPermissionPending?.(true);
+        try {
+          const allowed = await handles.get().requestPermission();
+          if (permissionInterrupted) throw new VoiceCaptureError('cancelled');
+          return allowed;
+        } finally {
+          permissionPending = false;
+          if (settings.mode === 'recognition') settings.onPermissionPending?.(false);
+        }
       },
       prepare: id => isCurrent() ? handles.get().prepare(id) : Promise.resolve(cancelled),
       start: id => isCurrent() ? handles.get().start(id) : Promise.resolve(cancelled),
@@ -51,19 +60,26 @@ export function useAndroidVoiceReview(options: AndroidVoiceReviewOptions = { mod
       setState(next);
       if (next.phase === 'failed' || next.phase === 'blocked' || next.phase === 'cancelled') review.cancel();
     }
-    const capture = settings.mode === 'preview'
-      ? createAndroidVoiceSession(ports, updateState, (_id, { candidates, diagnostic }) => {
-        if (candidates) receivePreview(attempt.current, candidates);
-        onDiagnostic?.(diagnostic);
-      })
-      : createVoiceSession(ports, updateState, (_id, final) => {
-        if (isCurrent()) review.receiveFinal(attempt.current, final, 'recognition');
-        else review.cancel();
-      });
+    const capture = createAndroidVoiceSession(ports, updateState, (_id, { candidates, diagnostic }) => {
+      if (!isCurrent()) {
+        review.cancel();
+        return;
+      }
+      if (candidates) {
+        const receive = settings.mode === 'preview' ? receivePreview : receiveRecognized;
+        receive(attempt.current, candidates);
+      }
+      onDiagnostic?.(diagnostic);
+    });
     session.current = capture;
     function stop() { review.cancel(); onDiagnostic?.(null); void capture.cancel(); }
     const listener = AppState.addEventListener('change', next => {
-      if (next !== 'active') stop();
+      if (next === 'active') return;
+      if (settings.mode === 'recognition' && permissionPending) {
+        // O diálogo não é abortável. Aguarde seu retorno e encerre antes de preparar o motor.
+        permissionInterrupted = true;
+        review.cancel();
+      } else stop();
     });
     const blurListener = settings.mode === 'recognition' ? AppState.addEventListener('blur', () => {
       // Os próprios diálogos nativos podem desfocar a janela sem tirar o app do primeiro plano.

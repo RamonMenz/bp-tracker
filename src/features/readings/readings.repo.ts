@@ -67,7 +67,7 @@ function getErrorCode(error: unknown): string | undefined {
   return undefined;
 }
 
-export async function addReading(uid: string, input: ReadingInput): Promise<string> {
+export async function addReading(uid: string, input: ReadingInput, onSubmitted?: () => void): Promise<string> {
   try {
     // Validação também na fronteira do repositório. Campos extras são rejeitados,
     // inclusive mídia/transcrição/confiança; createdAt continua exclusivo do servidor.
@@ -77,7 +77,9 @@ export async function addReading(uid: string, input: ReadingInput): Promise<stri
       createdAt: serverTimestamp(),
     };
 
-    const docRef = await addDoc(collection(firestore, readingsCollectionPath(uid)), payload);
+    const pending = addDoc(collection(firestore, readingsCollectionPath(uid)), payload);
+    onSubmitted?.();
+    const docRef = await pending;
     return docRef.id;
   } catch (error) {
     const code = getErrorCode(error);
