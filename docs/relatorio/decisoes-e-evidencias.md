@@ -225,6 +225,12 @@ Formato: `AAAA-MM-DD — responsável — o que foi feito — evidência (arquiv
   (`origin/staging @ 525289b`), GitHub (PRs #104 a #112, logs dos jobs de CI e da EAS) e leitura de
   código e documentos; testes **não reexecutados**; rules, App Check e Web de produção são relatos
   do autor; nada publicado.
+- 2026-11-29 — Claude Code (consolidação C1, ledger e `tasks.md`) — D-020, E-064 a E-071, Q-033 a
+  Q-036 e transições de pendências (seção "Entradas de 29/11/2026 — consolidação C1") — base
+  `origin/staging @ 37683b2`; verificação por `git` (histórico completo), GitHub (PRs #86 a #114,
+  runs e jobs citados) e leitura de código; Jest **reexecutado localmente** em `37683b2` e em
+  `525289b` (E-067); rules no emulador **não** reexecutadas; nenhum resultado de ensaio do autor
+  recebido nesta rodada, portanto **nenhum teste registrado como executado**; nada publicado.
 
 ---
 
@@ -391,3 +397,68 @@ solicitação de 29/11/2026, não reproduzido pelos agentes.
 | M-001 | 27/10 — integração e casos coletados | **Não atendido no prazo.** Voz (27–28/11) e fotografia Web experimental (28/11) no produto atrás de flags; nenhum corpus rotulado para comparação; 20 fotos de laboratório do autor (fora do repositório) |
 | M-002 | 10/11 — comparação concluída | **Não atendida.** Primeira comparação de abordagens em laboratório em 28/11 (Tesseract.js × H-seg, E-052), com amostra pequena e um autor; não é a comparação da TASK-20 |
 | M-004 | 08/12 — avaliação 03 | 9 dias corridos |
+
+---
+
+## Entradas de 29/11/2026 — consolidação C1
+
+Base: `origin/staging @ 37683b2` (merge do PR #114), histórico completo. `origin/main @ 9a5574d`
+**não** contém os PRs #105, #113 e #114 (E-066). Horários dos merges em UTC. **Relato do autor**
+indica fato informado pelo autor, não reproduzido pelos agentes. Nenhum resultado de ensaio foi
+recebido nesta rodada: **nenhum teste do autor está registrado aqui como executado**. Os marcos
+M-001 a M-005 não mudaram em relação à tabela de 29/11 acima.
+
+### Decisões
+
+#### D-020 — 29/11/2026 — Instalação explícita do pacote pt-BR também no produto Web
+- **Decisão (autor):** estender D-004 ao produto: sob a flag de homologação, a entrada de voz Web
+  mostra o motivo da indisponibilidade e oferece **Instalar pacote pt-BR local** só no toque, só
+  com `downloadable`; só `available` libera o registro. Pedido no prompt V2-Web
+  ([v2-voz-web-instalar.md](../prompts/v2-voz-web-instalar.md), PR #113) e PR #114 mesclado pelo
+  autor.
+- **Não significa:** voz validada nem instalação automática. Sem fallback remoto (D-004).
+- **Pendente:** a decisão análoga no Android (D-004) continua aberta: `triggerModelDownload` segue
+  ausente de `native-modules/aferi-local-voice` e de `src/` (busca vazia nesta rodada).
+- **Fonte:** E-065; [voz-produto.md](../voz-produto.md#29112026--diagnóstico-e-instalação-do-pt-br-no-produto).
+
+### Evidências
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-064 | PR [#113](https://github.com/RamonMenz/bp-tracker/pull/113) mesclado em 29/11 (05:15 UTC, `7599971`): **só documentação**, sem código, rules, ledger nem capítulos. Acrescenta os prompts A1, C1 e V2-Web, o histórico de 23 prompts de 26 a 29/11 (o corpo do PR declara que são **reconstruções** do texto do assistente, não cópias do que foi colado em cada chat) e o [roteiro de homologação de 29/11](../roteiro-homologacao-2026-11-29.md) (plano, nenhum teste executado). CI verde (run `46227603862`) | `git show --stat 547bb63 1c295b0`; GitHub `pull_request_read` |
+| E-065 | PR [#114](https://github.com/RamonMenz/bp-tracker/pull/114) mesclado em 29/11 (05:56 UTC, `37683b2`; head `2e0768d`, 9 arquivos, +381/−71): voz Web do produto com códigos de motivo (`insecure-context`, `api-unavailable`, `process-locally-unavailable`, `downloadable`, `downloading`, `language-unverified`) e instalação explícita (`web-voice-capability.web.ts:27` prazo de 120 s; `:91` chamada a `install`). Testes com reconhecedor **SIMULADO**. CI verde nos quatro jobs (run `46229208204`), Rules 107/107 em 4 suítes (job `141241004134`). O commit não traz linha de atribuição; o prompt V2-Web tem como destinatário o Codex. **Supera em `staging`**, não em `main`, a lacuna de produto de E-062 ("instalação só na demo"). **Nenhum ensaio real** | `git show --stat 2e0768d`; logs do job citado |
+| E-066 | `origin/main..origin/staging` = **10** commits (merges dos #105, #113 e #114 e seus commits); `git merge-base --is-ancestor 2e0768d origin/main` falso; `7e2e092` (#105) também fora de `main`. Portanto `main` tem o ledger e o relatório de 28/11 e **não** tem o diagnóstico nem a instalação da voz Web. **Inferência condicionada a Q-020:** se a Vercel de produção segue `main` (D-012), o ensaio da voz Web em produção roda sem o #114 | `git log --oneline origin/main..origin/staging`; `git merge-base --is-ancestor` |
+| E-067 | **CI e testes em `staging`.** O workflow roda em `pull_request` e em `push` para `main` (`.github/workflows/ci.yml:8-11`): merges em `staging` não têm CI próprio; valem os do PR. **Reexecução local nesta rodada** (sem Firebase real, `CI=true npx jest --ci`): em `37683b2`, 94 suítes (93 aprovadas, 1 pulada) e **1.202 testes (1.199 aprovados, 3 pulados)**; em `525289b`, 1.188 testes (1.185 aprovados, 3 pulados), **igual a E-057**. A suíte pulada é a opt-in `report-html.chromium.test.ts` (`:44`, `describe.skip` sem `EVIDENCE_DIR`), o que **confirma a inferência de E-044**. Lint, typecheck e rules não reexecutados aqui | comandos citados; `git worktree` temporário em `525289b` |
+| E-068 | **Flags em produção (relato do autor, 29/11):** em Production na Vercel, `EXPO_PUBLIC_WEB_PHOTO_ENABLED`, `EXPO_PUBLIC_WEB_VOICE_ENABLED` e `ASSISTED_ENTRY_PRODUCTION_ACK` foram ligadas para homologação; a entrada de fotografia Web aparece; a de voz Web **não aparece** no Chrome do celular. **Hipótese, não diagnosticada:** o navegador não responde `available` ao reconhecimento local pt-BR. **Fato de código:** a versão em `main` não mostra o motivo nem oferece instalar (E-066). Complementa E-062 e enfraquece sua hipótese (a), "variável ausente". **Não verificado:** a configuração da Vercel fica fora do repositório. A guarda de D-016 aceita as flags só com o ACK, o que é coerente com o relato | [roteiro de 29/11](../roteiro-homologacao-2026-11-29.md), linhas 9–10; relato do autor na solicitação C1 |
+| E-069 | **Conferência cruzada das entradas de 29/11 (D-014 a D-019, E-049 a E-063):** contagens de E-048 e E-063 reproduzidas (430/101 merges de PR/193 "Claude" em `f8cfdee`; 468/108/219 em `525289b`); `vercel.json` chama `tools/assisted-prod-flags.check.cjs` antes do export (D-016); run `46080650099` (EAS, sucesso, `feat/eas-standalone`) existe (E-049); runs `46194971570` (sucesso, `staging @ 525289b`) e `46193650267` (falha, `main @ 3153c05`) conferem com E-058; job `141091591107` (#110, head `71b3cc9`) com o passo Jest falho após cerca de 5 min 28 s (E-055); jobs `141055484630` e `141091591195` com o passo de rules falho, 1 teste falho de 107 no segundo (E-056); `jest.retryTimes(2)` só num describe (`tests/report-readings.rules.test.ts:167`, #111); `firestore.rules` com 156 linhas e `source` em `:114` (E-060); modo monitor em `appCheck.native.ts:39` e `appCheck.web.ts:49` (E-061); B2 continua pendente (só o hook Android escuta `blur`, `useAndroidVoiceReview.ts:84`) e T4 continua pendente (o módulo de voz não tem `checks/`) (E-051). **Não reconferido:** os tempos dos logs da EAS, o texto `RESOURCE_EXHAUSTED` no log do job (está citado em `pdf-relatorio.md:210`) e os relatos do autor | comandos e jobs citados |
+| E-070 | **Correções por nova entrada:** (1) E-062, hipótese (a): enfraquecida pelo relato de E-068; (2) Q-025: premissa superada (a flag de voz foi ligada para homologação, E-068); (3) E-044, "por inferência": confirmada por E-067; (4) Q-012 segue listada como aberta na tabela de 26/11, mas foi atendida no Web por #91 (E-024 e diário de 26/11), ver transições abaixo. **Divergências fora deste arquivo** (não corrigidas aqui, por escopo): `tasks.md` com TASK-24 "não iniciada" e notas de 27/11 das TASK-25/26 anteriores a #95, #97 e #100 (notas novas acrescentadas nesta rodada); README e capítulos 7 e 10 com "flags desligadas" em produção e "instalação só na demo" (E-065, E-068); contagens de testes diferentes nos capítulos 4-A (1.134) e 10 (1.188) e em `staging` (1.199, E-067); capítulo 6 §6.3 lê P107 como "um aparelho Android", enquanto o laboratório usou dois modelos de medidor (`fotografia-lab.md:50`); `fotografia-lab.md:442` combina 57 campos (20 fotos) com 6/7 pares (avaliação de 7 fotos); `task-12-revisao-estatica.md:5` ainda diz "compilação Kotlin pendente" (E-058) | arquivos e linhas citados |
+| E-071 | **Fotos do laboratório e o assistente:** as 20 fotos e o gabarito foram enviados pelo autor no chat da sessão do assistente e vistos por ele (`fotografia-lab.md:48`, `:59-61`); a frase "nenhum serviço remoto de OCR ou de IA lê as imagens" (`:62`) trata do processamento, não do envio. O protocolo de fotos novas prevê o mesmo envio (§11.3, passo 6). Fotos e gabarito ficam fora do repositório (`:53`). Fato relevante para a declaração de privacidade (constituição §2) e para o grau de cegueira da avaliação (cega só quanto a resultados, `:60-61`) | arquivo e linhas citados |
+
+### Transições de pendências (condição mudou até 29/11; as entradas originais ficam como registro)
+
+| ID | Situação em 29/11/2026 (C1) | Fonte |
+|---|---|---|
+| Q-010 | Em parte superada: há APK do produto pela EAS (perfil `standalone-teste`), sem Dev Client. "Outras contas no Firebase de produção" segue sem resposta | E-049, E-058 |
+| Q-011 | Em parte respondida (fluxo logado e cinza, relato). Pendentes: prévia com visualizador (D-009) e navegador móvel; Teste 1 do roteiro não executado | E-045; Q-034 |
+| Q-012 | Atendida no Web pelo #91 | E-024 |
+| Q-013, Q-018 | Tratadas no adapter pelo #98. Resíduo aberto em Q-022 (`firebase.json` sem configuração do Crashlytics, conferido nesta rodada) | E-038, D-013 |
+| Q-014 | Respondida (abaixo do limite de 3.000). Leitor de tela pendente | E-045 |
+| Q-015 | Superada no CI pelo #95 | E-036 |
+| Q-017 | Superada pelo #97 | E-037 |
+| Q-016, Q-023 | Abertas. Os APKs da EAS saem de commits publicados, mas nenhum ensaio registrou o SHA-256 do APK instalado | E-049, E-058 |
+| Q-021 | Parte das rules respondida (relato). `onUserDelete` em produção sem verificação | E-060 |
+| Q-024 | Superada por Q-027 | Q-027 |
+| Q-025 | Premissa superada (flag de voz ligada para homologação, relato). Substituída por Q-033 | E-068 |
+| Q-027 | Aberta. Nenhum resultado recebido nesta rodada; detalhada em Q-034 | — |
+| Q-029 | Em parte tratada no código (#114), **só em `staging`**. Causa ainda hipótese; diagnóstico depende de ensaio (Q-034) numa versão com o #114 (Q-035) | E-065, E-066 |
+| Q-031 | Aberta. B2 e T4 confirmados pendentes no código | E-069 |
+| Q-032 | Ampliada por Q-033 (inclui a flag de voz e o redeploy sem cache) | E-068 |
+
+### Pendências
+
+| ID | Pendência | Referência |
+|---|---|---|
+| Q-033 | **(autor)** **Aberta até o autor confirmar:** apagar `EXPO_PUBLIC_WEB_PHOTO_ENABLED`, `EXPO_PUBLIC_WEB_VOICE_ENABLED` e `ASSISTED_ENTRY_PRODUCTION_ACK` de Production na Vercel ao fim dos ensaios, fazer **redeploy sem cache**, conferir que as entradas de fotografia e voz sumiram e apagar os registros de teste. Substitui Q-025 e amplia Q-032 | E-068; [roteiro, "Desligar e limpar"](../roteiro-homologacao-2026-11-29.md#desligar-e-limpar-obrigatório-ao-terminar) |
+| Q-034 | **(autor)** **Testes não executados** (nenhum resultado recebido em 29/11): Teste 1 (PDF Web no celular), Teste 2 (fotografia Web), Teste 3 (PDF Android no APK `055bd125…`), Teste 4 (voz Android no APK), Teste 5 (voz Web, adiado) e a repetição da voz no produto Web. Registrar commit, SHA-256 do APK instalado e cada resultado como **demonstrado (relato do autor)**, com os limites (um aparelho, um autor), nunca como validado | [roteiro de 29/11](../roteiro-homologacao-2026-11-29.md); [task-13 §29/11](../task-13-voz-web.md#29112026--repetição-no-produto-web-v2); Q-027 |
+| Q-035 | **(autor)** Definir a versão de homologação e de avaliação: `main` não tem #105, #113 e #114 (E-066). Sem novo release, a produção (se segue `main`, Q-020) não mostra o motivo nem a instalação da voz Web. Registrar o commit demonstrado (TASK-33) | E-066; Q-020 |
+| Q-036 | **(autor, decisão)** Declarar no relatório que as fotos do laboratório foram enviadas ao assistente (E-071) e decidir se as fotos novas do protocolo (Q-028) seguem o mesmo envio ou outro canal | E-071; constituição §2; Q-028 |
