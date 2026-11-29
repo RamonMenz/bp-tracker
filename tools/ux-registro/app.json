@@ -1,0 +1,3 @@
+{ "expo": { "name": "Aferi — harness de medição de UX do registro", "slug": "aferi-ux-registro", "platforms": ["web"],
+  "web": { "bundler": "metro", "output": "single" },
+  "extra": { "webPhotoEnabled": true, "webVoiceEnabled": true } } }
