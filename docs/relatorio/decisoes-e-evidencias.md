@@ -238,6 +238,11 @@ Formato: `AAAA-MM-DD — responsável — o que foi feito — evidência (arquiv
   ensaio são **relato do autor** (4 tentativas, sem protocolo), não reproduzidos; `git merge-base`
   usado para conferir o conteúdo de `main`; nenhum teste reexecutado; nada publicado.
 
+- 2026-11-29 — Claude Code (consolidação dos relatos de voz) — D-022, E-075 a E-077, Q-039 e transições de
+  Q-029 e Q-034 (seção "Entradas de 29/11/2026 — relatos de voz") — base `origin/main @ ea5247e`
+  (merge do #124); relatos do autor, não reproduzidos; `git merge-base` usado para conferir que `main`
+  contém o #122; nenhum teste reexecutado; nada publicado.
+
 ---
 
 ## Entradas de 28/11/2026
@@ -504,3 +509,36 @@ Os marcos M-001 a M-005 não mudaram.
 |---|---|---|
 | Q-037 | **(autor)** Rodada **protocolada** ao vivo da fotografia Web, em que cada tentativa registra C/E/– por campo, a condição em uma palavra e se salvou: meta de ≥ 30 tentativas com visor ligado de ≥ 20 medições diferentes (usar a memória do aparelho de pressão) e ≥ 3 com o aparelho desligado, **sem escolher só as boas e sem reajustar o motor depois**. Registrar o commit do deploy. Rotular como "ensaio ao vivo da v2 no produto", **não** como a avaliação primária pré-registrada da v1 | E-072; fotografia-lab.md §11.2 |
 | Q-038 | **(autor, decisão)** Enviar ou não a mensagem à orientadora. Fundamento a pesar (texto do TAP): P021 diz que o método de reconhecimento "não é definido a priori", mas a decisão técnica devia ser "formalizada até 06/10/2026" (P021) e "sem revisão posterior" (P103); P048 exige aprovação prévia para "alterações de escopo, procedimentos envolvendo terceiros e prazos"; P106 reposiciona a entrega se nenhuma abordagem for satisfatória; P117 torna a fotografia irredutível. A troca de ML Kit/Tesseract.js para o H-seg ocorreu **depois** de 06/10. Itens que o TAP não resolve sozinho: Q-001, Q-002, Q-004, Q-006 e Q-019 | TAP P021, P048, P103, P106, P117; Q-026 |
+
+## Entradas de 29/11/2026 — relatos de voz
+
+Base: `origin/main @ ea5247e` (merge do PR #124). **Relato do autor** indica fato informado pelo autor,
+não reproduzido pelos agentes. Nenhum valor de medição, áudio, transcrição ou identificador de conta é
+registrado. Os marcos M-001 a M-005 não mudaram.
+
+### Decisões
+
+| ID | Decisão |
+|---|---|
+| D-022 | **(autor)** Declarar como **limite** que, no Chrome do celular testado, o navegador não oferece reconhecimento local em pt-BR para a voz Web (E-075), e **não** recorrer a reconhecimento remoto nem a modelo embarcado no navegador. A voz no celular fica com o reconhecedor nativo do Android (APK); a voz Web fica demonstrada em desktop (E-076). Mantém o guardrail de reconhecimento local sem fallback (spec de voz §2; D-004). Texto sugerido para o relatório: "No Chrome 158 de um Samsung S25 FE, nas condições testadas, o navegador informou `unavailable` para o reconhecimento local em pt-BR; o produto, por desenho, não recorre a reconhecimento remoto" |
+
+### Evidências
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-075 | **Voz Web no Chrome do celular (relato do autor, 29/11).** Chrome **158** no Samsung S25 FE (Android), produção com a flag de voz ligada e o diagnóstico do #122 publicado (`origin/main` contém `99ac34e`). O bloco **Voz (homologação)** mostrou, em texto fixo: "O navegador informou que o reconhecimento local em português (Brasil) está indisponível", com "Código do diagnóstico: unavailable" e o aviso de que o registro manual continua disponível. **Fato:** a consulta `SpeechRecognition.available({ langs: ['pt-BR'], processLocally: true })` existe nesse navegador e devolveu `unavailable`, não "método ausente" nem erro. **Efeitos:** a versão do Chrome (≥ 139) deixa de ser explicação; a instalação do pacote não é oferecida (só ocorre com `downloadable`); a hipótese de E-068, de que o navegador "não responde `available`", é **corrigida**: ele responde, e a resposta é `unavailable`. **Não sabido:** se a causa é a plataforma Android, o idioma ou o aparelho (exigiria testar outro idioma no mesmo celular). **Nível: demonstrado (relato do autor)**; um aparelho, um navegador, um momento | Abrir Registrar no Chrome do celular com a flag ligada e ler o bloco de voz (código em `web-voice-capability.web.ts`, PR #122) |
+| E-076 | **Voz Web no Chrome do computador (relato do autor, 29/11).** O autor instalou o pacote pt-BR local pelo botão **Instalar pacote pt-BR local** e testou o registro por voz no PC; o relato é de que funcionou. **Não informados:** sistema e versão do navegador, se o pacote já estava instalado, número de tentativas e acertos, se salvou uma leitura e quantos registros ficaram no Histórico. **Nível: demonstrado (relato do autor), sem contagens**; não é validação | Roteiro e quadro de [task-13-voz-web.md](../task-13-voz-web.md#29112026--repetição-no-produto-web-v2) |
+| E-077 | **Voz Android no APK (relato do autor, 29/11):** "funciona na maioria das vezes". Relato qualitativo, **sem contagem por frase**, sem registro de falhas (M1/M2 da revisão cruzada seguem sem evidência em aparelho) e com o APK anterior ao #114 e ao #116 (build `055bd125…`, commit `525289b`). **Nível: demonstrado (relato qualitativo)** | Teste 4 de [roteiro-homologacao-2026-11-29.md](../roteiro-homologacao-2026-11-29.md) |
+
+### Transições de pendências
+
+| ID | Situação em 29/11/2026 (relatos de voz) | Fonte |
+|---|---|---|
+| Q-029 | Parcialmente respondida: a causa no Chrome do celular testado é a resposta `unavailable` do navegador (E-075). Segue sem causa raiz (plataforma, idioma ou aparelho) | E-075 |
+| Q-034 | Voz Web **parcialmente executada**: PC (E-076, sem contagens) e celular (E-075). Seguem sem resultado: Teste 1 (PDF Web), Teste 3 (PDF Android), Teste 4 (voz Android com contagens) e o Teste 2 protocolado (Q-037) | E-075, E-076, E-077 |
+
+### Pendências
+
+| ID | Pendência | Referência |
+|---|---|---|
+| Q-039 | **(autor)** Completar o relato da voz Web no computador, sem valores: sistema e versão do Chrome, se o pacote já estava instalado ou foi instalado pelo botão, número de tentativas e acertos, se uma leitura foi salva e se apareceu **uma** vez no Histórico, e o commit do deploy usado. Opcional, só se houver tempo: testar outro idioma no celular para separar plataforma de idioma (E-075) | E-075, E-076 |
