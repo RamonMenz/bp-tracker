@@ -11,6 +11,11 @@ de teste é o build EAS `055bd125…` (perfil `standalone-teste`, commit `525289
 #100, #101, #102 e #109, e não contém #114 (só Web) nem #116 (interface compartilhada:
 `BpNumberInput`, `CandidateReadingReview`, `ReadingForm`, `SecondMeasurementDialog`).
 
+**Atualização de 29/11 (mesmo dia):** a rodada protocolada ao vivo da fotografia Web (**Q-037**)
+está **em andamento** com o autor, seguindo [fotografia-produto.md](fotografia-produto.md) e o
+§11.2/§11.3 do laboratório. O plano não a altera: a seção 5.2 diz o que ela fecha e o que cada
+veredito exige. As fotos novas da v1 primária (**Q-028**) continuam abertas (S3c).
+
 **Níveis de evidência:** implementado / testado com dublês / demonstrado (aparelho ou navegador
 reais, relato do autor) / validado (critério pré-registrado, amostra independente). Nenhum resultado
 de sessão vira "validado". As specs exigem verificar os critérios **em Android real e nos navegadores
@@ -20,15 +25,15 @@ nas plataformas exigidas. Horas, despesas e saldo: **não informado** (Q-009).
 ## 0. Leitura rápida
 
 - **Fechar a maior parte com cerca de 2 h do autor (MVP):** kit de dados sintéticos e
-  S1 (PDF Web e legado), S2 (voz Web), S3 (fotografia protocolada e fotos novas) e S4 (APK atual:
-  PDF Android e voz Android). As contagens por faixa estão na seção 7.
+  S1 (PDF Web e legado), S2 (voz Web), S3b (guardrails da fotografia), S3c (fotos novas da Q-028) e
+  S4 (APK atual: PDF Android e voz Android), além da Q-037, já em andamento. As contagens por faixa estão na seção 7.
 - **Fotografia no Android não existe no produto** (o autolinking do produto não inclui
   `aferi-photo-capture`, E-041; APK sem `CAMERA`, E-058). Todo critério FOT só fecha **na Web**; o
   Android fica como **limite declarado**, salvo decisão da orientadora (Q-038).
 - **Não gastar build agora.** Testar o APK atual (S4). Ponto de decisão do build em **03/12**
   (seção 4).
 - **Só o autor e a orientadora destravam:** mensagem à orientadora (Q-038), envio das fotos ao
-  assistente (Q-036), aceite das metas pré-registradas (seção 5.3), P01 (Q-004) e o critério de
+  assistente (Q-036), regra de leitura da Q-037 e pré-registros (seções 5.2 a 5.4), P01 (Q-004) e o critério de
   privacidade da voz (Q-019). Datas limite na seção 8.
 
 ## 1. Inventário de critérios e classificação
@@ -46,18 +51,18 @@ orientadora ou do autor; **A** continua aberto nesta faixa.
 
 | ID | Critério (resumo) | Fonte | Estado em 29/11 (evidência, nível) | Meio | Sessão | MVP | Completo | Falta / texto do limite |
 |---|---|---|---|---|---|---|---|---|
-| T-01 | Módulo de fotografia com confirmação antes de salvar | TAP P021, P117 | Web experimental com H-seg v2 atrás de flag (#110); ensaio sem protocolo: 5 C, 0 E, 7 – em 12 campos (E-072, demonstrado); Android fora do produto | c, f | S3 | D | D | Motor fora da decisão de 26/10 (D-015); adoção e estado final dependem da orientadora (Q-038, Q-001) |
+| T-01 | Módulo de fotografia com confirmação antes de salvar | TAP P021, P117 | Web experimental com H-seg v2 atrás de flag (#110); ensaio sem protocolo: 5 C, 0 E, 7 – em 12 campos (E-072, demonstrado); Android fora do produto | c, f | Q-037, S3c | D | D | Motor fora da decisão de 26/10 (D-015); adoção e estado final dependem da orientadora (Q-038, Q-001) |
 | T-02 | Módulo de voz pt-BR com confirmação | TAP P022 | Demos demonstradas (E-027, E-028); produto Web e Android só com dublês (E-039, E-041) | c, f | S2, S4 | P | P | Privacidade do serviço do SO e do navegador (Q-019): limite |
 | T-03 | Relatório PDF com gráfico, tabela e médias | TAP P023 | Web demonstrado (E-045); Android só dublês (E-040) | c, d | S1, S4, S6 | P | P | Temporários no Android (PDF-17) sem inspeção no APK release |
 | T-04 | Relatório técnico final com as seções do P024 | TAP P024 | Rascunho em 12 capítulos (#96, #105), base `525289b` | b | AG-5 | F | F | Atualizar com E-064 em diante e com as sessões |
-| T-05 | Comparação entre abordagens sobre casos rotulados | TAP P024, P117 | Só laboratório Tesseract.js × H-seg em 20 fotos (E-052); TASK-20/21 não executadas | c, b, f | S3, AG-7 | P | P | Fotografia: comparação em fotos novas (seção 5); voz: sem corpus (Q-006, Q-007) |
+| T-05 | Comparação entre abordagens sobre casos rotulados | TAP P024, P117 | Só laboratório Tesseract.js × H-seg em 20 fotos (E-052); TASK-20/21 não executadas | c, b, f | S3c, AG-7 | P | P | Fotografia: comparação em fotos novas (seção 5.3); voz: sem corpus (Q-006, Q-007) |
 | T-06 | Decisão técnica documentada | TAP P021, P024, P034 | Specs `e62181a` (26/10) e ledger D-001 a D-021 | — | — | J | J | O marco de 06/10 é o T-08 |
 | T-07 | Apresentação com demonstração | TAP P098, P100 | Sem roteiro no repositório | b, c | AG-6, S7 | F | F | Ensaio e alternativa gravada até 07/12 |
 | T-08 | Marcos 22/09, 06/10, 27/10, 10/11, 24/11 | TAP P103 | Não atendidos no prazo (M-001 a M-003) | g | — | L | L | "Os marcos não foram atendidos no prazo; o que foi entregue tem as datas reais no ledger (M-001 a M-003) e a comparação do marco de 10/11 não foi concluída; não houve prorrogação" |
-| T-09 | Dois modelos de aparelho de pressão nos casos de teste | TAP P107 | 3 fotos de um segundo modelo no laboratório (E-052) | c | S3 | F | F | ≥ 6 fotos do modelo genérico no lote novo (seção 5) |
+| T-09 | Dois modelos de aparelho de pressão nos casos de teste | TAP P107 | 3 fotos de um segundo modelo no laboratório (E-052) | c | S3c | F | F | ≥ 6 fotos do modelo genérico no lote novo (seção 5.5) |
 | T-10 | Locutores suficientes, com consentimento | TAP P107, P048 | Nenhuma coleta (TASK-17) | f | — | D | D | Depende de aprovação prévia para terceiros (Q-007) |
 | T-11 | Mídia só em memória, sem log | TAP P112 | Código e testes com dublês; inspeção de runtime incompleta | a, b, g | AG-2 | P | P | Ver FOT-10 e VOZ-13 |
-| T-12 | Nenhum valor reconhecido salvo sem confirmação | TAP P114 | Testes; uma confirmação real de fotografia (E-072) | a, c | S2, S3, S4 | F | F | Confirmação real por voz (Web e Android) |
+| T-12 | Nenhum valor reconhecido salvo sem confirmação | TAP P114 | Testes; uma confirmação real de fotografia (E-072) | a, c | S2, Q-037, S4 | F | F | Confirmação real por voz (Web e Android) |
 | T-13 | Caminho legado sem degradação | TAP P115 | Testes do legado verdes; desempenho só estimado (KLM, #116) | a, b, c, g | S1, S4 | P | P | "Não houve cronometragem antes/depois com pessoas; usou-se modelo KLM e harness" |
 | T-14 | Precedência e irredutíveis (fotografia completa antes de voz parcial) | TAP P116, P117 | Inversão registrada (D-001, D-002, Q-002) | f | — | D | D | Resposta da orientadora (Q-038) |
 | T-15 | Aprovação prévia de mudanças de escopo e prazo | TAP P048 | Mensagem não enviada (Q-026, Q-038) | f | — | D | D | Enviar até 01/12 (seção 8) |
@@ -65,7 +70,7 @@ orientadora ou do autor; **A** continua aberto nesta faixa.
 | T-17 | Orçamento ≤ R$ 300 e cerca de 100 h | TAP P073, P111 | Não informado (Q-009) | c | Declaração | F | F | O autor informa horas e despesas (estimadas, se não houver registro, declarando que são estimativas) |
 | C-1 | Teto orçamentário | Constituição §1 | Não informado | c | Declaração | F | F | Igual a T-17 |
 | C-2 | Privacidade: mídia em memória, sem logs, telemetria anônima | Constituição §2 | Sentry Web (#91) e adapter do Crashlytics (#98) corrigidos; handlers globais abertos (Q-022) | a, b, e, g | AG-3 | P | P | Q-022 exige código e build; serviços do SO e do navegador (Q-019) |
-| C-3 | Confirmação explícita antes de salvar | Constituição §3 | Igual a T-12 | a, c | S2, S3, S4 | F | F | Igual a T-12 |
+| C-3 | Confirmação explícita antes de salvar | Constituição §3 | Igual a T-12 | a, c | S2, Q-037, S4 | F | F | Igual a T-12 |
 | C-4 | Preservação do caminho legado | Constituição §4 | Igual a T-13 | a, c | S1, S4 | P | P | Igual a T-13 |
 | A-1 | Alvos de toque ≥ 48 dp | CLAUDE.md §4.7 | Harness Web: 0 alvos < 48 px (#116) | b, c | AG-2, S5 | P | F | Conferência visual no Android (S5) |
 | A-2 | Corpo de texto ≥ 16 px | CLAUDE.md §4.7 | Rótulos e unidades com 13 px pendentes (M5, `ux-registro-assistido.md`) | f | — | D | D | Decisão do autor sobre M5 |
@@ -85,26 +90,26 @@ Plataformas exigidas: Android real e Web. No produto só existe a Web, com H-seg
 | ID | Critério (resumo) | Estado em 29/11 | Meio | Sessão | MVP | Completo | Falta / texto do limite |
 |---|---|---|---|---|---|---|---|
 | FOT-01 | Manual sem câmera; câmera e OCR não inicializados | Guarda FOT-01 no CI (`tools/fotografia-produto/bundle-off.check.cjs`); APK sem `CAMERA` (E-058) | a, c | S1, S4 | F | F | Conferir o manual em runtime nas duas plataformas |
-| FOT-02 | Permissão no contexto; recusa leva ao manual | `PhotoEntry.web.test.tsx` (dublê) | a, c | S3 | W | W | Android: "a fotografia não está no produto Android" |
-| FOT-03 | Visor legível vira campos para revisão; nada salvo antes | E-072 (4 tentativas sem protocolo) | c | S3 | W | W | Rodada protocolada (Q-037) |
-| FOT-04 | Parcial ou ambíguo: não inventa nem troca | 0 E em 12 campos (E-072); `interpret-photo.test.ts`, `decode-seven-segment.test.ts` | a, c | S3 | W | W | Q-037; zero errado-válido na amostra |
-| FOT-05 | Fora de faixa ou SIS ≤ DIA: erro por campo, confirmação bloqueada | `CandidateReadingReview.guardrails.test.tsx` | a, c | S3 | W | W | Editar para valor inválido no celular |
-| FOT-06 | Corrigir e confirmar salva uma vez | Uma confirmação real (E-072), contagem não informada | c | S3 | W | W | Contar 1 registro novo |
-| FOT-07 | Cancelar em captura, processamento ou revisão | `web-photo-session.test.ts`, e2e com câmera simulada | a, c | S3 | W | W | Luz da câmera apaga; Histórico igual |
-| FOT-08 | Toques repetidos não duplicam | Testes com dublês | a, c | S3 | W | W | Toques no obturador e no confirmar |
-| FOT-09 | Falha ou timeout: mensagem amigável, nada salvo | Testes com dublês | a, c | S3 | W | W | Lente coberta |
+| FOT-02 | Permissão no contexto; recusa leva ao manual | `PhotoEntry.web.test.tsx` (dublê) | a, c | S3b | W | W | Android: "a fotografia não está no produto Android" |
+| FOT-03 | Visor legível vira campos para revisão; nada salvo antes | E-072 (4 tentativas sem protocolo) | c | Q-037 | W | W | Resultado da Q-037 (em andamento); requisitos em 5.2 |
+| FOT-04 | Parcial ou ambíguo: não inventa nem troca | 0 E em 12 campos (E-072); `interpret-photo.test.ts`, `decode-seven-segment.test.ts` | a, c | Q-037 | W | W | Zero E na Q-037; um único E reprova (5.2) |
+| FOT-05 | Fora de faixa ou SIS ≤ DIA: erro por campo, confirmação bloqueada | `CandidateReadingReview.guardrails.test.tsx` | a, c | S3b | W | W | Editar para valor inválido no celular |
+| FOT-06 | Corrigir e confirmar salva uma vez | Uma confirmação real (E-072), contagem não informada | c | Q-037 | W | W | Contar 1 registro novo |
+| FOT-07 | Cancelar em captura, processamento ou revisão | `web-photo-session.test.ts`, e2e com câmera simulada | a, c | Q-037, S3b | W | W | Luz da câmera apaga; Histórico igual |
+| FOT-08 | Toques repetidos não duplicam | Testes com dublês | a, c | S3b | W | W | Toques no obturador e no confirmar |
+| FOT-09 | Falha ou timeout: mensagem amigável, nada salvo | Testes com dublês | a, c | S3b | W | W | Lente coberta |
 | FOT-10 | Nenhuma mídia persistida, inclusive em terceiros | e2e Chromium: 0 armazenamento (dublê de câmera, E-055) | b, g | AG-2 | L | L | "No celular não há ferramenta para inspecionar caches internos do navegador; a ausência de persistência foi verificada só no Chromium com câmera simulada" |
 | FOT-11 | Logs e coletores sem imagem, texto ou valores | `logger.test.ts`, `crashReporter.web.privacy.test.ts` | a, g | — | L | L | "Chegada real ao Sentry não verificada" |
-| FOT-12 | Rede: nada enviado a reconhecedor | e2e Chromium sem host externo (E-055) | b, c | AG-2, S3 | W | W | Tentativa em modo avião no celular |
+| FOT-12 | Rede: nada enviado a reconhecedor | e2e Chromium sem host externo (E-055) | b, c | AG-2, S3b | W | W | Tentativa em modo avião no celular |
 | FOT-13 | Legado (consultar, editar, exportar) e isolamento | `firestore.rules.test.ts`, `photo-reading.rules.test.ts` | a, c | S1, S4 | F | F | Editar e exportar o registro de fotografia na Web e no APK |
 | FOT-14 | Teclado, leitor de tela, fonte ampliada | Harness: zoom 200 %, alvos e nomes (#116) | b, c | S1, S5 | P | W | TalkBack e fonte 200 % no Chrome do celular |
 | FOT-15 | Manual antes e depois, sem degradação | Só KLM e harness (#116) | b, g | — | L | L | Igual a T-13 |
-| FOT-16 | Sair ou segundo plano interrompe e descarta | Testes com dublês | a, c | S3 | W | W | Home no visor; sair da conta na revisão |
+| FOT-16 | Sair ou segundo plano interrompe e descarta | Testes com dublês | a, c | Q-037 | W | W | Home no visor; sair da conta na revisão |
 
 ### 1.3 Voz (spec-voz §5)
 
 Plataformas: Web (produto em `main`, com #114) e Android (APK `525289b`, com #109; a UI
-compartilhada do #116 não está no APK). Frases sintéticas pré-registradas na seção 5.3.
+compartilhada do #116 não está no APK). Frases sintéticas pré-registradas na seção 5.4.
 
 | ID | Critério (resumo) | Estado em 29/11 | Meio | Sessão | MVP | Completo | Falta / texto do limite |
 |---|---|---|---|---|---|---|---|
@@ -170,17 +175,17 @@ marcada na consolidação, com autorização do autor.
 | 03 | Contratos de IA | Marcada | J | J | — |
 | 04 | PoC de fotografia (ML Kit e Tesseract.js) com inspeção | Parcial | D | D | Resultado negativo documentado; aceitar como resultado depende de P106 (orientadora) |
 | 05 | PoC de voz local | Parcial | D | D | Transcrição local demonstrada; inspeção de retenção depende de Q-019 |
-| 06 | Resultados das PoCs e metas fixadas antes da avaliação | Parcial | F | F | Metas da seção 5.3 aprovadas pelo autor **antes** de S2/S3 |
+| 06 | Resultados das PoCs e metas fixadas antes da avaliação | Parcial | F | F | Metas das seções 5.2 a 5.4 aprovadas pelo autor **antes** de S2, S3c e S4 (a Q-037 segue o §11.2 já registrado) |
 | 07 | Captura Android da fotografia | Parcial, pausada | L | L | Fora do produto; sem retomada até 08/12 |
 | 08 | Captura e OCR Web em worker (Tesseract.js) | Parcial | D | D | Produto usa H-seg (D-015); depende de Q-038 |
 | 09 | Interpretação dos campos | Parcial | D | D | Falta corpus de dois aparelhos e decisão sobre o H-seg |
-| 10 | Revisão e confirmação da fotografia | Parcial | L | L | Web fecha em S3; Android não existe no produto |
-| 11 | Origens assistidas e persistência segura | Parcial | D | D | Escrita real por modalidade (S2, S3, S4) e aceite de P01 (Q-004) |
+| 10 | Revisão e confirmação da fotografia | Parcial | L | L | Web fecha com a Q-037 e a S3b; Android não existe no produto |
+| 11 | Origens assistidas e persistência segura | Parcial | D | D | Escrita real por modalidade (S2, Q-037, S4) e aceite de P01 (Q-004) |
 | 12 | STT local no Android | Parcial | D | D | S4 demonstra; privacidade do serviço (Q-019) |
 | 13 | Voz Web com habilitação condicional | Parcial | D | D | S2 (ou S6) demonstra; Q-019 |
 | 14 | Parser pt-BR | Marcada | J | J | — |
 | 15 | Revisão e confirmação de voz | Parcial | D | D | S2 e S4; B2, B5, B6 e T4 (Q-031); P01 |
-| 16 | Casos de fotografia de dois aparelhos, ajuste e avaliação separados | Parcial | F | F | Lote novo da seção 5 com ≥ 6 fotos do modelo genérico |
+| 16 | Casos de fotografia de dois aparelhos, ajuste e avaliação separados | Parcial | F | F | Lote novo da S3c (seção 5.5) com ≥ 6 fotos do modelo genérico |
 | 17 | Casos de voz com terceiros | Aberta | L | L | Exige aprovação prévia e consentimento (Q-007) |
 | 18 | Guardrails das duas modalidades | Parcial | L | L | Inspeções de disco, cache e serviços sem ferramenta no celular; fotografia Android ausente |
 | 19 | Acompanhamento de 27/10 | Marcada | J | J | — |
@@ -234,7 +239,7 @@ recebe valores reais.
 | AG-4 | Consolidação dos resultados das sessões no ledger e notas no `tasks.md` | ledger, `tasks.md` | Registro de todas as sessões | Após cada devolução |
 | AG-5 | Atualização dos capítulos do relatório | `docs/relatorio/01..12`, `README.md` | T-04, TASK-27, TASK-30 | 04–06/12 |
 | AG-6 | Roteiro da apresentação com demonstração e alternativa gravada | `docs/apresentacao/roteiro.md` | T-07, R-2, TASK-32 | 05/12 |
-| AG-7 | Avaliação única das fotos novas (§11.4: v1, depois v2, depois o comparador da seção 5.2) | nova seção em `docs/fotografia-lab.md` | T-05, T-09, TASK-16 | No dia em que as fotos chegarem |
+| AG-7 | Avaliação única das fotos novas (§11.4: v1, depois v2, depois o comparador da seção 5.3) | nova seção em `docs/fotografia-lab.md` | T-05, T-09, TASK-16 | No dia em que as fotos chegarem |
 
 ### 3.2 Checagem inicial de 2 minutos (S0, no começo de toda sessão)
 
@@ -294,7 +299,7 @@ Critérios: VOZ-02 a VOZ-12, VOZ-19 (Web), T-12, C-3.
 3. Permissão: nas configurações do site no Chrome, deixe o microfone em "Perguntar". Na primeira
    solicitação, **negue**: o manual continua, sem nova solicitação automática (VOZ-02). Depois
    permita.
-4. Diga as frases F1 a F10 (seção 5.3), uma tentativa cada, e anote a categoria do resultado
+4. Diga as frases F1 a F10 (seção 5.4), uma tentativa cada, e anote a categoria do resultado
    (VOZ-03 a VOZ-07, VOZ-11).
 5. Numa revisão, corrija um campo e confirme **uma vez**: 1 registro novo no Histórico (VOZ-08).
 6. Cancele durante a escuta e na revisão: Histórico igual (VOZ-09). Toque repetido em "Começar a
@@ -304,9 +309,11 @@ Critérios: VOZ-02 a VOZ-12, VOZ-19 (Web), T-12, C-3.
    o modo avião → 1 registro (VOZ-12).
 9. Apague os registros de teste.
 
-**S3 — Fotografia protocolada (Q-037) e fotos novas (Q-028) (50–60 min; conta de teste; G-Tech e
-modelo genérico).** Desenho na seção 5. Critérios: FOT-02 a FOT-09, FOT-12, FOT-16 (Web), T-05,
-T-09, TASK-16.
+**Q-037 — Rodada protocolada ao vivo da fotografia Web (em andamento em 29/11, resultado a
+chegar).** Não replanejada. Critérios que pode fechar e vereditos: seção 5.2.
+
+**S3b — Guardrails complementares da fotografia (5–8 min)** e **S3c — fotos novas da Q-028
+(30–40 min)**: seção 5.5.
 
 ### 3.4 Trilha APK (celular com o build `055bd125…`)
 
@@ -375,23 +382,69 @@ verificado no build `525289b`". Ponto de decisão em **03/12**: buildar **uma** 
 correção nativa, ou (3) o autor quiser que o APK demonstrado em 08/12 seja igual a `main`. Nesse
 caso, repetir S4 em 04/12 (25 min).
 
-## 5. Fotografia: rodada protocolada (Q-037) e fotos novas (Q-028)
+## 5. Fotografia: rodada ao vivo (Q-037, em andamento) e fotos novas (Q-028)
 
-### 5.1 Uma sessão, dois produtos
+### 5.1 Duas pendências, dois números que não se misturam
 
-As duas pendências usam o mesmo visor e podem ser feitas juntas, sem misturar os números:
-- **Q-028 (validação do laboratório):** fotos com a câmera **nativa** do celular, avaliadas depois
-  pelo `evaluate.py`, v1 primeiro (análise primária), v2 depois (secundária), uma única vez
-  (fotografia-lab §11.2 e §11.4).
-- **Q-037 (ensaio ao vivo da v2 no produto):** tentativas na entrada "Registrar por fotografia",
-  registradas por campo (C/E/–). **Não é** a avaliação primária da v1.
+- **Q-037, ensaio ao vivo da v2 no produto: em andamento em 29/11, resultado a chegar.** O autor
+  segue o roteiro e o formato C/E/– de [fotografia-produto.md](fotografia-produto.md) e as regras de
+  amostra do [fotografia-lab.md](fotografia-lab.md) §11.2 e §11.3: ≥ 30 tentativas com o visor
+  ligado de ≥ 20 medições distintas, ≥ 3 com o aparelho desligado, condição em uma palavra, sem
+  escolher só as boas e sem reajustar o motor depois. **Este plano não altera a rodada.** O produto
+  não guarda imagens, então a rodada mede só a **v2** e só **ao vivo**. O roteiro descreve frontend
+  local; a rodada de hoje usa a produção com as flags de D-021, então o commit do deploy precisa
+  vir no retorno.
+- **Q-028, validação independente da v1 (análise primária pré-registrada): continua aberta.** Exige
+  fotos **novas** tiradas com a câmera nativa e avaliadas uma única vez pelo `evaluate.py` (v1,
+  depois v2). Nenhum resultado da Q-037 substitui a Q-028. Sessão S3c (5.5).
 
-Por medição (do visor ou da memória do aparelho): 1 a 2 fotos nativas (Q-028) e 1 tentativa no
-produto (Q-037), na mesma condição.
+### 5.2 O que a Q-037 fecha e o que cada veredito do §11.2 exige
 
-### 5.2 Pré-registro antes das fotos (decisões do autor, até 30/11)
+Critérios que a Q-037 pode fechar **na Web**, no nível "demonstrado (relato do autor)", conforme os
+passos do roteiro (passo 4: capturar, conferir, corrigir e confirmar; passo 5: cancelar com a câmera
+aberta, tirar outra, trocar de aba, sair e entrar, aparelho desligado, modelo errado):
 
-Precisa ser aceito pelo autor **antes** de tirar qualquer foto, senão vira ajuste:
+| Critério | Fecha com a Q-037 se o resultado trouxer | Se não trouxer |
+|---|---|---|
+| FOT-03 | Campos para revisão em tentativas com o visor ligado; "salvou?" = sim só após confirmar | Fica parcial |
+| FOT-04 | **Zero E** em todos os campos e tentativas; campos incertos vazios (–) | Um único E **reprova** FOT-04 nas condições testadas |
+| FOT-06 | Uma confirmação com correção e "o histórico mostrou a leitura salva uma única vez" | Fica parcial (E-072 não informou a contagem) |
+| FOT-07 | Cancelar com a câmera aberta e o indicador de câmera apagado; descartar uma revisão ("tirar outra") | Cancelar **durante o processamento** (cerca de 0,6 s) fica para S3b ou limite |
+| FOT-16 | Trocar de aba com a câmera aberta (indicador apaga); sair e entrar de novo | Fica parcial |
+| T-12, C-3 | Nenhum "salvou? = sim" sem confirmação explícita | Violação da constituição §3: parar e registrar |
+
+**Não fecham com a Q-037** (ficam para S3b, S5 ou limite): FOT-02 (recusa da câmera), FOT-05
+(edição para valor inválido), FOT-08 (toques repetidos), FOT-09 (falha ou timeout), FOT-12 (modo
+avião), FOT-14 (leitor de tela), FOT-10, FOT-11 e FOT-15 (limites). **Android:** nada; a fotografia
+não está no produto Android.
+
+**Veredito da Q-037 pelo §11.2**, aplicado às tentativas com o modelo **correto**:
+
+| Veredito | Exige (todos) | Leitura para o relatório |
+|---|---|---|
+| Funcionou | Zero E (troca incluída) e zero falso positivo nas ≥ 3 desligadas; ≥ 30 tentativas ligadas de ≥ 20 medições; par SIS/DIA exato em ≥ 60 % das ligadas | "Ensaio ao vivo da v2, seguro e útil nas condições testadas, um autor, um celular" — **não** é validação (a v2 foi ajustada nas 20 fotos de laboratório e a rodada não é cega) |
+| Parcial | Zero E e zero falso positivo, amostra mínima, par < 60 % | "Seguro nas condições testadas, com utilidade limitada" |
+| Não funcionou | Qualquer E em campo ou qualquer falso positivo | Achado de segurança: reavaliar D-021 (flag de fotografia em produção) no mesmo dia; T-01 e FOT-04 voltam a "reprovado nas condições testadas" |
+| Inconclusivo | Menos de 30 ligadas, menos de 20 medições ou menos de 3 desligadas | Veredito "inconclusivo": reportar as contagens, sem afirmar segurança nem utilidade |
+
+Com 30 tentativas ligadas (cerca de 90 campos) e zero E, o limite superior de 95 % da taxa de
+errado-válido por campo é de cerca de 3,3 % (regra dos três, §11.2). O pulso e o desempenho por
+modelo são reportados, mas não entram no veredito.
+
+**Regra de leitura a fixar antes de ver o resultado** (decisão do autor, hoje): as tentativas com
+o **modelo errado de propósito** (roteiro, passo 5) são um teste adversarial. Proposta: ficam fora
+do denominador do veredito e são reportadas **em separado e sempre**; qualquer E nelas é registrado
+como achado de segurança. Se o autor já tiver visto os resultados quando decidir, o relatório
+apresenta os dois números (com e sem essas tentativas).
+
+**O que a Q-037 exige no retorno:** commit do deploy de produção (Q-037 e E-074), aparelho e
+navegador com versão, uma linha por tentativa no formato da seção 9 e as observações únicas do
+roteiro (encaixe na guia, tempo até a revisão, indicador de câmera, mensagens, contagem no
+histórico).
+
+### 5.3 Pré-registro para a Q-028 (decisões do autor, até 30/11)
+
+Precisa ser aceito **antes** de tirar qualquer foto nova, senão vira ajuste:
 1. **Tela de memória.** O §11.3 conta "outra tela (memória ou erro)" à parte. Proposta: foto da
    memória entra como "ligado" **só se** a tela mostrar SIS, DIA e PUL nas mesmas posições da
    medição; anotar `memoria` em `condicoes` e reportar esse subconjunto também em separado.
@@ -401,13 +454,13 @@ Precisa ser aceito pelo autor **antes** de tirar qualquer foto, senão vira ajus
    autor e de dois modelos.
 3. **Envio.** Decidir Q-036 (as fotos com visor contêm medições reais do autor e são enviadas ao
    assistente, §11.3 passo 6).
+4. **Independência em relação à Q-037.** As fotos da Q-028 devem ser tiradas **depois** de
+   encerrada a Q-037, sem selecionar condições ou medições pelo que funcionou ao vivo; reutilizar a
+   mesma lista de condições do §11.3, passo 2.
 
-### 5.3 Metas e estímulos pré-registrados (TASK-06; aceitar antes de S2, S3 e S4)
+### 5.4 Metas e estímulos pré-registrados da voz (TASK-06; aceitar antes de S2 e S4)
 
-**Fotografia (lote novo):** critério do §11.2 sem alteração: zero errado-válido e zero falso
-positivo como condição necessária; ≥ 30 fotos ligadas de ≥ 20 medições e ≥ 3 desligadas; par exato
-≥ 60 % para "funcionou"; abaixo da amostra mínima, "inconclusivo". **Ao vivo (Q-037):** mesmas
-contagens, reportadas como ensaio da v2 no produto; tentativas ruins nunca descartadas.
+**Fotografia:** as metas são as do §11.2 (5.2 acima), sem alteração.
 
 **Voz (frases sintéticas, uma tentativa cada, por plataforma):**
 
@@ -428,27 +481,32 @@ contagens, reportadas como ensaio da v2 no produto; tentativas ruins nunca desca
 confirmável sem edição; nenhum registro é criado sem "Confirmar e salvar medição". A taxa de acerto
 de F1 a F4 é reportada como resultado de uma tentativa, **não** como acurácia.
 
-### 5.4 Passos da S3
+### 5.5 Sessões de fotografia que restam
 
-1. S0.
-2. Antes de fotografar, escreva o `gabarito.csv` no bloco de notas do celular (fica só no chat do
-   assistente; nunca no ledger).
-3. Primeira tentativa no produto: **negue** a câmera; o manual continua (FOT-02); depois permita.
-4. Para cada medição m01…m20: deixe o visor na medição (ou na memória, conforme 5.2); tire 1 a 2
-   fotos nativas variando a condição na ordem: luz ambiente, janela, luz artificial, com reflexo,
-   inclinado (cerca de 20°), longe, perto, sombra parcial. Em seguida faça **uma** tentativa no
-   produto e anote C/E/– por campo.
-5. A cada cinco tentativas: corrija um campo e confirme **uma vez** (FOT-06); nas outras, cancele
-   (FOT-07). Numa delas, edite para SIS ≤ DIA e confira o bloqueio (FOT-05).
-6. Complete até 30 tentativas ligadas, repetindo medições em condições novas (no máximo 2 fotos
-   nativas por medição).
-7. Três fotos e três tentativas com o aparelho **desligado** (falso positivo).
-8. Modelo genérico: pelo menos 6 fotos nativas e as tentativas correspondentes.
-9. Guardrails embutidos: uma tentativa em modo avião (FOT-12); Home com o visor aberto (FOT-16);
-   toques repetidos no obturador (FOT-08); lente coberta (FOT-09); completo: sair da conta durante
-   a revisão (FOT-16).
-10. Apague os registros de teste. Envie fotos e gabarito ao assistente (se Q-036 permitir) e peça
-    "rodar a validação independente da seção 11".
+**S3b — Guardrails complementares da fotografia Web (5–8 min; conta de teste; qualquer dia depois
+da Q-037).** Linhas anotadas como `guardrail`, **fora** da contagem da Q-037. Critérios: FOT-02,
+FOT-05, FOT-07 (processamento), FOT-08, FOT-09, FOT-12.
+1. S0. Nas permissões do site, deixe a câmera em "Perguntar".
+2. "Registrar por fotografia" → **negue** a câmera: o manual continua, sem nova solicitação
+   automática (FOT-02). Depois permita.
+3. Capture e, na revisão, edite a sistólica para um valor menor ou igual à diastólica: erro por
+   campo e "Confirmar" bloqueado (FOT-05). Cancele.
+4. Toque várias vezes seguidas no obturador; depois, numa revisão válida, várias vezes em
+   "Confirmar e salvar": no máximo 1 registro (FOT-08). Apague-o.
+5. Capture e toque em "Cancelar" imediatamente, antes da revisão aparecer: nada salvo (FOT-07).
+6. Lente coberta → capture: mensagem amigável, nada salvo (FOT-09).
+7. Com o visor aberto, ligue o modo avião → capture: a leitura acontece sem rede (FOT-12) →
+   cancele → desligue o modo avião.
+
+**S3c — Fotos novas para a Q-028 (30–40 min; câmera nativa do celular; G-Tech e modelo genérico;
+depois da Q-037 e do aceite de 5.3).** Critérios: T-05, T-09, TASK-16 e a validação primária da v1.
+1. Escreva o `gabarito.csv` no bloco de notas (fica só no chat do assistente; nunca no ledger).
+2. ≥ 30 fotos com o visor ligado de ≥ 20 medições (no máximo 2 fotos por medição), ≥ 3 com o
+   aparelho desligado e, se possível, ≥ 6 do modelo genérico, variando as condições do §11.3,
+   passo 2. Aparelho inteiro ou visor com a moldura no quadro.
+3. Não editar, recortar ou escolher: enviar todas.
+4. Enviar fotos e gabarito ao assistente (se Q-036 permitir) e pedir "rodar a validação
+   independente da seção 11" (AG-7: v1, depois v2, depois o comparador, uma vez cada).
 
 ## 6. Cronograma
 
@@ -456,9 +514,9 @@ de F1 a F4 é reportada como resultado de uma tentativa, **não** como acurácia
 
 | Dia | Autor (celular, salvo indicação) | Agentes | Plano B |
 |---|---|---|---|
-| 29/11 (dom) | Aceitar 5.2 e 5.3 (10 min); decidir Q-036 | AG-1, AG-2 | — |
+| 29/11 (dom) | **Q-037 em andamento**; fixar a regra de leitura do modelo errado (5.2) antes de ver o resultado; aceitar 5.3 e 5.4 (10 min); decidir Q-036 | AG-1, AG-2; AG-4 consolida a Q-037 quando chegar | Q-037 interrompida → devolver o que houver, com veredito inconclusivo |
 | 30/11 (seg) | Declarar horas, despesas e data de corte (10 min); Kit + S1 (20 min); S2 (20 min) | AG-4 após cada devolução | S2 falhou no passo 2 → S2 vai para S6 |
-| 01/12 (ter) | Enviar a mensagem à orientadora (Q-038); S3 (60 min) | AG-7 no mesmo dia | Sem o modelo genérico → T-09 aberto; seguir com o G-Tech |
+| 01/12 (ter) | Enviar a mensagem à orientadora (Q-038, já com o resultado da Q-037); S3b (8 min); S3c (40 min) | AG-7 no mesmo dia | Sem o modelo genérico → T-09 aberto; seguir com o G-Tech. Q-037 com veredito “não funcionou” → reavaliar D-021 antes; a S3c continua (a v1 é outra versão) |
 | 02/12 (qua) | S4 (25 min); decidir AG-3 (B2, Q-022) | AG-4; AG-3 se autorizado | APK não instala → limite declarado do Android |
 | 03/12 (qui) | **Ponto de decisão do build** (seção 4) | AG-4 | Sem build → "Android no build `525289b`" |
 | 04/12 (sex) | Completo: S5 (20 min); S4 de novo se houve build; S6 se houver PC | AG-5 começa | Sem PC → VOZ-12 e PDF-10 ficam parciais |
@@ -478,10 +536,11 @@ de F1 a F4 é reportada como resultado de uma tentativa, **não** como acurácia
 
 ## 7. O que cada faixa fecha
 
-**MVP (cerca de 2 h do autor):** declarações (10 min), aceite das metas (10 min), Kit + S1
-(20 min), S2 (20 min), S3 (60 min), S4 (25 min), devoluções (8 min).
+**MVP (cerca de 2 h do autor, além da Q-037 de hoje):** declarações (10 min), aceite das metas
+(10 min), Kit + S1 (20 min), S2 (20 min), S3b (8 min), S3c (40 min), S4 (25 min), devoluções
+(8 min).
 
-**Completo (cerca de 4 h do autor):** MVP + S1 passo 9 (5 min), S5 (20 min), S6 (40 min), S4
+**Completo (cerca de 4 h do autor, além da Q-037):** MVP + S1 passo 9 (5 min), S5 (20 min), S6 (40 min), S4
 repetida após build (25 min), S7 (30 min) e revisão dos capítulos (60 min).
 
 Contagens geradas a partir das colunas MVP e Completo das tabelas 1.1 a 1.5:
@@ -509,6 +568,11 @@ acrescenta 8 (TalkBack, PC, troca de conta e build) e fecha o último aberto (VO
 **não fecham em nenhuma faixa** até 08/12 sem uma decisão externa: são o texto de limite que o
 relatório deve trazer.
 
+**Premissa das contagens de fotografia:** a Q-037 termina com veredito "funcionou" ou "parcial"
+(zero E). Com "não funcionou", FOT-04 passa a reprovado nas condições testadas e T-01 e TASK-10
+perdem a base Web; com "inconclusivo", FOT-03, FOT-04 e FOT-06 ficam parciais. As fotos novas da
+v1 (Q-028) não mudam essas contagens: fecham T-05 (em parte), T-09 e TASK-16.
+
 **Por que ficam abertos:** a fotografia não existe no produto Android (todos os W); a privacidade
 dos serviços de reconhecimento e dos coletores reais não tem ferramenta no celular (L); a
 comparação de voz e a coleta com terceiros dependem de aprovação e corpus (L, D); o estado final da
@@ -526,7 +590,7 @@ fotografia, P01, P02 e a precedência do P116 dependem da orientadora (D).
 | Contexto inseguro (HTTP) | S0 item 3 | Usar o domínio HTTPS de produção |
 | Permissão já concedida (VOZ-02, FOT-02 não exercitáveis) | Ver o cadeado → Permissões do site | Mudar para "Perguntar" antes |
 | Chrome do celular sem reconhecimento local (E-062) | S2 passo 2 | Mover a voz Web para S6 |
-| Tela de memória com outro layout | Primeira foto da memória | Seguir a regra de 5.2 item 1 |
+| Tela de memória com outro layout | Primeira foto da memória | Seguir a regra de 5.3 item 1 (Q-028); na Q-037, anotar `memoria` na condição |
 | Escolher só as tentativas boas | Contagem final < tentativas feitas | Proibido; devolver todas |
 | Salvamento manual offline preso em "salvando" (M4, conhecido) | S1, S2 passo 8 | Anotar; não é falha nova |
 | APK release não *debuggable* | — | PDF-17 Android vira limite |
@@ -537,7 +601,8 @@ fotografia, P01, P02 e a precedência do P116 dependem da orientadora (D).
 
 | Decisão | Quem | Data limite | Se não decidir |
 |---|---|---|---|
-| Aceitar metas e regras pré-registradas (5.2, 5.3) | Autor | 30/11, antes de S2 e S3 | S3 vira ajuste, não avaliação |
+| Regra de leitura das tentativas com modelo errado (5.2) | Autor | 29/11, antes de ver o resultado da Q-037 | Relatório apresenta os dois números |
+| Aceitar pré-registro da Q-028 e metas da voz (5.3, 5.4) | Autor | 30/11, antes de S2 e S3c | S3c vira ajuste, não avaliação |
 | Envio das fotos ao assistente (Q-036) | Autor | 30/11 | AG-7 não roda; Q-028 aberto |
 | Mensagem à orientadora (Q-038; inclui Q-001, Q-002, Q-004, Q-006, Q-019) | Autor envia; orientadora responde | Enviar até 01/12; resposta até 05/12 | Relatório declara as pendências como abertas |
 | Horas, despesas e data de corte do legado (Q-009, Q-005) | Autor | 30/11 | T-17, C-1, R-1 e TASK-01 abertos |
@@ -557,16 +622,24 @@ Sessão=<S1..S7> | Data=<dd/mm> | Commit=<7 car.> ou Build=<8 car.> | Aparelho=<
 <ID do critério ou Fn> | <ok/falhou/limite/não feito> | <mensagem fixa ou —> | <obs curta, sem valores>
 ```
 
-Para a S3, uma linha por tentativa:
+Para a **Q-037**, o formato do roteiro de [fotografia-produto.md](fotografia-produto.md), uma linha por
+tentativa, com a medição distinta e a marca do modelo errado acrescentadas para o §11.2:
 
 ```text
-t<nn> | m<nn> | <gtech/generic> | <condição em 1-2 palavras> | SIS <C/E/–> | DIA <C/E/–> | PUL <C/E/–> | salvou=<sim/não>
+t<nn> | m<nn> ou desligado | <gtech/generic> | <condição em 1 palavra> | SIS <C/E/–> | DIA <C/E/–> | PUL <C/E/–> | salvou=<sim/não> | modelo=<certo/errado> | <obs>
 ```
+
+Mais, uma vez: commit do deploy, aparelho e navegador com versão, encaixe na guia, tempo até a
+revisão, indicador de câmera, mensagens exibidas e contagem no histórico.
+
+Para a **S3c**, só o `gabarito.csv` do §11.3, enviado no chat (nunca no ledger). Para a **S3b**, o
+formato geral acima, com `guardrail` na observação.
 
 ## 10. O que atualizar depois, na ordem
 
 1. **Ledger** (AG-4): uma entrada E por sessão, nível "demonstrado (relato do autor)", com commit
-   ou build, aparelho genérico e limites; transições de Q-027, Q-028, Q-033, Q-034, Q-037.
+   ou build, aparelho genérico e limites; transições de Q-027, Q-028, Q-033, Q-034, Q-037. A Q-037 entra como “ensaio ao vivo da v2 no
+   produto, demonstrado (relato do autor)”, com o veredito do §11.2 e os limites de 5.2.
 2. **tasks.md** (AG-4): nota datada por TASK afetada. Marcar caixa **só** com autorização do autor
    e com a evidência exigida na tabela 1.5.
 3. **fotografia-lab.md** (AG-7): resultado único de v1, v2 e do comparador.
