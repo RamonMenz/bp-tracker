@@ -125,6 +125,11 @@ try {
     canvasesCleared: window.__check.canvases.every(c => c.width === 0 && c.height === 0),
   }));
   const allTrue = value => Object.values(value).every(Boolean);
+  // Com a câmera aberta, o visor em tela cheia cobre o botão do harness: aciona pelo teclado.
+  async function switchAccount() {
+    await button('Simular troca de conta (harness)').focus();
+    await page.keyboard.press('Enter');
+  }
   async function openCamera(device, values, label = 'G-Tech BSPII') {
     await scene(device, values);
     await radio(label).click();
@@ -195,13 +200,13 @@ try {
   // F) Troca de conta com a câmera aberta e depois na revisão.
   await button('Abrir fotografia (harness)').click();
   await openCamera('gtech', ['118', '76', '64']);
-  await button('Simular troca de conta (harness)').click();
+  await switchAccount();
   await page.waitForTimeout(500);
   results.switchCamera = await released();
   await openCamera('gtech', ['118', '76', '64']);
   await button('Capturar').click();
   await waitReview();
-  await button('Simular troca de conta (harness)').click();
+  await switchAccount();
   await page.waitForTimeout(300);
   results.switchReview = !(await page.locator('input[aria-label="Sistólica"]').count());
   if (!results.cancelReview || !results.hidden || !allTrue(results.switchCamera) || !results.switchReview) fail('descarte');
