@@ -2,7 +2,7 @@
 
 [← 3. Referencial](03-referencial-teorico-trabalhos-correlatos.md) · [Índice](README.md) · [Próximo: 4-A. Agentes de IA →](04a-desenvolvimento-assistido-por-agentes.md)
 
-> **Resumo.** O desenvolvimento foi dirigido por especificação (TAP → constituição → specs → plano) e por evidência (ledger só de acréscimos, com níveis de evidência explícitos). Os agentes de IA têm capítulo próprio (4-A). Os ensaios físicos usam estímulos sintéticos e retorno sanitizado. A homologação ocorre em produção, com conta de teste (D-003). Horas e despesas: não informado.
+> **Resumo.** O desenvolvimento foi dirigido por especificação (TAP → constituição → specs → plano) e por evidência (ledger só de acréscimos, com níveis de evidência explícitos; pré-registro no laboratório de fotografia). Os agentes de IA têm capítulo próprio (4-A). Os ensaios físicos usam estímulos sintéticos e retorno sanitizado. A homologação ocorre em produção, com conta de teste (D-003). Horas e despesas: não informado.
 
 ## 4.1 Visão geral
 
@@ -21,7 +21,7 @@ A constituição, as specs e o plano entraram no repositório em **26/10/2026**,
 
 ## 4.2 Fluxo de trabalho no repositório
 
-- **Branches e PRs.** Cada entrega foi feita numa branch própria e integrada a `staging` por pull request. Até a base deste relatório, o histórico de `staging` tem 101 merges de PR (do #1, em 28/07/2026, ao #102, em 27/11/2026). Em 27/11/2026 o autor levou `staging` para `main` (PR #103, D-012), e as duas árvores ficaram idênticas. Antes disso, `main` estava em `3f8220f` (PR #60, 08/10/2026), com 220 commits de diferença (E-048).
+- **Branches e PRs.** Cada entrega foi feita numa branch própria e integrada a `staging` por pull request. Até a base deste relatório, o histórico de `staging` tem 108 merges de PR (do #1, em 28/07/2026, ao #110, em 28/11/2026). O autor levou `staging` para `main` em 27/11 (PR #103, D-012) e em 28/11 (PR #112, D-017); depois de cada um, as árvores ficaram idênticas. Antes do primeiro, `main` estava em `3f8220f` (PR #60, 08/10/2026), com 220 commits de diferença (E-048, E-063).
 - **Integração contínua.** O workflow `.github/workflows/ci.yml` tem quatro jobs: *App* (lint, typecheck, Jest e checks Node/PowerShell das ferramentas de campo), *Cloud Functions* (build e testes), *Security Rules* (emulador do Firestore) e *Bridge OCR* (Java puro). Um check "Vercel Preview Comments" também aparece nos PRs.
 - **Convenções.** Commits semânticos (Conventional Commits), TypeScript estrito, validação Zod de todo documento do Firestore e caminhos centralizados ([CLAUDE.md](../../CLAUDE.md) §3–§4).
 - **Clientes isolados.** As modalidades novas foram desenvolvidas em **clientes de avaliação separados do produto** (`demos/android-capture`, `demos/web-capture`, `demos/photo-review`, `demos/android-voice`, `demos/web-voice`), sem Firebase, sem gravação e com confirmação só em memória. Os módulos nativos (`native-modules/aferi-photo-capture`, `native-modules/aferi-local-voice`) não fazem parte do autolinking do produto.
@@ -32,7 +32,7 @@ O trabalho técnico foi executado majoritariamente por dois agentes de IA de pro
 
 **Regras de coordenação** (D-006): um dono por alteração e por branch; arquivos reservados por frente; `tasks.md` só em PRs de consolidação; **nenhum agente faz push, abre PR, faz merge, publica rules ou opera produção sem autorização expressa do autor**. Cada bloqueio admite no máximo duas rodadas de correção; na terceira, o agente para e reporta ([reavaliação §11](../reavaliacao-2026-11-26.md)).
 
-**Limite da atribuição.** O campo de autor do Git não separa o Codex do autor: dos 430 commits de `staging`, 193 têm autor "Claude" e 237 têm o nome do autor (E-048). A atribuição por agente segue os registros documentais, não o Git.
+**Limite da atribuição.** O campo de autor do Git não separa o Codex do autor: dos 468 commits de `staging`, 219 têm autor "Claude" e 249 têm o nome do autor (E-063). A atribuição por agente segue os registros documentais, não o Git.
 
 ## 4.4 Ledger de decisões e regras de evidência
 

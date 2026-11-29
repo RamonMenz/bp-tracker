@@ -2,7 +2,7 @@
 
 [← 8. Dificuldades](08-dificuldades.md) · [Índice](README.md) · [Próximo: 10. Conclusão →](10-conclusao.md)
 
-> **Resumo.** Fotografia: resultado negativo restrito às condições, sem concluir inviabilidade. Voz: capacidade não é funcionalidade, localidade não é privacidade, e a rodada de 27/11 mostrou que testes com dublês não substituem o ensaio real. PDF: a Web passou de "testado" para "validado pelo autor"; o Android continua só testado. As limitações estão listadas em §9.5.
+> **Resumo (29/11).** Fotografia: o OCR genérico falhou também em fotos reais; uma candidata (H-seg) foi promissora numa amostra pequena, mas ajuste não é validação, e adotá-la muda a decisão congelada. Voz: capacidade não é funcionalidade, localidade não é privacidade, e dublês não substituem o ensaio real; a revisão cruzada mostrou que a garantia da demo não chegava ao produto. PDF: Web validado pelo autor; Android só testado. Produção: rules publicadas, mas App Check sem enforcement. Limitações em §9.5.
 
 ## 9.1 Fotografia: o que o resultado negativo permite dizer
 
@@ -17,7 +17,16 @@ Esse resultado é coerente com o que os correlatos relatam. Shenoy e Aalami [R7]
 
 Portanto, **não se conclui inviabilidade universal**. A conclusão é que a viabilidade não foi demonstrada nas condições investigadas.
 
+**Atualização de 28–29/11 (laboratório).** Com 20 fotos reais do autor, o Tesseract.js, motor Web da decisão, leu 0 de 21 campos na avaliação reservada, e um modelo de sete segmentos para o Tesseract também falhou. Isso reforça a hipótese do OCR genérico. O H-seg, que decodifica os segmentos com regras explícitas e um gabarito por modelo, leu 16 de 21 campos e 6 de 7 pares, sem número errado válido. Três ressalvas impedem tirar mais do que isso:
+
+- **Ajuste não é validação.** A v2 foi desenhada olhando todas as 20 fotos, inclusive as 7 reservadas; seus números (51/57) medem ajuste. Só fotos novas, pelo protocolo pré-registrado, medem o desempenho (Q-028).
+- **Zero errado-válido em amostra pequena não é taxa zero.** Pela "regra de três" [R20], 0 erro em 57 campos dá um limite superior de cerca de 5% (95%) nessas condições; só na avaliação reservada, cerca de 14% ([fotografia-lab §6](../fotografia-lab.md)).
+- **É mudança de abordagem.** O gabarito por modelo e a escolha do modelo pelo usuário não estão na decisão congelada. A entrada na Web é ensaio experimental; adotar o H-seg depende da orientadora (P02, P106, P048).
+
 ## 9.2 Voz: capacidade × produto
+
+**Atualização de 28/11 (revisão cruzada).** A revisão por leitura (#106) mostrou que o consenso do #102 protegia só a demo; o produto aceitava a hipótese top-1 do motor. O #109 levou o consenso ao produto. O episódio confirma o ponto desta seção: uma garantia demonstrada num cliente isolado não vale no produto até ser recomposta e verificada lá. No Android, o defeito M1 (o diálogo de permissão fechava a tela) foi confirmado pelo autor num APK real; a correção ainda não foi ensaiada.
+
 
 A V1 trocou a incerteza principal da voz, que era a existência de reconhecimento local em pt-BR, por um fato observado em dois ambientes do autor. Depois disso, a V2 e a V3 compuseram o caminho completo no produto, mas só com reconhecedor simulado. Isso é necessário, mas não suficiente:
 
@@ -49,15 +58,16 @@ O PDF Android repete o padrão anterior da Web: **implementado e testado, não v
 
 ## 9.5 Limitações declaradas
 
-1. **Homologação no ambiente de produção, com conta de teste e sem ambiente isolado** (D-003). Riscos: leituras de teste no histórico real se a conta de teste não for usada (a validação do PDF inseriu e depois removeu 8 registros de teste, E-045); caminho de escrita experimental em produção; publicação de rules em produção. A compatibilidade das rules novas com os dados reais não foi verificada (E-014). A implantação da Function `onUserDelete` não foi verificada (E-035). Segundo o PR #103, a Vercel de produção é alimentada por `main`, que desde 27/11 tem o mesmo código de `staging` (D-012); a configuração da Vercel e a ausência das flags de voz não foram verificadas (Q-025).
-2. **Validação no produto só no PDF Web, feita pelo autor** (E-045). Nenhum critério FOT ou VOZ validado; nenhum critério do PDF Android validado em aparelho.
-3. **Comparação entre abordagens não executada** e sem corpus rotulado (capítulo 6).
-4. **Um aparelho Android por frente**, contra os dois modelos exigidos (P107).
-5. **Ensaios físicos são relatos do autor**, sanitizados e não reproduzidos por terceiros; parte deles não é reproduzível a partir de commits publicados (Q-016).
-6. **Privacidade interna de SDKs e serviços** (ML Kit, DataTransport, serviço de voz do SO, Chrome) não demonstrada; os handlers globais do Crashlytics ainda enviam mensagens cruas (Q-022).
-7. **Acessibilidade:** TalkBack só na fotografia (K1 retestado); sem leitor de tela real no PDF e na voz; o PDF não é marcado (não é PDF/UA); rádios da Web sem Espaço e setas (react-native-web 0.21). Não se declara conformidade WCAG AA completa.
-8. **Desempenho:** nenhuma medição em celular de latência de OCR, STT ou PDF, nem do registro manual antes e depois.
-9. **Código integrado sem compilação nativa pelos agentes:** o Kotlin da V3 e do consenso não foi compilado, e o APK do produto com `expo-print` e voz não existe (E-041, E-043, E-047).
-10. **Marcos do TAP vencidos** (06/10, 27/10, 10/11, 24/11), declarados com as datas reais (capítulo 7, §7.7).
-11. **Horas, despesas e saldo: não informado.**
-12. **Governança:** TAP sem aprovação evidenciada no arquivo (Q-008); P01 e P02 sem tratamento formal registrado.
+1. **Homologação no ambiente de produção, com conta de teste e sem ambiente isolado** (D-003, D-016). Riscos: leituras de teste no histórico real se a conta de teste não for usada (a validação do PDF inseriu e depois removeu 8 registros de teste, E-045); caminho de escrita experimental em produção, agora com flags temporárias na própria Vercel de produção, protegidas por ACK; publicação de rules em produção, feita pelo autor em 29/11 (E-060). A compatibilidade das rules novas com os dados reais não foi verificada (E-014). A implantação da Function `onUserDelete` não foi verificada (E-035). Segundo os PRs #103 e #112, a Vercel de produção é alimentada por `main`; a configuração da Vercel não foi verificada pelos agentes (Q-032).
+2. **App Check sem enforcement** (relato do autor, E-061). A proteção do Firestore é só login e Security Rules: qualquer cliente com a configuração web, que é pública por desenho, pode chamar o Firestore sem atestação, embora as rules continuem exigindo login e isolando os dados por UID. Decisão pendente (Q-030).
+3. **Validação no produto só no PDF Web, feita pelo autor** (E-045). Nenhum critério FOT ou VOZ validado; nenhum critério do PDF Android validado em aparelho. A fotografia Web em produção é ensaio experimental, sem resultado registrado.
+4. **Comparação entre abordagens** só em laboratório de fotografia, com amostra pequena; TASK-20 e TASK-21 não executadas e sem corpus rotulado (capítulo 6).
+5. **Um aparelho Android por frente**, contra os dois modelos exigidos (P107).
+6. **Ensaios físicos são relatos do autor**, sanitizados e não reproduzidos por terceiros; parte deles não é reproduzível a partir de commits publicados (Q-016).
+7. **Privacidade interna de SDKs e serviços** (ML Kit, DataTransport, serviço de voz do SO, Chrome) não demonstrada; os handlers globais do Crashlytics ainda enviam mensagens cruas (Q-022).
+8. **Acessibilidade:** TalkBack só na fotografia (K1 retestado); sem leitor de tela real no PDF e na voz; o PDF não é marcado (não é PDF/UA); rádios da Web sem Espaço e setas (react-native-web 0.21). Não se declara conformidade WCAG AA completa.
+9. **Desempenho:** nenhuma medição em celular de latência de OCR, STT ou PDF, nem do registro manual antes e depois.
+10. **Código nativo compilado, mas não testado:** o Kotlin da voz compilou no APK `055bd125…` (E-058), sem teste executável (T4) e sem ensaio da versão atual em aparelho.
+11. **Marcos do TAP vencidos** (06/10, 27/10, 10/11, 24/11), declarados com as datas reais (capítulo 7, §7.7).
+12. **Horas, despesas e saldo: não informado.**
+13. **Governança:** TAP sem aprovação evidenciada no arquivo (Q-008); P01 e P02 sem tratamento formal registrado.

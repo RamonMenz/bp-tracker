@@ -2,7 +2,7 @@
 
 [← 10. Conclusão](10-conclusao.md) · [Índice](README.md) · [Próximo: 12. Trabalhos futuros →](12-trabalhos-futuros.md)
 
-Referências **verificadas por busca em 27/11/2026 e reconferidas em 28/11/2026** (R2, R7, R8, R9, R10 e R19): a existência da obra e os dados bibliográficos indicados foram conferidos em fonte oficial ou indexada. Isso não significa que o conteúdo foi lido por inteiro. Onde algum dado não foi confirmado, ele está marcado como "a confirmar pelo autor". [PENDENTE: o autor deve padronizar no estilo ABNT (NBR 6023) exigido pela instituição.]
+Referências **verificadas por busca em 27/11/2026 e reconferidas em 28/11/2026** (R2, R7, R8, R9, R10 e R19) **e 29/11/2026** (R20): a existência da obra e os dados bibliográficos indicados foram conferidos em fonte oficial ou indexada. Isso não significa que o conteúdo foi lido por inteiro. Onde algum dado não foi confirmado, ele está marcado como "a confirmar pelo autor". [PENDENTE: o autor deve padronizar no estilo ABNT (NBR 6023) exigido pela instituição.]
 
 ## Saúde, legislação e acessibilidade
 
@@ -49,6 +49,10 @@ Referências **verificadas por busca em 27/11/2026 e reconferidas em 28/11/2026*
 **[R18]** GGML-ORG. whisper.cpp (repositório oficial). Disponível em: https://github.com/ggml-org/whisper.cpp. Nenhuma versão adotada nem executada.
 
 **[R19]** SENTRY. Filtering — JavaScript SDK (`beforeSend`, `beforeBreadcrumb`). Disponível em: https://docs.sentry.io/platforms/javascript/configuration/filtering/. Ver também: Scrubbing Sensitive Data, https://docs.sentry.io/platforms/javascript/data-management/sensitive-data/. Consulta em 28/11/2026. O comportamento padrão dos breadcrumbs foi confirmado no código do SDK instalado (`@sentry/browser` 10.70.0), não só na documentação.
+
+## Estatística
+
+**[R20]** HANLEY, J. A.; LIPPMAN-HAND, A. If nothing goes wrong, is everything all right? Interpreting zero numerators. *JAMA*, v. 249, n. 13, p. 1743-1745, 1 abr. 1983. Disponível em: https://jamanetwork.com/journals/jama/article-abstract/389714. Origem da "regra de três" (0 eventos em n casos: limite superior de 95% ≈ 3/n), usada no [capítulo 9, §9.1](09-discussao-limitacoes.md#91-fotografia-o-que-o-resultado-negativo-permite-dizer).
 
 ## A confirmar pelo autor (citadas em documentos do projeto, não verificadas nesta redação)
 

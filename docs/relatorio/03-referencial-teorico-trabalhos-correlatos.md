@@ -14,7 +14,7 @@ A pressão arterial medida fora do consultório (MRPA, AMPA e MAPA) é tratada n
 
 **Google ML Kit Text Recognition v2.** SDK de reconhecimento de texto no dispositivo. Tem uma variante com modelo embarcado no APK e outra distribuída pelo Google Play Services, e aceita quadros em memória (`media.Image`/buffer) [R11]. O projeto usa o modelo latino embarcado (`text-recognition` 16.0.1) por um módulo Expo próprio, com CameraX.
 
-**Visores de sete segmentos.** Os medidores de pressão domésticos costumam usar LCD de sete segmentos. OCR de propósito geral é treinado sobretudo em texto tipográfico, e a literatura correlata (seção 3.6) relata dificuldade desses motores com dígitos segmentados. Isso motivou a comparação, no projeto, entre um cartão sintético em fonte comum e outro com dígitos de sete segmentos ([capítulo 5](05-desenvolvimento.md)).
+**Visores de sete segmentos.** Os medidores de pressão domésticos costumam usar LCD de sete segmentos. OCR de propósito geral é treinado sobretudo em texto tipográfico, e a literatura correlata (seção 3.6) relata dificuldade desses motores com dígitos segmentados. Isso motivou a comparação, no projeto, entre um cartão sintético em fonte comum e outro com dígitos de sete segmentos ([capítulo 5](05-desenvolvimento.md)) e, em 28/11, um laboratório com fotos reais, em que se testou também uma decodificação de segmentos por regras explícitas (H-seg), na linha dos correlatos que tratam o dígito segmentado como padrão de segmentos e não como texto ([capítulo 7, §7.3](07-resultados.md#73-fotografia)).
 
 ## 3.3 Reconhecimento de fala (STT)
 

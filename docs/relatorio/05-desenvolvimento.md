@@ -2,7 +2,7 @@
 
 [← 4-A. Agentes de IA](04a-desenvolvimento-assistido-por-agentes.md) · [Índice](README.md) · [Próximo: 6. Decisão técnica →](06-decisao-tecnica-comparacao.md)
 
-> **Resumo.** Sobre o legado preservado, o ciclo construiu: a fotografia (fora do produto, pausada), a voz (demos isoladas e, desde 27/11, integração ao produto Web e Android atrás de flags desligadas), o relatório PDF (Web no produto; Android implementado com `expo-print`) e correções de privacidade (Sentry Web, Crashlytics). Em 27/11 `staging` foi levada a `main` (#103).
+> **Resumo (29/11).** Sobre o legado preservado, o ciclo construiu: a fotografia (Android fora do produto; laboratório com fotos reais e uma entrada **experimental** na Web atrás de flag), a voz (demos isoladas e integração ao produto Web e Android atrás de flags, com consenso de hipóteses), o relatório PDF (Web no produto; Android com `expo-print`, num APK de teste), correções de privacidade (Sentry Web, Crashlytics) e uma guarda que impede flags assistidas em produção sem autorização. `staging` foi levada a `main` em 27/11 (#103) e em 28/11 (#112).
 
 ## 5.1 Legado × produzido neste ciclo
 
@@ -16,9 +16,9 @@
 - App Check, Crashlytics (nativo) e Sentry (Web).
 - Na data da baseline, 45 suítes e 384 testes do app e 16 testes das Functions, aprovados localmente.
 
-**Delimitação operacional.** O código funcional de `7d72cb3` (26/10/2026) é idêntico ao de `main @ 3f8220f` (merge do PR #60, 08/10/2026). Entre as duas, só entraram constituição, specs e `tasks.md`, o que foi conferido por `git diff` em `src`, `app`, `functions`, `firestore.rules` e `package.json`. Este relatório trata como **produzido no ciclo** o que entrou em `staging` depois de `3f8220f`. De `3f8220f` a `f8cfdee`, `src/`, `app/`, `functions/` e `firestore.rules` mudaram em 139 arquivos (+15.069/−74 linhas) (E-048; em 27/11, na base `9de7d90`, eram 113 arquivos, +11.114/−40). Fora disso ficam os módulos nativos, os clientes `demos/`, a PoC `pocs/`, as ferramentas `tools/`, os documentos e o CI.
+**Delimitação operacional.** O código funcional de `7d72cb3` (26/10/2026) é idêntico ao de `main @ 3f8220f` (merge do PR #60, 08/10/2026). Entre as duas, só entraram constituição, specs e `tasks.md`, o que foi conferido por `git diff` em `src`, `app`, `functions`, `firestore.rules` e `package.json`. Este relatório trata como **produzido no ciclo** o que entrou em `staging` depois de `3f8220f`. De `3f8220f` a `525289b`, `src/`, `app/`, `functions/` e `firestore.rules` mudaram em 155 arquivos (+17.060/−76 linhas) (E-063; na base `f8cfdee`, 139 arquivos; na base `9de7d90`, 113). Fora disso ficam os módulos nativos, os clientes `demos/`, a PoC `pocs/`, as ferramentas `tools/`, os documentos e o CI.
 
-**Pendência de delimitação (Q-005).** O PR #1 é de 28/07/2026, uma semana antes do início da Fase 1 (04/08), e os PRs #4–#60 foram mesclados entre 13/08 e 08/10, já dentro das Fases 1 e 2. O histórico tem 41 commits antes de 04/08/2026; o total em `staging` é de 430 commits (E-048). [PENDENTE: data de corte do legado e aprovação do aproveitamento pela orientadora (TAP [P105](../fontes/tap-aferi-v1.0.md#p105)).] Aqui não se atribui ao ciclo nenhuma das funcionalidades da lista de P044.
+**Pendência de delimitação (Q-005).** O PR #1 é de 28/07/2026, uma semana antes do início da Fase 1 (04/08), e os PRs #4–#60 foram mesclados entre 13/08 e 08/10, já dentro das Fases 1 e 2. O histórico tem 41 commits antes de 04/08/2026; o total em `staging` é de 468 commits (E-063). [PENDENTE: data de corte do legado e aprovação do aproveitamento pela orientadora (TAP [P105](../fontes/tap-aferi-v1.0.md#p105)).] Aqui não se atribui ao ciclo nenhuma das funcionalidades da lista de P044.
 
 ## 5.2 Arquitetura
 
@@ -40,15 +40,18 @@ Princípios materializados:
 - **Modelo de dados** (TASK-11, PR #62). `source` aceita `manual`, `photo` e `voice` em tipos, Zod e rules (`firestore.rules:114`) e é imutável no update. Documentos antigos e `sessionReadings` continuam válidos. A semântica de `source` após edição ou sessão segue a opção conservadora P01, **sem aceite formal** (Q-004). **Não há registro de publicação dessas rules em produção** (E-014, E-035).
 - **Carregamento sob demanda.** O caminho manual não inicializa câmera, microfone, motores nem bibliotecas de PDF.
 
-**Estado da integração (atualizado em 28/11):**
+**Estado da integração (atualizado em 29/11):**
 
 | Funcionalidade | No produto? | Como |
 |---|---|---|
-| Fotografia | Não | Só nos clientes isolados (`demos/`); o produto não autolinka `aferi-photo-capture` |
-| Voz Web (V2) | Sim, **desligada por padrão** | Flag `EXPO_PUBLIC_WEB_VOICE_ENABLED`; sem ela, o código de voz fica fora do bundle (E-039) |
+| Fotografia Android | Não | Só nos clientes isolados (`demos/`); o produto não autolinka `aferi-photo-capture` |
+| Fotografia Web (H-seg v2) | Sim, **experimental, desligada por padrão** | Flag `EXPO_PUBLIC_WEB_PHOTO_ENABLED`; fora da decisão congelada (D-015, E-055) |
+| Voz Web (V2) | Sim, **desligada por padrão** | Flag `EXPO_PUBLIC_WEB_VOICE_ENABLED`; sem ela, o código de voz fica fora do bundle (E-039); consenso desde o #109 |
 | Voz Android (V3) | Sim, **desligada por padrão** | Flag `EXPO_PUBLIC_ANDROID_VOICE_ENABLED`; o produto autolinka `aferi-local-voice` e declara `RECORD_AUDIO` (D-010, E-041) |
 | PDF Web | Sim | Histórico (`app/(app)/history.tsx`) |
-| PDF Android | Sim, no código | Exige Dev Client novo com `expo-print`, ainda não gerado (E-040) |
+| PDF Android | Sim, no código | Presente no APK de teste `055bd125…` (E-058); sem ensaio |
+
+Em qualquer flag assistida, um build de produção falha se ela estiver ligada sem `ASSISTED_ENTRY_PRODUCTION_ACK=homologacao` (D-016).
 
 *Nota:* até 27/11 (base `9de7d90`), nenhuma rota de `app/` usava fotografia ou voz.
 
@@ -66,6 +69,14 @@ Princípios materializados:
 
 A investigação ocupou os PRs #64 a #85, de 11/11 a 26/11/2026, no Samsung SM-S731B (Android 17/API 37). Em 26/11/2026 o autor **pausou** a frente de fotografia (D-001). Código, APKs e checks foram preservados. A pausa não conclui nem substitui a modalidade, e o estado final depende da orientadora (Q-001, Q-002).
 
+**Retomada em laboratório e entrada experimental (28/11, D-014, D-015):**
+
+| Etapa | O que foi construído | Fonte |
+|---|---|---|
+| Laboratório, parte 1 (#107) | Pré-registro; harness que roda o `tesseract-worker.web.ts` do projeto sem alterações; H-seg (lógica pura de segmentos com gabarito por modelo) em Python e porte TS; pontuador que só emite categorias; fotos fora do repositório | [fotografia-lab](../fotografia-lab.md) §1–§9 |
+| Laboratório, parte 2 (#108) | Correção do `interpretPhoto` (dígito isolado junto ao rótulo); protocolo de validação com fotos novas; H-seg v2 em ajuste; guarda "um-ou-sete"; candidato TS em `src/domain/seven-segment/`; demo Web; estudo Android e protótipo Java puro | [fotografia-lab](../fotografia-lab.md) §10–§17 |
+| Produto Web (#110) | "Registrar por fotografia" atrás de flag; câmera só após toque, quadro em canvas, câmera encerrada antes da leitura, buffers zerados; revisão compartilhada e escrita única `source: 'photo'`; H-seg v2 sem alteração; guarda que só autoriza um importador do H-seg | [fotografia-produto](../fotografia-produto.md) |
+
 ## 5.4 Voz em pt-BR
 
 | Etapa | O que foi construído | Fonte |
@@ -78,8 +89,9 @@ A investigação ocupou os PRs #64 a #85, de 11/11 a 26/11/2026, no Samsung SM-S
 | V2 no produto Web (PR #99, 27/11) | "Registrar por voz" abaixo do formulário manual, atrás de flag desligada; exige login, aceite vigente e `available()` local; revisão editável; `source: 'voice'` só após "Confirmar e salvar medição" e ACK; *epoch* por login invalida a revisão; guarda VOZ-01 no CI | [voz-produto](../voz-produto.md), E-039 |
 | V3 no produto Android (PR #101, 27/11) | "Verificar voz local" (API 33+, pt-BR em `installedOnDeviceLanguages`) antes de oferecer a voz; permissão só ao começar a falar; mesma revisão e porta de escrita da V2; cancelamento por background, foco e troca de *epoch* | [voz-android-produto](../voz-android-produto.md), E-041 |
 | Consenso de hipóteses (PR #102, 27/11) | Até cinco hipóteses finais; o parser interpreta todas; revisão só com interpretação unânime; senão, `ambiguous-result` (D-011). Aplicado ao cliente de avaliação; o modo `recognition` do produto mantém a transcrição única | [task-12 §27/11](../task-12-voz-android.md#27112026--concordância-das-hipóteses-finais), E-043 |
+| Correções da revisão cruzada (PR #109, 28/11) | Consenso no produto (até cinco hipóteses, Web e Android); hipótese vazia entra na comparação; tela preservada se o diálogo de microfone interromper (M1); pedido de permissão explícito quando a consulta de idioma o exige (M2); aviso "Medição confirmada, aguardando sincronização" (M3); guarda de produção (M4); rótulo "Voz (homologação)" | [revisão cruzada](../revisao-cruzada-voz.md), E-050, E-051, E-054 |
 
-Nos testes da V2, da V3 e do consenso, o reconhecedor é **SIMULADO**. Pendente (D-004): no Android, `triggerModelDownload` não existe no módulo, e o produto não pede download de modelo.
+Nos testes da V2, da V3, do consenso e do #109, o reconhecedor é **SIMULADO**. Pendentes: no Android, `triggerModelDownload` não existe no módulo (D-004); na Web, o produto não oferece a instalação do pacote pt-BR, que só existe na demo (Q-029).
 
 ## 5.5 Relatório PDF
 
@@ -91,7 +103,7 @@ Feito em três etapas na Web, mescladas em 26/11/2026: P1 ([#87](https://github.
 - **Fluxo.** Botão "Gerar relatório PDF" no Histórico, diálogo de período, revisão e prévia (embutida só com `navigator.pdfViewerEnabled`, D-009) e "Salvar PDF" por `Blob` com revogação da URL depois de 60 s.
 - **Limites de operação.** Até 3.000 registros: acima disso o relatório é recusado, sem truncar. Prazo único de 30 s, que desde o #97 cobre também o import do jsPDF/AutoTable (E-037; antes não cobria, E-033). Geração na thread principal, porque um worker levaria 567 KB à abertura do app (D-008).
 - **Bundle Web (P1).** Entrada +12.101 B (+3.136 B gzip); chunks sob demanda +571.110 B (+179.705 B gzip). Valores medidos pelo agente e não reexecutados (E-018).
-- **Android (P3, #100).** Mesmo hook e mesmo modelo da Web. Template HTML/CSS autocontido (A4, `thead` repetido, SVG com a mesma geometria, escape de todo texto variável, CSP `default-src 'none'`) convertido por `expo-print` ~57.0.1. Revisão **sem prévia embutida** (declarado na interface). Entrega pela folha de compartilhamento do sistema. Temporários no cache, apagados na hora ou 5 min depois de a folha fechar, com varredura de resíduos; nunca em `documentDirectory`. O bundle `.hbc` cresceu 214 KB (sobretudo luxon) e não contém jsPDF. O jsPDF não serve no runtime nativo porque o `TextDecoder` do Expo só aceita UTF-8 (E-022). **Exige build EAS novo** (E-040).
+- **Android (P3, #100).** Mesmo hook e mesmo modelo da Web. Template HTML/CSS autocontido (A4, `thead` repetido, SVG com a mesma geometria, escape de todo texto variável, CSP `default-src 'none'`) convertido por `expo-print` ~57.0.1. Revisão **sem prévia embutida** (declarado na interface). Entrega pela folha de compartilhamento do sistema. Temporários no cache, apagados na hora ou 5 min depois de a folha fechar, com varredura de resíduos; nunca em `documentDirectory`. O bundle `.hbc` cresceu 214 KB (sobretudo luxon) e não contém jsPDF. O jsPDF não serve no runtime nativo porque o `TextDecoder` do Expo só aceita UTF-8 (E-022). Exigia build nativo novo (E-040); desde 28/11 está no APK de teste `055bd125…` (E-058), sem ensaio.
 
 ## 5.6 Privacidade
 
@@ -100,6 +112,8 @@ Feito em três etapas na Web, mescladas em 26/11/2026: P1 ([#87](https://github.
 - **Sentry Web (PR [#91](https://github.com/RamonMenz/bp-tracker/pull/91), 26/11/2026).** Os breadcrumbs padrão do `@sentry/browser` 10.70.0 (`dom`, `console`, `fetch`, `xhr`, `history`) podiam levar `aria-label`s do Histórico no formato "N por N" (valores de pressão). A correção desliga a integração `Breadcrumbs`, descarta qualquer breadcrumb em `beforeBreadcrumb` e reduz o evento em `beforeSend` (sem `request`, `user` ou `message`, e com a mensagem da exceção trocada por um texto fixo). Dez testes com o SDK real: 9 falhavam antes da correção e todos passam depois ([sentry-privacidade.md](../sentry-privacidade.md), E-024).
 - **Crashlytics (PR [#98](https://github.com/RamonMenz/bp-tracker/pull/98), 27/11/2026).** O adapter nativo repassava a mensagem original do erro (E-034). Agora entrega uma cópia com a mensagem fixa `[mensagem removida por privacidade]`, sem `cause` nem propriedades extras, preservando tipo, stack e `scope` (E-038). **Resíduo:** os handlers globais do próprio `@react-native-firebase/crashlytics` ainda enviam a mensagem crua de erros fatais e promises não tratadas (Q-022).
 - **Voz no produto:** transcrição e confiança ficam fora do documento, da observação, dos logs e dos coletores; a suíte de rules rejeita documentos com esses metadados (E-039).
+- **Fotografia Web:** pixels só em memória, sem arquivo, armazenamento, worker nem rede; mensagens fixas e nenhum log no fluxo (E-055). Verificado em Chromium com câmera simulada, não em celular.
+- **App Check:** sem enforcement no console (relato do autor, E-061). Hoje a proteção do Firestore é só login e Security Rules.
 
 ## 5.7 Correções de segurança e de isolamento
 
@@ -116,8 +130,14 @@ Feito em três etapas na Web, mescladas em 26/11/2026: P1 ([#87](https://github.
 | Mensagem de exceção crua ao Crashlytics | Legado (#98) | E-038 |
 | Descarte tardio apagava o PDF Android adotado antes do compartilhamento | PDF, P3 (#100) | Teste que falhava antes (E-040) |
 | Hipóteses de grafia diferente recusadas antes do parser | Voz Android (#102) | E-042, E-043; sem validação em aparelho |
+| Produto aceitava a hipótese top-1 sem ver as alternativas (A1) e demais achados M1–M4 | Voz (#109) | E-050, E-051 |
+| Dígito isolado junto ao rótulo virava candidato (inclusive com o aparelho desligado) | Fotografia, `interpretPhoto` (#108) | 6 de 54 testes falhavam antes (E-053) |
+| Com o modelo trocado, o H-seg lia "7" como "1" | Fotografia, H-seg v2 (#108) | 2 errado-válido nas fotos; 0 depois (E-053) |
+| Teste concorrente de rules intermitente no CI (gRPC) | Testes (#111) | Mitigação, causa não provada (E-056) |
 
 ## 5.8 Integração em `main` e builds
 
 - **Release (PR [#103](https://github.com/RamonMenz/bp-tracker/pull/103), 27/11/2026, D-012).** `staging` foi levada a `main` pelo autor. Segundo o PR, a Vercel de produção é alimentada por `main`; o efeito visível na Web é o PDF e a correção do Sentry, com a voz desligada. O merge não publica rules nem Functions.
-- **Build EAS de teste (PR [#104](https://github.com/RamonMenz/bp-tracker/pull/104)).** Perfil `standalone-teste` com a voz Android ligada só nele. **Aberto, não mesclado** em 28/11 (E-047).
+- **Build EAS de teste (PR [#104](https://github.com/RamonMenz/bp-tracker/pull/104), mesclado em 28/11).** Perfil `standalone-teste`: APK release com JS embutido e voz Android ligada só nele, pré-voo nativo gratuito no GitHub e inspeção do APK (E-049). O build `055bd125…` (commit `525289b`) terminou com sucesso, com Kotlin compilado (E-058). Um disparo anterior, feito na branch `main` com o workflow antigo, falhou sem criar build. *Nota:* em 28/11 este item dizia "aberto, não mesclado" (E-047).
+- **Segundo release (PR [#112](https://github.com/RamonMenz/bp-tracker/pull/112), 28/11, D-017).** Levou a `main` a voz com consenso, a fotografia experimental (ambas desligadas) e a guarda de produção. Depois dele, o autor fez ensaios em produção com flag temporária (E-062).
+- **Rules em produção.** Publicadas pelo autor em 29/11, pelo console no celular, com o conteúdo de `firestore.rules` (relato, D-018, E-060).
