@@ -23,6 +23,11 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   )) {
     return { type: 'sourceFile', filePath: path.join(__dirname, 'src/screens/VoiceEntry.tsx') };
   }
+  // Fotografia EXPERIMENTAL (homologação): só Web e só com 'true' explícito; senão, stub vazio e
+  // nem a câmera nem o leitor H-seg entram no grafo (FOT-01).
+  if (moduleName === '@/screens/PhotoEntry' && (platform !== 'web' || process.env.EXPO_PUBLIC_WEB_PHOTO_ENABLED !== 'true')) {
+    return { type: 'sourceFile', filePath: path.join(__dirname, 'src/screens/PhotoEntry.tsx') };
+  }
   if (JSPDF_UNUSED_OPTIONAL_DEPENDENCIES.has(moduleName) && JSPDF_ORIGIN.test(context.originModulePath)) {
     return { type: 'empty' };
   }

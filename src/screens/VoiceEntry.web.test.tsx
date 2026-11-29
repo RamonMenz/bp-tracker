@@ -53,6 +53,7 @@ class SimulatedSpeechRecognition implements LocalWebSpeech {
 }
 
 const ENTRY = 'Registrar por voz';
+const PENDING = 'Medição confirmada, aguardando sincronização';
 const CONFIRM = 'Confirmar e salvar medição';
 const mockAdd = jest.mocked(addReading);
 const onSaved = jest.fn();
@@ -81,8 +82,12 @@ function view(hasConsent = true) {
   </ConsentGateContext.Provider>;
 }
 
-function simulatedResult(transcript: string, isFinal = true) {
-  return { resultIndex: 0, results: [{ isFinal, length: 1, 0: { transcript, confidence: 0.99 } }] };
+function simulatedResult(text: string | string[], isFinal = true) {
+  const alternatives = typeof text === 'string' ? [text] : text;
+  return { resultIndex: 0, results: [{
+    isFinal, length: alternatives.length,
+    ...Object.fromEntries(alternatives.map((transcript, index) => [index, { transcript, confidence: 0.99 - index / 10 }])),
+  }] };
 }
 
 async function startVoice() {
@@ -94,7 +99,7 @@ async function startVoice() {
 
 async function recognized(speech: SimulatedSpeechRecognition) {
   await act(() => {
-    speech.onresult?.(simulatedResult('doze por oito, pulso setenta e dois'));
+    speech.onresult?.(simulatedResult(['doze por oito, pulso setenta e dois', '12 por 8, pulso 72']));
     speech.onend?.();
   });
   return screen.findByRole('button', { name: CONFIRM });
@@ -149,6 +154,7 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     mockExpoExtra.webVoiceEnabled = true;
     await render(view());
     const entry = await screen.findByRole('button', { name: ENTRY });
+    expect(screen.getByText('Voz (homologação)')).toBeOnTheScreen();
     expect(instances).toHaveLength(0);
     expect(mockLoadRegistration).not.toHaveBeenCalled();
 
@@ -162,10 +168,13 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
   it('edita, confirma uma vez e aguarda ACK para oferecer segunda medição', async () => {
     mockExpoExtra.webVoiceEnabled = true;
     let acknowledge!: (id: string) => void;
-    mockAdd.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve; }));
+    mockAdd.mockImplementationOnce((_uid, _input, submitted) => {
+      submitted?.();
+      return new Promise(resolve => { acknowledge = resolve; });
+    });
     await render(view());
     const speech = await startVoice();
-    expect(speech).toMatchObject({ processLocally: true, lang: 'pt-BR' });
+    expect(speech).toMatchObject({ processLocally: true, lang: 'pt-BR', maxAlternatives: 5 });
     const finish = screen.getByRole('button', { name: 'Terminar fala' });
     await fireEvent.press(finish);
     await fireEvent.press(finish);
@@ -182,7 +191,7 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     expect(mockAdd).toHaveBeenCalledWith('alice-synthetic', {
       systolic: 135, diastolic: 80, pulse: 72, note: null,
       measuredAt: expect.any(Date), source: 'voice', sessionReadings: null,
-    });
+    }, expect.any(Function));
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
     expect(onSaved).not.toHaveBeenCalled();
     await act(() => acknowledge('reading-synthetic'));
@@ -238,7 +247,9 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
       if (reason === 'comando de voz') speech.onresult?.(simulatedResult('salvar'));
       speech.onend?.();
     });
-    await screen.findByRole('alert');
+    const alert = await screen.findByRole('alert');
+    expect(alert).not.toHaveTextContent(/dado sintético sensível/);
+    expect(screen.queryByText(/dado sintético sensível/)).toBeNull();
     expect(screen.queryByRole('button', { name: CONFIRM })).toBeNull();
     expect(mockAdd).not.toHaveBeenCalled();
   });
@@ -263,7 +274,7 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
 
     await act(async () => {
       // A identidade ao vivo já mudou, mesmo se o React ainda exibir o botão anterior.
-      mockEpoch = null;
+      mockEpoch = { id: 2 };
       await fireEvent.press(oldConfirm);
     });
     signInAs('alice-synthetic', 2);
@@ -272,16 +283,73 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     expect(mockAdd).not.toHaveBeenCalled();
   });
 
-  it('sair da aba descarta a revisão e ACK tardio de escrita já confirmada', async () => {
+  it.each([['', 'doze por oito'], ['doze por oito', 'treze por nove']])(
+    'recusa hipóteses divergentes no produto (%#)', async (...hypotheses) => {
+      mockExpoExtra.webVoiceEnabled = true;
+      await render(view());
+      const speech = await startVoice();
+      await act(() => {
+        speech.onresult?.(simulatedResult(hypotheses));
+        speech.onend?.();
+      });
+      expect(await screen.findByRole('alert')).toHaveTextContent(/hipóteses diferentes/);
+      expect(screen.queryByRole('button', { name: CONFIRM })).toBeNull();
+      expect(mockAdd).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['visibilitychange', 'pagehide'])('aborta captura e descarta final tardio no evento Web %s', async event => {
+    mockExpoExtra.webVoiceEnabled = true;
+    await render(view());
+    const speech = await startVoice();
+    const lateResult = speech.onresult;
+    const lateEnd = speech.onend;
+    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    await act(() => document.dispatchEvent(new Event('visibilitychange')));
+    expect(speech.abort).not.toHaveBeenCalled();
+
+    await act(() => {
+      if (event === 'visibilitychange') {
+        Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
+        document.dispatchEvent(new Event(event));
+      } else {
+        window.dispatchEvent(new Event(event));
+      }
+    });
+    await act(() => {
+      lateResult?.(simulatedResult('doze por oito'));
+      lateEnd?.();
+    });
+    expect(speech.abort).toHaveBeenCalledTimes(1);
+    expect(speech.start).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: CONFIRM })).toBeNull();
+    expect(mockAdd).not.toHaveBeenCalled();
+  });
+
+  it.each([true, false])('ao sair, só avisa se a escrita chegou ao SDK (%s)', async sentToSdk => {
     mockExpoExtra.webVoiceEnabled = true;
     let acknowledge!: (id: string) => void;
-    mockAdd.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve; }));
+    mockAdd.mockImplementationOnce((_uid, _input, submitted) => {
+      if (sentToSdk) submitted?.();
+      return new Promise(resolve => { acknowledge = resolve; });
+    });
     const { rerender } = await render(view());
     await fireEvent.press(await recognized(await startVoice()));
     expect(mockAdd).toHaveBeenCalledTimes(1);
+    expect(screen.queryByText(PENDING)).toBeNull();
     mockIsFocused = false;
     await rerender(view());
+    mockIsFocused = true;
+    await rerender(view());
+    if (sentToSdk) expect(await screen.findByText(PENDING)).toBeOnTheScreen();
+    else expect(screen.queryByText(PENDING)).toBeNull();
+    expect(mockAdd).toHaveBeenCalledTimes(1);
+
+    signInAs('alice-synthetic', 2);
+    await rerender(view());
+    expect(screen.queryByText(PENDING)).toBeNull();
     await act(() => acknowledge('late'));
+    expect(screen.queryByText(PENDING)).toBeNull();
     expect(screen.queryByLabelText('Sistólica')).toBeNull();
     expect(onSaved).not.toHaveBeenCalled();
   });

@@ -47,8 +47,21 @@ export function useVoiceReview(options: VoiceReviewOptions = { mode: 'simulation
     return id;
   }
   function cancel() { setInputIssue(null); core.cancel(); }
+  function receiveCandidates(attempt: number, candidates: CandidateSet): boolean {
+    if (settings.mode === 'simulation' || !core.isWaitingFor(attempt)) return false;
+    if (settings.mode === 'recognition' && Object.values(candidates.fields).every(field => field.status === 'missing')) {
+      settings.confirmation.cancel();
+      setInputIssue('Nenhuma medição identificada. Fale novamente ou use o registro manual.');
+      return false;
+    }
+    setInputIssue(null);
+    return core.receive(attempt, candidates);
+  }
   function receivePreview(attempt: number, candidates: CandidateSet): boolean {
-    return settings.mode === 'preview' && core.receive(attempt, candidates);
+    return settings.mode === 'preview' && receiveCandidates(attempt, candidates);
+  }
+  function receiveRecognized(attempt: number, candidates: CandidateSet): boolean {
+    return settings.mode === 'recognition' && receiveCandidates(attempt, candidates);
   }
   function receiveFinal(attempt: number, value: unknown, provenance: 'recognition' | 'synthetic'): boolean {
     if (!core.isWaitingFor(attempt)) return false; // Tardio/duplicado não chega ao parser.
@@ -64,16 +77,10 @@ export function useVoiceReview(options: VoiceReviewOptions = { mode: 'simulation
     }
     // A transcrição não entra em estado React, nota ou payload de confirmação.
     const candidates = interpretVoice(final);
-    if (settings.mode === 'recognition' && Object.values(candidates.fields).every(field => field.status === 'missing')) {
-      settings.confirmation.cancel();
-      setInputIssue('Nenhuma medição identificada. Fale novamente ou use o registro manual.');
-      return false;
-    }
-    setInputIssue(null);
-    return core.receive(attempt, candidates);
+    return settings.mode === 'simulation' ? core.receive(attempt, candidates) : receiveCandidates(attempt, candidates);
   }
   const { receive: _receive, isWaitingFor: _isWaitingFor, ...view } = core;
-  return { ...view, newAttempt, recapture: newAttempt, cancel, receiveFinal, receivePreview,
+  return { ...view, newAttempt, recapture: newAttempt, cancel, receiveFinal, receivePreview, receiveRecognized,
     inputIssue: core.state.phase === 'cancelled' ? null : inputIssue,
     canConfirm: core.canConfirm && (settings.mode !== 'recognition' || persistenceReady) };
 }

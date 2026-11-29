@@ -4,6 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { isWebVoiceEnabled, useAssistedWriteContext } from '@/features/assisted-entry/useAssistedWriteContext';
+import { usePendingVoiceSync } from '@/features/assisted-entry/voice-sync-status';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
 import { hasLocalWebVoice } from '@/services/recognition/web-voice-capability.web';
 
@@ -62,15 +63,19 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
 
   if (!isAvailable) return null;
   if (RegistrationView) {
-    return <RegistrationView getCurrentContext={getCurrentContext}
-      onClose={() => setRegistrationView(null)}
-      onSaved={reading => {
-        if (!isCurrent()) return;
-        setRegistrationView(null);
-        onSaved(reading);
-      }} />;
+    return <>
+      <Text>Voz (homologação)</Text>
+      <RegistrationView getCurrentContext={getCurrentContext}
+        onClose={() => setRegistrationView(null)}
+        onSaved={reading => {
+          if (!isCurrent()) return;
+          setRegistrationView(null);
+          onSaved(reading);
+        }} />
+    </>;
   }
   return <>
+    <Text>Voz (homologação)</Text>
     <Button label="Registrar por voz" variant="secondary" loading={isLoading} onPress={open} />
     {hasLoadError ? <Text accessibilityRole="alert">Não foi possível abrir o registro por voz. Tente novamente ou use o registro manual.</Text> : null}
   </>;
@@ -79,8 +84,14 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
 function FocusedVoiceEntry(props: VoiceEntryProps) {
   const isFocused = useIsFocused();
   const { sessionEpoch, canUseVoice, getCurrentContext } = useAssistedWriteContext();
+  const hasPendingSync = usePendingVoiceSync(sessionEpoch);
   if (!isFocused || !canUseVoice || !sessionEpoch) return null;
-  return <AvailableVoiceEntry key={sessionEpoch.id} getCurrentContext={getCurrentContext} {...props} />;
+  return <>
+    {hasPendingSync
+      ? <Text accessibilityLiveRegion="polite" role="status">Medição confirmada, aguardando sincronização</Text>
+      : null}
+    <AvailableVoiceEntry key={sessionEpoch.id} getCurrentContext={getCurrentContext} {...props} />
+  </>;
 }
 
 export function VoiceEntry(props: VoiceEntryProps) {

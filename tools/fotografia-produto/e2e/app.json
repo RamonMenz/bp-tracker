@@ -1,0 +1,1 @@
+{ "expo": { "name": "Aferi — harness e2e da fotografia experimental", "slug": "aferi-photo-product-e2e", "platforms": ["web"], "web": { "bundler": "metro", "output": "single" } } }
