@@ -232,6 +232,12 @@ Formato: `AAAA-MM-DD — responsável — o que foi feito — evidência (arquiv
   `525289b` (E-067); rules no emulador **não** reexecutadas; nenhum resultado de ensaio do autor
   recebido nesta rodada, portanto **nenhum teste registrado como executado**; nada publicado.
 
+- 2026-11-29 — Claude Code (consolidação do ensaio ao vivo da fotografia Web) — D-021, E-072 a E-074,
+  Q-037 e Q-038 e transições de Q-026, Q-033, Q-034 e Q-035 (seção "Entradas de 29/11/2026 — ensaio ao
+  vivo da fotografia Web") — base `origin/main @ 09d3a2e` e `origin/staging @ ba6fa1f`; resultados do
+  ensaio são **relato do autor** (4 tentativas, sem protocolo), não reproduzidos; `git merge-base`
+  usado para conferir o conteúdo de `main`; nenhum teste reexecutado; nada publicado.
+
 ---
 
 ## Entradas de 28/11/2026
@@ -462,3 +468,39 @@ M-001 a M-005 não mudaram em relação à tabela de 29/11 acima.
 | Q-034 | **(autor)** **Testes não executados** (nenhum resultado recebido em 29/11): Teste 1 (PDF Web no celular), Teste 2 (fotografia Web), Teste 3 (PDF Android no APK `055bd125…`), Teste 4 (voz Android no APK), Teste 5 (voz Web, adiado) e a repetição da voz no produto Web. Registrar commit, SHA-256 do APK instalado e cada resultado como **demonstrado (relato do autor)**, com os limites (um aparelho, um autor), nunca como validado | [roteiro de 29/11](../roteiro-homologacao-2026-11-29.md); [task-13 §29/11](../task-13-voz-web.md#29112026--repetição-no-produto-web-v2); Q-027 |
 | Q-035 | **(autor)** Definir a versão de homologação e de avaliação: `main` não tem #105, #113 e #114 (E-066). Sem novo release, a produção (se segue `main`, Q-020) não mostra o motivo nem a instalação da voz Web. Registrar o commit demonstrado (TASK-33) | E-066; Q-020 |
 | Q-036 | **(autor, decisão)** Declarar no relatório que as fotos do laboratório foram enviadas ao assistente (E-071) e decidir se as fotos novas do protocolo (Q-028) seguem o mesmo envio ou outro canal | E-071; constituição §2; Q-028 |
+
+## Entradas de 29/11/2026 — ensaio ao vivo da fotografia Web
+
+Base: `origin/main @ 09d3a2e` (merge do PR #117). **Relato do autor** indica fato informado pelo autor,
+não reproduzido pelos agentes. Nenhum valor de medição, imagem ou identificador de conta é registrado.
+Os marcos M-001 a M-005 não mudaram.
+
+### Decisões
+
+| ID | Decisão |
+|---|---|
+| D-021 | **(autor, provisória)** Manter ligadas, por enquanto, as flags de homologação na Vercel de produção (`EXPO_PUBLIC_WEB_PHOTO_ENABLED`, `EXPO_PUBLIC_WEB_VOICE_ENABLED`, `ASSISTED_ENTRY_PRODUCTION_ACK`), em vez de desligá-las ao fim dos ensaios. Muda o prazo de Q-033 (desligar passa a depender de nova decisão do autor). **Risco registrado:** a entrada de fotografia e a de voz ficam visíveis a qualquer conta que entre no site de produção; os rótulos "homologação, experimental" continuam na tela. Revisável a qualquer momento (relato do autor, 29/11) |
+
+### Evidências
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-072 | **Ensaio ao vivo da fotografia Web (relato do autor, 29/11).** Chrome do celular, site de produção com as flags de homologação, uma única sessão, um aparelho de pressão, um autor, **quatro tentativas sem protocolo**. Por campo (C = igual ao visor, E = número errado exibido, – = vazio): tentativa 1: SIS C, DIA C, PUL –; tentativa 2: –, –, –; tentativa 3: SIS –, DIA –, PUL C; tentativa 4: igual à 1. Total de 12 campos: **5 C, 0 E, 7 –**; par SIS/DIA exato em 2 de 4 tentativas (50%); pulso lido em 1 de 4. Nenhum número errado foi apresentado. O autor confirmou e salvou **só a leitura da tentativa 4**, que apareceu no Histórico e na parte inferior da tela Registrar (contagem exata de registros novos não informada). **Condições (luz, ângulo, distância, reflexo) não foram anotadas**, portanto a causa dos campos vazios é **desconhecida**. **Limites:** com 12 campos e zero erro, o limite superior de 95% da taxa de erro por campo é ≈ 25% (regra dos três, cálculo do assistente), então a ausência de erros ainda **não é evidência de segurança**; não segue o protocolo da [§11.2 do laboratório](../fotografia-lab.md#112-critério-de-sucesso-pré-registrado-agora-antes-das-fotos-novas) (≥ 30 fotos com visor ligado de ≥ 20 medições, ≥ 3 com aparelho desligado); o produto roda a v2 (secundária no protocolo) e **não guarda imagens**, então a v1 não pode ser avaliada sobre estas tentativas. **Nível: demonstrado (relato do autor); não é validação.** O resultado muda a narrativa de "negativo no visor de sete segmentos" para "leitura parcial, sem número errado nas condições testadas" (E-052 continua valendo para o laboratório) | Relato do autor no chat de 29/11; reprodução: roteiro de [fotografia-produto.md](../fotografia-produto.md) e [roteiro-homologacao-2026-11-29.md](../roteiro-homologacao-2026-11-29.md) (Teste 2) |
+| E-073 | **Interface da câmera (relato do autor, 29/11).** O visor em tela cheia e o botão de captura "ficaram fáceis de usar no celular, muito parecido com um app de câmera" e "muito melhor" que antes (antes: prévia ocupava a tela e o botão ficava abaixo, relato de 29/11). Percepção do autor, não medição; as medições automatizadas em navegador com câmera simulada estão em [ux-registro-assistido.md](../ux-registro-assistido.md) (#116). **Nível: demonstrado (relato)**; não é avaliação de usabilidade com participantes | Relato do autor; PR #116 |
+| E-074 | `git merge-base --is-ancestor` confirma que `origin/main @ 09d3a2e` contém `c396f42` (#116, UX do registro) e `2e0768d` (#114, voz Web com diagnóstico e instalação). **O hash do deploy que o autor usou não foi informado**: que a produção tinha o #116 é inferência a partir do relato do visor novo (E-073) e de D-012 (a Vercel de produção segue `main`) | `git merge-base --is-ancestor c396f42 origin/main` |
+
+### Transições de pendências
+
+| ID | Situação em 29/11/2026 (ensaio de fotografia) | Fonte |
+|---|---|---|
+| Q-026 | Segue aberta; o autor questionou a necessidade da mensagem, e o fundamento a pesar está em Q-038 | Q-038 |
+| Q-033 | Prazo alterado por D-021: as flags seguem ligadas até nova decisão do autor | D-021 |
+| Q-034 | **Teste 2 (fotografia Web) parcialmente executado**, sem protocolo (E-072). Testes 1, 3, 4, 5 e a repetição da voz Web seguem sem resultado | E-072 |
+| Q-035 | Em parte respondida: `main` contém #114 e #116 (E-074). Falta registrar o commit do deploy demonstrado (TASK-33) | E-074 |
+
+### Pendências
+
+| ID | Pendência | Referência |
+|---|---|---|
+| Q-037 | **(autor)** Rodada **protocolada** ao vivo da fotografia Web, em que cada tentativa registra C/E/– por campo, a condição em uma palavra e se salvou: meta de ≥ 30 tentativas com visor ligado de ≥ 20 medições diferentes (usar a memória do aparelho de pressão) e ≥ 3 com o aparelho desligado, **sem escolher só as boas e sem reajustar o motor depois**. Registrar o commit do deploy. Rotular como "ensaio ao vivo da v2 no produto", **não** como a avaliação primária pré-registrada da v1 | E-072; fotografia-lab.md §11.2 |
+| Q-038 | **(autor, decisão)** Enviar ou não a mensagem à orientadora. Fundamento a pesar (texto do TAP): P021 diz que o método de reconhecimento "não é definido a priori", mas a decisão técnica devia ser "formalizada até 06/10/2026" (P021) e "sem revisão posterior" (P103); P048 exige aprovação prévia para "alterações de escopo, procedimentos envolvendo terceiros e prazos"; P106 reposiciona a entrega se nenhuma abordagem for satisfatória; P117 torna a fotografia irredutível. A troca de ML Kit/Tesseract.js para o H-seg ocorreu **depois** de 06/10. Itens que o TAP não resolve sozinho: Q-001, Q-002, Q-004, Q-006 e Q-019 | TAP P021, P048, P103, P106, P117; Q-026 |
