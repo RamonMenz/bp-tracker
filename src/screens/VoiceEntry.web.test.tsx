@@ -153,10 +153,6 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     ['process-locally-unavailable', 'A API deste navegador não oferece a opção processLocally para reconhecer voz no dispositivo.'],
     ['downloadable', 'O pacote pt-BR para voz local ainda não está instalado.'],
     ['downloading', 'O navegador está baixando o pacote pt-BR para voz local.'],
-    ['unavailable', 'Não foi possível verificar o reconhecimento local em português (Brasil) neste navegador.'],
-    ['unknown', 'Não foi possível verificar o reconhecimento local em português (Brasil) neste navegador.'],
-    ['rejected', 'Não foi possível verificar o reconhecimento local em português (Brasil) neste navegador.'],
-    ['no-available', 'Não foi possível verificar o reconhecimento local em português (Brasil) neste navegador.'],
   ])('mostra diagnóstico fixo para %s', async (capability, message) => {
     mockExpoExtra.webVoiceEnabled = true;
     if (capability === 'insecure-context') replaceGlobal('isSecureContext', false);
@@ -165,24 +161,55 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
       class SimulatedSpeechWithoutLocalOption {}
       replaceGlobal('SpeechRecognition', SimulatedSpeechWithoutLocalOption);
     }
-    if (capability === 'no-available') {
-      class SimulatedSpeechWithoutAvailable extends SimulatedSpeechRecognition { static available = undefined as never; }
-      replaceGlobal('SpeechRecognition', SimulatedSpeechWithoutAvailable);
-    }
     SimulatedSpeechRecognition.available.mockResolvedValue(capability);
-    if (capability === 'rejected') SimulatedSpeechRecognition.available.mockRejectedValueOnce(new Error('SENTINELA DO NAVEGADOR'));
     await render(view());
     expect(await screen.findByText(message)).toBeOnTheScreen();
     expect(screen.getByText('Voz (homologação)')).toBeOnTheScreen();
-    expect(screen.queryByText(/SENTINELA DO NAVEGADOR/)).toBeNull();
     expect(screen.queryByRole('button', { name: ENTRY })).toBeNull();
     expect(!!screen.queryByRole('button', { name: INSTALL })).toBe(capability === 'downloadable');
     // Sem ação possível neste navegador, aponta a saída; com pacote a baixar, explica o que acontece.
-    expect(!!screen.queryByText('O registro manual acima continua disponível.'))
-      .toBe(!['downloadable', 'downloading'].includes(capability));
+    const isBlocked = !['downloadable', 'downloading'].includes(capability);
+    expect(!!screen.queryByText('O registro manual acima continua disponível.')).toBe(isBlocked);
+    expect(!!screen.queryByText(`Código do diagnóstico: ${capability}`)).toBe(isBlocked);
     expect(!!screen.queryByText(/O navegador baixa o pacote uma vez/)).toBe(capability === 'downloadable');
     expect(instances).toHaveLength(0);
     expect(SimulatedSpeechRecognition.install).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['sem função available', undefined, 'available-missing',
+      'A API de voz deste navegador não oferece a função para verificar o reconhecimento local em português (Brasil).'],
+    ['com resposta unavailable', 'unavailable', 'unavailable',
+      'O navegador informou que o reconhecimento local em português (Brasil) está indisponível.'],
+    ['com rejeição da consulta', undefined, 'check-failed',
+      'Ocorreu um erro ao verificar o reconhecimento local em português (Brasil) neste navegador.'],
+    ['com resposta inesperada', 'SENTINELA DO NAVEGADOR', 'unexpected-value',
+      'O navegador retornou uma resposta inesperada ao verificar a voz local em português (Brasil).'],
+    ['com resposta undefined', undefined, 'unexpected-value',
+      'O navegador retornou uma resposta inesperada ao verificar a voz local em português (Brasil).'],
+  ])('mostra mensagem e código %s', async (_scenario, response, code, message) => {
+    mockExpoExtra.webVoiceEnabled = true;
+    SimulatedSpeechRecognition.available.mockResolvedValue(response);
+    if (code === 'available-missing') {
+      class SimulatedSpeechWithoutAvailable extends SimulatedSpeechRecognition {}
+      Object.defineProperty(SimulatedSpeechWithoutAvailable, 'available', { value: undefined });
+      replaceGlobal('SpeechRecognition', SimulatedSpeechWithoutAvailable);
+    }
+    if (code === 'check-failed') {
+      SimulatedSpeechRecognition.available.mockRejectedValueOnce(new Error('SENTINELA DO NAVEGADOR'));
+    }
+    await render(view());
+    expect(await screen.findByText(message)).toBeOnTheScreen();
+    expect(screen.getByText(`Código do diagnóstico: ${code}`)).toBeOnTheScreen();
+    expect(screen.getByText('O registro manual acima continua disponível.')).toBeOnTheScreen();
+    expect(screen.queryByText(/SENTINELA DO NAVEGADOR/)).toBeNull();
+    expect(screen.queryByRole('button', { name: ENTRY })).toBeNull();
+    expect(screen.queryByRole('button', { name: INSTALL })).toBeNull();
+    expect(instances).toHaveLength(0);
+    expect(SimulatedSpeechRecognition.install).not.toHaveBeenCalled();
+    expect(SimulatedSpeechRecognition.getUserMedia).not.toHaveBeenCalled();
+    expect(mockLoadRegistration).not.toHaveBeenCalled();
+    expect(mockAdd).not.toHaveBeenCalled();
   });
 
   it('downloadable sem install mantém o motivo e não oferece o botão de instalação', async () => {

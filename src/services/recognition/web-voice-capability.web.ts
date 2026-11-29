@@ -12,7 +12,8 @@ export const WEB_VOICE_MODEL_MESSAGES = {
   'install-cancelled': 'Espera pela instalação cancelada. O navegador pode continuar baixando o pacote.',
 } as const;
 export type WebVoiceModelState = keyof typeof WEB_VOICE_MODEL_MESSAGES;
-type ModelAvailability = 'available' | 'downloadable' | 'downloading' | 'language-unverified';
+type ModelAvailability = 'available' | 'downloadable' | 'downloading'
+  | 'available-missing' | 'unavailable' | 'check-failed' | 'unexpected-value';
 
 export type WebVoiceCapability = {
   code: ModelAvailability | 'insecure-context' | 'api-unavailable' | 'process-locally-unavailable';
@@ -38,12 +39,14 @@ export function browserSpeechConstructor(): LocalWebSpeechConstructor | undefine
 
 async function modelAvailability(Speech: LocalWebSpeechConstructor): Promise<ModelAvailability> {
   try {
-    const value = await Speech.available?.(localModelOptions());
-    if (value === 'available' || value === 'downloadable' || value === 'downloading') return value;
+    const available = Speech.available;
+    if (typeof available !== 'function') return 'available-missing';
+    const value = await available.call(Speech, localModelOptions());
+    if (value === 'available' || value === 'downloadable' || value === 'downloading' || value === 'unavailable') return value;
+    return 'unexpected-value';
   } catch {
-    return 'language-unverified';
+    return 'check-failed';
   }
-  return 'language-unverified';
 }
 
 /** Pré-verificação passiva. A tentativa de captura ainda precisa validar a instância. */
@@ -55,7 +58,7 @@ export async function checkLocalWebVoice(): Promise<WebVoiceCapability> {
     if (!('processLocally' in Speech.prototype)) return { code: 'process-locally-unavailable' };
     return modelCapability(await modelAvailability(Speech), Speech);
   } catch {
-    return { code: 'language-unverified' };
+    return { code: 'check-failed' };
   }
 }
 
