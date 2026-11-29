@@ -177,6 +177,10 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     expect(screen.queryByText(/SENTINELA DO NAVEGADOR/)).toBeNull();
     expect(screen.queryByRole('button', { name: ENTRY })).toBeNull();
     expect(!!screen.queryByRole('button', { name: INSTALL })).toBe(capability === 'downloadable');
+    // Sem ação possível neste navegador, aponta a saída; com pacote a baixar, explica o que acontece.
+    expect(!!screen.queryByText('O registro manual acima continua disponível.'))
+      .toBe(!['downloadable', 'downloading'].includes(capability));
+    expect(!!screen.queryByText(/O navegador baixa o pacote uma vez/)).toBe(capability === 'downloadable');
     expect(instances).toHaveLength(0);
     expect(SimulatedSpeechRecognition.install).not.toHaveBeenCalled();
   });
