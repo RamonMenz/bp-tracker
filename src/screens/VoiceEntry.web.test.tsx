@@ -29,7 +29,7 @@ jest.mock('./loadVoiceRegistration.web', () => ({
 const instances: SimulatedSpeechRecognition[] = [];
 class SimulatedSpeechRecognition implements LocalWebSpeech {
   static available = jest.fn<Promise<unknown>, [unknown]>();
-  static install = jest.fn();
+  static install = jest.fn<Promise<boolean>, [unknown]>();
   static getUserMedia = jest.fn();
 
   #local = false;
@@ -53,6 +53,10 @@ class SimulatedSpeechRecognition implements LocalWebSpeech {
 }
 
 const ENTRY = 'Registrar por voz';
+const INSTALL = 'Instalar pacote pt-BR local';
+const CANCEL_INSTALL = 'Cancelar instalação';
+const RECHECK = 'Verificar pacote novamente';
+const MODEL_OPTIONS = { langs: ['pt-BR'], processLocally: true };
 const PENDING = 'Medição confirmada, aguardando sincronização';
 const CONFIRM = 'Confirmar e salvar medição';
 const mockAdd = jest.mocked(addReading);
@@ -60,7 +64,7 @@ const onSaved = jest.fn();
 const globals = new Map<string, PropertyDescriptor | undefined>();
 
 function replaceGlobal(name: string, value: unknown) {
-  globals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
+  if (!globals.has(name)) globals.set(name, Object.getOwnPropertyDescriptor(globalThis, name));
   Object.defineProperty(globalThis, name, { configurable: true, value });
 }
 
@@ -112,6 +116,7 @@ beforeEach(() => {
   mockIsFocused = true;
   signInAs('alice-synthetic', 1);
   SimulatedSpeechRecognition.available.mockResolvedValue('available');
+  SimulatedSpeechRecognition.install.mockReset().mockResolvedValue(true);
   mockAdd.mockResolvedValue('reading-synthetic');
   replaceGlobal('isSecureContext', true);
   replaceGlobal('SpeechRecognition', SimulatedSpeechRecognition);
@@ -121,6 +126,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   for (const [name, descriptor] of globals) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor);
     else Reflect.deleteProperty(globalThis, name);
@@ -135,19 +141,152 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     mockExpoExtra.webVoiceEnabled = true;
     await rerender(view(false));
     expect(screen.queryByRole('button', { name: ENTRY })).toBeNull();
+    expect(screen.queryByText('Voz (homologação)')).toBeNull();
     expect(SimulatedSpeechRecognition.available).not.toHaveBeenCalled();
     expect(SimulatedSpeechRecognition.getUserMedia).not.toHaveBeenCalled();
     expect(mockLoadRegistration).not.toHaveBeenCalled();
   });
 
-  it.each(['downloadable', 'unavailable', 'downloading', undefined])('mantém voz oculta para capacidade %s', async capability => {
+  it.each([
+    ['insecure-context', 'A voz local exige uma página segura (HTTPS ou localhost).'],
+    ['api-unavailable', 'Este navegador não oferece a API de reconhecimento de voz local.'],
+    ['process-locally-unavailable', 'A API deste navegador não oferece a opção processLocally para reconhecer voz no dispositivo.'],
+    ['downloadable', 'O pacote pt-BR para voz local ainda não está instalado.'],
+    ['downloading', 'O navegador está baixando o pacote pt-BR para voz local.'],
+    ['unavailable', 'Não foi possível verificar o reconhecimento local em português (Brasil) neste navegador.'],
+    ['unknown', 'Não foi possível verificar o reconhecimento local em português (Brasil) neste navegador.'],
+    ['rejected', 'Não foi possível verificar o reconhecimento local em português (Brasil) neste navegador.'],
+    ['no-available', 'Não foi possível verificar o reconhecimento local em português (Brasil) neste navegador.'],
+  ])('mostra diagnóstico fixo para %s', async (capability, message) => {
     mockExpoExtra.webVoiceEnabled = true;
+    if (capability === 'insecure-context') replaceGlobal('isSecureContext', false);
+    if (capability === 'api-unavailable') replaceGlobal('SpeechRecognition', undefined);
+    if (capability === 'process-locally-unavailable') {
+      class SimulatedSpeechWithoutLocalOption {}
+      replaceGlobal('SpeechRecognition', SimulatedSpeechWithoutLocalOption);
+    }
+    if (capability === 'no-available') {
+      class SimulatedSpeechWithoutAvailable extends SimulatedSpeechRecognition { static available = undefined as never; }
+      replaceGlobal('SpeechRecognition', SimulatedSpeechWithoutAvailable);
+    }
     SimulatedSpeechRecognition.available.mockResolvedValue(capability);
+    if (capability === 'rejected') SimulatedSpeechRecognition.available.mockRejectedValueOnce(new Error('SENTINELA DO NAVEGADOR'));
     await render(view());
-    expect(SimulatedSpeechRecognition.available).toHaveBeenCalledWith({ langs: ['pt-BR'], processLocally: true });
+    expect(await screen.findByText(message)).toBeOnTheScreen();
+    expect(screen.getByText('Voz (homologação)')).toBeOnTheScreen();
+    expect(screen.queryByText(/SENTINELA DO NAVEGADOR/)).toBeNull();
     expect(screen.queryByRole('button', { name: ENTRY })).toBeNull();
+    expect(!!screen.queryByRole('button', { name: INSTALL })).toBe(capability === 'downloadable');
+    // Sem ação possível neste navegador, aponta a saída; com pacote a baixar, explica o que acontece.
+    expect(!!screen.queryByText('O registro manual acima continua disponível.'))
+      .toBe(!['downloadable', 'downloading'].includes(capability));
+    expect(!!screen.queryByText(/O navegador baixa o pacote uma vez/)).toBe(capability === 'downloadable');
     expect(instances).toHaveLength(0);
     expect(SimulatedSpeechRecognition.install).not.toHaveBeenCalled();
+  });
+
+  it('downloadable sem install mantém o motivo e não oferece o botão de instalação', async () => {
+    mockExpoExtra.webVoiceEnabled = true;
+    class SimulatedSpeechWithoutInstall extends SimulatedSpeechRecognition {}
+    Object.defineProperty(SimulatedSpeechWithoutInstall, 'install', { value: undefined });
+    replaceGlobal('SpeechRecognition', SimulatedSpeechWithoutInstall);
+    SimulatedSpeechRecognition.available.mockResolvedValue('downloadable');
+    await render(view());
+    expect(await screen.findByText('O pacote pt-BR para voz local ainda não está instalado.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: INSTALL })).toBeNull();
+  });
+
+  it('instala por toque, ignora toque repetido e só libera a voz após available', async () => {
+    mockExpoExtra.webVoiceEnabled = true;
+    let finishInstall!: (value: boolean) => void;
+    let finishProbe!: (value: string) => void;
+    SimulatedSpeechRecognition.available.mockResolvedValueOnce('downloadable')
+      .mockImplementationOnce(() => new Promise(resolve => { finishProbe = resolve; }));
+    SimulatedSpeechRecognition.install.mockImplementationOnce(() => new Promise(resolve => { finishInstall = resolve; }));
+    await render(view());
+    await fireEvent.press(await screen.findByRole('button', { name: INSTALL }));
+    expect(screen.getByText('Instalando o pacote local de português (Brasil)…')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: ENTRY })).toBeNull();
+    const pendingInstall = screen.getByRole('button', { name: INSTALL });
+    expect(pendingInstall).toBeDisabled();
+    await fireEvent.press(pendingInstall);
+    expect(SimulatedSpeechRecognition.install.mock.calls).toEqual([[MODEL_OPTIONS]]);
+    await act(() => finishInstall(true));
+    expect(SimulatedSpeechRecognition.available.mock.calls).toEqual([[MODEL_OPTIONS], [MODEL_OPTIONS]]);
+    expect(screen.queryByRole('button', { name: ENTRY })).toBeNull();
+
+    await act(() => finishProbe('available'));
+    expect(screen.getByText('O pacote pt-BR para voz local está pronto.')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: ENTRY })).toBeEnabled();
+    expect(mockLoadRegistration).not.toHaveBeenCalled();
+    expect(instances).toHaveLength(0);
+    expect(mockAdd).not.toHaveBeenCalled();
+  });
+
+  it.each(['retorna false', 'rejeita', 'não deixa o pacote pronto'])('mostra falha quando o navegador %s', async result => {
+    mockExpoExtra.webVoiceEnabled = true;
+    SimulatedSpeechRecognition.available.mockResolvedValue('downloadable');
+    if (result === 'retorna false') SimulatedSpeechRecognition.install.mockResolvedValueOnce(false);
+    if (result === 'rejeita') SimulatedSpeechRecognition.install.mockRejectedValueOnce(new Error('SENTINELA DO NAVEGADOR'));
+    await render(view());
+    await fireEvent.press(await screen.findByRole('button', { name: INSTALL }));
+    expect(await screen.findByText('Não foi possível preparar o pacote pt-BR local. Verifique novamente ou use o registro manual.')).toBeOnTheScreen();
+    expect(SimulatedSpeechRecognition.available.mock.calls).toEqual([[MODEL_OPTIONS], [MODEL_OPTIONS]]);
+    expect(screen.queryByText(/SENTINELA DO NAVEGADOR/)).toBeNull();
+    expect(screen.queryByRole('button', { name: ENTRY })).toBeNull();
+    expect(instances).toHaveLength(0);
+  });
+
+  it.each(['cancelamento', 'timeout'])('ignora o resultado após %s e permite reverificação explícita', async outcome => {
+    jest.useFakeTimers();
+    mockExpoExtra.webVoiceEnabled = true;
+    let finishInstall!: (value: boolean) => void;
+    SimulatedSpeechRecognition.available.mockResolvedValue('downloadable');
+    SimulatedSpeechRecognition.install.mockImplementationOnce(() => new Promise(resolve => { finishInstall = resolve; }));
+    await render(view());
+    await fireEvent.press(await screen.findByRole('button', { name: INSTALL }));
+    if (outcome === 'cancelamento') await fireEvent.press(screen.getByRole('button', { name: CANCEL_INSTALL }));
+    else await act(() => jest.advanceTimersByTimeAsync(120_000));
+    const message = outcome === 'cancelamento'
+      ? 'Espera pela instalação cancelada. O navegador pode continuar baixando o pacote.'
+      : 'O tempo de instalação do pacote pt-BR expirou. Verifique novamente ou use o registro manual.';
+    expect(await screen.findByText(message)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: RECHECK }));
+    expect(await screen.findByText('O navegador está baixando o pacote pt-BR para voz local.')).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: INSTALL })).toBeNull();
+    await act(() => finishInstall(true));
+    expect(SimulatedSpeechRecognition.available).toHaveBeenCalledTimes(2);
+    expect(SimulatedSpeechRecognition.install).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: ENTRY })).toBeNull();
+
+    SimulatedSpeechRecognition.available.mockResolvedValue('available');
+    await fireEvent.press(screen.getByRole('button', { name: RECHECK }));
+    expect(await screen.findByRole('button', { name: ENTRY })).toBeEnabled();
+    expect(instances).toHaveLength(0);
+  });
+
+  it.each(['bob-synthetic', 'alice-synthetic'])('troca de epoch para %s ignora a instalação anterior', async nextUid => {
+    mockExpoExtra.webVoiceEnabled = true;
+    let finishInstall!: (value: boolean) => void;
+    SimulatedSpeechRecognition.available.mockResolvedValue('downloadable');
+    SimulatedSpeechRecognition.install.mockImplementationOnce(() => new Promise(resolve => { finishInstall = resolve; }));
+    const { rerender } = await render(view());
+    const install = await screen.findByRole('button', { name: INSTALL });
+    await fireEvent.press(install);
+
+    // A sessão ao vivo já mudou, antes de React trocar a árvore de componentes.
+    mockEpoch = { id: 2 };
+    await act(() => finishInstall(true));
+    expect(SimulatedSpeechRecognition.available).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole('button', { name: ENTRY })).toBeNull();
+
+    signInAs(nextUid, 2);
+    await rerender(view());
+    expect(await screen.findByRole('button', { name: INSTALL })).toBeEnabled();
+    expect(screen.queryByText('O pacote pt-BR para voz local está pronto.')).toBeNull();
+    expect(SimulatedSpeechRecognition.install).toHaveBeenCalledTimes(1);
+    expect(instances).toHaveLength(0);
+    expect(mockAdd).not.toHaveBeenCalled();
   });
 
   it('verifica a capacidade sem instanciar o motor e carrega a captura só após toque', async () => {

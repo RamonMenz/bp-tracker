@@ -127,3 +127,24 @@ test('acessórios não substituem instante de captura e candidatos não confirma
   expect(screen.queryByText('Confirmação demonstrada somente em memória.')).toBeNull();
   expect(screen.getByRole('button', { name: `Data e hora: ${formatShortDateTime(new Date(capturedAtMs))}` })).toBeTruthy();
 });
+
+test('UX · ação primária antes das secundárias; campo incerto explicado em texto e junto do botão', async () => {
+  await render(<PhotoReviewDemoScreen />);
+  await fireEvent.press(screen.getByRole('button', { name: 'Simular campo incerto' }));
+  // Situação por texto, não só por cor; o motivo da confirmação indisponível fica junto do botão.
+  expect(screen.getByText(/Sistólica: Incerto:/)).toBeTruthy();
+  expect(screen.getByText('Diastólica: Candidato sintético. Confira o valor.')).toBeTruthy();
+  expect(screen.getByText('Pulso: Não identificado. Pulso é opcional.')).toBeTruthy();
+  expect(screen.getByText('Confirmação indisponível. Sistólica: Informe a sistólica.')).toBeTruthy();
+  // Ordem de leitura e de foco: confirmar, depois refazer, depois cancelar.
+  const names = screen.getAllByRole('button').map(button => button.props.accessibilityLabel as string);
+  const confirm = names.indexOf('Confirmar simulação');
+  expect(confirm).toBeGreaterThanOrEqual(0);
+  expect(names.indexOf('Tirar outra fotografia (simulação)')).toBeGreaterThan(confirm);
+  expect(names.lastIndexOf('Cancelar')).toBeGreaterThan(names.indexOf('Tirar outra fotografia (simulação)'));
+  await fireEvent.changeText(screen.getByLabelText('Sistólica'), '125');
+  expect(screen.getByText('Sistólica: Campo editado para revisão.')).toBeTruthy();
+  await fireEvent.press(screen.getByRole('button', { name: 'Simular candidatos completos' }));
+  expect(screen.getByText('Sistólica, Diastólica e Pulso: candidatos sintéticos. Confira cada valor.')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Confirmar simulação' })).not.toBeDisabled();
+});

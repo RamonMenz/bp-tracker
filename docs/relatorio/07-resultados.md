@@ -2,26 +2,59 @@
 
 [← 6. Decisão técnica](06-decisao-tecnica-comparacao.md) · [Índice](README.md) · [Próximo: 8. Dificuldades →](08-dificuldades.md)
 
-Os níveis de evidência (implementado, testado com dublês, demonstrado, validado) estão definidos no [capítulo 4, §4.4](04-metodologia.md#níveis-de-evidência-usados-no-capítulo-7). Em resumo, **nenhuma funcionalidade nova está validada**. Nenhum valor de medição real aparece neste capítulo: os números citados (120/80/72 e outros) são estímulos sintéticos.
+> **Resumo (29/11/2026).** O PDF Web está no produto e foi **validado pelo autor** em fluxo logado (relato, E-045). Voz (Web e Android), fotografia Web experimental e PDF Android estão no produto ou no APK de teste, mas foram testados **só com dublês**. Nada disso foi validado em aparelho. A revisão cruzada da voz recomendou **não ligar as flags**; o #109 tratou a maior parte dos achados no código. No laboratório de fotografia, o Tesseract.js leu 0 de 21 campos e o H-seg v1 acertou 6 de 7 pares, sem número errado válido, numa amostra pequena; os números do H-seg v2 são de **ajuste**. As rules novas foram publicadas pelo autor em 29/11; o App Check está sem enforcement. Os marcos de 06/10, 27/10, 10/11 e 24/11 não foram cumpridos no prazo.
+
+*Versão anterior deste resumo (28/11):* PDF Web validado pelo autor; PDF Android e voz no produto testados só com dublês; falha das frases curtas (0 de 10) com correção não validada; fotografia com resultado negativo nas condições observadas; nenhuma comparação executada.
+
+Os níveis de evidência (implementado, testado com dublês, demonstrado, validado pelo autor, validado) estão definidos no [capítulo 4, §4.4](04-metodologia.md#níveis-de-evidência-usados-no-capítulo-7). Nenhum valor de medição real aparece neste capítulo: os números citados (120/80/72 e outros) são estímulos sintéticos.
 
 ## 7.1 Quadro-resumo por modalidade
 
 | Componente | Implementado | Testado com dublês | Demonstrado | Validado | No produto |
 |---|---|---|---|---|---|
 | Fotografia: captura e OCR no Android (ML Kit) | Sim | Sim | Parcial: cartão A sim; cartão B (sete segmentos) não; visor real G-Tech BSPII não | Não | Não |
-| Fotografia: captura e OCR na Web (Tesseract.js) | Sim | Sim (Chromium 154, câmera virtual) | Não, em câmera física e visor | Não | Não |
-| Fotografia: interpretação e revisão | Sim | Sim | Sim, em memória, nos clientes isolados | Não | Não |
-| Persistência assistida (`photo`/`voice`, porta de confirmação) | Sim | Sim (emulador e escritor isolado) | Não | Não | Não (rules sem registro de publicação) |
-| Voz: parser pt-BR | Sim | Sim (lógica pura) | Sim, a partir de transcrições reais da V1 | Não | Não |
-| Voz: STT no Android | Sim | Sim | Sim (V1, relato do autor) | Não | Não |
-| Voz: STT na Web | Sim | Sim (construtor falso) | Sim (V1, relato do autor) | Não | Não |
-| PDF na Web | Sim | Sim (19 de 22 critérios com evidência automatizada; 3 parciais) | Só em Chromium headless sem login, pelo agente | Não (0 de 22 em fluxo logado ou aparelho) | Sim, no Histórico da Web |
-| PDF no Android | **Não** | Não | Não | Não | Não |
-| Correção de privacidade do Sentry Web | Sim | Sim (SDK real com transporte espião) | Não (chegada ao Sentry real não verificada) | Não | Sim |
-| Comparação de fotografia (TASK-20) | — | — | — | — | **Não executada** |
+| Fotografia: Tesseract.js (motor Web decidido) | Sim | Sim | Em laboratório, 20 fotos do autor: **0/21** campos na avaliação reservada (E-052) | Não | Não (motor da spec, fora do produto) |
+| Fotografia: H-seg (candidata, fora da decisão congelada) | Sim (v2 congelada) | Sim (visores sintéticos; e2e com câmera simulada) | Em laboratório: v1 6/7 pares, 0 errado-válido (avaliação reservada); v2 só **ajuste** (E-052, E-053) | Não | Web, **experimental**, flag desligada (D-015) |
+| Fotografia: interpretação e revisão | Sim (`interpretPhoto` corrigido no #108) | Sim | Sim, em memória, nos clientes isolados | Não | Revisão compartilhada, só na entrada experimental |
+| Persistência assistida (`photo`/`voice`) | Sim | Sim (emulador no CI; suíte de rules com 107 testes) | Não | Não | Sim; rules publicadas pelo autor em 29/11 (relato, E-060) |
+| Voz: parser pt-BR | Sim | Sim (lógica pura) | Sim, a partir de transcrições reais da V1 | Não | Sim, atrás de flag |
+| Voz: STT no Android, demo | Sim | Sim | Sim (V1; rodada de 27/11 com falha nas formas curtas) | Não | — |
+| Voz: STT na Web, demo | Sim | Sim (construtor falso) | Sim (V1, relato do autor) | Não | — |
+| Voz no produto Web (V2 + #109) | Sim | Sim (reconhecedor **SIMULADO**) | **Não**; em produção, a entrada não apareceu (E-062) | Não | Sim, **flag desligada** |
+| Voz no produto Android (V3 + #109) | Sim; Kotlin compilado no APK `055bd125…` (E-058) | Sim (reconhecedor **SIMULADO**) | Parcial: no APK de 27/11, a entrada apareceu e o defeito M1 se confirmou (E-059); correção não ensaiada | Não | APK de teste com flag ligada; produto com flag desligada |
+| Consenso de hipóteses | Sim, no produto desde o #109 | Sim (simulado) | **Não** | Não | Sim, atrás das flags |
+| PDF na Web | Sim | Sim (19 de 22 critérios; conteúdo conferido com poppler no CI) | Sim | **Validado pelo autor** em fluxo logado (E-045); leitor de tela e navegador móvel pendentes | Sim, no Histórico |
+| PDF no Android (P3, #100) | Sim; no APK `055bd125…` | Sim (`expo-print` e `expo-sharing` simulados; aproximação em Chromium) | **Não** | **Não** | No APK de teste; sem ensaio |
+| Privacidade do Sentry Web (#91) | Sim | Sim (SDK real com transporte espião) | Não (chegada ao Sentry real não verificada) | Não | Sim |
+| Privacidade do Crashlytics (#98) | Sim, no adapter | Sim (sentinelas) | Não | Não | Sim, no código |
+| Comparação de fotografia | Laboratório: Tesseract.js × H-seg (E-052) | — | 20 fotos, um autor | — | **TASK-20 não executada** |
 | Comparação de voz (TASK-21) | — | — | — | — | **Não executada** |
 
-## 7.2 Fotografia
+## 7.2 O que NÃO está validado
+
+Lista direta, para leitura rápida. "Não validado" quer dizer que falta a evidência que a spec exige; não quer dizer que falhou.
+
+| Item | O que existe | O que falta | Ref. |
+|---|---|---|---|
+| Voz no produto Web | Código atrás de flag; consenso; testes com reconhecedor simulado | Investigar por que a entrada não apareceu em produção; instalação do pacote pt-BR no produto; uma medição real ditada e confirmada; teclado e leitor de tela; rede e retenção do navegador (VOZ-13, VOZ-15) | E-062, Q-029, Q-019 |
+| Voz no produto Android | APK `055bd125…` com Kotlin compilado; testes simulados | Ensaio no Samsung: correção de M1, ramo de recusa de M2, consenso, aviso de sincronização; TalkBack; privacidade do serviço do SO | E-058, E-059, Q-027 |
+| Achados pendentes da revisão cruzada | A1, M3, M4 e outros tratados no #109 | B2, B5, B6 e T4; M1 e M2 só no aparelho | E-051, Q-031 |
+| Rastreabilidade das rodadas Android | APK `055bd125…` com commit `525289b` publicado | Commit e SHA-256 das rodadas de 27/11 (Q-023); SHA-256 do APK novo quando for instalado | Q-016, Q-023 |
+| PDF Android | Código, testes simulados, aproximação em Chromium; APK de teste | Abrir em leitor externo; A4, paginação e cinza no WebView; temporários (`run-as`); tempo com 1.095 e 3.000 registros; TalkBack | E-040, [pdf-android §9](../pdf-android.md#9-o-que-o-autor-precisa-conferir-no-aparelho-samsung) |
+| PDF Web, critérios restantes | Validação do autor (E-045) | Leitor de tela real (PDF-21); navegador móvel; prévia num Chrome com visualizador de PDF (D-009) | Q-011 |
+| Fotografia (H-seg) | Laboratório e entrada experimental na Web | **Fotos novas** pelo protocolo pré-registrado; guia na mão do usuário; navegador de celular; decisão da orientadora | Q-028, Q-026 |
+| Fotografia (Android, ML Kit) | Cadeia completa com texto tipográfico | Leitura de sete segmentos; visor real; segundo aparelho | §7.3 |
+| Privacidade de SDKs e serviços | Correções no Sentry Web e no adapter do Crashlytics | Chegada real ao Sentry e ao Crashlytics; handlers globais do Crashlytics (Q-022); ML Kit e DataTransport; serviços de voz do SO e do navegador | Q-019, Q-022 |
+| Produção | Rules publicadas pelo autor em 29/11 (relato) | Implantação de `onUserDelete`; App Check sem enforcement; remoção das flags e do ACK depois dos ensaios | Q-021, Q-030, Q-032 |
+| Comparação entre abordagens | Laboratório de fotografia (amostra pequena) | Corpus rotulado e execução (TASK-16, 17, 20, 21) | Cap. 6 |
+
+[PENDENTE: resultados dos ensaios do autor em andamento (PDF Android, voz Android, voz Web e fotografia Web; Q-027), causa da ausência da voz Web em produção (Q-029), validação do H-seg com fotos novas (Q-028) e confirmação da remoção da flag e do ACK da Vercel (Q-032).]
+
+## 7.3 Fotografia
+
+**Resumo.** No Android (ML Kit), resultado negativo nos cartões de sete segmentos, nas condições observadas. No laboratório de 28/11, com 20 fotos reais do autor, o Tesseract.js também não leu o visor, e uma abordagem candidata por lógica de segmentos (H-seg) leu a maior parte dos campos sem número errado válido. Essa abordagem está fora da decisão técnica congelada e depende da orientadora. A fotografia **não está concluída**.
+
+### Android: ensaios no Samsung (até 26/11)
 
 **Resultado negativo, nas condições observadas.** Ensaios do autor no Samsung SM-S731B (Android 17/API 37), com cartões sintéticos exibidos num monitor:
 
@@ -39,7 +72,7 @@ Os níveis de evidência (implementado, testado com dublês, demonstrado, valida
 - sem medição de latência, memória ou heap;
 - sem OCR bruto (retornos sanitizados);
 - só uma variante de pré-processamento testada (`roi-1`);
-- o Tesseract.js não foi aplicado ao cartão de sete segmentos;
+- o Tesseract.js não foi aplicado ao cartão de sete segmentos (foi aplicado depois a fotos reais, no laboratório abaixo);
 - causa não demonstrada.
 
 O resultado **não prova** incapacidade universal do ML Kit, nem inviabilidade de todas as abordagens, nem diz nada sobre outros aparelhos ou visores ([etapa 6](../task-09-etapa-6-viabilidade-roi591.md)). Prova apenas que, **nesta configuração**, a cadeia câmera → OCR → interpretação → revisão funciona com texto tipográfico e **não lê** o estímulo segmentado.
@@ -60,64 +93,138 @@ Os cenários S03, S04, S05 e S09 ficaram parciais ([resultados no Samsung](../ta
 
 FOT-10 e FOT-12 continuam sem aceite.
 
-## 7.3 Voz
+### Laboratório com fotos reais (28/11, PRs #107 e #108)
 
-**Capacidade demonstrada nas demos isoladas, não integrada ao produto.**
+Desenho: 20 fotos do autor (16 do G-Tech BSPII ligado, 1 desligado, 3 de um segundo aparelho), pré-registro antes de qualquer execução, 13 fotos de AJUSTE e 7 reservadas para uma **AVALIAÇÃO única** (commit `75adad8`). As fotos não estão no repositório ([fotografia-lab](../fotografia-lab.md)).
 
-| Plataforma | Ambiente | Observado (relato do autor) | Não observado ou não verificado | Fonte |
+| Abordagem (avaliação reservada, 7 fotos, 21 campos) | Campos corretos | Errado-válido | Pares SIS/DIA | Veredito pré-registrado |
 |---|---|---|---|---|
-| Android | Samsung Galaxy, Android 17/API 37 [PENDENTE: confirmar o modelo; não se presume que seja o SM-S731B da fotografia]; APK do cliente isolado compilado no Windows | Candidatos corretos em pt-BR, com e sem pulso, **também em modo avião**; variabilidade entre tentativas (`ambiguous-result`, tentativas sem candidato, revisão vazia); manual acessível antes do microfone e depois da recusa; silêncio sem candidato; fim automático; cancelamento em escuta; Home; confirmação só em memória, descartada ao sair | Decimal, escala mista, dois pares, ruído, pulso isolado; variantes sem serviço, com API inferior ou sem pt-BR; tela bloqueada, rotação, ligação; TalkBack; tráfego e retenção do serviço do SO; **número de tentativas não tabulado** | E-027; [task-12](../task-12-voz-android.md#resultado-da-v1-no-samsung) |
+| Tesseract.js `eng` (motor Web decidido), 9 condições | **0/21** | 0 | 0/7 | Não funcionou |
+| Tesseract.js `ssd_int` (sete segmentos) | 0/21 | 0 | 0/7 | Não funcionou |
+| Tesseract.js `7seg`/`ssd` | — | — | — | Inconclusivo (incompatível com o núcleo WASM) |
+| **H-seg v1** (lógica de segmentos, gabarito por modelo) | **16/21** | **0** | **6/7** | Funcionou no critério do laboratório, com ressalvas |
+
+- **H-seg v2** (parte 2): nas mesmas 20 fotos, 51/57 campos, 0 errado-válido e 16/19 pares. São números de **AJUSTE**, dentro da amostra já vista, **não validação** (E-053).
+- **Achados de segurança corrigidos:** `interpretPhoto` transformava um dígito espúrio junto ao rótulo em candidato, inclusive com o aparelho desligado; com o modelo trocado, o H-seg lia um "7" como "1". Os dois foram corrigidos com teste antes (E-053).
+- **Limites:** amostra pequena, um autor, dois aparelhos, fotos vistas pelo assistente antes do desenho das regras, pulso frágil (3/7 na avaliação), gabarito obrigatório por modelo, tempos medidos em contêiner. A validação independente com **fotos novas** está pré-registrada e **não foi executada** (Q-028).
+- **ML Kit:** a causa da falha continua inconclusiva; só o aparelho distingue as hipóteses.
+
+### Web no produto: entrada EXPERIMENTAL (28/11, PR #110)
+
+"Registrar por fotografia", com o rótulo "Fotografia (homologação, experimental)", usa o H-seg v2 congelado atrás de flag desligada por padrão (D-015). A captura fica em memória e a escrita só ocorre após confirmação explícita, com `source: 'photo'`. Evidência: guarda de bundle no CI, testes com câmera simulada e visor sintético e e2e local em Chromium sem rede nem armazenamento. Em produção, o autor ligou a flag temporariamente e **viu a entrada aparecer** (relato, E-062). **Sem resultado de leitura registrado** (Q-027). **Não é adoção do H-seg**: a decisão vigente continua a da spec §6.1 (P02, P106, P048).
+
+## 7.4 Voz
+
+**Capacidade demonstrada nas demos isoladas; integração ao produto feita atrás de flags e testada só com reconhecedor simulado.**
+
+### V1 nas demos (relato do autor)
+
+| Plataforma | Ambiente | Observado | Não observado ou não verificado | Fonte |
+|---|---|---|---|---|
+| Android | Samsung Galaxy S25 FE, Android 17/API 37 (modelo informado pelo autor em 28/11, E-046); APK do cliente isolado compilado no Windows | Candidatos corretos em pt-BR, com e sem pulso, **também em modo avião**; variabilidade entre tentativas (`ambiguous-result`, tentativas sem candidato, revisão vazia); manual acessível antes do microfone e depois da recusa; silêncio sem candidato; fim automático; cancelamento em escuta; Home; confirmação só em memória, descartada ao sair | Decimal, escala mista, dois pares, ruído, pulso isolado; variantes sem serviço, com API inferior ou sem pt-BR; tela bloqueada, rotação, ligação; TalkBack; tráfego e retenção do serviço do SO | E-027; [task-12](../task-12-voz-android.md#resultado-da-v1-no-samsung) |
 | Web | Chrome 158.0.8127.89, Windows, demo em `127.0.0.1:8100` | `downloadable`, depois instalação por toque explícito, depois `available`; candidatos 120/80/72 esperados; repetição com o PC sem rede externa | Negativa de permissão; cancelamento real; decimal, escala mista, dois pares; leitor de tela; rede e retenção do navegador; tentativas não tabuladas | E-028; [task-13](../task-13-voz-web.md#resultado-da-v1-no-chrome) |
+
+[PENDENTE: o autor deve confirmar se o S25 FE da voz é o mesmo aparelho `SM-S731B` da fotografia.]
+
+### Rodada Android de 27/11 (relato do autor)
+
+| Grupo de frases sintéticas | Tentativas | Revisões corretas | Observação |
+|---|---|---|---|
+| Formas curtas sem pulso ("cento e vinte por oitenta"; "sistólica cento e vinte, diastólica oitenta") | 10 | **0** | Maioria `ambiguous-result` (hipóteses de texto diferentes); algumas revisões vazias |
+| As mesmas formas seguidas de "pulso setenta e dois" | 6 | **6** | — |
+
+A causa provável, confirmada no código, é que duas hipóteses de grafia diferente bastavam para recusar o resultado antes do parser. A correção (#102) passa a exigir **concordância das interpretações**, não do texto. **Ela não foi testada no aparelho** (E-042, E-043). O commit e o hash do APK dessa rodada não estão registrados (Q-023).
+
+### No produto (V2 e V3)
+
+- **V2 Web (#99)** e **V3 Android (#101)** estão em `staging` e `main` atrás de flags **desligadas por padrão**. Uma guarda no CI confirma que, sem a flag, o bundle não contém o código de voz e mantém o formulário manual (VOZ-01).
+- Os testes exercitam adaptador, parser, revisão e porta de escrita reais com reconhecedor **SIMULADO**: cancelamento, silêncio, resposta tardia, toques repetidos, troca de conta e relogin no mesmo UID.
+- **Nenhuma medição foi ditada, revisada e confirmada no produto** em navegador ou aparelho reais.
+
+### Revisão cruzada e correções (28/11, PRs #106 e #109)
+
+A revisão cruzada (só por leitura) concluiu: **bloquear a habilitação das flags**; sem violação da constituição (E-050). O #109 tratou a maior parte dos achados no código:
+
+| Achado | Situação em 29/11 |
+|---|---|
+| A1 — o produto aceitava só a hipótese top-1 | **Tratado** no #109: até cinco hipóteses e consenso na Web e no Android |
+| M1 — diálogo de permissão fechava a tela (Android) | **Confirmado** pelo autor no APK de 27/11 (E-059); tratado no código; **correção não ensaiada** |
+| M2 — consulta de idioma antes da permissão | Tratado no código, com ramo simulado; no S25 FE a consulta passou; **ramo de recusa sem aparelho** |
+| M3 — saída durante o ACK sem aviso | **Tratado**: aviso "Medição confirmada, aguardando sincronização" |
+| M4 — flag ligada por engano em produção | **Tratado**: guarda com `ASSISTED_ENTRY_PRODUCTION_ACK` (D-016); rules publicadas em 29/11 (E-060) |
+| B1, B3, B4 | B1 tratado; B3 só no texto; B4 registrado (D-010) |
+| B2, B5, B6 | **Pendentes** (Q-031) |
+| T1, T2, T3, T5, T6 | Tratados (T6 em parte) |
+| T4 — sem teste executável do Kotlin | **Pendente**; o Kotlin compilou no APK `055bd125…` (E-058), sem teste |
+
+### APK de teste e produção Web (28–29/11)
+
+- **APK `055bd125…`** (perfil `standalone-teste`, commit `525289b`): build com sucesso, Kotlin compilado no pré-voo do GitHub e no builder da EAS, `RECORD_AUDIO` sem `CAMERA` (E-058). **Ainda não validado em aparelho.** O autor decidiu não gastar outro build por enquanto (D-019).
+- **Web de produção:** com o #112, a voz Web está no código de produção, desligada. Num ensaio do autor, a entrada de voz **não apareceu**. Duas hipóteses: variável ausente ou com erro, ou navegador sem reconhecimento local pt-BR. Há também uma lacuna de produto: a instalação do pacote local existe só na demo. **Em investigação, sem resultado** (E-062, Q-029).
 
 **Limites:**
 
-- **Reprodutibilidade (Q-016).** O APK registrado (`ddf7cb77…`) vem do commit local `66cc97c`, que **não existe no GitHub**. O APK recompilado depois da correção de permissão não tem SHA-256 registrado. O ensaio Web não registra commit.
-- **Privacidade (Q-019).** VOZ-13 e VOZ-15 exigem evidência de que o serviço do SO ou do navegador não armazena nem envia áudio, e a V1 não fez essa inspeção. "Funcionou em modo avião" mostra capacidade offline naquelas condições, não ausência de retenção.
-- **Produto.** Nenhuma rota de `app/` usa voz. As etapas V2 (Web atrás de flag) e V3 (Android com rebuild do Dev Client) não foram iniciadas. [PENDENTE: resultado de V2/V3, se executadas até 08/12.]
+- **Reprodutibilidade (Q-016, Q-023).** O APK da V1 (`ddf7cb77…`) vem do commit local `66cc97c`, que **não existe no GitHub**. O APK recompilado depois da correção de permissão não tem SHA-256 registrado. O ensaio Web não registra commit. [PENDENTE: commit de `staging` e SHA-256 do APK da rodada refeita.] Os APKs da EAS (`257aeb67…`, `055bd125…`) saem de commits publicados, o que resolve a rastreabilidade dos próximos ensaios, se o SHA-256 do APK instalado for registrado.
+- **Privacidade (Q-019).** VOZ-13 e VOZ-15 exigem evidência de que o serviço do SO ou do navegador não armazena nem envia áudio, e nenhuma rodada fez essa inspeção. "Funcionou em modo avião" mostra capacidade offline naquelas condições, não ausência de retenção.
 
-## 7.4 Relatório PDF
+## 7.5 Relatório PDF
 
-**Web implementada e testada; Android inexistente; nada validado em fluxo logado.** A matriz completa está em [pdf-relatorio §10](../pdf-relatorio.md):
+**Web no produto e validada pelo autor em fluxo logado; Android implementado e testado só com dublês.**
 
-- **Evidência automatizada em 19 critérios** (PDF-01 a 09, 11 a 15, 17 a 20 e 22): Jest, emulador do Firestore (retrato congelado com escrita concorrente; isolamento entre contas), `pdftotext`/`pdftoppm` sobre o PDF gerado e Chromium headless com rede externa bloqueada. Nenhuma requisição externa durante a geração; o único host externo na abertura é o reCAPTCHA do App Check, que não vem do relatório (E-021).
-- **Três parciais:**
-  - PDF-10: A4 e cinza só por PNG e `pdfinfo`, sem impressão física;
-  - PDF-16: compartilhamento só na Web;
-  - PDF-21: Chromium e testing-library, sem leitor de tela real.
-- **Zero critérios validados em aparelho ou fluxo logado.** O app não passou pelo login nas verificações; o clique no Histórico foi coberto por teste de componente.
-- **Volume** (Jest, ambiente node, CPU de servidor, **não é celular**): com gráfico, 3.000 registros geraram 99 páginas e 500 KB em cerca de 1,48 s ([§8.3](../pdf-relatorio.md)).
-- **Defeitos achados pela própria verificação:** vazamento A → B → A entre contas e ausência de `aria-checked`, ambos corrigidos com teste que falhava antes (E-020).
-- **Divergência conhecida (Q-017):** o prazo de 30 s não cobre o import das bibliotecas, ao contrário do que D-008 e um comentário do código sugerem. Nem o código nem a documentação foram corrigidos.
+### Web: validação do autor (relato, E-045)
 
-**PDF no Android:** não iniciado (TASK-24). Depende de um Dev Client do produto com `expo-print`, cuja existência não foi confirmada (Q-010).
+| Verificação | Resultado relatado |
+|---|---|
+| Período "Tudo" | 53 registros; os 5 primeiros e os 5 últimos conferidos |
+| Período "Personalizado" | Conferido |
+| 7 e 30 dias | Com 8 registros de teste, os números esperados conferiram |
+| Impressão | Colorida e em escala de cinza, legível |
+| Limpeza | Registros de teste removidos; o total voltou a 53 |
 
-## 7.5 Qualidade, testes e preservação do legado
+[PENDENTE: navegador e versão, conta usada (principal ou de teste), ambiente (frontend local ou produção) e data da validação.] Como a homologação é em produção (D-003), os registros de teste passaram pelo histórico real e foram removidos depois.
+
+### Web: evidência automatizada
+
+- **19 critérios** (PDF-01 a 09, 11 a 15, 17 a 20 e 22) com Jest, emulador do Firestore, `pdftotext`/`pdftoppm` (no CI desde o #95, E-036) e Chromium headless com rede externa bloqueada. Nenhuma requisição externa durante a geração (E-021).
+- **Parciais:** PDF-10 (impressão física em cinza agora relatada pelo autor; A4 conferido por `pdfinfo`), PDF-16 (compartilhamento só na Web) e PDF-21 (sem leitor de tela real).
+- **Volume** (Jest, CPU de servidor, **não é celular**): 3.000 registros geraram 99 páginas e 500 KB em cerca de 1,48 s ([pdf-relatorio §8.3](../pdf-relatorio.md)).
+- **Defeitos achados pela verificação:** vazamento A → B → A e falta de `aria-checked` (E-020); prazo que não cobria o import do jsPDF, corrigido no #97 (E-037).
+
+### Android (P3, #100)
+
+- Implementado com `expo-print`; testes com `expo-print`, `expo-sharing` e sistema de arquivos **simulados** (1.094 aprovados e 3 pulados, reportado) e aproximação em Chromium, que **não equivale** ao WebView do aparelho.
+- Na aproximação: exemplo da spec correto, 400 de 400 linhas, cabeçalho repetido, zero requisições, PNG em cinza distinguível; 3.000 registros em 0,75 s no servidor.
+- **Nenhum critério validado em aparelho.** O APK `055bd125…` (E-058) já inclui o código; o ensaio do autor está em andamento, sem resultado (Q-027). Roteiro em [pdf-android §9](../pdf-android.md#9-o-que-o-autor-precisa-conferir-no-aparelho-samsung).
+
+## 7.6 Qualidade, testes e preservação do legado
 
 | Momento | Testes do app | Fonte |
 |---|---|---|
 | Baseline do legado, 26/10/2026 | 45 suítes, 384 testes (execução local) | TASK-01 |
 | Unificação, 27/10/2026 | 64 suítes, 691 testes (execução local) | `tasks.md` |
-| CI do PR [#95](https://github.com/RamonMenz/bp-tracker/pull/95), árvore idêntica à de `staging @ 9de7d90` | **85 suítes, 1.001 testes, 1.001 aprovados, nenhum pulado**; Functions, Rules (emulador) e Bridge OCR verdes | Log do job *App* (run `45928245875`), conferido nesta redação |
+| CI do PR [#95](https://github.com/RamonMenz/bp-tracker/pull/95), árvore idêntica à de `staging @ 9de7d90` | **85 suítes, 1.001 testes, 1.001 aprovados, nenhum pulado**; Functions, Rules (emulador) e Bridge OCR verdes | Log do job *App* (run `45928245875`) |
+| CI do PR [#103](https://github.com/RamonMenz/bp-tracker/pull/103) (`staging` → `main`), árvore idêntica à de `staging @ f8cfdee` | **91 suítes (90 aprovadas, 1 pulada) e 1.134 testes (1.131 aprovados, 3 pulados)**; os 3 pulados são, por inferência, a aproximação opt-in em Chromium do PDF Android; Rules 94/94 em 3 suítes; Functions e Bridge OCR verdes | Logs dos jobs *App* e *Rules* (run `46077186975`) (E-044) |
+| CI do PR [#112](https://github.com/RamonMenz/bp-tracker/pull/112) (`staging` → `main`), árvore idêntica à de `staging @ 525289b` | **94 suítes (93 aprovadas, 1 pulada) e 1.188 testes (1.185 aprovados, 3 pulados)**; Rules 107/107 em 4 suítes; Functions e Bridge OCR verdes | Logs dos jobs *App* e *Rules* (run `46203560107`), conferidos nesta redação (E-057) |
 
-O CI do #93 tinha 8 testes pulados: a conferência do conteúdo do PDF com poppler (E-031, E-032, Q-015). O PR #95 passou a instalar `poppler-utils` no runner e faz o teste **falhar** no CI se o poppler faltar. No #95 nenhum teste foi pulado, o que **supera Q-015 no CI**. A suíte de rules no emulador tinha 86 testes no CI do #93 (E-031).
+O CI do #93 tinha 8 testes pulados: a conferência do conteúdo do PDF com poppler (E-031, E-032, Q-015). O PR #95 passou a instalar `poppler-utils` no runner e faz o teste **falhar** no CI se o poppler faltar. No #95 nenhum teste foi pulado, o que **supera Q-015 no CI**. A suíte de rules no emulador passou de 86 testes no CI do #93 (E-031) para 94 no do #103, com os casos de escrita por voz (E-044), e para 107 no do #112, com os de fotografia (E-057). O job de rules teve falhas intermitentes por erro de transporte do gRPC no emulador, mitigadas no #111 (E-056). Testes e lint **não foram reexecutados** nesta redação: os números vêm dos logs do CI e dos documentos.
 
 Preservação do legado: o CSV e `getAllReadings` não mudaram, os 129 testes do legado continuam verdes no PDF-01 e a abertura do app ficou igual antes e depois do PDF, medida no app sem login ([pdf-relatorio §9.6](../pdf-relatorio.md)). **Não houve** comparação de desempenho do registro manual antes e depois em aparelho (FOT-15, VOZ-18).
 
-## 7.6 Marcos do TAP × realizado (sem retrodatação)
+## 7.7 Marcos do TAP × realizado (sem retrodatação)
 
 | Marco ([P103](../fontes/tap-aferi-v1.0.md#p103)) | Previsto | Realizado |
 |---|---|---|
 | Levantamento das alternativas | 22/09/2026 | Alternativas e descartes registrados nas specs em **26/10/2026** (`e62181a`). [PENDENTE: entrega da atividade avaliativa 01 (TAP) em 22/09 e seu resultado.] |
 | PoCs e decisão técnica formalizada | 06/10/2026 | **Não atendido no prazo.** Decisão registrada em 26/10; PoCs isoladas em 27/10 (`7fbe137`). P02 aberta |
 | Apresentação | 13/10/2026 | **Sem registro** de material ou resultado (TASK-19). [PENDENTE: informar se ocorreu] |
-| Modalidades integradas e casos coletados | 27/10/2026 | **Não atendido.** Em 27/10 havia clientes isolados (PR #62); nenhuma integração ao produto até hoje; nenhum corpus. Acompanhamento consolidado em 27/10 (TASK-19); demonstração prevista para 28/10 [PENDENTE: realização e resultado] |
-| Comparação concluída; apresentação e ajustes ([P096](../fontes/tap-aferi-v1.0.md#p096)) | 10/11/2026 | **Não atendido.** Nenhuma comparação executada até 27/11. [PENDENTE: realização e resultado da apresentação de 10/11] |
-| PDF operante; referencial, método e desenvolvimento redigidos | 24/11/2026 | **Não atendido.** Primeiro código de PDF mesclado em 26/11 (#87); PDF Web operante e testado desde 26/11, sem Android. Estas seções foram redigidas em 27/11 (este rascunho). [PENDENTE: entrega da atividade avaliativa 02 em 24/11 e seu resultado] |
+| Modalidades integradas e casos coletados | 27/10/2026 | **Não atendido no prazo.** Em 27/10 havia clientes isolados (PR #62). A voz entrou no produto em **27/11/2026** (#99, #101) e a fotografia Web experimental em **28/11** (#110), atrás de flags desligadas e sem validação; nenhum corpus rotulado. Acompanhamento consolidado em 27/10 (TASK-19); demonstração prevista para 28/10 [PENDENTE: realização e resultado] |
+| Comparação concluída; apresentação e ajustes ([P096](../fontes/tap-aferi-v1.0.md#p096)) | 10/11/2026 | **Não atendido.** Até 28/11 nenhuma comparação; em **28/11**, comparação de laboratório Tesseract.js × H-seg com 20 fotos (E-052), que não é a TASK-20. [PENDENTE: realização e resultado da apresentação de 10/11] |
+| PDF operante; referencial, método e desenvolvimento redigidos | 24/11/2026 | **Não atendido no prazo.** PDF Web no produto em **26/11** (#87) e validado pelo autor depois (E-045, data não registrada); PDF Android implementado em **27/11** (#100), sem validação. Referencial, método e desenvolvimento redigidos em **27/11** (#96) e atualizados em 28/11. [PENDENTE: entrega da atividade avaliativa 02 em 24/11 e seu resultado] |
 | Atividade avaliativa 03 | 08/12/2026 | A realizar |
 | Encerramento | 15/12/2026 | A realizar |
 
 Não se presume prorrogação de nenhum marco (TAP [P110](../fontes/tap-aferi-v1.0.md#p110); Q-003).
 
-## 7.7 Esforço e custo
+## 7.8 Esforço e custo
 
 Horas realizadas: **não informado**. Despesas realizadas: **não informado**. Saldo do teto de R$ 300,00: **não informado** (Q-009). Nenhum serviço pago de reconhecimento ou de geração foi contratado na arquitetura escolhida; isso é fato de arquitetura, não um levantamento de despesas.

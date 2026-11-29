@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 
 import { VoiceReadingReview } from '@/components/bp/VoiceReadingReview';
 import { Button } from '@/components/ui/Button';
@@ -37,26 +38,42 @@ export function VoiceRegistration({ getCurrentContext, onClose, onSaved }: {
     },
   });
 
+  const root = useRef<View>(null);
+  const isReviewing = Boolean(review.state.draft || review.state.confirmed);
+  // O cartão (ao abrir) e a revisão (ao chegar) ocupam o lugar da entrada, abaixo do formulário:
+  // traz o topo para a tela, para o botão de fala e os campos não ficarem abaixo da dobra.
+  useEffect(() => {
+    const element = root.current as unknown as { scrollIntoView?: (options: ScrollIntoViewOptions) => void } | null;
+    element?.scrollIntoView?.({ block: 'start' });
+  }, [isReviewing]);
+
   function cancel() {
     review.cancel();
     onClose();
   }
 
-  if (review.state.draft || review.state.confirmed) {
-    return <VoiceReadingReview review={{ ...review, cancel, cancelDisabled: review.state.phase === 'confirming' }} />;
+  if (isReviewing) {
+    return <View ref={root}>
+      <VoiceReadingReview review={{ ...review, cancel, cancelDisabled: review.state.phase === 'confirming' }} />
+    </View>;
   }
 
   return (
-    <Card className="gap-4">
-      <Text variant="sectionHeader" accessibilityRole="header">Registrar por voz</Text>
-      <Text>Diga uma medição em português, por exemplo, “doze por oito”. Confira os campos e confirme para salvar.</Text>
-      {CAPTURE_STATUS[state.phase] ? <Text accessibilityLiveRegion="polite">{CAPTURE_STATUS[state.phase]}</Text> : null}
-      {state.issue ? <Text accessibilityRole="alert">{WEB_VOICE_MESSAGES[state.issue]}</Text> : null}
-      {review.inputIssue ? <Text accessibilityRole="alert">{review.inputIssue}</Text> : null}
-      {state.phase === 'listening'
-        ? <Button label="Terminar fala" onPress={finish} />
-        : <Button label={state.phase === 'idle' ? 'Começar a falar' : 'Falar novamente'} disabled={busy} onPress={start} />}
-      <Button label="Cancelar" variant="ghost" onPress={cancel} />
-    </Card>
+    <View ref={root}>
+      <Card className="gap-4">
+        <Text variant="sectionHeader" accessibilityRole="header">Registrar por voz</Text>
+        <Text>Diga uma medição em português, por exemplo, “doze por oito”. Confira os campos e confirme para salvar.</Text>
+        {/* Linha de estado com altura reservada: começar, ouvir e interpretar não movem o botão. */}
+        <View style={{ minHeight: 48, justifyContent: 'center' }}>
+          {CAPTURE_STATUS[state.phase] ? <Text accessibilityLiveRegion="polite">{CAPTURE_STATUS[state.phase]}</Text> : null}
+        </View>
+        {state.issue ? <Text accessibilityRole="alert">{WEB_VOICE_MESSAGES[state.issue]}</Text> : null}
+        {review.inputIssue ? <Text accessibilityRole="alert">{review.inputIssue}</Text> : null}
+        {state.phase === 'listening'
+          ? <Button label="Terminar fala" size="lg" onPress={finish} />
+          : <Button label={state.phase === 'idle' ? 'Começar a falar' : 'Falar novamente'} size="lg" disabled={busy} onPress={start} />}
+        <Button label="Cancelar" variant="ghost" onPress={cancel} />
+      </Card>
+    </View>
   );
 }

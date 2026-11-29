@@ -237,6 +237,29 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     expect(mockCamera.environment.getUserMedia).not.toHaveBeenCalled();
   });
 
+  it('UX · modelo escolhido antes da câmera; com a câmera aberta, o visor mostra só sair, modelo, estado e obturador', async () => {
+    mockExpoExtra.webPhotoEnabled = true;
+    await render(view());
+    await fireEvent.press(await screen.findByRole('button', { name: ENTRY }));
+    await fireEvent.press(await screen.findByRole('radio', { name: /genérico/ }));
+    // Privacidade em uma linha, detalhe recolhível; o aviso experimental segue visível.
+    expect(screen.getByText(LABEL)).toBeOnTheScreen();
+    expect(screen.queryByText(/não é o leitor definitivo/)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: 'Como a fotografia é lida' }));
+    expect(screen.getByText(/não é o leitor definitivo/)).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Abrir câmera' }));
+    expect(await screen.findByRole('button', { name: 'Capturar' })).toBeOnTheScreen();
+    expect(screen.queryByRole('radio', { name: 'G-Tech BSPII' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Abrir câmera' })).toBeNull();
+    expect(screen.getByText(/Modelo: Aparelho de braço genérico/)).toBeOnTheScreen();
+    expect(screen.getByText(LABEL)).toBeOnTheScreen();
+    expect(screen.getByText('Encaixe as bordas do visor na guia e toque em Capturar.').props.accessibilityLiveRegion).toBe('polite');
+    expect(screen.getAllByRole('button', { name: 'Cancelar' })).toHaveLength(1);
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(released()).toBe(true);
+    expect(mockAdd).not.toHaveBeenCalled();
+  });
+
   it('DECODIFICAÇÃO REAL · lê, revisa, confirma uma única vez com origem photo e a data da captura, e libera a câmera', async () => {
     mockExpoExtra.webPhotoEnabled = true;
     mockDecoder.real = true;

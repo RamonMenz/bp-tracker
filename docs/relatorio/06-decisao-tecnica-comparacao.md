@@ -2,6 +2,8 @@
 
 [← 5. Desenvolvimento](05-desenvolvimento.md) · [Índice](README.md) · [Próximo: 7. Resultados →](07-resultados.md)
 
+> **Resumo (29/11).** A decisão técnica está nas specs (26/10), depois do marco de 06/10, e não foi trocada. Em 28/11 surgiu uma abordagem candidata para a fotografia (H-seg), testada em laboratório e posta na Web como ensaio **experimental**, sem adoção: mudar a decisão depende da orientadora. A única comparação entre abordagens executada é a de laboratório (Tesseract.js × H-seg, 20 fotos), que não equivale à TASK-20.
+
 ## 6.1 O marco da decisão e o que de fato existe
 
 O TAP exige decisão técnica formalizada **até 06/10/2026, em documento próprio, "sem revisão posterior"** ([P021](../fontes/tap-aferi-v1.0.md#p021), [P103](../fontes/tap-aferi-v1.0.md#p103)). O registro verificável da decisão é a seção "Decisões do engenheiro" das três specs, no commit `e62181a`, de **26/10/2026**. Não foi encontrado no repositório artefato anterior a 06/10. Esse registro posterior não comprova o marco, e a lacuna está aberta como **P02** ([revisão das specs](../revisao-specs.md#p02-marco-decisao)). [PENDENTE: se existir documento de decisão anterior a 06/10 fora do repositório, o autor deve anexá-lo; senão, registrar o tratamento formal dado pela orientadora.] As decisões abaixo **não foram trocadas** depois do registro: a constituição proíbe alterar a stack com base em resultados de validação (Aplicação).
@@ -36,6 +38,23 @@ Decisões posteriores do ciclo, todas registradas no ledger com data real:
 - **D-007**: PDF Web antes do Android.
 - **D-008**: worker de PDF avaliado e não adotado, com medição de 567 KB na abertura.
 - **D-009**: prévia embutida só com visualizador de PDF.
+- **D-010**, 27/11: `RECORD_AUDIO` declarado no produto Android.
+- **D-011**, 27/11: hipóteses de voz aceitas só com interpretação unânime.
+- **D-012**, 27/11: `staging` levada a `main`.
+- **D-013**, 27/11: Q-013 e Q-017 resolvidas no código (Crashlytics e prazo do PDF).
+
+Nenhuma delas troca a stack congelada: o PDF Android foi implementado com o `expo-print` da decisão original (#100), e a voz no produto usa os reconhecedores locais escolhidos.
+
+Decisões de 28–29/11:
+
+- **D-014**: retomar a fotografia em laboratório.
+- **D-015**: entrada experimental de fotografia Web com o H-seg v2, **fora da decisão congelada**.
+- **D-016**: guarda de produção e homologação em produção com flags temporárias protegidas por ACK.
+- **D-017**: segundo release para `main`.
+- **D-018**: publicar as rules pelo console.
+- **D-019**: não gastar outro build EAS por enquanto.
+
+**H-seg e a decisão congelada.** O H-seg (decodificação de segmentos por lógica pura, com gabarito por modelo de aparelho) **não substitui** o Tesseract.js na Web nem o ML Kit no Android. Ele não estava entre as alternativas da spec §6.1, e adotá-lo exigiria tratar P02 (decisão "sem revisão posterior"), P106 (limites) e P048 (mudança de escopo) com a orientadora (Q-026). A entrada na Web é um ensaio do autor, rotulado como experimental.
 
 D-008 é o único caso deste ciclo em que **duas abordagens foram de fato experimentadas e comparadas por medição** antes de decidir.
 
@@ -47,7 +66,7 @@ O TAP pede comparação entre abordagens alternativas de cada modalidade **sobre
 
 | Comparação exigida | Spec | Estado | Motivo |
 |---|---|---|---|
-| ML Kit × Tesseract.js sobre o mesmo conjunto rotulado (acerto por campo e par, trocas, falsos válidos, latência fria e aquecida, memória, tamanho; p50/p95) | Fotografia §6.3; TASK-20 | **Não executada** | Não existe corpus rotulado (TASK-16 não iniciada); o Tesseract.js nunca foi aplicado aos cartões de sete segmentos; a frente foi pausada (D-001) |
+| ML Kit × Tesseract.js sobre o mesmo conjunto rotulado (acerto por campo e par, trocas, falsos válidos, latência fria e aquecida, memória, tamanho; p50/p95) | Fotografia §6.3; TASK-20 | **Não executada** | Não existe corpus rotulado de aparelho (TASK-16 não iniciada); o ML Kit não foi aplicado às fotos do laboratório (o laboratório roda em contêiner, sem Android) |
 | STT local × Whisper.cpp sobre o mesmo corpus de áudio (acerto após parsing, erro de escala por dez, falso preenchimento em ruído e silêncio, latência, memória; WER auxiliar) | Voz §7.3; TASK-21 | **Não executada** | Não existe corpus de áudio (TASK-17 não iniciada; coleta com terceiros depende de aprovação, Q-007); Whisper.cpp sem commit nem modelo adotado; dimensionamento em aberto (Q-006) |
 | Pelo menos dois modelos de aparelho | TAP [P107](../fontes/tap-aferi-v1.0.md#p107) | **Não atendida** | Só um aparelho Android foi usado em cada frente |
 
@@ -60,8 +79,9 @@ O TAP pede comparação entre abordagens alternativas de cada modalidade **sobre
 | Tesseract.js no Chromium 154 com cartão sintético em fonte comum (120/80/72) | Execução isolada de outro motor | Ambiente, estímulo e plataforma diferentes dos do ML Kit; sem sete segmentos |
 | V1 de voz no Samsung × V1 de voz no Chrome | Duas plataformas da **mesma** escolha (STT local do sistema e do navegador) | Comparação **qualitativa** declarada como tal; tentativas não tabuladas; sistemas e microfones diferentes ([task-13 §resultado](../task-13-voz-web.md#resultado-da-v1-no-chrome)) |
 | Worker × thread principal no PDF | Comparação de engenharia, medida | Válida para a decisão D-008, mas não é comparação de reconhecimento |
+| **Laboratório de fotografia (28/11):** Tesseract.js `eng` e `ssd_int` × H-seg, 20 fotos reais do autor, pré-registro e avaliação reservada única (7 fotos) | **Comparação de abordagens**, a primeira do ciclo | Amostra pequena, um autor, dois aparelhos, sem ML Kit e sem latência de celular. O H-seg é candidata fora da decisão. Os números da v2 são de ajuste ([cap. 7, §7.3](07-resultados.md#73-fotografia)) |
 
-**Conclusão desta seção:** o ciclo **não produziu** a comparação entre abordagens sobre casos rotulados exigida em P024, para nenhuma das duas modalidades. O que existe é uma análise documentada dos **limites** de uma abordagem (ML Kit no cartão de sete segmentos, nas condições observadas). A premissa [P106](../fontes/tap-aferi-v1.0.md#p106) admite reposicionar a entrega como "análise comparativa dos limites das abordagens investigadas", mas isso **não foi autorizado** e P117 continua valendo. A carta da etapa 6 pedindo definição à orientadora foi preparada, **sem registro de envio ou resposta** (Q-001). [PENDENTE: resposta da orientadora sobre a comparação mínima aceitável (Q-006) e o estado da fotografia (Q-001, Q-002).]
+**Conclusão desta seção:** o ciclo **não produziu** a comparação entre abordagens sobre casos rotulados exigida em P024 na forma das specs (TASK-20 e TASK-21). Para a fotografia, há uma comparação de laboratório com amostra pequena, que aponta o limite do OCR genérico e uma candidata a validar com fotos novas (Q-028). O que existe é uma análise documentada dos **limites** de uma abordagem (ML Kit no cartão de sete segmentos, nas condições observadas). A premissa [P106](../fontes/tap-aferi-v1.0.md#p106) admite reposicionar a entrega como "análise comparativa dos limites das abordagens investigadas", mas isso **não foi autorizado** e P117 continua valendo. A carta da etapa 6 pedindo definição à orientadora foi preparada, **sem registro de envio ou resposta** (Q-001). [PENDENTE: resposta da orientadora sobre a comparação mínima aceitável (Q-006) e o estado da fotografia (Q-001, Q-002).]
 
 ## 6.4 Rastreabilidade
 

@@ -78,7 +78,7 @@ export function SecondMeasurementDialog({
             </Text>
           </View>
 
-          <View className="flex-row items-start gap-3">
+          <View className="flex-row flex-wrap items-start gap-3">
             <BpNumberInput
               label="Sistólica"
               unit="mmHg"
