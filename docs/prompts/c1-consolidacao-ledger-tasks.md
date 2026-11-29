@@ -55,7 +55,11 @@ OBJETIVO
    T1–T6) e quais já foram tratados em PR; (g) o estado das flags em produção: fotografia Web
    visível; voz Web habilitada por flag mas invisível porque o Chrome do celular não respondeu
    'available' (CAUSA É HIPÓTESE até haver diagnóstico) e o produto ainda não tem a ação de
-   instalar o pacote (D-004 previa); (h) a transição de cada pendência Q-xxx cuja condição mudou.
+   instalar o pacote (D-004 previa); (h) a transição de cada pendência Q-xxx cuja condição mudou;
+   (i) uma PENDÊNCIA DO AUTOR: as flags EXPO_PUBLIC_WEB_PHOTO_ENABLED, EXPO_PUBLIC_WEB_VOICE_ENABLED
+   e ASSISTED_ENTRY_PRODUCTION_ACK foram ligadas na Vercel de produção para homologação em 29/11 e
+   devem ser removidas, com redeploy sem cache, ao fim dos ensaios (roteiro em
+   docs/roteiro-homologacao-2026-11-29.md); registre como aberta até o autor confirmar.
 3. Corrigir apenas por NOVA entrada (que referencia a antiga) qualquer inconsistência que achar
    no ledger: contagens, datas, PRs, números. Liste as inconsistências no relatório final.
 4. Não duplicar: se o fato já está no ledger, referencie o ID e siga.
