@@ -78,6 +78,21 @@ confirmar a revisão são etapas distintas. Por exemplo, um par sintético
 e maior que a diastólica, e a revisão desabilita a confirmação de valores
 inválidos. Esse bloqueio foi conferido no código e por testes de validação.
 
+## 29/11/2026 — Repetição no produto Web V2
+
+O produto agora apresenta mensagens fixas sob **Voz (homologação)** e compartilha com a demo a instalação explícita do pacote. A consulta após a instalação verifica se `available` libera o registro. O timeout de 120 s e o cancelamento encerram a espera da tela. O navegador pode concluir o download em segundo plano.
+
+1. No **celular**, abra o produto de homologação atualizado no Chrome via HTTPS, com a flag Web já ligada, conta de teste e aceite vigente. Anote o que aparece abaixo do formulário manual em **Voz (homologação)**.
+2. No **computador**, repita no Chrome via HTTPS ou `localhost`. Registre se o pacote já estava disponível. Quando houver **Instalar pacote pt-BR local**, toque uma vez. Observe o status, teste toques extras e tente cancelar enquanto houver espera. Use **Verificar pacote novamente** para ver o estado atual.
+3. Quando houver **Registrar por voz**, abra a tela, toque em **Começar a falar** e dite uma frase sintética. Confira os campos sem anotar valores. Cancele a primeira tentativa e confira que o Histórico continua igual. Confirme uma segunda tentativa uma vez, conte os registros criados e apague o registro de teste. Confira o manual em ambos os dispositivos.
+
+```text
+Commit=<hash> | Dispositivo=<celular/computador> | SO=<versão> | Chrome=<versão> | Contexto=<HTTPS/localhost>
+Caso=<diagnóstico/instalação/cancelamento/voz/manual> | Resultado=<passou/falhou/limite/não verificado> | Mensagem fixa=<texto/—> | Microfone=<liberado/não liberado/não verificado> | Registros novos=<contagem/não verificado>
+```
+
+Use somente o quadro no relato. Áudio, transcrição, hipóteses, valores, conta e logs completos ficam fora. [Fluxo e teste no produto](voz-produto.md#29112026--diagnóstico-e-instalação-do-pt-br-no-produto)
+
 ## Registro para o relatório final
 
 - **Fatos e decisões.** O download do modelo depende de ação explícita após
@@ -90,3 +105,4 @@ inválidos. Esse bloqueio foi conferido no código e por testes de validação.
   rodada observados.
 - **Reprodução.** Use os comandos de exportação e servidor acima. Para repetir
   as simulações, rode `npm test -- --runInBand src/services/recognition/web-voice.test.ts`.
+- **Adendo de 29/11/2026.** O diagnóstico e a instalação passam a estar disponíveis no produto sob a flag de homologação. Os testes de `src/screens/VoiceEntry.web.test.tsx` usam reconhecedor **SIMULADO** para os motivos, sucesso, falha, timeout, cancelamento, toques repetidos e troca de sessão. A evidência real acima diz respeito à demo no computador. O novo ensaio no produto está pendente no celular e no computador.

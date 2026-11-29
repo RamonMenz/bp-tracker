@@ -1,6 +1,8 @@
 import { VoiceCaptureError, VOICE_MESSAGES, type VoiceCapturePorts, type VoiceCaptureCode } from './voice-capture-contract';
 import { MAX_VOICE_HYPOTHESES } from './voice-hypotheses';
-import { browserSpeechConstructor, localModelOptions } from './web-voice-capability.web';
+import { browserSpeechConstructor, canInstallLocalModel, localModelOptions, startLocalModelInstallation, type WebVoiceModelState } from './web-voice-capability.web';
+
+export { WEB_VOICE_MODEL_MESSAGES, type WebVoiceModelState } from './web-voice-capability.web';
 
 export const WEB_VOICE_MESSAGES: Record<VoiceCaptureCode, string> = { ...VOICE_MESSAGES,
   unsupported: 'Voz local indisponível neste navegador. Use HTTPS/localhost ou o registro manual.',
@@ -14,17 +16,7 @@ export interface LocalWebSpeech {
   onresult: ((event: unknown) => void) | null; onerror: ((event: unknown) => void) | null; onend: (() => void) | null;
   start(): void; stop(): void; abort(): void;
 }
-export const WEB_VOICE_MODEL_MESSAGES = {
-  installing: 'Instalando o pacote local de português (Brasil)…',
-  installed: 'Pacote pt-BR local pronto. Toque para verificar e começar a fala.',
-  'install-failed': 'Não foi possível preparar o pacote pt-BR local. Verifique novamente ou use o registro manual.',
-  'install-timeout': 'O tempo de instalação do pacote pt-BR expirou. Verifique novamente ou use o registro manual.',
-  'install-cancelled': 'Espera pela instalação cancelada. O navegador pode continuar baixando o pacote.',
-} as const;
-export type WebVoiceModelState = keyof typeof WEB_VOICE_MODEL_MESSAGES;
 type WebVoiceModelOutcome = Exclude<WebVoiceModelState, 'installing'>;
-
-const MODEL_INSTALL_TIMEOUT_MS = 120_000;
 
 export interface LocalWebSpeechConstructor {
   new(): LocalWebSpeech;
@@ -36,9 +28,6 @@ interface WebVoicePorts extends VoiceCapturePorts {
   installModel(): Promise<WebVoiceModelOutcome> | null;
   cancelModelInstallation(): void;
 }
-
-// O navegador não expõe abort para install(). Não repetir um download ainda pendente.
-const pendingModelInstalls = new WeakSet<LocalWebSpeechConstructor>();
 
 export interface WebVoiceEnvironment {
   secure(): boolean;
@@ -63,7 +52,7 @@ interface Scope {
 export function createWebVoicePorts(environment: WebVoiceEnvironment = browser): WebVoicePorts {
   let scope: Scope | null = null;
   let installOffer: LocalWebSpeechConstructor | null = null;
-  let installation: AbortController | null = null;
+  let installation: ReturnType<typeof startLocalModelInstallation> = null;
   let listener: ((event: unknown) => void) | null = null;
   function settle(run: Scope, value: unknown) { const resolve = run.resolve; run.resolve = null; resolve?.(value); }
   function status(run: Scope, value: string) { if (scope === run && !run.closing && !run.ended) listener?.({ attemptId: run.id, status: value }); }
@@ -169,43 +158,22 @@ export function createWebVoicePorts(environment: WebVoiceEnvironment = browser):
     } catch { return fail('language-unverified'); }
   }
   function canInstallModel(): boolean {
-    return installOffer !== null && !scope && !installation && !pendingModelInstalls.has(installOffer);
+    return installOffer !== null && !scope && !installation && canInstallLocalModel(installOffer);
   }
   function installModel(): Promise<WebVoiceModelOutcome> | null {
     const Speech = installOffer;
     if (!Speech || !canInstallModel()) return null;
     installOffer = null;
-    const attempt = new AbortController();
-    const signal = attempt.signal;
+    const attempt = startLocalModelInstallation(Speech, () => environment.secure() && environment.constructorForSpeech() === Speech);
+    if (!attempt) return null;
     installation = attempt;
-    pendingModelInstalls.add(Speech);
-
-    const installAndVerify = async (): Promise<WebVoiceModelOutcome> => {
-      try {
-        if (!environment.secure() || environment.constructorForSpeech() !== Speech || !Speech.install || !Speech.available) {
-          return 'install-failed';
-        }
-        // Executa na pilha do toque, antes de qualquer await, para preservar a ativação do usuário.
-        if (await Speech.install(localModelOptions()) !== true) return 'install-failed';
-        if (installation !== attempt || signal.aborted) return 'install-cancelled';
-        return await Speech.available(localModelOptions()) === 'available' ? 'installed' : 'install-failed';
-      } catch { return 'install-failed'; }
-      finally { pendingModelInstalls.delete(Speech); }
-    };
-
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const stop = new Promise<WebVoiceModelOutcome>(resolve => {
-      signal.addEventListener('abort', () => resolve('install-cancelled'), { once: true });
-      timer = setTimeout(() => resolve('install-timeout'), MODEL_INSTALL_TIMEOUT_MS);
-    });
-    return Promise.race([stop, installAndVerify()]).finally(() => {
-      clearTimeout(timer);
+    return attempt.result.then(({ state }) => state).finally(() => {
       if (installation === attempt) installation = null;
     });
   }
   function cancelModelInstallation() {
     installOffer = null;
-    installation?.abort();
+    installation?.cancel();
   }
   async function start(id: number): Promise<unknown> {
     const run = scope;
