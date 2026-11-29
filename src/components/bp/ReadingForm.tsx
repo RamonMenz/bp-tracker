@@ -67,7 +67,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
 
       {/* Sistólica e diastólica lado a lado: é assim que o par aparece no aparelho de pressão
           e no papel, e mantém os dois campos na mesma dobra, acima do teclado. */}
-      <View className="flex-row items-start gap-3">
+      <View className="flex-row flex-wrap items-start gap-3">
         <BpNumberInput
           ref={resolvedSystolicRef}
           label="Sistólica"
@@ -117,7 +117,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
       </Pressable>
 
       {areOptionalFieldsOpen ? (
-        <View className="flex-row items-start gap-3">
+        <View className="flex-row flex-wrap items-start gap-3">
           <BpNumberInput
             ref={pulseRef}
             label="Pulso"
@@ -130,7 +130,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
           />
           {/* Observação ao lado do pulso: ocupa a coluna que antes ficava vazia, na mesma largura
               dos campos numéricos, em vez de um bloco à parte esticado pela largura toda. */}
-          <View className="flex-1 gap-1">
+          <View className="min-w-[120px] flex-1 gap-1">
             <Field
               label="Observação"
               value={form.note}

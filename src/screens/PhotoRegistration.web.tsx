@@ -30,27 +30,33 @@ const STATUS: Record<PhotoHsegPhase, string> = {
 };
 
 // Visor em tela cheia, no padrão do app de câmera: sair no topo, quadro no meio, obturador embaixo
-// (zona do polegar). Em paisagem baixa, os controles vão para a coluna da direita. 100dvh acompanha
+// (zona do polegar). Em paisagem baixa, os controles vão para a coluna da direita (abaixo de 420 px
+// de altura, sem dica e modelo, que o estado e o cartão anterior já dão; em tela baixa, a dica sobre
+// o visor também sai, para não cobrir a guia). Com fonte ou zoom grandes,
+// o visor guarda 160 px e o diálogo rola por dentro, sem cortar o obturador. 100dvh acompanha
 // a barra do navegador móvel; env(safe-area-inset-*) afasta os controles do entalhe e da barra de
 // gestos. Sem animação própria; com movimento reduzido, nem o indicador de atividade gira.
 const CAMERA_CSS = `
 .aferi-cam{position:fixed;inset:0;z-index:1000;height:100vh;height:100dvh;background:#0F172A;display:grid;
-  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;overscroll-behavior:contain}
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(160px,1fr) auto;overflow-y:auto;overscroll-behavior:contain}
 .aferi-cam:focus{outline:none}
-.aferi-cam-top{display:flex;align-items:center;gap:12px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
+.aferi-cam-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
 .aferi-cam-viewer{position:relative;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .aferi-cam-hint{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:center;pointer-events:none}
 .aferi-cam-side-hint{display:none}
 .aferi-cam-bottom{display:flex;flex-direction:column;align-items:center;gap:12px;
   padding:12px max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 @media (orientation:landscape) and (max-height:600px){
-  .aferi-cam{grid-template-columns:minmax(0,1fr) minmax(176px,30%);grid-template-rows:auto minmax(0,1fr)}
+  .aferi-cam{grid-template-columns:minmax(0,1fr) minmax(200px,38%);grid-template-rows:auto minmax(0,1fr)}
   .aferi-cam-viewer{grid-column:1;grid-row:1 / span 2;padding-left:env(safe-area-inset-left)}
   .aferi-cam-top{grid-column:2;grid-row:1;flex-direction:column;align-items:stretch}
   .aferi-cam-bottom{grid-column:2;grid-row:2;justify-content:center}
   .aferi-cam-hint{display:none}
   .aferi-cam-side-hint{display:block}
 }
+@media (orientation:landscape) and (max-height:420px){.aferi-cam-side-hint,.aferi-cam-model{display:none}}
+@media (max-height:480px){.aferi-cam-hint{display:none}}
+.aferi-cam-labels{flex:1 1 160px;min-width:0}
 @media (prefers-reduced-motion:reduce){.aferi-cam *{animation:none!important;transition:none!important}}
 `;
 const ON_DARK = '#FFFFFF';
@@ -165,10 +171,10 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
               style={{ borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }}>
               <Text color={ON_DARK} style={{ fontWeight: '600' }}>Cancelar</Text>
             </Pressable>
-            <View className="flex-1">
+            <div className="aferi-cam-labels">
               <Text color={ON_DARK}>{PHOTO_EXPERIMENTAL_LABEL}</Text>
-              <Text color="#CBD5E1">Modelo: {deviceLabel}</Text>
-            </View>
+              <div className="aferi-cam-model"><Text color="#CBD5E1">Modelo: {deviceLabel}</Text></div>
+            </div>
             <div className="aferi-cam-side-hint"><Text color="#CBD5E1">{CAMERA_HINT}</Text></div>
           </div>
         ) : null}
@@ -184,9 +190,9 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
           {/* Instrução curta sobre o visor; em paisagem baixa vai para a coluna, para não cobrir a guia. */}
           {showVideo ? (
             <div className="aferi-cam-hint">
-              <View className="rounded-2xl px-3 py-2" style={{ backgroundColor: 'rgba(15,23,42,0.85)', maxWidth: 520 }}>
+              <div style={{ background: 'rgba(15,23,42,0.85)', borderRadius: 16, padding: '8px 12px', maxWidth: 520 }}>
                 <Text color={ON_DARK} className="text-center">{CAMERA_HINT}</Text>
-              </View>
+              </div>
             </div>
           ) : null}
         </div>

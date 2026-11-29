@@ -99,12 +99,12 @@ export function CandidateReadingReview({ review, onDatePickerVisibilityChange, s
         <>
           <Text>{isVoice ? 'Confira os valores reconhecidos antes de confirmar. Os campos estão em mmHg e bpm.' : 'Confira os valores com o display do aparelho antes de confirmar.'}</Text>
           {/* Sistólica e diastólica lado a lado, como no formulário manual e no visor do aparelho. */}
-          <View className="flex-row items-start gap-3">
+          <View className="flex-row flex-wrap items-start gap-3">
             {(['systolic', 'diastolic'] as const).map(key => numberField(key))}
           </View>
-          <View className="flex-row items-start gap-3">
+          <View className="flex-row flex-wrap items-start gap-3">
             {numberField('pulse')}
-            <View className="flex-1" />
+            <View className="min-w-[120px] flex-1" />
           </View>
           {/* Situação de cada campo em texto (nunca só pela cor), agrupada para não espremer as colunas. */}
           <View className="gap-1">
