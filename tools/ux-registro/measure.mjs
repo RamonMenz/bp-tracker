@@ -8,7 +8,7 @@
 // SIMULADO com transcrição sintética. Nenhuma foto, áudio ou medição real. Não é teste em aparelho.
 //
 // Uso, a partir da raiz:  node tools/ux-registro/measure.mjs [--out arquivo.json] [--shots pasta]
-// (--shots salva capturas de tela dos estados medidos, só com dados sintéticos.)
+// (--shots salva capturas de tela dos estados medidos, só com dados sintéticos; --escuro usa o tema escuro.)
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -24,6 +24,7 @@ const outArg = process.argv.indexOf('--out');
 const OUT = outArg > 0 ? process.argv[outArg + 1] : null;
 const shotsArg = process.argv.indexOf('--shots');
 const SHOTS = shotsArg > 0 ? process.argv[shotsArg + 1] : null;
+const DARK = process.argv.includes('--escuro');
 const PORT = 8097;
 const ORIGIN = `http://127.0.0.1:${PORT}`;
 
@@ -144,7 +145,7 @@ try {
     const page = await context.newPage();
     const errors = [];
     page.on('pageerror', error => errors.push(String(error).slice(0, 120)));
-    await page.goto(`${ORIGIN}/`);
+    await page.goto(`${ORIGIN}/${DARK ? '?tema=escuro' : ''}`);
     await page.evaluate(stream => { window.__stream = stream; }, vp.stream);
     const button = name => page.getByRole('button', { name, exact: true });
     const shot = async step => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${vp.name.replace(/[^a-z0-9]+/gi, '-')}-${step}.png`) }); };

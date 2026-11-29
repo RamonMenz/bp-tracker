@@ -6,7 +6,7 @@ import { CandidateReadingReview } from '@/components/bp/CandidateReadingReview';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
-import { ChevronDownIcon } from '@/components/ui/icons';
+import { CheckIcon, ChevronDownIcon } from '@/components/ui/icons';
 import { usePhotoHsegReview } from '@/features/assisted-entry/usePhotoHsegReview.web';
 import { prepareAssistedReadingWriter } from '@/features/readings/assisted-reading-writer';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
@@ -245,8 +245,9 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
           ) : null}
           <Text>Modelo do aparelho (só os modelos com gabarito são lidos):</Text>
           <View className="gap-2" accessibilityRole="radiogroup" accessibilityLabel="Modelo do aparelho">
+            {/* Seleção por forma (ícone de check), não só por cor; a única ação primária é Abrir câmera. */}
             {devices.map(option => <Button key={option.id} label={option.label} disabled={busy}
-              variant={device === option.id ? 'primary' : 'secondary'} accessibilityRole="radio"
+              variant="secondary" icon={device === option.id ? CheckIcon : undefined} accessibilityRole="radio"
               accessibilityState={{ checked: device === option.id, disabled: busy }}
               onPress={() => setDevice(option.id)} />)}
           </View>
