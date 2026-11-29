@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { Field } from '@/components/ui/Field';
 import { Text } from '@/components/ui/Text';
+import { CheckIcon } from '@/components/ui/icons';
 import type { CandidateField } from '@/domain/assisted-entry';
 import type { CandidateReviewView } from '@/features/assisted-entry/useCandidateReview';
 import { NOTE_MAX_LENGTH } from '@/features/readings/reading.schema';
@@ -45,6 +46,39 @@ export function CandidateReadingReview({ review, onDatePickerVisibilityChange, s
     : review.canConfirm
       ? 'Confirmação disponível. Confira os valores antes de confirmar.'
       : `Confirmação indisponível. ${issues.join(' ') || 'Revise os campos antes de confirmar.'}`;
+  const hints = Object.fromEntries((['systolic', 'diastolic', 'pulse'] as const).map(key => {
+    const original = state.candidates?.fields[key];
+    const corrected = draft !== null && original !== undefined
+      && draft[key] !== (original.status === 'candidate' ? String(original.value) : '');
+    const text = !original ? '' : corrected ? 'Campo editado para revisão.'
+      : original.status === 'uncertain' ? `Incerto: ${REASONS[original.reason]}. Preencha ou corrija.`
+        : original.status === 'missing' ? (key === 'pulse' ? 'Não identificado. Pulso é opcional.' : 'Não identificado. Preencha para confirmar.')
+          : review.isSimulation ? 'Candidato sintético. Confira o valor.' : 'Candidato reconhecido. Confira o valor.';
+    return [key, { text, needsAttention: !corrected && original !== undefined && original.status !== 'candidate',
+      isPlainCandidate: !corrected && original?.status === 'candidate' }];
+  })) as Record<'systolic' | 'diastolic' | 'pulse', { text: string; needsAttention: boolean; isPlainCandidate: boolean }>;
+  /** Campos que precisam de ação, um por linha; os reconhecidos sem edição, juntos numa linha só. */
+  function fieldStatusLines() {
+    const keys = ['systolic', 'diastolic', 'pulse'] as const;
+    const recognized = keys.filter(key => hints[key].isPlainCandidate);
+    const lines: { key: string; text: string; needsAttention: boolean }[] = keys.filter(key => !hints[key].isPlainCandidate)
+      .map(key => ({ key, text: `${LABELS[key]}: ${hints[key].text}`, needsAttention: hints[key].needsAttention }));
+    if (recognized.length > 1) {
+      const names = recognized.map(key => LABELS[key]);
+      const joined = `${names.slice(0, -1).join(', ')} e ${names[names.length - 1]}`;
+      lines.push({ key: 'recognized', needsAttention: false,
+        text: `${joined}: ${review.isSimulation ? 'candidatos sintéticos' : 'candidatos reconhecidos'}. Confira cada valor.` });
+    } else if (recognized.length === 1) {
+      lines.push({ key: recognized[0], text: `${LABELS[recognized[0]]}: ${hints[recognized[0]].text}`, needsAttention: false });
+    }
+    return lines;
+  }
+  function numberField(key: 'systolic' | 'diastolic' | 'pulse') {
+    return <BpNumberInput key={key} label={LABELS[key]} unit={key === 'pulse' ? 'bpm' : 'mmHg'}
+      value={draft?.[key] ?? ''} onChangeText={value => review.edit(key, value, state.attempt)} maxLength={3}
+      editable={state.phase !== 'confirming'} autoComplete="off"
+      errorMessage={errors[key]} />;
+  }
   function togglePicker(mode: 'date' | 'time' | 'datetime') {
     setPicker(current => current?.attempt === state.attempt && current.mode === mode ? null : { attempt: state.attempt, mode });
   }
@@ -64,23 +98,21 @@ export function CandidateReadingReview({ review, onDatePickerVisibilityChange, s
       ) : draft && state.candidates ? (
         <>
           <Text>{isVoice ? 'Confira os valores reconhecidos antes de confirmar. Os campos estão em mmHg e bpm.' : 'Confira os valores com o display do aparelho antes de confirmar.'}</Text>
-          {(['systolic', 'diastolic', 'pulse'] as const).map(key => {
-            const original = state.candidates!.fields[key];
-            const corrected = draft[key] !== (original.status === 'candidate' ? String(original.value) : '');
-            const hint = corrected ? 'Campo editado para revisão.'
-              : original.status === 'uncertain' ? `Incerto: ${REASONS[original.reason]}. Preencha ou corrija.`
-                : original.status === 'missing' ? (key === 'pulse' ? 'Não identificado. Pulso é opcional.' : 'Não identificado. Preencha para confirmar.')
-                  : review.isSimulation ? 'Candidato sintético. Confira o valor.' : 'Candidato reconhecido. Confira o valor.';
-            return (
-              <View key={key} className="gap-2">
-                <BpNumberInput label={LABELS[key]} unit={key === 'pulse' ? 'bpm' : 'mmHg'}
-                  value={draft[key]} onChangeText={value => review.edit(key, value, state.attempt)} maxLength={3}
-                  editable={state.phase !== 'confirming'} autoComplete="off"
-                  errorMessage={errors[key]} />
-                <Text accessibilityLiveRegion="polite">{LABELS[key]}: {hint}</Text>
-              </View>
-            );
-          })}
+          {/* Sistólica e diastólica lado a lado, como no formulário manual e no visor do aparelho. */}
+          <View className="flex-row flex-wrap items-start gap-3">
+            {(['systolic', 'diastolic'] as const).map(key => numberField(key))}
+          </View>
+          <View className="flex-row flex-wrap items-start gap-3">
+            {numberField('pulse')}
+            <View className="min-w-[120px] flex-1" />
+          </View>
+          {/* Situação de cada campo em texto (nunca só pela cor), agrupada para não espremer as colunas. */}
+          <View className="gap-1">
+            {fieldStatusLines().map(line => (
+              <Text key={line.key} accessibilityLiveRegion="polite"
+                style={line.needsAttention ? { fontWeight: '600' } : undefined}>{line.text}</Text>
+            ))}
+          </View>
           <Field label="Observação" value={draft.note} maxLength={NOTE_MAX_LENGTH}
             editable={state.phase !== 'confirming'} autoComplete="off" autoCorrect={false} spellCheck={false}
             onChangeText={value => review.edit('note', value, state.attempt)} errorMessage={errors.note} multiline />
@@ -97,7 +129,8 @@ export function CandidateReadingReview({ review, onDatePickerVisibilityChange, s
             onClose={() => setPicker(null)} /> : null}
           {errors.measuredAt ? <Text accessibilityRole="alert">{errors.measuredAt}</Text> : null}
           <Text accessible accessibilityLiveRegion="polite">{confirmationStatus}</Text>
-          <Button label={review.isSimulation ? "Confirmar simulação" : review.isPreviewOnly ? "Confirmar revisão em memória" : "Confirmar e salvar medição"} disabled={!review.canConfirm}
+          <Button size="lg" icon={CheckIcon}
+            label={review.isSimulation ? "Confirmar simulação" : review.isPreviewOnly ? "Confirmar revisão em memória" : "Confirmar e salvar medição"} disabled={!review.canConfirm}
             accessibilityHint={review.canConfirm ? 'Confirma os valores revisados.' : confirmationStatus}
             loading={state.phase === 'confirming'} onPress={() => { setPicker(null); void review.confirm(); }} />
         </>
@@ -107,11 +140,16 @@ export function CandidateReadingReview({ review, onDatePickerVisibilityChange, s
           : isVoice ? (review.isSimulation ? 'Aguardando transcrição final. O microfone não será aberto nesta demonstração.' : 'Aguardando transcrição final.') : review.isPreviewOnly ? 'Aguardando captura. Nenhuma medição será salva.' : 'Aguardando candidatos sintéticos. A câmera não será aberta.'}</Text>
       )}
       {review.confirmationError ? <Text accessibilityRole="alert">{review.confirmationError}</Text> : null}
-      <Button label={isVoice ? (review.isSimulation ? "Falar novamente (simulação)" : "Falar novamente") : review.isSimulation ? "Tirar outra fotografia (simulação)" : "Tirar outra fotografia"} variant="secondary" disabled={review.recaptureDisabled} onPress={() => {
-        setPicker(null);
-        review.recapture();
-      }} />
-      <Button label="Cancelar" variant="ghost" disabled={review.cancelDisabled} onPress={() => { setPicker(null); review.cancel(); }} />
+      {/* Ações secundárias depois da primária, lado a lado quando cabem; nenhuma compete com Confirmar. */}
+      <View className="flex-row flex-wrap gap-3">
+        <Button className="min-w-[160px] flex-1"
+          label={isVoice ? (review.isSimulation ? "Falar novamente (simulação)" : "Falar novamente") : review.isSimulation ? "Tirar outra fotografia (simulação)" : "Tirar outra fotografia"} variant="secondary" disabled={review.recaptureDisabled} onPress={() => {
+            setPicker(null);
+            review.recapture();
+          }} />
+        <Button className="min-w-[120px] flex-1" label="Cancelar" variant="ghost" disabled={review.cancelDisabled}
+          onPress={() => { setPicker(null); review.cancel(); }} />
+      </View>
     </Card>
   );
 }

@@ -24,6 +24,9 @@ const CAPABILITY_MESSAGES: Record<Exclude<WebVoiceCapability['code'], 'available
   'language-unverified': 'Não foi possível verificar o reconhecimento local em português (Brasil) neste navegador.',
 };
 
+// Sem ação possível neste navegador: diz para onde ir, em vez de deixar só o diagnóstico.
+const UNAVAILABLE_CODES = new Set<string>(['insecure-context', 'api-unavailable', 'process-locally-unavailable', 'language-unverified']);
+
 function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
   getCurrentContext: () => AssistedWriteContext;
 }) {
@@ -89,6 +92,9 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
       ? 'O pacote pt-BR para voz local está pronto.' : WEB_VOICE_MODEL_MESSAGES[modelState]}</Text> : null}
     {code === 'available' ? <Button label="Registrar por voz" variant="secondary" loading={isLoading} onPress={open} /> : <>
       {modelState !== 'installing' ? <Text accessibilityLiveRegion="polite" role="status">{CAPABILITY_MESSAGES[code]}</Text> : null}
+      {code === 'downloadable' && modelState !== 'installing'
+        ? <Text>O navegador baixa o pacote uma vez; depois, a fala é reconhecida neste aparelho.</Text> : null}
+      {UNAVAILABLE_CODES.has(code) ? <Text>O registro manual acima continua disponível.</Text> : null}
       {canInstall || modelState === 'installing' ? <Button label="Instalar pacote pt-BR local" variant="secondary"
         loading={modelState === 'installing'} onPress={install} /> : null}
       {modelState === 'installing' ? <Button label="Cancelar instalação" variant="ghost" onPress={cancel} /> : null}

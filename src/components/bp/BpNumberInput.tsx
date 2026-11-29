@@ -49,7 +49,9 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
   }
 
   return (
-    <View className="flex-1 gap-1.5">
+    // min-w: com zoom ou tela muito estreita, os campos lado a lado quebram linha (quem os agrupa usa
+    // flex-wrap) em vez de encolher abaixo do alvo de toque de 48dp.
+    <View className="min-w-[120px] flex-1 gap-1.5">
       <Text variant="label">{label}</Text>
 
       <View
