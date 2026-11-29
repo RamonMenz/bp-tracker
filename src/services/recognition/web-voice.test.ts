@@ -10,6 +10,7 @@ function result(text: string, isFinal = true, alternatives = [text]) {
   return { isFinal, length: alternatives.length, ...Object.fromEntries(alternatives.map((transcript, i) => [i, { transcript }])) };
 }
 function event(text: string, isFinal = true) { return { resultIndex: 0, results: [result(text, isFinal)] }; }
+// Construtor e reconhecedor SIMULADOS, sem microfone.
 function rig() {
   let state: VoiceState = { phase: 'idle', attemptId: 0, issue: null };
   const instances: FakeSpeech[] = [];
@@ -237,9 +238,9 @@ test.each(['rejeita','retorna falso','segue indisponível'])('a instalação %s 
   await offerModel(t);
   if (failure === 'rejeita') t.Speech.install.mockRejectedValue(new Error('SENTINELA'));
   if (failure === 'retorna falso') t.Speech.install.mockResolvedValue(false);
-  if (failure === 'segue indisponível') t.Speech.available.mockResolvedValue('downloading');
+  t.Speech.available.mockResolvedValue('downloading');
   await expect(t.ports.installModel()).resolves.toBe('install-failed');
-  expect(t.Speech.available).toHaveBeenCalledTimes(failure === 'segue indisponível' ? 2 : 1);
+  expect(t.Speech.available).toHaveBeenCalledTimes(2);
   expect(t.speech().start).not.toHaveBeenCalled();
 });
 

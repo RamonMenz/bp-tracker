@@ -36,12 +36,12 @@ for (const value of [undefined, '', 'false', '0']) {
 
     const sources = bundles.flatMap(file => JSON.parse(readFileSync(path.join(output, file + '.map'), 'utf8')).sources);
     assert.ok(sources.some(source => /components\/bp\/ReadingForm\.tsx$/.test(source)), 'O formulário manual deve estar no bundle');
-    assert.ok(sources.every(source => !/(VoiceEntry\.web|VoiceRegistration\.web|loadVoiceRegistration\.web|VoiceReadingReview|useWebVoiceReview|useVoiceReview|useAssistedWriteContext|web-voice(-capability)?\.web|voice-session|voice-capture-contract|assisted-reading-writer|voice-hypotheses|voice-sync-status|interpret-voice-pt-br)\.[tj]sx?$/.test(source)),
+    assert.ok(sources.every(source => !/(VoiceEntry\.web|VoiceRegistration\.web|loadVoiceRegistration\.web|VoiceReadingReview|useWebVoiceReview|useWebVoiceCapability\.web|useVoiceReview|useAssistedWriteContext|web-voice(-capability)?\.web|voice-session|voice-capture-contract|assisted-reading-writer|voice-hypotheses|voice-sync-status|interpret-voice-pt-br)\.[tj]sx?$/.test(source)),
       'A flag desligada deve excluir os módulos de voz de todos os chunks');
 
     for (const file of bundles) {
       const code = readFileSync(path.join(output, file), 'utf8');
-      assert.doesNotMatch(code, /Voz \(homologação\)|Registrar por voz|Confirmar e salvar medição|SpeechRecognition|processLocally/,
+      assert.doesNotMatch(code, /Voz \(homologação\)|Registrar por voz|Instalar pacote pt-BR local|Confirmar e salvar medição|SpeechRecognition|processLocally/,
         'A flag desligada deve excluir a entrada, o reconhecedor local e a confirmação de voz');
     }
     process.stdout.write(`VOZ-01 (${JSON.stringify(value)}): formulário manual no bundle Web e módulos de voz ausentes de todos os chunks.\n`);
