@@ -77,6 +77,10 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
           maxLength={3}
           errorMessage={form.fieldErrors.systolic ?? undefined}
           onDigitsComplete={() => diastolicRef.current?.focus()}
+          // Sistólica de 2 dígitos não dispara o avanço automático: a tecla "próximo" do teclado
+          // leva à diastólica sem um toque a mais na tela.
+          returnKeyType="next"
+          onSubmitEditing={() => diastolicRef.current?.focus()}
         />
         <BpNumberInput
           ref={diastolicRef}
@@ -87,6 +91,9 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
           maxLength={3}
           errorMessage={form.fieldErrors.diastolic ?? undefined}
           onDigitsComplete={() => pulseRef.current?.focus()}
+          // Com pulso fechado, "concluído" recolhe o teclado e deixa o Salvar à vista.
+          returnKeyType={areOptionalFieldsOpen ? 'next' : 'done'}
+          onSubmitEditing={() => pulseRef.current?.focus()}
         />
       </View>
 

@@ -251,3 +251,16 @@ describe('RecordScreen — sugestão de segunda medição', () => {
     expect(screen.queryByText('Quer confirmar com uma segunda medição?')).toBeNull();
   });
 });
+
+describe('RecordScreen — teclado do registro manual', () => {
+  it('oferece "próximo" na sistólica e "concluído" na diastólica (ou "próximo" com o pulso aberto)', async () => {
+    await render(<RecordScreen />);
+    expect(screen.getByLabelText('Sistólica').props.returnKeyType).toBe('next');
+    expect(screen.getByLabelText('Diastólica').props.returnKeyType).toBe('done');
+    await fireEvent(screen.getByLabelText('Sistólica'), 'submitEditing');
+    await fireEvent.press(screen.getByRole('button', { name: 'Pulso e observação' }));
+    expect(screen.getByLabelText('Diastólica').props.returnKeyType).toBe('next');
+    await fireEvent(screen.getByLabelText('Diastólica'), 'submitEditing');
+    expect(screen.getByLabelText('Pulso')).toBeTruthy();
+  });
+});
