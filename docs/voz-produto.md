@@ -16,17 +16,18 @@
 
 ## 29/11/2026 — Diagnóstico e instalação do pt-BR no produto
 
-- **Voz (homologação)** mostra o motivo sob a flag em uma sessão autenticada com aceite vigente. Os códigos são `insecure-context`, `api-unavailable`, `process-locally-unavailable`, `downloadable`, `downloading` e `language-unverified`. O último cobre resposta ausente, desconhecida, `unavailable` ou rejeitada. A interface usa mensagens fixas em pt-BR.
+- **Voz (homologação)** mostra o motivo sob a flag em uma sessão autenticada com aceite vigente. Quando a verificação bloqueia a voz, a tela exibe uma mensagem fixa em pt-BR, o código e a indicação do registro manual. A consulta distingue `available-missing` (sem função), `unavailable` (resposta `unavailable`), `check-failed` (erro na verificação) e `unexpected-value` (resposta inesperada, inclusive `undefined`).
 - Se o navegador informar `downloadable` e implementar `install()`, **Instalar pacote pt-BR local** chama `install({ langs: ['pt-BR'], processLocally: true })` no toque. A espera de até 120 s inclui a nova consulta de disponibilidade. Só `available` libera **Registrar por voz**. Instalação e consulta mantêm o manual acessível.
 - **Cancelar instalação**, sair da rota, ocultar a página ou trocar de sessão encerra a espera local. O navegador pode continuar baixando o modelo estático. **Verificar pacote novamente** consulta o estado sem iniciar outro download. Toques repetidos ficam bloqueados enquanto a solicitação está pendente.
+- Relato do autor no produto: o Chrome 158 no Samsung com Android mostrou a mensagem antiga de verificação inconclusiva. No Chrome para computador (Windows), a instalação e o registro por voz funcionaram.
 
 ### Roteiro para o autor
 
-1. No **celular**, abra no Chrome a versão de homologação que contém este ajuste e já tem a flag Web ligada. Use a página HTTPS, entre com a conta de teste e aceite a política vigente. Em **Registrar**, abaixo do formulário manual, anote a mensagem em **Voz (homologação)**.
+1. No **celular**, abra no Chrome a versão de homologação que contém este ajuste e já tem a flag Web ligada. Use a página HTTPS, entre com a conta de teste e aceite a política vigente. Em **Registrar**, abaixo do formulário manual, anote o valor exibido em **Código do diagnóstico**, quando aparecer.
 2. No **computador**, repita no Chrome com a mesma versão em HTTPS ou com a versão local de homologação em `localhost`. Se o pacote já estiver disponível, registre essa condição. Exercite a instalação em um navegador ou dispositivo que ofereça o botão.
 3. Se aparecer **Instalar pacote pt-BR local**, toque e observe o andamento. Se houver tempo, repita o toque e use **Cancelar instalação**. Depois toque em **Verificar pacote novamente** e registre o resultado, inclusive se o navegador continuar baixando. Confira que o formulário manual continua acessível.
 4. Quando **Registrar por voz** aparecer, abra a revisão e toque em **Começar a falar** usando apenas frases sintéticas ditadas pelo autor. Cancele uma tentativa e confira o Histórico. Em outra, confirme uma vez e conte os registros de teste criados. Apague o registro de teste ao terminar.
-5. Devolva somente o quadro sanitizado da TASK-13, com versões, contexto, mensagens fixas e resultado por etapa. [Roteiro e quadro da TASK-13](task-13-voz-web.md#29112026--repetição-no-produto-web-v2)
+5. Devolva o código no quadro sanitizado da TASK-13. [Roteiro e quadro da TASK-13](task-13-voz-web.md#29112026--repetição-no-produto-web-v2)
 
 ## Testes
 
@@ -51,12 +52,13 @@ npm run test:rules
 
 ## Limites
 
-- A evidência de voz real vem da demo V1, no Chrome oficial do autor no Windows, com o pacote local instalado. A V2 ainda aguarda ensaio Web logado, inspeção de retenção e tráfego do navegador (VOZ-13 e VOZ-15) e validação com teclado e leitor de tela. [Resultado V1](task-13-voz-web.md#resultado-da-v1-no-chrome) · [Pendência Q-019](relatorio/decisoes-e-evidencias.md#pendências-abertas-em-27112026)
+- A V1 tem ensaio documentado no Chrome do autor no Windows, com o pacote local instalado. Para a V2, há o relato de instalação e registro acima. A V2 aguarda a coleta do novo código no celular, a inspeção de retenção e tráfego do navegador (VOZ-13 e VOZ-15) e a validação com teclado e leitor de tela. [Resultado V1](task-13-voz-web.md#resultado-da-v1-no-chrome) · [Pendência Q-019](relatorio/decisoes-e-evidencias.md#pendências-abertas-em-27112026)
 - A confirmação aguarda o ACK do repositório. Testar o reconhecedor offline é uma verificação distinta da sincronização de uma medição confirmada. A flag Web continua desligada por padrão.
 
 ## Registro para o relatório final
 
 - **Decisão.** A V2 usa reconhecimento local em pt-BR sob uma flag de build desligada por padrão. Só o consenso das hipóteses permite oferecer uma revisão com candidatos. A única chamada de escrita, com `source: 'voice'`, depende do gesto explícito. O aviso pendente indica entrega ao SDK e permanece enquanto aguarda sua resposta, dentro do mesmo epoch.
 - **Evidências.** As guardas inspecionam os bundles desligados e exercitam o bloqueio de produção. Os testes de tela com reconhecedor **SIMULADO** cobrem consenso, recusa, descarte, confirmação única e aviso de sincronização. O teste do emulador de regras inclui uma escrita válida de controle antes de recusar metadados de reconhecimento.
-- **Adendo de 29/11/2026.** A V2 registra o motivo de indisponibilidade na própria tela e oferece a instalação explícita para `downloadable` quando o navegador aceita a solicitação. A cobertura do instalador usa construtor **SIMULADO**. O resultado no Chrome do celular e a instalação na V2 com navegador real ficam para o ensaio do autor.
-- **Validação pendente.** Uma medição confirmada no fluxo real da V2 e evidências sobre privacidade do navegador. Os resultados da demo V1 e as simulações da V2 cobrem etapas diferentes.
+- **Fatos de 29/11/2026.** O autor viu a mensagem antiga no Chrome 158 no Android e relatou instalação e registro por voz no Chrome para computador. Os testes da V2 usam um construtor **SIMULADO** para verificar as mensagens e os códigos dos quatro motivos da consulta local, incluindo `undefined` como resposta inesperada.
+- **Limitações.** A mensagem antiga não identifica o motivo no celular. O novo código descreve o resultado da consulta naquele momento. A coleta no celular e a inspeção da privacidade do navegador seguem pendentes.
+- **Comandos.** `npm run lint && npm run typecheck && npm test`, `node tools/voz-produto/bundle-off.check.cjs` e `node --test tools/assisted-prod-flags.test.cjs`.
