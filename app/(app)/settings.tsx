@@ -455,6 +455,14 @@ export default function SettingsScreen() {
       <Card className="gap-4">
         <SectionHeader title="Conta" icon={UserRoundIcon} />
 
+        {user ? (
+          <Text variant="body" accessible selectable>
+            Conta conectada
+            {user.displayName ? `\n${user.displayName}` : null}
+            {user.email ? `\n${user.email}` : null}
+          </Text>
+        ) : null}
+
         <Button label="Sair" variant="secondary" icon={LogOutIcon} onPress={handleSignOut} loading={isSigningOut} />
 
         {signOutError ? (

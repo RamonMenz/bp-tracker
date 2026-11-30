@@ -1,8 +1,10 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
 import { formatShortDate } from '@/lib/datetime';
 import { PRIVACY_POLICY_URL } from '@/lib/legal';
+import * as logger from '@/lib/logger';
 
 // Fora de src/ (não elegível para o alias @/) — aponta para o arquivo de rota real em
 // app/(app)/settings.tsx. Este teste vive em __tests__/ (fora da árvore que o Expo Router varre)
@@ -61,7 +63,7 @@ const { useThemePreference } = jest.requireMock('@/features/theme/useThemePrefer
 beforeEach(() => {
   jest.clearAllMocks();
 
-  useSession.mockReturnValue({ signOut: jest.fn(), isLoading: false });
+  useSession.mockReturnValue({ user: null, signOut: jest.fn(), isLoading: false });
   useReminderSettings.mockReturnValue({
     settings: { notificationsEnabled: false, reminderTimes: ['08:00', '14:00', '20:00'] },
     updateReminderTimes: updateReminderTimesMock,
@@ -74,6 +76,85 @@ beforeEach(() => {
   useDeleteAccount.mockReturnValue({ deleteAccount: jest.fn(), isDeleting: false, error: null });
   useThemePreference.mockReturnValue({ preference: 'system', setPreference: jest.fn() });
   usePrivacyConsent.mockReturnValue({ status: 'loading', consent: null });
+});
+
+describe('SettingsScreen — conta conectada', () => {
+  const displayName = 'Pessoa de Exemplo';
+  const email = 'Pessoa.Teste+S0@example.com';
+  const preserveLineBreaks = { normalizer: (text: string) => text };
+
+  function setSessionUser(user: { displayName: string | null; email: string | null } | null) {
+    useSession.mockReturnValue({ user, signOut: jest.fn(), isLoading: false });
+  }
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it.each([
+    ['nome e e-mail', { displayName, email }, `Conta conectada\n${displayName}\n${email}`],
+    ['só e-mail', { displayName: null, email }, `Conta conectada\n${email}`],
+    ['só nome', { displayName, email: null }, `Conta conectada\n${displayName}`],
+    ['campos ausentes', { displayName: null, email: null }, 'Conta conectada'],
+  ])('exibe a conta com %s', async (_case, user, expectedText) => {
+    setSessionUser(user);
+
+    await render(<SettingsScreen />);
+
+    const account = screen.getByText(expectedText, preserveLineBreaks);
+    expect(account).toBeVisible();
+    expect(account).toHaveProp('accessible', true);
+    expect(account).toHaveAccessibleName(expectedText.replaceAll('\n', ' '));
+  });
+
+  it('oferece o e-mail longo inteiro em texto selecionável, com quebra livre e fonte escalável', async () => {
+    const longEmail = `${'contateste'.repeat(6)}@${'exemplo'.repeat(8)}.example.com`;
+    setSessionUser({ displayName: null, email: longEmail });
+
+    await render(<SettingsScreen />);
+
+    const account = screen.getByText(`Conta conectada\n${longEmail}`, preserveLineBreaks);
+    expect(account).toHaveProp('selectable', true);
+    expect(account.props.numberOfLines ?? 0).toBe(0);
+    expect(account.props.allowFontScaling).not.toBe(false);
+    expect(account.props.maxFontSizeMultiplier ?? 0).toBe(0);
+  });
+
+  it('atualiza a conta ao trocar de sessão e remove a linha ao sair', async () => {
+    setSessionUser({ displayName, email });
+    const { rerender } = await render(<SettingsScreen />);
+    expect(screen.getByText(`Conta conectada\n${displayName}\n${email}`, preserveLineBreaks)).toBeVisible();
+
+    const nextEmail = 'outra.conta@example.org';
+    setSessionUser({ displayName: null, email: nextEmail });
+    await rerender(<SettingsScreen />);
+
+    expect(screen.getByText(`Conta conectada\n${nextEmail}`, preserveLineBreaks)).toBeVisible();
+    expect(screen.queryByText(/Pessoa de Exemplo|Pessoa\.Teste/)).toBeNull();
+
+    setSessionUser(null);
+    await rerender(<SettingsScreen />);
+
+    expect(screen.queryByText(/Conta conectada/)).toBeNull();
+  });
+
+  it('exibe a conta sem enviar dados ao logger nem escrever no armazenamento', async () => {
+    const logError = jest.spyOn(logger, 'logError');
+    const setItem = jest.spyOn(AsyncStorage, 'setItem');
+    const mergeItem = jest.spyOn(AsyncStorage, 'mergeItem');
+    const multiSet = jest.spyOn(AsyncStorage, 'multiSet');
+    const multiMerge = jest.spyOn(AsyncStorage, 'multiMerge');
+    setSessionUser({ displayName, email });
+
+    await render(<SettingsScreen />);
+
+    expect(screen.getByText(`Conta conectada\n${displayName}\n${email}`, preserveLineBreaks)).toBeVisible();
+    expect(logError).not.toHaveBeenCalled();
+    expect(setItem).not.toHaveBeenCalled();
+    expect(mergeItem).not.toHaveBeenCalled();
+    expect(multiSet).not.toHaveBeenCalled();
+    expect(multiMerge).not.toHaveBeenCalled();
+  });
 });
 
 /**
