@@ -161,6 +161,40 @@ difícil encaixar na guia; o tempo aproximado entre capturar e ver a revisão; s
 apagou após capturar, cancelar e trocar de aba; mensagens exibidas; e se o histórico mostrou a
 leitura salva uma única vez.
 
+## Luz de apoio no visor Web (30/11/2026)
+
+No **Chrome 158 do Samsung S25 FE**, siga o roteiro de homologação acima e abra a câmera.
+Confira o estado da luz ao lado do obturador. Se estiver indisponível, anote a mensagem e o
+código exibidos (`torch-missing` ou `torch-apply-failed`). Se estiver disponível, ligue e desligue
+a luz. Em tentativas separadas, ligue-a e confira se apaga ao **capturar**, **cancelar** e **trocar
+de aba**. Ao reabrir, confira se começa apagada. Em paisagem, confira o acesso ao obturador e, com
+TalkBack, os anúncios “Ligar luz de apoio” e “Desligar luz de apoio”.
+
+No **log manual do autor**, marque com a condição `flash` as tentativas com luz ligada e analise-as
+separadamente da rodada protocolada **Q-037**, como ensaio exploratório. A luz é uma variável nova
+que o H-seg v2 nunca avaliou. O roteiro e os critérios da Q-037 seguem os do protocolo. Este PR
+não deve ser publicado na `main` durante a Q-037.
+
+### Registro para o relatório final
+
+- **Fatos** — o track de vídeo precisa anunciar suporte a `torch`. O visor mostra mensagens e
+  códigos fixos. O controle faz parte da captura Web experimental, sob a flag existente. O Jest
+  passou em 94 suítes (1.241 testes). A FOT-01 passou nos dois modos e o e2e no Chromium confirmou
+  foco, posição estável em retrato e paisagem, diagnósticos e desligamento na captura simulada.
+- **Decisões** — padrão apagado a cada abertura, estado em memória e desligamento automático em
+  60 s. Se um comando ficar sem resposta por 5 s ou falhar ao apagar, a câmera é liberada. A luz
+  altera a iluminação antes da captura. A guarda SHA-256 cobre motor, guia, recorte e porta de escrita.
+- **Limitações** — testes com lanterna **SIMULADA**. O comportamento em aparelho real, o suporte
+  no Chrome do Samsung S25 FE e o TalkBack seguem pendentes. A leitura com luz em visores reais
+  também segue pendente.
+- **Comandos** — a partir da raiz:
+  ```sh
+  npm run lint && npm run typecheck && npm test
+  node tools/fotografia-produto/bundle-off.check.cjs
+  node tools/fotografia-produto/bundle-off.check.cjs --expect-on
+  PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium node tools/fotografia-produto/e2e/e2e.mjs
+  ```
+
 ## Registro para o relatório final
 
 - **Data e base:** 28/11/2026; branch `feat/fotografia-produto` a partir de `staging @ 48c19b7`
