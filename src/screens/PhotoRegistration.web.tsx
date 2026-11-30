@@ -6,7 +6,7 @@ import { CandidateReadingReview } from '@/components/bp/CandidateReadingReview';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
-import { CheckIcon, ChevronDownIcon, FlashlightIcon, FlashlightOffIcon } from '@/components/ui/icons';
+import { CheckIcon, ChevronDownIcon, SunIcon } from '@/components/ui/icons';
 import { usePhotoHsegReview } from '@/features/assisted-entry/usePhotoHsegReview.web';
 import { prepareAssistedReadingWriter } from '@/features/readings/assisted-reading-writer';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
@@ -59,6 +59,9 @@ const CAMERA_CSS = `
 .aferi-cam-torch{grid-column:1;justify-self:end;width:76px}
 .aferi-cam-shutter{grid-column:2}
 .aferi-cam-torch [role=button]:focus-visible{outline:3px solid #FACC15;outline-offset:2px}
+.aferi-cam-torch-icon{position:relative;display:flex}
+.aferi-cam-torch-icon[data-off]::after{content:"";position:absolute;top:50%;left:-1px;width:22px;height:2px;
+  background:#FFF;box-shadow:0 -1px #0F172A;transform:rotate(-45deg)}
 @media (orientation:landscape) and (max-height:600px){
   .aferi-cam{grid-template-columns:minmax(0,1fr) minmax(200px,38%);grid-template-rows:auto minmax(0,1fr)}
   .aferi-cam-viewer{grid-column:1;grid-row:1 / span 2;padding-left:env(safe-area-inset-left)}
@@ -172,7 +175,6 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
   const torchStatus = state.torch?.status;
   const torchIssue = torchStatus === 'torch-missing' || torchStatus === 'torch-apply-failed' ? torchStatus : null;
   const isTorchOn = torchStatus === 'on';
-  const TorchIcon = isTorchOn ? FlashlightIcon : FlashlightOffIcon;
 
   return (
     <View ref={root} className="gap-4">
@@ -229,7 +231,9 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
                   onPress={toggleTorch}
                   style={{ width: '100%', minHeight: 56, alignItems: 'center', justifyContent: 'center', padding: 4,
                     borderRadius: 12, borderWidth: 1, borderColor: '#CBD5E1' }}>
-                  <TorchIcon size={20} color={ON_DARK} aria-hidden />
+                  <div className="aferi-cam-torch-icon" data-off={isTorchOn ? undefined : ''} aria-hidden>
+                    <SunIcon size={20} color={ON_DARK} />
+                  </div>
                   <Text color={ON_DARK}>{torchIssue ? 'Luz' : isTorchOn ? 'Ligada' : 'Apagada'}</Text>
                 </Pressable>
               </div> : null}

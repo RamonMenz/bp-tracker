@@ -24,8 +24,6 @@ export { default as ClipboardListIcon } from 'lucide-react-native/icons/clipboar
 export { default as ClockIcon } from 'lucide-react-native/icons/clock';
 export { default as DownloadIcon } from 'lucide-react-native/icons/download';
 export { default as FileTextIcon } from 'lucide-react-native/icons/file-text';
-export { default as FlashlightIcon } from 'lucide-react-native/icons/flashlight';
-export { default as FlashlightOffIcon } from 'lucide-react-native/icons/flashlight-off';
 export { default as HeartPulseIcon } from 'lucide-react-native/icons/heart-pulse';
 export { default as InfoIcon } from 'lucide-react-native/icons/info';
 export { default as LogOutIcon } from 'lucide-react-native/icons/log-out';
