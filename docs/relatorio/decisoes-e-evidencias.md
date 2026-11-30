@@ -243,6 +243,13 @@ Formato: `AAAA-MM-DD — responsável — o que foi feito — evidência (arquiv
   (merge do #124); relatos do autor, não reproduzidos; `git merge-base` usado para conferir que `main`
   contém o #122; nenhum teste reexecutado; nada publicado.
 
+- 2026-11-30 — Claude Code (consolidação do bloco do chat de testes de 30/11) — D-023 a D-034, E-078 a
+  E-087, Q-040 a Q-044, M-006 e transições (seção "Entradas de 30/11/2026") — base `origin/main @ ea5247e`
+  e `origin/staging @ 4a37614`; resultados e decisões são **relato do autor** transcrito pelo chat de
+  testes (somente leitura); agregados da Q-037 **reconferidos por script** a partir das 37 linhas do relato
+  e intervalo de Clopper-Pearson calculado nesta sessão; escopo do PR #129 conferido por `git diff`;
+  nenhum teste reexecutado; nada publicado.
+
 ---
 
 ## Entradas de 28/11/2026
@@ -542,3 +549,73 @@ registrado. Os marcos M-001 a M-005 não mudaram.
 | ID | Pendência | Referência |
 |---|---|---|
 | Q-039 | **(autor)** Completar o relato da voz Web no computador, sem valores: sistema e versão do Chrome, se o pacote já estava instalado ou foi instalado pelo botão, número de tentativas e acertos, se uma leitura foi salva e se apareceu **uma** vez no Histórico, e o commit do deploy usado. Opcional, só se houver tempo: testar outro idioma no celular para separar plataforma de idioma (E-075) | E-075, E-076 |
+
+## Entradas de 30/11/2026
+
+Base: `origin/main @ ea5247e` (produção usada nos ensaios) e `origin/staging @ 4a37614`. Fonte: bloco
+parcial do chat de instrução de testes de 30/11 (somente leitura), com **relatos do autor**. Nenhum
+valor de medição, imagem, e-mail ou conta é registrado. "Assistente de testes" designa aquele chat.
+
+### Decisões (todas do autor, em 30/11/2026)
+
+| ID | Decisão |
+|---|---|
+| D-023 | **Regra do modelo errado (plano §5.2), opção A**, fixada **antes** de qualquer resultado da Q-037: tentativas com o modelo errado de propósito ficam fora do denominador do veredito e são reportadas em separado; qualquer E nelas seria achado de segurança |
+| D-024 | **Pré-registros aceitos integralmente:** §5.3 do plano (Q-028: tela de memória só conta com SIS, DIA e PUL; comparador Tesseract.js `eng`; fotos novas só depois de encerrada a Q-037) e §5.4 (voz: frases F1–F10 e meta de comportamento) |
+| D-025 | **Q-036, opção A:** as fotos novas da Q-028 vão ao chat principal do assistente, nunca ao repositório; o relatório declara o envio |
+| D-026 | **Horas e despesas (Q-009):** horas **estimadas** pelo autor entre 50 e 100 h, **sem registro**; despesas incrementais do projeto R$ 0,00; ferramenta paga preexistente usada (assinatura Claude Pro, R$ 110,00 por mensalidade) declarada **à parte**, pela mensalidade inteira (se contada: total R$ 110,00, saldo R$ 190,00 sob o teto de R$ 300,00 de P048). O TAP (P077) previa licenças a R$ 0: o relatório mostra os dois números |
+| D-027 | **Data de corte do legado (Q-005): 22/09/2026**, data de entrega do TAP na plataforma. Apoio factual em E-086 |
+| D-028 | **D-021 mantida** após o veredito "não funcionou" da Q-037 (E-079): flags de homologação seguem ligadas. Motivo informado: o único usuário real é o autor, a orientadora talvez teste e os usuários conhecem as limitações. Sugestão registrada: se a orientadora testar, informá-la do veredito e do E da t09 |
+| D-029 | **Não enviar a mensagem à orientadora (Q-026, Q-038).** Motivos: prazo da plataforma em 01/12 (E-085) e entendimento do autor de que a aprovação prévia não é necessária (fala da professora em aula, relato sem registro escrito). O autor assume as consequências. O relatório declara: "mudanças posteriores a 06/10 não foram submetidas à orientadora", mantendo visíveis P021, P048, P103, P106, P116 e P117 |
+| D-030 | **Q-001, opção A (P106):** a fotografia Web é entregue como **experimental** e a entrega da modalidade é posicionada como **análise comparativa dos limites** (Tesseract.js e H-seg no laboratório, ML Kit na PoC, ensaio ao vivo da Q-037 "não funcionou"), com resultados negativos declarados e Android sem fotografia. O relatório reconhece a tensão entre P106 e P117 e diz que a interpretação é do autor, sem aprovação |
+| D-031 | **Q-002, opção A:** declarar a inversão (voz antes da fotografia) como **desvio real de P116**, com o alcance de cada modalidade. Motivo: D-001 (26/11). Os ensaios de 29 e 30/11 são posteriores e **não** são o motivo |
+| D-032 | **Q-003, opção A:** declarar as datas reais e a lacuna dos marcos M-001 a M-003, sem retrodatar e sem pedir prorrogação. A visão do autor de que o cronograma "serviu de base, não de seguimento estrito" entra como **interpretação do autor**, não como fato (P103 e P110 dizem "sem revisão posterior" e "não admite prorrogação") |
+| D-033 | **Luz de apoio (flash) é outra versão** e exige rodada própria, sem somar números com a Q-037. Desenvolvida em paralelo (PR #129, só em `staging`, E-084). Entra no código entregue só se testada em aparelho (decisão final pendente em Q-040) |
+| D-034 | **Série pareada pré-registrada, exploratória:** 10 medições novas × 2 modelos (G-Tech e genérico), mesmo visor e mesma luz, visor encaixado na guia, sem "longe", 20 capturas, fora da Q-037 e sem misturar números (hipótese de E-081). Se o genérico virar a configuração recomendada, é versão nova e exige rodada própria. Sem tempo, vira limite declarado |
+
+### Evidências
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-078 | **Checagem S0 de 30/11 (relato).** Produção `ea5247e` (painel da Vercel), conta de **teste** por **inferência** (o Histórico tinha poucas medições; Ajustes não mostrava a conta, E-084), HTTPS e política aceita, entradas "Fotografia (homologação, experimental)" e "Voz (homologação)" visíveis. Versões do Chrome e do Android não informadas. APK não usado | Plano de testes §3.2 |
+| E-079 | **Q-037 — rodada ao vivo da fotografia Web, v2 (relato do autor, 30/11).** Produção `ea5247e` do início ao fim, conta de teste, G-Tech BSPII, Chrome do celular, um autor; memória do aparelho em ordem, uma tentativa por medição (com 3 repetições contadas), condições em rodízio (janela, lâmpada, sombra, inclinado, longe, reflexo), uma desligada a cada 10 ligadas. **Agregados reconferidos por script a partir das 37 linhas do relato:** modelo certo, 31 ligadas de 28 medições distintas, 93 campos = **48 C, 1 E, 44 –**; par SIS/DIA exato **14/31 (45%)**; 3 desligadas com **0 falso positivo**. **O único E** foi na SIS da t09 (condição janela, com reflexo na lateral e parte no visor); não foi salva. Taxa de E por campo 1/93 ≈ 1,1%, **IC 95% de Clopper-Pearson 0,03% a 5,9%** (cálculo do assistente); entre os 49 campos em que algum número foi exibido, 1/49, IC 0,05% a 10,9%. **Veredito pela regra do §11.2: "não funcionou"** (condição necessária de zero errado-válido violada); sem o E seria "parcial" (par < 60%). **Desvio de protocolo:** nas 4 tentativas "longe" (t07, t15, t21, t28) o autor enquadrou o **aparelho inteiro** na guia, que é do **visor** (texto da tela e `web-photo-hseg.web.ts`), por instrução ambígua do assistente de testes; 0/4 com campo lido, causa não medida. **Dois números (decisão do autor):** com as 4 "longe", 14/31 pares; sem elas, 27 ligadas de 24 medições, 81 campos (48 C, 1 E, 32 –), 14/27 pares (52%); o veredito não muda. **Por condição (com modelo certo):** lâmpada 6/6 pares e 15/18 campos C; inclinado 3/5; sombra 3/5; reflexo 1/4; janela 1/7 (com o E); longe 0/4. **Limites:** v2 ajustada nas 20 fotos do laboratório, rodada não cega, um aparelho, um autor, condições subjetivas; não é validação | Linhas t01–t37 no bloco do chat de testes; roteiro de [fotografia-produto.md](../fotografia-produto.md); critério de [fotografia-lab.md §11.2](../fotografia-lab.md#112-critério-de-sucesso-pré-registrado-agora-antes-das-fotos-novas) |
+| E-080 | **Comportamento na Q-037 (relato).** Cancelar com a câmera aberta, tirar outra, trocar de aba, Home e sair na revisão: ok, indicador da câmera apagou e o Histórico ficou igual; mensagens fixas "Tentativa cancelada. Nada foi salvo." (aba, Home) e "Nenhum valor foi lido com segurança. Tire outra fotografia ou use o registro manual." (nada lido). Uma única confirmação (t34, pulso digitado à mão): o Histórico ganhou **exatamente 1** registro e voltou ao anterior após apagar (números exatos não informados); nas outras 36 tentativas, salvou=não. Encaixe "fácil"; tempo até a revisão "praticamente instantâneo" (percepção). **Observação de usabilidade:** "Confira os valores abaixo." e a mensagem de nada lido aparecem juntas, sem revisão aberta. **Leitura (compatível, não "cumprido"):** FOT-03, FOT-06 e FOT-16 compatíveis; FOT-07 compatível exceto cancelar **durante** o processamento (não testado); FOT-04 **não compatível** (E-079) | Bloco do chat de testes, seção 2 |
+| E-081 | **Modelo errado de propósito (D-023), exploratório.** Genérico selecionado com o G-Tech fotografado: 3 tentativas, 9 campos = 6 C, 0 E, 3 – (a "longe" sem leitura); 2 de 3 com os três campos certos. Os dois modelos têm guia e gabarito diferentes no código; **3 tentativas não permitem concluir** nem explicar o resultado. Série pareada pré-registrada em D-034 | Idem |
+| E-082 | **Voz Web no celular repetida (S2, relato):** "Código do diagnóstico: unavailable", registro manual acessível; coerente com E-075 e D-022. VOZ-02 a VOZ-12 e VOZ-19 não executados na Web | Plano §3.3 |
+| E-083 | **Correção por nova entrada.** E-072 ("0 E" em 4 tentativas) e a narrativa "leitura parcial, **sem número errado**" (E-072, capítulo 6 do relatório, PR #121) ficam **superadas** pela Q-037: houve **1 número errado exibido** (E-079). O parágrafo do capítulo 6 e qualquer texto do relatório, pitch ou vídeo que diga "sem número errado" precisam ser corrigidos | E-072, E-079 |
+| E-084 | **Estado de `staging` à frente de `main` (conferido por `git`).** `main` = `ea5247e`. `staging` = `4a37614`, com: #128 (Ajustes mostra "Conta conectada", nome e e-mail completos; nasce da observação de usabilidade do autor de 30/11 na S0) e #129 (luz de apoio opcional na fotografia Web, por `torch` em `getCapabilities`; `git diff e9437b2 4a37614` mostra que decodificação, gabaritos, guia e recorte **não** mudaram, só a sessão da câmera e a tela). CI verde nos dois PRs. **Nenhum dos dois foi testado em aparelho**; #129 foi mesclado sem revisão desta sessão | `git log origin/main..origin/staging`; PRs #128, #129 |
+| E-085 | **Prazo da plataforma (relato do autor, a conferir):** o "Relatório final" vence em **01/12/2026 às 23:30**, com entrega de **código do projeto, relatório técnico final e vídeo**; a apresentação presencial de 08/12 foi dispensada por mensagem da professora na plataforma. **Diverge** do TAP (P100: avaliação 03 em 08/12, ajustes até 15/12), de M-004 e M-005, do cronograma do plano de testes e das TASK-32 a 34 | Relato do autor |
+| E-086 | **Apoio à data de corte (levantamento do assistente de testes, não reconferido nesta sessão;** por nomes de arquivo, mensagens de commit e diferença de snapshots, sem medir autoria nem esforço): login, registro, classificação, histórico, tendência, CSV e lembretes entraram em 28/07 (PRs #1 e #2); acessibilidade pontual em 13–14/08; tema em 14/08 (#18); edição de medição em 14–15/08 (#20, #21; P044 a lista como preexistente); primeiro código de fotografia e voz em 27/10 (`7fbe137`). Volumes: 29/07–31/08 (#4–#51) cerca de 158 arquivos e +22,7 mil linhas; 31/08–22/09 (#52–#53) 17 arquivos e +235 linhas, só documentos; 22/09–08/10 (#54–#60) 63 arquivos e cerca de +3,9 mil linhas | Bloco do chat de testes, seção 5 |
+| E-087 | **Relatos do autor sobre a orientadora:** acordo **verbal**, anterior ao TAP, para continuar um projeto próprio já existente, avaliando-se só o que está no TAP; TAP com nota máxima e sem comentários. **Sem registro escrito** (Q-008 segue aberta); registrar como relato, não como "aprovado" | Relato do autor |
+
+### Marcos
+
+| ID | Marco | Estado em 30/11/2026 |
+|---|---|---|
+| M-006 | 01/12/2026, 23:30 — entrega na plataforma de código, relatório técnico final e vídeo (relato, E-085) | A realizar; substitui na prática M-004 e M-005 até o autor decidir sobre 08/12 e 15/12 (Q-041) |
+
+### Transições de pendências
+
+| ID | Situação em 30/11/2026 | Fonte |
+|---|---|---|
+| Q-001 | Decidida pelo autor (D-030), **sem** a orientadora | D-030 |
+| Q-002 | Decidida pelo autor (D-031) | D-031 |
+| Q-003 | Decidida pelo autor (D-032); segue em aberto se existe artefato datado antes de 06/10 | D-032 |
+| Q-005 | Decidida (D-027) | D-027, E-086 |
+| Q-008 | Segue aberta; acordo verbal relatado (E-087) | E-087 |
+| Q-009 | Respondida como estimativa sem registro (D-026) | D-026 |
+| Q-026, Q-038 | Encerradas por decisão do autor de não enviar (D-029) | D-029 |
+| Q-033 | Segue aberta (D-028); o prazo do plano (07/12) pode ter mudado com E-085 | D-028, E-085 |
+| Q-036 | Decidida (D-025) | D-025 |
+| Q-037 | **Concluída**: veredito "não funcionou" (E-079) | E-079 |
+| Q-035 | Ampliada por Q-040 | E-084 |
+
+### Pendências
+
+| ID | Pendência | Referência |
+|---|---|---|
+| Q-040 | **(autor, até 01/12)** Fixar o **commit do código entregue** e citá-lo no relatório e no vídeo: (a) `main @ ea5247e`, a versão da Q-037, ou (b) `staging` com #128 e #129, ainda **não testados em aparelho**, o que exige release, nova checagem S0 e ao menos ver a conta em Ajustes e o estado da luz de apoio | E-084, D-033 |
+| Q-041 | **(autor)** Confirmar o prazo de E-085 e decidir o que fazer com 08/12 e 15/12; depois atualizar M-004, M-005, o cronograma do plano e as TASK-32 a 34 | E-085 |
+| Q-042 | **(autor)** Roteiro e gravação do **vídeo**: dados sintéticos; **sem e-mail nem conta na tela** (com o #128, Ajustes passa a mostrar o e-mail completo); decidir se o visor do aparelho, com medição real, aparece; citar o commit | E-085, Q-040 |
+| Q-043 | **(assistente, até 01/12)** Atualizar o relatório (README, capítulos 4-A, 6, 7, 9 e 10) com E-079 a E-087 e D-023 a D-034, inclusive a correção de E-083 no capítulo 6 | E-083 |
+| Q-044 | **(autor, opcional)** Rodadas exploratórias da luz de apoio (D-033) e da série pareada (D-034); sem tempo, limites declarados. Testes ainda não feitos: kit + S1 (PDF Web), S3b, S4 (APK), S5, S6, Q-028, Q-039 | D-033, D-034 |
