@@ -13,6 +13,7 @@ import {
 
 import { PhotoCaptureError, PHOTO_MESSAGES, type PhotoCaptureCode } from './photo-capture-contract';
 import { WebPhotoResources } from './web-photo-resources';
+import { createPhotoTorch, type PhotoTorchState } from './web-photo-torch.web';
 
 export type PhotoDevice = SevenSegmentDevice;
 
@@ -75,7 +76,7 @@ function cropToGray(source: CanvasImageSource, area: Rect, canvas: HTMLCanvasEle
 }
 
 export type PhotoHsegPhase = 'idle' | 'permission' | 'ready' | 'reading' | 'closing' | 'reviewing' | 'cancelled' | 'failed';
-export interface PhotoHsegState { phase: PhotoHsegPhase; issue: PhotoCaptureCode | null }
+export interface PhotoHsegState { phase: PhotoHsegPhase; issue: PhotoCaptureCode | null; torch: PhotoTorchState | null }
 
 export interface PhotoHsegEnvironment {
   getUserMedia(): Promise<MediaStream>;
@@ -101,13 +102,15 @@ export function isPhotoHsegBusy(phase: PhotoHsegPhase): boolean { return BUSY.ha
 /** Câmera só por ação explícita; um quadro por tentativa; resposta tardia após cancelar é descartada. */
 export function createPhotoHsegSession(video: () => HTMLVideoElement | null, onState: (state: PhotoHsegState) => void,
   onCandidates: (candidates: CandidateSet) => void, environment: PhotoHsegEnvironment = browser) {
-  let state: PhotoHsegState = { phase: 'idle', issue: null };
+  let state: PhotoHsegState = { phase: 'idle', issue: null, torch: null };
   let resource: WebPhotoResources | null = null;
   let shutter: (() => void) | null = null;
+  let torch: ReturnType<typeof createPhotoTorch> | null = null;
   let completion = Promise.resolve();
   let disposed = false;
   function emit(phase: PhotoHsegPhase, issue: PhotoCaptureCode | null = null) {
-    state = { phase, issue };
+    const lightState = torch?.state ?? null;
+    state = { phase, issue, torch: phase === 'ready' || lightState?.status === 'torch-apply-failed' ? lightState : null };
     if (!disposed) onState(state);
   }
   async function frame(scope: WebPhotoResources, device: PhotoDevice): Promise<{ gray: GrayImage; capturedAtMs: number }> {
@@ -123,9 +126,11 @@ export function createPhotoHsegSession(video: () => HTMLVideoElement | null, onS
     const stream = await attempt.wait(opening, 30000);
     attempt.check();
     let stopped = false;
+    let light: ReturnType<typeof createPhotoTorch> | null = null;
     const closeVideo = () => {
       if (stopped) return;
       stopped = true;
+      light?.close();
       scope.stopStream(stream);
       element.pause();
       element.srcObject = null;
@@ -133,6 +138,8 @@ export function createPhotoHsegSession(video: () => HTMLVideoElement | null, onS
     scope.own(closeVideo);
     element.srcObject = stream;
     await attempt.wait(element.play(), 10000);
+    light = createPhotoTorch(stream.getVideoTracks()[0], () => emit('ready'), () => attempt.cancel());
+    torch = light;
     const capture = new Promise<void>(resolve => { shutter = resolve; });
     emit('ready');
     await attempt.wait(capture, 120000);
@@ -177,7 +184,10 @@ export function createPhotoHsegSession(video: () => HTMLVideoElement | null, onS
         emit('reviewing');
         if (!disposed) onCandidates(candidates);
       }
-      if (resource === scope) resource = null;
+      if (resource === scope) {
+        resource = null;
+        torch = null;
+      }
     }
   }
   function start(device: PhotoDevice): boolean {
@@ -196,6 +206,9 @@ export function createPhotoHsegSession(video: () => HTMLVideoElement | null, onS
     resolve();
     return true;
   }
+  function toggleTorch() {
+    if (!disposed && state.phase === 'ready' && shutter) void torch?.toggle();
+  }
   function cancel() {
     resource?.attempt.cancel();
     shutter = null;
@@ -206,5 +219,5 @@ export function createPhotoHsegSession(video: () => HTMLVideoElement | null, onS
     disposed = true;
     void cancel();
   }
-  return { start, capture, cancel, dispose, settled: () => completion };
+  return { start, capture, toggleTorch, cancel, dispose, settled: () => completion };
 }

@@ -6,13 +6,14 @@ import { CandidateReadingReview } from '@/components/bp/CandidateReadingReview';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
-import { CheckIcon, ChevronDownIcon } from '@/components/ui/icons';
+import { CheckIcon, ChevronDownIcon, FlashlightIcon, FlashlightOffIcon } from '@/components/ui/icons';
 import { usePhotoHsegReview } from '@/features/assisted-entry/usePhotoHsegReview.web';
 import { prepareAssistedReadingWriter } from '@/features/readings/assisted-reading-writer';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
 import type { FirstMeasurement } from '@/features/readings/useSecondMeasurementFlow';
 import { fitContain, rectToPercent, type Size } from '@/lib/viewfinder-geometry';
 import { guideRect, PHOTO_HSEG_MESSAGES, type PhotoHsegPhase } from '@/services/recognition/web-photo-hseg.web';
+import type { PhotoTorchIssue } from '@/services/recognition/web-photo-torch.web';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
@@ -27,6 +28,10 @@ const STATUS: Record<PhotoHsegPhase, string> = {
   reviewing: 'Confira os valores abaixo.',
   cancelled: 'Tentativa cancelada. Nada foi salvo.',
   failed: 'Tentativa encerrada. Nada foi salvo.',
+};
+const TORCH_MESSAGES: Record<PhotoTorchIssue, string> = {
+  'torch-missing': 'Luz de apoio indisponível neste navegador.',
+  'torch-apply-failed': 'Não foi possível ajustar a luz de apoio.',
 };
 
 // Visor em tela cheia, no padrão do app de câmera: sair no topo, quadro no meio, obturador embaixo
@@ -47,6 +52,13 @@ const CAMERA_CSS = `
 .aferi-cam-side-hint{display:none}
 .aferi-cam-bottom{display:flex;flex-direction:column;align-items:center;gap:12px;
   padding:12px max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
+.aferi-cam-status{width:100%;font-size:1rem;line-height:1.5;min-block-size:6rem;min-block-size:4lh;
+  display:grid;align-content:center;text-align:center;overflow-wrap:anywhere}
+.aferi-cam-actions{width:100%;display:grid;grid-template-columns:minmax(76px,1fr) 80px minmax(0,1fr);
+  gap:3px;align-items:center}
+.aferi-cam-torch{grid-column:1;justify-self:end;width:76px}
+.aferi-cam-shutter{grid-column:2}
+.aferi-cam-torch [role=button]:focus-visible{outline:3px solid #FACC15;outline-offset:2px}
 @media (orientation:landscape) and (max-height:600px){
   .aferi-cam{grid-template-columns:minmax(0,1fr) minmax(200px,38%);grid-template-rows:auto minmax(0,1fr)}
   .aferi-cam-viewer{grid-column:1;grid-row:1 / span 2;padding-left:env(safe-area-inset-left)}
@@ -83,7 +95,7 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
   const scheme = useColorScheme();
   const palette = colors[scheme];
   const [confirmation] = useState(() => prepareAssistedReadingWriter(getCurrentContext));
-  const { state, review, busy, device, devices, setDevice, attachVideo, start, capture, cancel, inputIssue } = usePhotoHsegReview({
+  const { state, review, busy, device, devices, setDevice, attachVideo, start, capture, cancel, toggleTorch, inputIssue } = usePhotoHsegReview({
     confirmation,
     onSaved,
     isCurrent: () => {
@@ -157,6 +169,10 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
 
   const isShutterReady = state.phase === 'ready';
   const shutterBusy = state.phase === 'reading' || state.phase === 'closing';
+  const torchStatus = state.torch?.status;
+  const torchIssue = torchStatus === 'torch-missing' || torchStatus === 'torch-apply-failed' ? torchStatus : null;
+  const isTorchOn = torchStatus === 'on';
+  const TorchIcon = isTorchOn ? FlashlightIcon : FlashlightOffIcon;
 
   return (
     <View ref={root} className="gap-4">
@@ -199,27 +215,44 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
         </div>
         {showVideo ? (
           <div className="aferi-cam-bottom">
-            {/* Altura reservada: trocar de estado (lendo, liberando) não move o obturador. */}
-            <View style={{ minHeight: 48, justifyContent: 'center' }}>
-              <Text color={ON_DARK} className="text-center" accessibilityLiveRegion="polite">{STATUS[state.phase]}</Text>
-            </View>
-            {isShutterReady || shutterBusy ? (
-              <Pressable accessibilityRole="button" accessibilityLabel="Capturar"
-                accessibilityState={{ disabled: !isShutterReady, busy: shutterBusy }} disabled={!isShutterReady}
-                onPress={capture}
-                style={{ width: 80, height: 80, borderRadius: 40, borderWidth: 4, borderColor: ON_DARK,
-                  alignItems: 'center', justifyContent: 'center' }}>
-                <View style={{ width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center',
-                  backgroundColor: isShutterReady ? ON_DARK : '#475569' }}>
-                  {shutterBusy ? <ActivityIndicator color={ON_DARK} /> : null}
-                </View>
-              </Pressable>
-            ) : (
-              <View accessible={false} style={{ width: 80, height: 80, borderRadius: 40, borderWidth: 4, borderColor: '#475569',
-                alignItems: 'center', justifyContent: 'center' }}>
-                <ActivityIndicator color={ON_DARK} />
-              </View>
-            )}
+            <div className="aferi-cam-status">
+              <Text color={ON_DARK} accessibilityLiveRegion="polite">
+                {isShutterReady && torchIssue ? TORCH_MESSAGES[torchIssue] : STATUS[state.phase]}
+              </Text>
+              {isShutterReady && torchIssue ? <Text color={ON_DARK}>Código: {torchIssue}</Text> : null}
+            </div>
+            <div className="aferi-cam-actions">
+              {isShutterReady && state.torch ? <div className="aferi-cam-torch">
+                <Pressable accessibilityRole="button"
+                  accessibilityLabel={torchIssue ? 'Luz de apoio indisponível' : isTorchOn ? 'Desligar luz de apoio' : 'Ligar luz de apoio'}
+                  accessibilityState={{ disabled: Boolean(torchIssue), busy: state.torch.isPending }}
+                  onPress={toggleTorch}
+                  style={{ width: '100%', minHeight: 56, alignItems: 'center', justifyContent: 'center', padding: 4,
+                    borderRadius: 12, borderWidth: 1, borderColor: '#CBD5E1' }}>
+                  <TorchIcon size={20} color={ON_DARK} aria-hidden />
+                  <Text color={ON_DARK}>{torchIssue ? 'Luz' : isTorchOn ? 'Ligada' : 'Apagada'}</Text>
+                </Pressable>
+              </div> : null}
+              <div className="aferi-cam-shutter">
+                {isShutterReady || shutterBusy ? (
+                  <Pressable accessibilityRole="button" accessibilityLabel="Capturar"
+                    accessibilityState={{ disabled: !isShutterReady, busy: shutterBusy }} disabled={!isShutterReady}
+                    onPress={capture}
+                    style={{ width: 80, height: 80, borderRadius: 40, borderWidth: 4, borderColor: ON_DARK,
+                      alignItems: 'center', justifyContent: 'center' }}>
+                    <View style={{ width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center',
+                      backgroundColor: isShutterReady ? ON_DARK : '#475569' }}>
+                      {shutterBusy ? <ActivityIndicator color={ON_DARK} /> : null}
+                    </View>
+                  </Pressable>
+                ) : (
+                  <View accessible={false} style={{ width: 80, height: 80, borderRadius: 40, borderWidth: 4, borderColor: '#475569',
+                    alignItems: 'center', justifyContent: 'center' }}>
+                    <ActivityIndicator color={ON_DARK} />
+                  </View>
+                )}
+              </div>
+            </div>
           </div>
         ) : null}
       </div>)}
@@ -254,6 +287,7 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
           </View>
           <Text accessibilityLiveRegion="polite">{STATUS[state.phase]}</Text>
           {state.issue && state.issue !== 'cancelled' ? <Text accessibilityRole="alert">{PHOTO_HSEG_MESSAGES[state.issue]}</Text> : null}
+          {torchIssue === 'torch-apply-failed' ? <Text accessibilityRole="alert">{TORCH_MESSAGES[torchIssue]} Código: {torchIssue}</Text> : null}
           {inputIssue ? <Text accessibilityRole="alert">{inputIssue}</Text> : null}
           <Button label="Abrir câmera" size="lg" disabled={busy} onPress={start} />
           <Button label="Cancelar" variant="ghost" onPress={close} />
