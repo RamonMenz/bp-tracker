@@ -30,7 +30,7 @@ delete env.EXPO_PUBLIC_WEB_PHOTO_ENABLED;
 delete env.EXPO_PUBLIC_WEB_VOICE_ENABLED;
 if (expectOn) env.EXPO_PUBLIC_WEB_PHOTO_ENABLED = 'true';
 
-const PHOTO_MODULES = /(PhotoEntry\.web|PhotoRegistration\.web|loadPhotoRegistration\.web|usePhotoHsegReview\.web|web-photo-hseg\.web|seven-segment[\\/][^/]+|web-photo-session\.web|web-photo-resources|web-photo-torch\.web|capture-attempt|tesseract-worker\.web|icons[\\/]flashlight(?:-off)?)\.[tj]sx?$/;
+const PHOTO_MODULES = /(PhotoEntry\.web|PhotoRegistration\.web|loadPhotoRegistration\.web|usePhotoHsegReview\.web|web-photo-hseg\.web|seven-segment[\\/][^/]+|web-photo-session\.web|web-photo-resources|web-photo-torch\.web|capture-attempt|tesseract-worker\.web|icons[\\/]flashlight(?:-off)?)\.[cm]?[tj]sx?$/;
 // Worker: o bundle legado já tem `new Worker(` do Sentry (compressão do replay) e do jsPDF, fora da
 // fotografia. A guarda procura os workers que a fotografia poderia trazer (OCR/Tesseract) e, nos
 // source maps acima, qualquer módulo de captura.
