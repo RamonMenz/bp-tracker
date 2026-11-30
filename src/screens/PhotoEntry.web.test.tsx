@@ -106,25 +106,47 @@ function syntheticLcdRgba(width: number, height: number, device: Device, values:
 
 // ---- Câmera SIMULADA ----
 const CAPTURE_INSTANT = new Date('2026-01-15T10:00:00Z').getTime();
-interface SimulatedTrack { stop: jest.Mock; readyState: 'live' | 'ended' }
+type TorchConstraints = { advanced: [{ torch: boolean }] };
+interface SimulatedTrack {
+  stop: jest.Mock;
+  readyState: 'live' | 'ended';
+  isTorchOn: boolean;
+  getCapabilities?: () => { torch?: boolean };
+  applyConstraints: jest.Mock<Promise<void>, [TorchConstraints]>;
+}
 interface SimulatedCanvas { width: number; height: number; getContext: () => unknown }
 const mockCamera = {
   scene: { device: 'gtech' as Device, values: ['120', '80', '72'] as [string, string, string] },
   frameError: null as Error | null,
+  readCapabilities: undefined as SimulatedTrack['getCapabilities'],
+  applyTorch: jest.fn<Promise<void>, [boolean]>(),
+  lightsAtCapture: [] as boolean[],
   tracks: [] as SimulatedTrack[],
   canvases: [] as SimulatedCanvas[],
   video: null as unknown as HTMLVideoElement,
   environment: {
     getUserMedia: jest.fn(async () => {
-      const track: SimulatedTrack = { readyState: 'live', stop: jest.fn(() => { track.readyState = 'ended'; }) };
+      const track: SimulatedTrack = {
+        readyState: 'live',
+        isTorchOn: false,
+        getCapabilities: mockCamera.readCapabilities,
+        applyConstraints: jest.fn(async ({ advanced: [{ torch }] }: TorchConstraints) => {
+          await mockCamera.applyTorch(torch);
+          if (track.readyState === 'live') track.isTorchOn = torch;
+        }),
+        stop: jest.fn(() => {
+          track.readyState = 'ended';
+          track.isTorchOn = false;
+        }),
+      };
       mockCamera.tracks.push(track);
-      return { getTracks: () => [track] } as unknown as MediaStream;
+      return { getTracks: () => [track], getVideoTracks: () => [track] } as unknown as MediaStream;
     }),
     makeCanvas: () => {
       const canvas: SimulatedCanvas = {
         width: 0, height: 0,
         getContext: () => ({
-          drawImage: jest.fn(),
+          drawImage: jest.fn(() => { mockCamera.lightsAtCapture.push(mockCamera.tracks.at(-1)?.isTorchOn ?? false); }),
           getImageData: (_x: number, _y: number, w: number, h: number) => {
             if (mockCamera.frameError) throw mockCamera.frameError;
             return { data: syntheticLcdRgba(w, h, mockCamera.scene.device, mockCamera.scene.values) };
@@ -145,6 +167,8 @@ function simulatedVideo() {
 const ENTRY = 'Registrar por fotografia';
 const LABEL = 'Fotografia (homologação, experimental)';
 const CONFIRM = 'Confirmar e salvar medição';
+const TORCH_ON = 'Ligar luz de apoio';
+const TORCH_OFF = 'Desligar luz de apoio';
 const SLOW = { timeout: 15000 };
 const mockAdd = jest.mocked(addReading);
 const onSaved = jest.fn();
@@ -184,6 +208,19 @@ const released = () => mockCamera.tracks.every(track => track.readyState === 'en
   && (mockCamera.video as unknown as { srcObject: unknown }).srcObject === null
   && mockCamera.canvases.every(canvas => canvas.width === 0 && canvas.height === 0);
 
+async function turnOnTorch() {
+  await fireEvent.press(screen.getByRole('button', { name: TORCH_ON }));
+  await screen.findByRole('button', { name: TORCH_OFF });
+}
+
+function expectTorchReleased(track: SimulatedTrack) {
+  expect(track.applyConstraints).toHaveBeenLastCalledWith({ advanced: [{ torch: false }] });
+  const calls = track.applyConstraints.mock.invocationCallOrder;
+  expect(calls[calls.length - 1]).toBeLessThan(track.stop.mock.invocationCallOrder[0]);
+  expect(track.readyState).toBe('ended');
+  expect(track.isTorchOn).toBe(false);
+}
+
 beforeEach(() => {
   jest.clearAllMocks();
   delete mockExpoExtra.webPhotoEnabled;
@@ -192,6 +229,9 @@ beforeEach(() => {
   mockAdd.mockResolvedValue('reading-synthetic');
   mockCamera.scene = { device: 'gtech', values: ['120', '80', '72'] };
   mockCamera.frameError = null;
+  mockCamera.readCapabilities = () => ({ torch: true });
+  mockCamera.applyTorch.mockReset().mockResolvedValue(undefined);
+  mockCamera.lightsAtCapture = [];
   mockDecoder.real = false;
   mockDecoder.calls = [];
   mockCamera.tracks = [];
@@ -203,6 +243,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   for (const [name, descriptor] of globals) {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor);
     else Reflect.deleteProperty(globalThis, name);
@@ -237,7 +278,7 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     expect(mockCamera.environment.getUserMedia).not.toHaveBeenCalled();
   });
 
-  it('UX · modelo escolhido antes da câmera; com a câmera aberta, o visor mostra só sair, modelo, estado e obturador', async () => {
+  it('UX · modelo escolhido antes da câmera; visor com sair, modelo, estado, luz e obturador', async () => {
     mockExpoExtra.webPhotoEnabled = true;
     await render(view());
     await fireEvent.press(await screen.findByRole('button', { name: ENTRY }));
@@ -249,6 +290,7 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     expect(screen.getByText(/não é o leitor definitivo/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Abrir câmera' }));
     expect(await screen.findByRole('button', { name: 'Capturar' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: TORCH_ON })).toBeOnTheScreen();
     expect(screen.queryByRole('radio', { name: 'G-Tech BSPII' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Abrir câmera' })).toBeNull();
     expect(screen.getByText(/Modelo: Aparelho de braço genérico/)).toBeOnTheScreen();
@@ -458,3 +500,194 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     expect(onSaved).not.toHaveBeenCalled();
   });
 });
+
+describe('Luz de apoio Web · track e lanterna SIMULADOS', () => {
+  beforeEach(() => { mockExpoExtra.webPhotoEnabled = true; });
+
+  it.each([
+    ['método ausente', undefined],
+    ['capacidade ausente', () => ({})],
+    ['capacidade falsa', () => ({ torch: false })],
+    ['consulta rejeitada', () => { throw new Error('erro bruto do navegador'); }],
+  ] as const)('informa torch-missing (%s) e ainda permite capturar', async (_reason, capabilities) => {
+    mockCamera.readCapabilities = capabilities;
+    await render(view());
+    const capture = await openCamera();
+    expect(screen.getByText('Luz de apoio indisponível neste navegador.')).toBeOnTheScreen();
+    expect(screen.getByText('Código: torch-missing')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Luz de apoio indisponível' })).toBeDisabled();
+    expect(screen.queryByText(/erro bruto/)).toBeNull();
+    await fireEvent.press(capture);
+    expect(await screen.findByRole('button', { name: CONFIRM })).toBeOnTheScreen();
+    expect(mockCamera.applyTorch).not.toHaveBeenCalled();
+  });
+
+  it('começa apagada, liga e desliga com ícone e texto, sem persistência ou logger', async () => {
+    const storage = { setItem: jest.fn() };
+    replaceGlobal('localStorage', storage);
+    replaceGlobal('sessionStorage', storage);
+    await render(view());
+    await openCamera();
+    const [track] = mockCamera.tracks;
+    expect(track.applyConstraints).not.toHaveBeenCalled();
+    expect(screen.getByText('Apagada')).toBeOnTheScreen();
+    await turnOnTorch();
+    expect(track.applyConstraints).toHaveBeenNthCalledWith(1, { advanced: [{ torch: true }] });
+    expect(track.isTorchOn).toBe(true);
+    expect(screen.getByText('Ligada')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: TORCH_OFF }));
+    expect(track.applyConstraints).toHaveBeenNthCalledWith(2, { advanced: [{ torch: false }] });
+    expect(screen.getByRole('button', { name: TORCH_ON })).toBeOnTheScreen();
+    expect(track.isTorchOn).toBe(false);
+    expect(storage.setItem).not.toHaveBeenCalled();
+    expect(mockAdd).not.toHaveBeenCalled();
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('ignora toques repetidos enquanto o comando está pendente', async () => {
+    let resolve!: () => void;
+    mockCamera.applyTorch.mockImplementationOnce(() => new Promise(done => { resolve = done; }));
+    await render(view());
+    await openCamera();
+    await fireEvent.press(screen.getByRole('button', { name: TORCH_ON }));
+    const pending = screen.getByRole('button', { name: TORCH_ON, busy: true });
+    await fireEvent.press(pending);
+    await fireEvent.press(pending);
+    expect(mockCamera.applyTorch).toHaveBeenCalledTimes(1);
+    await act(() => resolve());
+    expect(screen.getByRole('button', { name: TORCH_OFF, busy: false })).toBeOnTheScreen();
+  });
+
+  it('rejeição ao ligar mostra torch-apply-failed sem erro bruto e mantém a captura', async () => {
+    mockCamera.applyTorch.mockRejectedValueOnce(new Error('erro bruto do navegador'));
+    await render(view());
+    const capture = await openCamera();
+    await fireEvent.press(screen.getByRole('button', { name: TORCH_ON }));
+    expect(screen.getByText('Não foi possível ajustar a luz de apoio.')).toBeOnTheScreen();
+    expect(screen.getByText('Código: torch-apply-failed')).toBeOnTheScreen();
+    expect(screen.queryByText(/erro bruto/)).toBeNull();
+    expect(mockCamera.tracks[0].readyState).toBe('live');
+    await fireEvent.press(capture);
+    expect(await screen.findByRole('button', { name: CONFIRM })).toBeOnTheScreen();
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('rejeição ao apagar encerra o track e mostra torch-apply-failed no cartão', async () => {
+    await render(view());
+    await openCamera();
+    await turnOnTorch();
+    mockCamera.applyTorch.mockRejectedValue(new Error('erro bruto do navegador'));
+    await fireEvent.press(screen.getByRole('button', { name: TORCH_OFF }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Não foi possível ajustar a luz de apoio. Código: torch-apply-failed');
+    expectTorchReleased(mockCamera.tracks[0]);
+    expect(released()).toBe(true);
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('captura com a luz acesa, libera antes da revisão e abre a próxima foto apagada', async () => {
+    const capture = await openCameraAfterRender();
+    await turnOnTorch();
+    await fireEvent.press(capture);
+    await screen.findByRole('button', { name: CONFIRM });
+    expect(mockCamera.lightsAtCapture).toEqual([true]);
+    expectTorchReleased(mockCamera.tracks[0]);
+    expect(released()).toBe(true);
+    await fireEvent.press(screen.getByRole('button', { name: 'Tirar outra fotografia' }));
+    expect(await screen.findByRole('button', { name: TORCH_ON })).toBeOnTheScreen();
+    expect(mockCamera.tracks[1].applyConstraints).not.toHaveBeenCalled();
+    expect(mockAdd).not.toHaveBeenCalled();
+  });
+
+  it('apaga e libera se a captura falhar', async () => {
+    const capture = await openCameraAfterRender();
+    await turnOnTorch();
+    mockCamera.frameError = new Error('falha simulada');
+    await fireEvent.press(capture);
+    await screen.findByRole('alert');
+    expectTorchReleased(mockCamera.tracks[0]);
+    expect(released()).toBe(true);
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it.each(['Cancelar', 'visibilitychange', 'pagehide', 'saída da rota', 'desmontagem', 'epoch'] as const)(
+    'apaga e libera ao interromper a captura (%s)', async event => {
+      const { unmount, rerender } = await render(view());
+      await openCamera();
+      await turnOnTorch();
+      switch (event) {
+        case 'Cancelar':
+          await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
+          break;
+        case 'visibilitychange':
+          await act(() => {
+            (document as unknown as { visibilityState: string }).visibilityState = 'hidden';
+            document.dispatchEvent(new Event(event));
+          });
+          break;
+        case 'pagehide':
+          await act(() => { window.dispatchEvent(new Event(event)); });
+          break;
+        case 'saída da rota':
+          mockIsFocused = false;
+          await rerender(view());
+          break;
+        case 'desmontagem':
+          await unmount();
+          break;
+        case 'epoch':
+          signInAs('alice-synthetic', 2);
+          await rerender(view());
+          break;
+      }
+      expectTorchReleased(mockCamera.tracks[0]);
+      expect(released()).toBe(true);
+      expect(mockAdd).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['resolvido', 'rejeitado'])('descarta comando tardio (%s) de outra tentativa', async outcome => {
+    let finish!: () => void;
+    mockCamera.applyTorch.mockImplementationOnce(() => new Promise((resolve, reject) => {
+      finish = outcome === 'resolvido' ? resolve : () => reject(new Error('resposta tardia simulada'));
+    }));
+    await openCameraAfterRender();
+    await fireEvent.press(screen.getByRole('button', { name: TORCH_ON }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
+    expectTorchReleased(mockCamera.tracks[0]);
+    await openCamera();
+    await act(() => finish());
+    expect(screen.getByRole('button', { name: TORCH_ON })).toBeOnTheScreen();
+    expect(screen.queryByText(/torch-apply-failed/)).toBeNull();
+    expect(mockCamera.tracks[1].applyConstraints).not.toHaveBeenCalled();
+    expect(logError).not.toHaveBeenCalled();
+  });
+
+  it('apaga após 60 s e mantém a câmera disponível para capturar', async () => {
+    jest.useFakeTimers();
+    await openCameraAfterRender();
+    await turnOnTorch();
+    await act(() => jest.advanceTimersByTimeAsync(59_999));
+    expect(mockCamera.tracks[0].isTorchOn).toBe(true);
+    await act(() => jest.advanceTimersByTimeAsync(1));
+    expect(mockCamera.tracks[0].isTorchOn).toBe(false);
+    expect(mockCamera.tracks[0].readyState).toBe('live');
+    expect(screen.getByRole('button', { name: TORCH_ON })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Capturar' })).toBeEnabled();
+  });
+
+  it('encerra o track quando o navegador não responde ao comando', async () => {
+    jest.useFakeTimers();
+    mockCamera.applyTorch.mockImplementationOnce(() => new Promise(() => undefined));
+    await openCameraAfterRender();
+    await fireEvent.press(screen.getByRole('button', { name: TORCH_ON }));
+    await act(() => jest.advanceTimersByTimeAsync(5_000));
+    expect(released()).toBe(true);
+    expectTorchReleased(mockCamera.tracks[0]);
+    expect(screen.getByRole('alert')).toHaveTextContent(/Código: torch-apply-failed/);
+  });
+});
+
+async function openCameraAfterRender() {
+  await render(view());
+  return openCamera();
+}

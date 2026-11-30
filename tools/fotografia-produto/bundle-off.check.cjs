@@ -30,11 +30,12 @@ delete env.EXPO_PUBLIC_WEB_PHOTO_ENABLED;
 delete env.EXPO_PUBLIC_WEB_VOICE_ENABLED;
 if (expectOn) env.EXPO_PUBLIC_WEB_PHOTO_ENABLED = 'true';
 
-const PHOTO_MODULES = /(PhotoEntry\.web|PhotoRegistration\.web|loadPhotoRegistration\.web|usePhotoHsegReview\.web|web-photo-hseg\.web|seven-segment[\\/][^/]+|web-photo-session\.web|web-photo-resources|capture-attempt|tesseract-worker\.web)\.[tj]sx?$/;
+const PHOTO_MODULES = /(PhotoEntry\.web|PhotoRegistration\.web|loadPhotoRegistration\.web|usePhotoHsegReview\.web|web-photo-hseg\.web|seven-segment[\\/][^/]+|web-photo-session\.web|web-photo-resources|web-photo-torch\.web|capture-attempt|tesseract-worker\.web|icons[\\/]flashlight(?:-off)?)\.[tj]sx?$/;
 // Worker: o bundle legado já tem `new Worker(` do Sentry (compressão do replay) e do jsPDF, fora da
 // fotografia. A guarda procura os workers que a fotografia poderia trazer (OCR/Tesseract) e, nos
 // source maps acima, qualquer módulo de captura.
 const PHOTO_CODE = /Registrar por fotografia|Fotografia \(homologação, experimental\)|getUserMedia|safe-worker\.js|tesseract|visor-sem-digitos|um-ou-sete/i;
+const TORCH_CODE = /torch-missing|torch-apply-failed|Ligar luz de apoio|Desligar luz de apoio/;
 
 try {
   const result = spawnSync(process.execPath, [
@@ -51,17 +52,22 @@ try {
   const sources = bundles.flatMap(file => JSON.parse(readFileSync(path.join(output, file + '.map'), 'utf8')).sources);
   assert.ok(sources.some(source => /components\/bp\/ReadingForm\.tsx$/.test(source)), 'O formulário manual deve estar no bundle');
   const photoSources = sources.filter(source => PHOTO_MODULES.test(source));
-  const photoCode = bundles.filter(file => PHOTO_CODE.test(readFileSync(path.join(output, file), 'utf8')));
+  const chunks = bundles.map(file => readFileSync(path.join(output, file), 'utf8'));
+  const hasPhotoCode = chunks.some(chunk => PHOTO_CODE.test(chunk));
+  const hasTorchCode = chunks.some(chunk => TORCH_CODE.test(chunk));
 
   if (expectOn) {
     assert.ok(photoSources.some(source => /web-photo-hseg\.web\.ts$/.test(source)), 'Flag ligada: o adaptador deve estar no bundle');
     assert.ok(photoSources.some(source => /decode-seven-segment\.ts$/.test(source)), 'Flag ligada: o leitor deve estar no bundle');
-    assert.ok(photoCode.length > 0, 'Flag ligada: a entrada e a câmera devem aparecer no código');
+    assert.ok(photoSources.some(source => /web-photo-torch\.web\.ts$/.test(source)), 'Flag ligada: a luz de apoio deve estar no bundle');
+    assert.ok(hasPhotoCode, 'Flag ligada: a entrada e a câmera devem aparecer no código');
+    assert.ok(hasTorchCode, 'Flag ligada: os estados da luz devem aparecer no código');
     process.stdout.write(`FOT-01 (mutação): flag ligada expõe ${photoSources.length} módulos de fotografia; a guarda os enxerga.\n`);
   } else {
     assert.deepEqual(photoSources, [], 'A flag ausente deve excluir os módulos de fotografia de todos os chunks');
-    assert.deepEqual(photoCode, [], 'A flag ausente deve excluir entrada, câmera, getUserMedia, worker e leitor do código');
-    process.stdout.write('FOT-01: formulário manual no bundle Web; fotografia, câmera, getUserMedia, H-seg e worker ausentes de todos os chunks.\n');
+    assert.equal(hasPhotoCode, false, 'A flag ausente deve excluir entrada, câmera, getUserMedia, worker e leitor do código');
+    assert.equal(hasTorchCode, false, 'A flag ausente deve excluir os estados da luz do código');
+    process.stdout.write('FOT-01: formulário manual no bundle Web; fotografia, câmera, luz de apoio, H-seg e worker ausentes de todos os chunks.\n');
   }
 } finally {
   rmSync(output, { recursive: true, force: true });
