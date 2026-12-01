@@ -29,7 +29,7 @@ Objetivo geral (TAP [P019](../fontes/tap-aferi-v1.0.md#p019)): desenvolver regis
 
 O TAP vincula o projeto à situação desafiadora da unidade curricular: processamento digital de sinais e imagens, arquitetura de sistemas, acessibilidade e medição sistemática aplicados a um software real ([P017](../fontes/tap-aferi-v1.0.md#p017)). Como benefícios esperados, lista um produto mais acessível, entrega legível ao profissional de saúde, evidência comparativa com casos de teste rotulados reaproveitáveis e decisão técnica rastreável ([P031–P035](../fontes/tap-aferi-v1.0.md#p031)).
 
-Neste rascunho, os três primeiros benefícios aparecem como **objetivos**, não como resultados. O estado de cada um é discutido nos capítulos [7](07-resultados.md) e [9](09-discussao-limitacoes.md). A rastreabilidade da decisão técnica é o resultado mais bem sustentado do ciclo ([capítulo 6](06-decisao-tecnica-comparacao.md)).
+Neste relatório, os três primeiros benefícios aparecem como **objetivos**, não como resultados. O estado de cada um é discutido nos capítulos [7](07-resultados.md) e [9](09-discussao-limitacoes.md). A rastreabilidade da decisão técnica é o resultado mais bem sustentado do ciclo ([capítulo 6](06-decisao-tecnica-comparacao.md)).
 
 ## 2.4 Restrições que moldaram o trabalho
 
