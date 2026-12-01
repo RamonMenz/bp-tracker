@@ -50,6 +50,8 @@ Referências **verificadas por busca em 27/11/2026 e reconferidas em 28/11/2026*
 
 **[R19]** SENTRY. Filtering — JavaScript SDK (`beforeSend`, `beforeBreadcrumb`). Disponível em: https://docs.sentry.io/platforms/javascript/configuration/filtering/. Ver também: Scrubbing Sensitive Data, https://docs.sentry.io/platforms/javascript/data-management/sensitive-data/. Consulta em 28/11/2026. O comportamento padrão dos breadcrumbs foi confirmado no código do SDK instalado (`@sentry/browser` 10.70.0), não só na documentação.
 
+**[R21]** GITHUB. *Spec Kit*: toolkit de desenvolvimento dirigido por especificação (Spec-Driven Development). Documentação oficial. Disponível em: https://github.github.com/spec-kit/. Acesso em: 1 dez. 2026. Existência e descrição conferidas por busca em 01/12/2026; o projeto não usa a ferramenta, só a estrutura do método.
+
 ## Estatística
 
 **[R20]** HANLEY, J. A.; LIPPMAN-HAND, A. If nothing goes wrong, is everything all right? Interpreting zero numerators. *JAMA*, v. 249, n. 13, p. 1743-1745, 1 abr. 1983. Disponível em: https://jamanetwork.com/journals/jama/article-abstract/389714. Origem da "regra de três" (0 eventos em n casos: limite superior de 95% ≈ 3/n), usada no [capítulo 9, §9.1](09-discussao-limitacoes.md#91-fotografia-o-que-o-resultado-negativo-permite-dizer).

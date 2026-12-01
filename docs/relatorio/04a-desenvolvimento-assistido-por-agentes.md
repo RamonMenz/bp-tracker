@@ -26,6 +26,8 @@ Fonte da atribuição: D-002, D-006 e o diário do [registro](decisoes-e-evidenc
 
 ## 4A.3 Ledger e regras de evidência
 
+No método dirigido por especificação (SDD, [capítulo 4, §4.1](04-metodologia.md#41-visão-geral)), as specs e o `tasks.md` foram o contrato entre o autor e os agentes: cada prompt indicava as seções e os critérios de aceite a cumprir e o que ficava fora de escopo.
+
 O [registro de decisões e evidências](decisoes-e-evidencias.md) é a fonte do relatório. Regras principais (detalhes no [capítulo 4, §4.4](04-metodologia.md#44-ledger-de-decisões-e-regras-de-evidência)):
 
 1. Só acrescentar. Exemplo: E-036 supera E-032 (conteúdo do PDF no CI), e E-037 supera E-033 (prazo).

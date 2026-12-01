@@ -762,3 +762,9 @@ autor, salvo indicação.
 | Q-041 | Respondida: o ciclo se encerra em 01/12 | E-108 |
 | Q-023 | Commits e SHA-256 das rodadas de 27/11 não recuperáveis: limite declarado | E-111 |
 
+## Entradas de 01/12/2026 — método
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-112 | **Objetivo de aprendizagem (relato do autor, 01/12):** o autor usou o projeto também para aprender desenvolvimento dirigido por especificação (SDD, *Spec-Driven Development*) com agentes de IA. É intenção do autor, não requisito do TAP. O repositório segue a estrutura do método (constituição, specs com critérios de aceite, plano e tarefas, incluídos em 26/10/2026), sem a ferramenta Spec Kit (não há pasta `.specify`). Referência verificada por busca em 01/12: documentação oficial do GitHub Spec Kit ([R21] no capítulo 11) | Relato do autor; `git log -- constitution.md specs tasks.md` |
+
