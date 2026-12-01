@@ -719,3 +719,10 @@ conta registrado.
 | Q-047 | **(autor)** Build EAS novo: decisão pendente. Recomendação registrada: não buildar de commit intermediário; se buildar, fazê-lo do commit final depois do release e da regressão, registrar commit e hash e repetir a S4 | Bloco final, decisão 6 |
 | Q-048 | **(autor)** Conversa sobre o vídeo adiada: conferir na plataforma o formato pedido (slides, narração, duração); mostrar a fotografia como experimental e narrar o veredito da Q-037; sem Ajustes, sem conta e sem "Excluir minha conta" | E-085, Q-042 |
 | Q-049 | **(autor, depois do merge do #132)** Registrar o commit do release e do deploy; fazer a checagem S0, a regressão, a conta em Ajustes e o ensaio exploratório da luz (condição "flash", fora da Q-037); depois, só commits de documentação | D-040 |
+
+## Entradas de 01/12/2026 — versão entregue
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-103 | **Release e deploy da versão entregue.** PR #132 (`staging` → `main`) mesclado como `1ad16dd` ("Merge pull request #132"); `git diff origin/staging origin/main` vazio, ou seja, a `main` tem o mesmo conteúdo de `staging @ ee4c8cb` (código de #128 e #129 mais a documentação até o #131). O autor relata que o deploy de produção na Vercel publicou `1ad16dd`. A checagem "Update branch" do GitHub falhou por regra do repositório (mudanças na `staging` só por PR) e não foi necessária: os 4 commits da `main` ausentes na `staging` são merges de releases anteriores, sem diferença de conteúdo. Q-040 e a parte de registro do commit de Q-049 ficam respondidas; a regressão segue pendente | `git log -1 1ad16dd`; `git diff origin/staging origin/main` |
+

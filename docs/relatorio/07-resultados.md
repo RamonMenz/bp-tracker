@@ -304,4 +304,4 @@ O Console do Firebase mostrou as rules publicadas e aceitando `source` `photo` e
 
 ### 7.9.6 Versão entregue
 
-A versão entregue inclui, por decisão do autor, a conta conectada em Ajustes (#128) e a luz de apoio na fotografia Web (#129), que **não foram testadas em aparelho** até esta redação (D-040). Os resultados das seções 7.9.1 a 7.9.4 são da versão `ea5247e` e não se transferem automaticamente para a nova. [PENDENTE: commit do release #132 e resultado da regressão, Q-049.]
+A versão entregue inclui, por decisão do autor, a conta conectada em Ajustes (#128) e a luz de apoio na fotografia Web (#129), que **não foram testadas em aparelho** até esta redação (D-040). Os resultados das seções 7.9.1 a 7.9.4 são da versão `ea5247e` e não se transferem automaticamente para a nova. O release #132 foi mesclado na `main` como **`1ad16dd`**, e o deploy de produção publicou esse commit (relato do autor; commit conferido no Git, E-103). [PENDENTE: resultado da regressão nessa versão, Q-049.]
