@@ -2,18 +2,18 @@
 
 [← 9. Discussão crítica](09-discussao-limitacoes.md) · [Índice](README.md) · [Próximo: 11. Referências →](11-referencias.md)
 
-> Conclusão provisória, revista em 29/11/2026 (versões anteriores em 27/11 e 28/11), antes da avaliação de 08/12. [PENDENTE: o autor deve revisá-la após os ensaios em andamento (Q-027) e a resposta da orientadora (Q-026).]
+> Conclusão revista pelo assistente em 01/12/2026, depois dos ensaios de 30/11 e 01/12 (versões anteriores em 27/11, 28/11 e 29/11). [PENDENTE: revisão final do autor.]
 
 O ciclo do 2º semestre de 2026 se propôs a acrescentar ao Aferi registro assistido por fotografia e por voz, com confirmação obrigatória, além de um relatório PDF para consulta médica, e a fundamentar as escolhas técnicas numa comparação entre abordagens. Em relação a esse objetivo, o resultado é parcial e desigual entre as entregas:
 
-| Entrega | Estado em 29/11/2026 |
+| Entrega | Estado em 01/12/2026 |
 |---|---|
-| **PDF Web** | No produto e **validado pelo autor** em fluxo logado, com 53 registros, recortes de período, dados de teste e impressão em cinza (relato, E-045). Faltam leitor de tela e navegador móvel |
-| **PDF Android** | Implementado com `expo-print`, testado com dublês e presente num APK de teste. **Não validado em aparelho** |
-| **Voz** | Parser concluído. Reconhecimento local **demonstrado** nas demos (Galaxy S25 FE e Chrome 158). No produto Web e Android atrás de flags desligadas, com consenso de hipóteses desde o #109, testado só com reconhecedor simulado. A revisão cruzada recomendou **não ligar as flags**; os principais achados foram tratados no código, mas M1 e M2 dependem do aparelho. Em produção, a entrada Web não apareceu (em investigação). Privacidade do serviço do sistema não verificada |
-| **Fotografia (irredutível)** | No Android, o ML Kit não leu o visor de sete segmentos nas condições observadas. Em laboratório, com 20 fotos reais, o Tesseract.js também não leu (0 de 21), e uma candidata por lógica de segmentos (H-seg) acertou 6 de 7 pares sem número errado válido. Os números da versão atual são de **ajuste**. A entrada na Web é **experimental**, fora da decisão congelada, e depende da orientadora. A fotografia **não está concluída** |
-| **Comparação entre abordagens** | Só a de laboratório na fotografia (amostra pequena). TASK-20 e TASK-21 não executadas |
-| **Decisão técnica** | Documentada e rastreável; formalizada em 26/10, depois do marco de 06/10. Mantida sem troca de stack; o H-seg é candidata, não adotada |
+| **PDF Web** | No produto e **validado pelo autor** em fluxo logado (E-045); kit sintético conferido no Chrome do PC, com prévia embutida (E-091). Leitor de tela e navegador móvel pendentes |
+| **PDF Android** | Implementado com `expo-print` e usado pela primeira vez em aparelho em 30/11: 11 critérios compatíveis, inclusive o aviso de cobertura offline (E-089); legível em cinza, com página cerca de 0,1 a 0,3 mm abaixo do A4 (E-098). Demonstrado, não validado |
+| **Voz** | Parser concluído. No produto, **demonstrada** no Android (APK de teste) e no Chrome do PC; formas curtas ainda falham no Android (2 de 4 frases na primeira tentativa). No Chrome do celular o navegador não oferece reconhecimento local, limite declarado sem fallback remoto. Privacidade dos serviços do sistema e do navegador não verificada |
+| **Fotografia (irredutível no TAP)** | O OCR genérico (ML Kit e Tesseract.js) não leu o visor de sete segmentos. A candidata por lógica de segmentos (H-seg) chegou à Web como entrada **experimental** e, numa rodada ao vivo com critério pré-registrado, leu 48 de 93 campos, deixou 44 vazios e mostrou **1 número errado**: veredito **"não funcionou"** (E-079). A entrega é posicionada pelo autor como **análise comparativa dos limites** (P106, D-030), em tensão com P117, sem aprovação da orientadora. Android sem fotografia no produto |
+| **Comparação entre abordagens** | Laboratório de fotografia e ensaio ao vivo; na voz, só uma comparação informal, não controlada. TASK-20 e TASK-21 não executadas |
+| **Decisão técnica** | Documentada e rastreável; formalizada em 26/10, depois do marco de 06/10. Mantida sem troca de stack; mudanças posteriores não submetidas à orientadora (D-029) |
 
 O ciclo também produziu resultados de engenharia que não estavam na lista de entregas:
 
@@ -21,6 +21,6 @@ O ciclo também produziu resultados de engenharia que não estavam na lista de e
 - verificação automatizada de 384 para 1.188 testes, com o conteúdo do PDF conferido no CI e o Kotlin da voz compilado num APK de teste;
 - um método de trabalho com agentes de IA (capítulo 4-A), com níveis de evidência, ledger sem reescrita, relatos sanitizados, pré-registro em laboratório e revisão cruzada. Esse método impediu declarar como concluído o que só foi implementado ou demonstrado e ajudou a encontrar defeitos reais antes do uso ([§4A.5](04a-desenvolvimento-assistido-por-agentes.md#4a5-defeitos-que-a-verificação-encontrou)).
 
-Os marcos de 06/10, 27/10, 10/11 e 24/11 não foram cumpridos no prazo e estão declarados com as datas reais. A homologação em produção, com conta de teste e flags temporárias, é uma limitação assumida, assim como o App Check sem enforcement. As rules novas foram publicadas pelo autor em 29/11. Horas e despesas: não informado.
+Os marcos de 06/10, 27/10, 10/11 e 24/11 não foram cumpridos no prazo e estão declarados com as datas reais. A homologação em produção, com conta de teste e flags temporárias, é uma limitação assumida, assim como o App Check sem enforcement. Sem Cloud Functions implantadas, a exclusão de conta do legado não apaga os dados que diz apagar e os lembretes push não são enviados (E-101): é a correção mais urgente depois da entrega. As rules novas foram publicadas pelo autor em 29/11. Horas: estimativa do autor de 50 a 100 h, sem registro; despesa incremental R$ 0,00, com a assinatura Claude Pro declarada à parte (D-026).
 
-Em síntese, o ciclo entrega um produto com o caminho manual intacto e um PDF Web em uso; PDF Android, voz e uma fotografia Web experimental prontos para ensaio, mas não validados; uma capacidade de voz real demonstrada, com falhas conhecidas tratadas no código; e evidência de laboratório, ainda preliminar, de que o OCR genérico não serve ao visor de sete segmentos e de que uma abordagem por segmentos merece validação independente. É também uma base rastreável para continuar no TCC ([capítulo 12](12-trabalhos-futuros.md)).
+Em síntese, o ciclo entrega um produto com o caminho manual intacto; um PDF em uso na Web e demonstrado no Android; uma voz demonstrada nas duas plataformas, com limites conhecidos; e, na fotografia, uma investigação honesta que mostra por que o OCR genérico não serve ao visor de sete segmentos, por que a abordagem por segmentos é promissora com luz de lâmpada e sem reflexo, nas tentativas desta rodada, e por que ela ainda não é segura o bastante: um erro em 93 campos reprova a versão. É também uma base rastreável para continuar no TCC ([capítulo 12](12-trabalhos-futuros.md)).

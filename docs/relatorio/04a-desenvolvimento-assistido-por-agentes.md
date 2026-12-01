@@ -59,6 +59,8 @@ Planejada em D-006: o Codex revisa os guardrails do PDF, e o Claude Code revisa 
 | Com o modelo do aparelho trocado, o H-seg lia "7" como "1" | Teste deliberado com o gabarito errado | #108, antes do congelamento | E-053 |
 | Teste de rules intermitente (gRPC `RESOURCE_EXHAUSTED`) e job App estourando por lentidão do Jest | CI dos PRs #108 e #110 | #111 (nova tentativa só naquele teste); #110 (transformador só de teste) | E-055, E-056 |
 
+**Também o método falhou uma vez:** em 30/11, uma instrução ambígua do chat de instrução de testes (somente leitura, que guiava o autor passo a passo) levou a quatro tentativas da rodada ao vivo da fotografia fora do previsto (o aparelho inteiro na guia do visor). O desvio foi declarado e os números foram apresentados com e sem essas tentativas (E-079).
+
 Dois itens mostram o limite dos dublês: as hipóteses de voz e o M1 só apareceram no aparelho real, enquanto os testes simulados passavam. Os defeitos da fotografia só apareceram com fotos reais.
 
 ## 4A.6 Ganhos e custos observados

@@ -44,7 +44,7 @@ export function usePhotoHsegReview(options: PhotoHsegReviewOptions) {
       return true;
     },
   });
-  const [state, setState] = useState<PhotoHsegState>({ phase: 'idle', issue: null });
+  const [state, setState] = useState<PhotoHsegState>({ phase: 'idle', issue: null, torch: null });
   const [device, setDeviceState] = useState<PhotoDevice>(PHOTO_DEVICES[0].id);
   const video = useRef<HTMLVideoElement | null>(null);
   const attempt = useRef(0);
@@ -107,6 +107,7 @@ export function usePhotoHsegReview(options: PhotoHsegReviewOptions) {
     setDevice: (next: PhotoDevice) => { if (!busy) setDeviceState(next); },
     attachVideo: (element: HTMLVideoElement | null) => { video.current = element; },
     start, capture: () => session.current?.capture() ?? false, cancel,
+    toggleTorch: () => { if (settings.isCurrent()) session.current?.toggleTorch(); },
     inputIssue: review.state.phase === 'cancelled' || review.state.phase === 'idle' ? inputIssue : null,
     review: {
       ...view, cancel, recapture: start,

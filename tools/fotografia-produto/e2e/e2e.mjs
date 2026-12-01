@@ -45,7 +45,7 @@ function pageHelpers() {
       });
     });
   };
-  window.__check = { canvases: [], streams: [], constraints: [] };
+  window.__check = { canvases: [], streams: [], constraints: [], torchTracks: [] };
   const create = document.createElement.bind(document);
   document.createElement = function (name, ...rest) {
     const element = create(name, ...rest);
@@ -53,6 +53,7 @@ function pageHelpers() {
     return element;
   };
   window.__scene = null;
+  window.__torchMode = 'available';
   navigator.mediaDevices.getUserMedia = async constraints => {
     window.__check.constraints.push(JSON.parse(JSON.stringify(constraints)));
     const scene = window.__scene;
@@ -66,8 +67,20 @@ function pageHelpers() {
     draw();
     const stream = canvas.captureStream(15);
     const timer = setInterval(draw, 66);
-    const stop = MediaStreamTrack.prototype.stop;
-    for (const track of stream.getTracks()) track.stop = function () { clearInterval(timer); stop.call(this); };
+    // Lanterna SIMULADA sobre o track de canvas. O Chromium do teste não tem lanterna física.
+    const mode = window.__torchMode;
+    for (const track of stream.getVideoTracks()) {
+      const light = { isOn: false, commands: [] };
+      window.__check.torchTracks.push(light);
+      const stop = track.stop.bind(track);
+      track.getCapabilities = () => mode === 'missing' ? {} : { torch: true };
+      track.applyConstraints = async ({ advanced: [{ torch }] }) => {
+        light.commands.push(torch);
+        if (mode === 'reject') throw new Error('erro bruto da lanterna simulada');
+        light.isOn = torch;
+      };
+      track.stop = () => { clearInterval(timer); light.isOn = false; stop(); };
+    }
     window.__check.streams.push(stream);
     return stream;
   };
@@ -99,7 +112,7 @@ const server = createServer(async (req, res) => {
 await new Promise(resolve => server.listen(PORT, '127.0.0.1', resolve));
 
 const { chromium } = require('playwright');
-const browser = await chromium.launch();
+const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH });
 const results = {};
 try {
   const context = await browser.newContext({ viewport: { width: 900, height: 1600 } });
@@ -134,15 +147,45 @@ try {
     await scene(device, values);
     await radio(label).click();
     await button('Abrir câmera').click();
-    await waitText('Encaixe as bordas do visor na guia');
+    await button('Capturar').waitFor();
   }
+
+  const torchOn = button('Ligar luz de apoio');
+  const torchOff = button('Desligar luz de apoio');
+  const shutter = button('Capturar');
+  const sameBox = (first, second) => JSON.stringify(first) === JSON.stringify(second);
+  const torchTrack = () => page.evaluate(() => window.__check.torchTracks.at(-1));
 
   // A) Leitura no modelo G-Tech, revisão sem escrita, confirmação única com origem photo.
   await button('Abrir fotografia (harness)').click();
   await waitText('Fotografia (homologação, experimental)');
+  await page.setViewportSize({ width: 390, height: 844 });
   await openCamera('gtech', ['146', '85', '64']);
-  await button('Capturar').click();
+  await button('Cancelar').focus();
+  await page.keyboard.press('Tab');
+  const torchHasFocus = await torchOn.evaluate(el => el === document.activeElement && getComputedStyle(el).outlineStyle === 'solid');
+  if (!torchHasFocus) fail('foco-visivel-luz');
+  for (const viewport of [{ width: 390, height: 844 }, { width: 640, height: 360 }]) {
+    await page.setViewportSize(viewport);
+    const lightBox = await torchOn.boundingBox();
+    const shutterBox = await shutter.boundingBox();
+    if (!lightBox || !shutterBox || lightBox.width < 48 || lightBox.height < 48 || lightBox.x + lightBox.width > shutterBox.x
+      || shutterBox.y + shutterBox.height > viewport.height) fail('layout-luz');
+    await torchOn.click();
+    const litLightBox = await torchOff.boundingBox(), litShutterBox = await shutter.boundingBox();
+    if (!sameBox(lightBox, litLightBox) || !sameBox(shutterBox, litShutterBox)) {
+      fail(`salto-ao-ligar-luz ${JSON.stringify({ viewport, lightBox, litLightBox, shutterBox, litShutterBox })}`);
+    }
+    await torchOff.click();
+  }
+  await torchOn.click();
+  if (!(await torchTrack()).isOn) fail('luz-simulada-acesa');
+  await shutter.click();
   await waitReview();
+  const capturedTrack = await torchTrack();
+  if (capturedTrack.isOn || capturedTrack.commands.join(',') !== 'true,false,true,false,true,false') fail('luz-apagada-na-captura');
+  results.torch = { simulated: true, focusVisible: true, portraitAndLandscape: true, extinguishedOnCapture: true };
+  await page.setViewportSize({ width: 900, height: 1600 });
   results.gtech = { read: (await read()).join('/') === '146/85/64', ...(await released()) };
   if (!allTrue(results.gtech)) fail('leitura-gtech');
   if ((await writes()).length !== 0) fail('escrita-antes-de-confirmar');
@@ -212,7 +255,26 @@ try {
   if (!results.cancelReview || !results.hidden || !allTrue(results.switchCamera) || !results.switchReview) fail('descarte');
   if ((await writes()).length !== 1) fail('escrita-fora-da-confirmacao');
 
-  // G) Privacidade: getUserMedia sem áudio, nada armazenado, nada externo, nenhum valor no console.
+  // G) Diagnósticos da lanterna SIMULADA, incluindo rejeição sem expor texto bruto.
+  const url = page.url();
+  await page.evaluate(() => { window.__torchMode = 'missing'; });
+  await openCamera('gtech', ['118', '76', '64']);
+  await waitText('Luz de apoio indisponível neste navegador.');
+  await waitText('Código: torch-missing');
+  await button('Cancelar').click();
+  await button('Abrir fotografia (harness)').click();
+  await page.evaluate(() => { window.__torchMode = 'reject'; });
+  await openCamera('gtech', ['118', '76', '64']);
+  const beforeError = await shutter.boundingBox();
+  await torchOn.click();
+  await waitText('Não foi possível ajustar a luz de apoio.');
+  await waitText('Código: torch-apply-failed');
+  if (!sameBox(beforeError, await shutter.boundingBox())) fail('salto-no-diagnostico-luz');
+  await button('Cancelar').click();
+  if (page.url() !== url || consoleText.some(text => /erro bruto da lanterna simulada|torch-apply-failed|torch-missing/.test(text))) fail('url-ou-console-luz');
+  results.torch.diagnostics = true;
+
+  // H) Privacidade: getUserMedia sem áudio, nada armazenado, nada externo, nenhum valor no console.
   const constraints = await page.evaluate(() => window.__check.constraints);
   results.noAudio = constraints.length > 0 && constraints.every(c => c.audio === false);
   const storage = await page.evaluate(async () => ({ indexedDb: (await indexedDB.databases()).length, caches: (await caches.keys()).length,
