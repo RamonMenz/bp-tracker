@@ -243,6 +243,18 @@ Formato: `AAAA-MM-DD — responsável — o que foi feito — evidência (arquiv
   (merge do #124); relatos do autor, não reproduzidos; `git merge-base` usado para conferir que `main`
   contém o #122; nenhum teste reexecutado; nada publicado.
 
+- 2026-11-30 — Claude Code (consolidação do bloco do chat de testes de 30/11) — D-023 a D-034, E-078 a
+  E-087, Q-040 a Q-044, M-006 e transições (seção "Entradas de 30/11/2026") — base `origin/main @ ea5247e`
+  e `origin/staging @ 4a37614`; resultados e decisões são **relato do autor** transcrito pelo chat de
+  testes (somente leitura); agregados da Q-037 **reconferidos por script** a partir das 37 linhas do relato
+  e intervalo de Clopper-Pearson calculado nesta sessão; escopo do PR #129 conferido por `git diff`;
+  nenhum teste reexecutado; nada publicado.
+
+- 2026-12-01 — Claude Code (consolidação do bloco 2 do chat de testes) — E-088 a E-095, Q-045 e
+  transições (seção "Entradas de 01/12/2026 — S1, S2 e S4") — base `origin/main @ ea5247e` (Web) e build
+  `055bd125` (APK, commit `525289b`); resultados são **relato do autor** transcrito pelo chat de testes;
+  médias do kit sintético conferidas à mão contra a spec; nenhum teste reexecutado; nada publicado.
+
 ---
 
 ## Entradas de 28/11/2026
@@ -542,3 +554,109 @@ registrado. Os marcos M-001 a M-005 não mudaram.
 | ID | Pendência | Referência |
 |---|---|---|
 | Q-039 | **(autor)** Completar o relato da voz Web no computador, sem valores: sistema e versão do Chrome, se o pacote já estava instalado ou foi instalado pelo botão, número de tentativas e acertos, se uma leitura foi salva e se apareceu **uma** vez no Histórico, e o commit do deploy usado. Opcional, só se houver tempo: testar outro idioma no celular para separar plataforma de idioma (E-075) | E-075, E-076 |
+
+## Entradas de 30/11/2026
+
+Base: `origin/main @ ea5247e` (produção usada nos ensaios) e `origin/staging @ 4a37614`. Fonte: bloco
+parcial do chat de instrução de testes de 30/11 (somente leitura), com **relatos do autor**. Nenhum
+valor de medição, imagem, e-mail ou conta é registrado. "Assistente de testes" designa aquele chat.
+
+### Decisões (todas do autor, em 30/11/2026)
+
+| ID | Decisão |
+|---|---|
+| D-023 | **Regra do modelo errado (plano §5.2), opção A**, fixada **antes** de qualquer resultado da Q-037: tentativas com o modelo errado de propósito ficam fora do denominador do veredito e são reportadas em separado; qualquer E nelas seria achado de segurança |
+| D-024 | **Pré-registros aceitos integralmente:** §5.3 do plano (Q-028: tela de memória só conta com SIS, DIA e PUL; comparador Tesseract.js `eng`; fotos novas só depois de encerrada a Q-037) e §5.4 (voz: frases F1–F10 e meta de comportamento) |
+| D-025 | **Q-036, opção A:** as fotos novas da Q-028 vão ao chat principal do assistente, nunca ao repositório; o relatório declara o envio |
+| D-026 | **Horas e despesas (Q-009):** horas **estimadas** pelo autor entre 50 e 100 h, **sem registro**; despesas incrementais do projeto R$ 0,00; ferramenta paga preexistente usada (assinatura Claude Pro, R$ 110,00 por mensalidade) declarada **à parte**, pela mensalidade inteira (se contada: total R$ 110,00, saldo R$ 190,00 sob o teto de R$ 300,00 de P048). O TAP (P077) previa licenças a R$ 0: o relatório mostra os dois números |
+| D-027 | **Data de corte do legado (Q-005): 22/09/2026**, data de entrega do TAP na plataforma. Apoio factual em E-086 |
+| D-028 | **D-021 mantida** após o veredito "não funcionou" da Q-037 (E-079): flags de homologação seguem ligadas. Motivo informado: o único usuário real é o autor, a orientadora talvez teste e os usuários conhecem as limitações. Sugestão registrada: se a orientadora testar, informá-la do veredito e do E da t09 |
+| D-029 | **Não enviar a mensagem à orientadora (Q-026, Q-038).** Motivos: prazo da plataforma em 01/12 (E-085) e entendimento do autor de que a aprovação prévia não é necessária (fala da professora em aula, relato sem registro escrito). O autor assume as consequências. O relatório declara: "mudanças posteriores a 06/10 não foram submetidas à orientadora", mantendo visíveis P021, P048, P103, P106, P116 e P117 |
+| D-030 | **Q-001, opção A (P106):** a fotografia Web é entregue como **experimental** e a entrega da modalidade é posicionada como **análise comparativa dos limites** (Tesseract.js e H-seg no laboratório, ML Kit na PoC, ensaio ao vivo da Q-037 "não funcionou"), com resultados negativos declarados e Android sem fotografia. O relatório reconhece a tensão entre P106 e P117 e diz que a interpretação é do autor, sem aprovação |
+| D-031 | **Q-002, opção A:** declarar a inversão (voz antes da fotografia) como **desvio real de P116**, com o alcance de cada modalidade. Motivo: D-001 (26/11). Os ensaios de 29 e 30/11 são posteriores e **não** são o motivo |
+| D-032 | **Q-003, opção A:** declarar as datas reais e a lacuna dos marcos M-001 a M-003, sem retrodatar e sem pedir prorrogação. A visão do autor de que o cronograma "serviu de base, não de seguimento estrito" entra como **interpretação do autor**, não como fato (P103 e P110 dizem "sem revisão posterior" e "não admite prorrogação") |
+| D-033 | **Luz de apoio (flash) é outra versão** e exige rodada própria, sem somar números com a Q-037. Desenvolvida em paralelo (PR #129, só em `staging`, E-084). Entra no código entregue só se testada em aparelho (decisão final pendente em Q-040) |
+| D-034 | **Série pareada pré-registrada, exploratória:** 10 medições novas × 2 modelos (G-Tech e genérico), mesmo visor e mesma luz, visor encaixado na guia, sem "longe", 20 capturas, fora da Q-037 e sem misturar números (hipótese de E-081). Se o genérico virar a configuração recomendada, é versão nova e exige rodada própria. Sem tempo, vira limite declarado |
+
+### Evidências
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-078 | **Checagem S0 de 30/11 (relato).** Produção `ea5247e` (painel da Vercel), conta de **teste** por **inferência** (o Histórico tinha poucas medições; Ajustes não mostrava a conta, E-084), HTTPS e política aceita, entradas "Fotografia (homologação, experimental)" e "Voz (homologação)" visíveis. Versões do Chrome e do Android não informadas. APK não usado | Plano de testes §3.2 |
+| E-079 | **Q-037 — rodada ao vivo da fotografia Web, v2 (relato do autor, 30/11).** Produção `ea5247e` do início ao fim, conta de teste, G-Tech BSPII, Chrome do celular, um autor; memória do aparelho em ordem, uma tentativa por medição (com 3 repetições contadas), condições em rodízio (janela, lâmpada, sombra, inclinado, longe, reflexo), uma desligada a cada 10 ligadas. **Agregados reconferidos por script a partir das 37 linhas do relato:** modelo certo, 31 ligadas de 28 medições distintas, 93 campos = **48 C, 1 E, 44 –**; par SIS/DIA exato **14/31 (45%)**; 3 desligadas com **0 falso positivo**. **O único E** foi na SIS da t09 (condição janela, com reflexo na lateral e parte no visor); não foi salva. Taxa de E por campo 1/93 ≈ 1,1%, **IC 95% de Clopper-Pearson 0,03% a 5,9%** (cálculo do assistente); entre os 49 campos em que algum número foi exibido, 1/49, IC 0,05% a 10,9%. **Veredito pela regra do §11.2: "não funcionou"** (condição necessária de zero errado-válido violada); sem o E seria "parcial" (par < 60%). **Desvio de protocolo:** nas 4 tentativas "longe" (t07, t15, t21, t28) o autor enquadrou o **aparelho inteiro** na guia, que é do **visor** (texto da tela e `web-photo-hseg.web.ts`), por instrução ambígua do assistente de testes; 0/4 com campo lido, causa não medida. **Dois números (decisão do autor):** com as 4 "longe", 14/31 pares; sem elas, 27 ligadas de 24 medições, 81 campos (48 C, 1 E, 32 –), 14/27 pares (52%); o veredito não muda. **Por condição (com modelo certo):** lâmpada 6/6 pares e 15/18 campos C; inclinado 3/5; sombra 3/5; reflexo 1/4; janela 1/7 (com o E); longe 0/4. **Limites:** v2 ajustada nas 20 fotos do laboratório, rodada não cega, um aparelho, um autor, condições subjetivas; não é validação | Linhas t01–t37 no bloco do chat de testes; roteiro de [fotografia-produto.md](../fotografia-produto.md); critério de [fotografia-lab.md §11.2](../fotografia-lab.md#112-critério-de-sucesso-pré-registrado-agora-antes-das-fotos-novas) |
+| E-080 | **Comportamento na Q-037 (relato).** Cancelar com a câmera aberta, tirar outra, trocar de aba, Home e sair na revisão: ok, indicador da câmera apagou e o Histórico ficou igual; mensagens fixas "Tentativa cancelada. Nada foi salvo." (aba, Home) e "Nenhum valor foi lido com segurança. Tire outra fotografia ou use o registro manual." (nada lido). Uma única confirmação (t34, pulso digitado à mão): o Histórico ganhou **exatamente 1** registro e voltou ao anterior após apagar (números exatos não informados); nas outras 36 tentativas, salvou=não. Encaixe "fácil"; tempo até a revisão "praticamente instantâneo" (percepção). **Observação de usabilidade:** "Confira os valores abaixo." e a mensagem de nada lido aparecem juntas, sem revisão aberta. **Leitura (compatível, não "cumprido"):** FOT-03, FOT-06 e FOT-16 compatíveis; FOT-07 compatível exceto cancelar **durante** o processamento (não testado); FOT-04 **não compatível** (E-079) | Bloco do chat de testes, seção 2 |
+| E-081 | **Modelo errado de propósito (D-023), exploratório.** Genérico selecionado com o G-Tech fotografado: 3 tentativas, 9 campos = 6 C, 0 E, 3 – (a "longe" sem leitura); 2 de 3 com os três campos certos. Os dois modelos têm guia e gabarito diferentes no código; **3 tentativas não permitem concluir** nem explicar o resultado. Série pareada pré-registrada em D-034 | Idem |
+| E-082 | **Voz Web no celular repetida (S2, relato):** "Código do diagnóstico: unavailable", registro manual acessível; coerente com E-075 e D-022. VOZ-02 a VOZ-12 e VOZ-19 não executados na Web | Plano §3.3 |
+| E-083 | **Correção por nova entrada.** E-072 ("0 E" em 4 tentativas) e a narrativa "leitura parcial, **sem número errado**" (E-072, capítulo 6 do relatório, PR #121) ficam **superadas** pela Q-037: houve **1 número errado exibido** (E-079). O parágrafo do capítulo 6 e qualquer texto do relatório, pitch ou vídeo que diga "sem número errado" precisam ser corrigidos | E-072, E-079 |
+| E-084 | **Estado de `staging` à frente de `main` (conferido por `git`).** `main` = `ea5247e`. `staging` = `4a37614`, com: #128 (Ajustes mostra "Conta conectada", nome e e-mail completos; nasce da observação de usabilidade do autor de 30/11 na S0) e #129 (luz de apoio opcional na fotografia Web, por `torch` em `getCapabilities`; `git diff e9437b2 4a37614` mostra que decodificação, gabaritos, guia e recorte **não** mudaram, só a sessão da câmera e a tela). CI verde nos dois PRs. **Nenhum dos dois foi testado em aparelho**; #129 foi mesclado sem revisão desta sessão | `git log origin/main..origin/staging`; PRs #128, #129 |
+| E-085 | **Prazo da plataforma (relato do autor, a conferir):** o "Relatório final" vence em **01/12/2026 às 23:30**, com entrega de **código do projeto, relatório técnico final e vídeo**; a apresentação presencial de 08/12 foi dispensada por mensagem da professora na plataforma. **Diverge** do TAP (P100: avaliação 03 em 08/12, ajustes até 15/12), de M-004 e M-005, do cronograma do plano de testes e das TASK-32 a 34 | Relato do autor |
+| E-086 | **Apoio à data de corte (levantamento do assistente de testes, não reconferido nesta sessão;** por nomes de arquivo, mensagens de commit e diferença de snapshots, sem medir autoria nem esforço): login, registro, classificação, histórico, tendência, CSV e lembretes entraram em 28/07 (PRs #1 e #2); acessibilidade pontual em 13–14/08; tema em 14/08 (#18); edição de medição em 14–15/08 (#20, #21; P044 a lista como preexistente); primeiro código de fotografia e voz em 27/10 (`7fbe137`). Volumes: 29/07–31/08 (#4–#51) cerca de 158 arquivos e +22,7 mil linhas; 31/08–22/09 (#52–#53) 17 arquivos e +235 linhas, só documentos; 22/09–08/10 (#54–#60) 63 arquivos e cerca de +3,9 mil linhas | Bloco do chat de testes, seção 5 |
+| E-087 | **Relatos do autor sobre a orientadora:** acordo **verbal**, anterior ao TAP, para continuar um projeto próprio já existente, avaliando-se só o que está no TAP; TAP com nota máxima e sem comentários. **Sem registro escrito** (Q-008 segue aberta); registrar como relato, não como "aprovado" | Relato do autor |
+
+### Marcos
+
+| ID | Marco | Estado em 30/11/2026 |
+|---|---|---|
+| M-006 | 01/12/2026, 23:30 — entrega na plataforma de código, relatório técnico final e vídeo (relato, E-085) | A realizar; substitui na prática M-004 e M-005 até o autor decidir sobre 08/12 e 15/12 (Q-041) |
+
+### Transições de pendências
+
+| ID | Situação em 30/11/2026 | Fonte |
+|---|---|---|
+| Q-001 | Decidida pelo autor (D-030), **sem** a orientadora | D-030 |
+| Q-002 | Decidida pelo autor (D-031) | D-031 |
+| Q-003 | Decidida pelo autor (D-032); segue em aberto se existe artefato datado antes de 06/10 | D-032 |
+| Q-005 | Decidida (D-027) | D-027, E-086 |
+| Q-008 | Segue aberta; acordo verbal relatado (E-087) | E-087 |
+| Q-009 | Respondida como estimativa sem registro (D-026) | D-026 |
+| Q-026, Q-038 | Encerradas por decisão do autor de não enviar (D-029) | D-029 |
+| Q-033 | Segue aberta (D-028); o prazo do plano (07/12) pode ter mudado com E-085 | D-028, E-085 |
+| Q-036 | Decidida (D-025) | D-025 |
+| Q-037 | **Concluída**: veredito "não funcionou" (E-079) | E-079 |
+| Q-035 | Ampliada por Q-040 | E-084 |
+
+### Pendências
+
+| ID | Pendência | Referência |
+|---|---|---|
+| Q-040 | **(autor, até 01/12)** Fixar o **commit do código entregue** e citá-lo no relatório e no vídeo: (a) `main @ ea5247e`, a versão da Q-037, ou (b) `staging` com #128 e #129, ainda **não testados em aparelho**, o que exige release, nova checagem S0 e ao menos ver a conta em Ajustes e o estado da luz de apoio | E-084, D-033 |
+| Q-041 | **(autor)** Confirmar o prazo de E-085 e decidir o que fazer com 08/12 e 15/12; depois atualizar M-004, M-005, o cronograma do plano e as TASK-32 a 34 | E-085 |
+| Q-042 | **(autor)** Roteiro e gravação do **vídeo**: dados sintéticos; **sem e-mail nem conta na tela** (com o #128, Ajustes passa a mostrar o e-mail completo); decidir se o visor do aparelho, com medição real, aparece; citar o commit | E-085, Q-040 |
+| Q-043 | **(assistente, até 01/12)** Atualizar o relatório (README, capítulos 4-A, 6, 7, 9 e 10) com E-079 a E-087 e D-023 a D-034, inclusive a correção de E-083 no capítulo 6 | E-083 |
+| Q-044 | **(autor, opcional)** Rodadas exploratórias da luz de apoio (D-033) e da série pareada (D-034); sem tempo, limites declarados. Testes ainda não feitos: kit + S1 (PDF Web), S3b, S4 (APK), S5, S6, Q-028, Q-039 | D-033, D-034 |
+
+## Entradas de 01/12/2026 — S1, S2 e S4
+
+Fonte: bloco parcial 2 do chat de instrução de testes (30/11 a 01/12; somente leitura), com **relatos do
+autor**. Dados do kit e frases ditas são **sintéticos**; nenhum valor real, e-mail ou conta registrado.
+Sessões: **S4** no APK (build `055bd125`, commit `525289b`, Samsung com Android 17/API 37, conta de teste);
+**S1** e **S2** no PC (produção `ea5247e`, Chrome 158.0.8127.89 de 64 bits, Windows 11, conta de teste).
+O APK não exibe a versão; a conta foi identificada pelos registros do kit.
+
+### Evidências
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-088 | **Kit sintético (conta de teste, Web no celular):** 5 registros em 3 dias (D1: os 3 do exemplo da spec do PDF, um sem pulso; D2: observação com `<b>x</b>`, URL, aspas, travessão e acentos; D3: observação de tamanho máximo e uma sessão de duas leituras). Esperado e conferido: D1 = N 3, 130,0/90,0 mmHg, pulso 70,0 (N 2); D1–D3 = N 5, 128,2/88,0 mmHg, pulso 69,0 (N 4). **A observação tem limite de 280 caracteres** (`NOTE_MAX_LENGTH`, `reading.schema.ts`); plano, `pdf-android.md` §9 e o roteiro de 29/11 pediam "mais de 600" | Plano §3.3 |
+| E-089 | **PDF Android em aparelho, primeira vez (S4, relato).** Compatíveis: PDF-01 (botões; CSV com "Tudo" pré-selecionado abriu a folha e foi cancelado), PDF-03 e PDF-04 (D1 confere; cerca de 0,5 s por percepção; aviso de "sem prévia"), PDF-06 (D1–D3, "Pulso médio: 69,0 bpm (N = 4 de 5 registros com pulso informado)"), PDF-08 (gráfico com 3 dias, sem zeros), PDF-09 (sessão e observação de 280 completa), PDF-12 (texto literal; URL sem link no leitor do Google Drive), PDF-14 (gerar de novo), PDF-15 (nome `aferi-relatorio-2026-11-10_a_2026-11-10.pdf`; abriu no leitor externo), PDF-16 (cancelar a folha sem erro nem "enviado"), PDF-19 (em modo avião: "Cobertura não confirmada", botão "Salvar ou compartilhar recorte parcial" e o aviso impresso no PDF; com rede o aviso sumiu). Rodapé "Página 1 de 2"/"Página 2 de 2" com data, hora e fuso. FOT-13 no APK: um registro de fotografia teve a observação editada e salva. **Limites:** PDF-10 (A4 e cinza) não verificado; o "(continua)" não é alcançável pela interface (280 caracteres cabem num bloco); multipágina real com cabeçalho repetido não exercitado (as 2 páginas vêm das notas metodológicas); build anterior a #114, #116, #128 e #129 | Plano §3.4; [pdf-android.md](../pdf-android.md) §9 |
+| E-090 | **Voz Android no APK (S4, relato; uma tentativa oficial por frase).** F1 **falhou** ("O reconhecedor retornou hipóteses diferentes…"); F2 e F3 ok de primeira; F4 falhou na 1ª (campos vazios nas ~3 primeiras, depois acertou); F5 (escala incerta), F6 e F7 (mais de uma medição) com o comportamento esperado; F8 **seguro, mas diferente do esperado** ("Nenhuma medição identificada…", revisão não abriu); F9 e F10 sem revisão ("Nenhuma fala final identificável…"). Primeira tentativa de F1–F4: **2 de 4**. VOZ-01 e **M2 compatíveis** ("Registrar por voz" apareceu após verificar); **M1 compatível** (a tela permaneceu após permitir o microfone). VOZ-02 ao negar: mensagem **genérica** "Tentativa de voz interrompida…" (o contrato tem a específica de permissão; pelo código, a perda de foco para o diálogo do sistema marca a tentativa como interrompida: leitura de código, não teste); não pediu de novo sozinho. VOZ-07 (erro "A sistólica deve ser maior que a diastólica" bloqueou a confirmação), VOZ-08/10 (+1 exato, botão indisponível durante a gravação), VOZ-09, VOZ-10, VOZ-19 (Home, alarme com "Fala interrompida…", bloqueio de tela: não retomou, indicador apagou) compatíveis. **VOZ-12:** reconhecimento offline abriu a revisão; confirmação offline mostrou "Confirmação em andamento. Aguarde." e, com a rede, "Medição confirmada, aguardando sincronização"; contagens 9 → 9 → 10 → 10 → 9 (sem duplicar). Ao puxar a barra de notificações para sair do modo avião, apareceu "Tentativa de voz interrompida" com a medição já confirmada. Abrir o app já offline: Histórico vazio e voz invisível (limite). **Exploração sem contagem formal:** fala pausada ("doze. por. oito") deu certo em cerca de 9 de 10; hipótese não verificada de que a pausa torna as hipóteses iguais para o consenso (E-051) | Plano §3.4 e §5.4 |
+| E-091 | **PDF Web no Chrome do PC (S1, relato).** PDF-03/04 (D1 confere; ~0,5 s por percepção), **prévia embutida exibida** (evidência para D-009 no navegador de desktop), PDF-15, PDF-07 ("Nenhuma medição no período selecionado.", sem PDF), PDF-02 ("A data de fim deve ser igual ou posterior à de início."), PDF-06/08/09 (D1–D3, gráfico e sessão) e PDF-14 (botão indisponível após o primeiro toque) compatíveis. **PDF-12 com ressalva:** a URL ficou clicável no visualizador do Chrome, mas a busca por `/Subtype /Link` no arquivo deu falso (pressupõe anotações sem compressão, padrão do jsPDF) e não há `textWithLink` nem `link(` em `src/`: o clique vem do visualizador, não do arquivo. **PDF Web no Chrome do celular ainda não feito** | Plano §3.3 |
+| E-092 | **Voz Web no Chrome do PC (S2, relato; responde Q-039).** Commit `ea5247e`, Chrome 158.0.8127.89, Windows 11; pacote pt-BR **já instalado**. VOZ-02 ao negar: mensagem **específica** "Permissão de microfone negada…". F1–F4 ok na primeira tentativa (relato simplificado, sem contagem por campo); F5 a F7 com o comportamento esperado; F8 abriu a revisão com os números na ordem dita e o erro "A sistólica deve ser maior que a diastólica." bloqueando a confirmação (**diferente do Android**, E-090); F9 sem revisão; F10 ("Tempo de voz excedido…") após ouvir um vídeo, nada salvo. VOZ-08/10 (+1 exato), VOZ-09, VOZ-10 (o botão vira "Terminar fala"), VOZ-19 (trocar de aba: "Tentativa cancelada. Nenhuma medição foi salva.") e VOZ-12 (revisão offline; registro só aparece no Histórico após a rede voltar; +1 sem duplicar) compatíveis. Histórico limpo ao fim | Plano §3.5; quadro de [task-13-voz-web.md](../task-13-voz-web.md) |
+| E-093 | **Comparação informal, não controlada:** na primeira tentativa de F1–F4, PC 4 de 4 e Android 2 de 4; percepção do autor de que a voz Web no PC foi melhor. Motores, microfones, ambientes e ritmo de fala diferentes, uma tentativa por frase: **não mede acurácia** nem compara abordagens no sentido de P024 | E-090, E-092 |
+| E-094 | **Divergências entre documentos e produto (sem proposta de correção):** limite de 280 caracteres × "mais de 600" nos roteiros (E-088); "Exportar CSV" **abaixo** do PDF × "ao lado" nos documentos; o plano espera "aguardando sincronização" ainda offline, mas aparece só com a rede; recusa do microfone com mensagem específica na Web e genérica no Android; "Tentativa de voz interrompida" com a medição já confirmada (Android); registro pendente invisível no Histórico até a rede voltar (Android e Web); F8 tratado de forma diferente nas duas plataformas; na fotografia, "Confira os valores abaixo." junto da mensagem de nada lido (E-080) | E-080, E-088 a E-092 |
+| E-095 | **Não verificado até 01/12:** PDF-10 (A4 e cinza), PDF Web no Chrome do celular, PDF-17, PDF-18 (troca de conta), PDF-22 (3.000 registros), multipágina com cabeçalho repetido e "(continua)"; S3b (FOT-02, 05, 08, 09, 12 e cancelar durante o processamento); S5 (TalkBack, fonte 200%, tema escuro); SHA-256 do APK; S3c e Q-028; VOZ-13, 14 e 15 (privacidade dos serviços de reconhecimento); chegada aos coletores de erro; série pareada (D-034); luz de apoio (D-033) | Plano §7 |
+
+### Transições de pendências
+
+| ID | Situação em 01/12/2026 | Fonte |
+|---|---|---|
+| Q-011 | Prévia embutida demonstrada no Chrome do PC (E-091); navegador móvel segue sem teste | E-091 |
+| Q-034 | Em grande parte executada: S1 no PC, S2 no PC e S4 no APK (E-089 a E-092); restam o PDF Web no celular e o que está em E-095 | E-089 a E-092 |
+| Q-039 | Respondida (E-092) | E-092 |
+| Q-044 | Restantes em E-095 | E-095 |
+
+### Pendências
+
+| ID | Pendência | Referência |
+|---|---|---|
+| Q-045 | **(autor, trabalho futuro, depois de 01/12)** Ideia de devolver ao usuário as hipóteses do reconhecedor para escolher, tentar de novo ou registrar à mão. Exige reavaliar a decisão de 27/11 (mostrar só faixa e concordância, não o texto reconhecido; [task-12-voz-android.md](../task-12-voz-android.md)) e a privacidade (constituição §2) | E-090 |
