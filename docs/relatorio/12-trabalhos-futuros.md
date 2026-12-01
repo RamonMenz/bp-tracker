@@ -42,6 +42,6 @@ Itens derivados das pendências registradas, sem prazo nem compromisso. Os que d
 
 ## 12.5 Ideias surgidas nos ensaios de 30/11 e 01/12
 
-- **Fotografia:** ensaiar a luz de apoio já implementada (D-033), a série pareada G-Tech × genérico (D-034) e as fotos novas da Q-028, cada uma com rodada própria e sem misturar números; orientar melhor o enquadramento (guia do visor, não do aparelho) e o reflexo.
+- **Fotografia:** transformar o ensaio exploratório da luz de apoio (01/12, E-105) numa rodada pré-registrada, com mais medições e aparelhos (D-033), a série pareada G-Tech × genérico (D-034) e as fotos novas da Q-028, cada uma com rodada própria e sem misturar números; orientar melhor o enquadramento (guia do visor, não do aparelho) e o reflexo.
 - **Voz:** devolver ao usuário as hipóteses do reconhecedor para escolher, tentar de novo ou registrar à mão, o que exige reavaliar a decisão de 27/11 de não mostrar o texto reconhecido e a privacidade (Q-045); alinhar entre Android e Web a mensagem de recusa do microfone e o tratamento de F8 (E-094).
 - **Documentação:** alinhar roteiros e documentos ao limite de 280 caracteres da observação e à posição real dos botões (E-094).

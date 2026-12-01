@@ -35,7 +35,7 @@ Fonte principal: [registro de decisões, evidências e pendências](decisoes-e-e
 - **Orientadora:** as mudanças posteriores a 06/10 **não foram submetidas** a ela, por decisão do autor (D-029).
 - **Produção:** rules publicadas (Console: 28/11) e aceitando `photo` e `voice`; **Functions não implantadas** (plano Spark): a exclusão de conta não apagaria os dados de saúde, embora a tela diga que apagou, e os lembretes push não seriam enviados (E-099, E-101); App Check sem enforcement; flags de homologação ligadas por decisão do autor (D-028).
 - **Horas e despesas:** estimativa de 50 a 100 h, sem registro; R$ 0,00 de despesa incremental; assinatura Claude Pro declarada à parte (D-026).
-- **Versão entregue:** `staging` com #128 (conta em Ajustes) e #129 (luz de apoio), não testados em aparelho até esta redação (D-040), pelo release #132. Commit do release e do deploy de produção: **`1ad16dd`** (merge do #132 na `main`, 01/12/2026), com conteúdo idêntico ao de `staging @ ee4c8cb` (E-103). [PENDENTE: resultado da regressão nessa versão, Q-049.] Os ensaios de 30/11 e 01/12 são da versão `ea5247e`.
+- **Versão entregue:** `staging` com #128 (conta em Ajustes) e #129 (luz de apoio), demonstrados em um aparelho em 01/12 (relato do autor; TalkBack não testado; D-040, E-104, E-105), pelo release #132. Commit do release e do deploy de produção: **`1ad16dd`** (merge do #132 na `main`, 01/12/2026), com conteúdo idêntico ao de `staging @ ee4c8cb` (E-103). Regressão em 01/12, no Chrome 158 de um Samsung Galaxy S25 FE, conta de teste: checagem S0, registro manual, PDF D1, uma captura de fotografia, conta em Ajustes e limpeza compatíveis (E-104, relato do autor); voz, salvar depois da fotografia e TalkBack não foram regredidos. Os ensaios de 30/11 e da manhã de 01/12 anteriores a ela são da versão `ea5247e`.
 
 Lista completa do que falta validar: [capítulo 7, §7.2](07-resultados.md#72-o-que-não-está-validado).
 
@@ -43,7 +43,7 @@ Lista completa do que falta validar: [capítulo 7, §7.2](07-resultados.md#72-o-
 
 | Lacuna | Capítulo |
 |---|---|
-| **Regressão na versão `1ad16dd`** (Q-049) e destino de 08/12 e 15/12 (Q-041) | README, 7 |
+| Destino de 08/12 e 15/12 (Q-041); TalkBack da luz de apoio e regressão da voz no `1ad16dd` | README, 7 |
 | **Exclusão de conta sem Functions em produção** (E-101, Q-046) | 7, 9 |
 | Nome e código da unidade curricular | 1 |
 | Aprovação do TAP: há só relato de nota máxima e de acordo verbal anterior (E-087); sem registro escrito (Q-008) | 1, 5 |

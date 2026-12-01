@@ -32,7 +32,7 @@
 | Situação | Versão para entrega, sujeita à revisão final do autor |
 | Data da redação | 1ª versão em 27/11/2026 (PR #96); atualizada em 28/11 e 29/11 (PR #105) e em 30/11 e 01/12/2026 (PRs #131 e #133) |
 | Versão do código entregue | `main @ 1ad16dd` (01/12/2026), publicada na produção Web. Os ensaios do autor de 30/11 e 01/12 foram feitos na versão `ea5247e` e no APK de teste `055bd125` (commit `525289b`) |
-| Fonte principal | [Registro de decisões, evidências e pendências](decisoes-e-evidencias.md) (D-001 a D-043, E-001 a E-103, Q-001 a Q-049) |
+| Fonte principal | [Registro de decisões, evidências e pendências](decisoes-e-evidencias.md) (D-001 a D-043, E-001 a E-105, Q-001 a Q-049) |
 | Redação | Feita por agente de IA (Claude Code) a pedido do autor, a partir dos documentos do repositório, de verificações por `git`, GitHub e leitura de código e dos relatos sanitizados dos ensaios do autor (ver [capítulo 4](04-metodologia.md) e [4-A](04a-desenvolvimento-assistido-por-agentes.md)). O autor revisa o conteúdo e assume a autoria |
 | Esforço e custo | Horas estimadas pelo autor entre 50 e 100, sem registro; despesa incremental R$ 0,00; assinatura Claude Pro declarada à parte (D-026) |
 | Datas de entrega | Segundo o autor, a plataforma pede código, relatório técnico final e pitch narrado de até 5 minutos até 01/12/2026 às 23:30, com a apresentação presencial de 08/12 dispensada (E-085). O TAP previa a avaliação 03 em 08/12 e ajustes até 15/12 (P100) |
