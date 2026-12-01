@@ -2,7 +2,9 @@
 
 [← 8. Dificuldades](08-dificuldades.md) · [Índice](README.md) · [Próximo: 10. Conclusão →](10-conclusao.md)
 
-> **Resumo (29/11).** Fotografia: o OCR genérico falhou também em fotos reais; uma candidata (H-seg) foi promissora numa amostra pequena, mas ajuste não é validação, e adotá-la muda a decisão congelada. Voz: capacidade não é funcionalidade, localidade não é privacidade, e dublês não substituem o ensaio real; a revisão cruzada mostrou que a garantia da demo não chegava ao produto. PDF: Web validado pelo autor; Android só testado. Produção: rules publicadas, mas App Check sem enforcement. Limitações em §9.5.
+> **Resumo (01/12).** A fotografia teve, ao vivo e com critério pré-registrado, um número errado em 93 campos: o critério reprova a versão, e o resultado sustenta uma análise dos limites, não uma funcionalidade pronta. A voz funciona no Android e na Web de desktop com falhas nas formas curtas, e o Chrome do celular não oferece reconhecimento local. O PDF Android foi usado em aparelho pela primeira vez. Decisões de escopo posteriores a 06/10 não passaram pela orientadora (§9.6).
+
+*Versão anterior deste resumo (29/11):* Fotografia: o OCR genérico falhou também em fotos reais; uma candidata (H-seg) foi promissora numa amostra pequena, mas ajuste não é validação, e adotá-la muda a decisão congelada. Voz: capacidade não é funcionalidade, localidade não é privacidade, e dublês não substituem o ensaio real; a revisão cruzada mostrou que a garantia da demo não chegava ao produto. PDF: Web validado pelo autor; Android só testado. Produção: rules publicadas, mas App Check sem enforcement. Limitações em §9.5.
 
 ## 9.1 Fotografia: o que o resultado negativo permite dizer
 
@@ -71,3 +73,13 @@ O PDF Android repete o padrão anterior da Web: **implementado e testado, não v
 11. **Marcos do TAP vencidos** (06/10, 27/10, 10/11, 24/11), declarados com as datas reais (capítulo 7, §7.7).
 12. **Horas, despesas e saldo: não informado.**
 13. **Governança:** TAP sem aprovação evidenciada no arquivo (Q-008); P01 e P02 sem tratamento formal registrado.
+
+## 9.6 Atualização de 01/12: o que os ensaios do autor permitem dizer
+
+- **Fotografia: um erro em 93 campos reprova a versão.** O critério foi fixado antes das fotos e não depende do quanto o resto acertou. Isso é coerente com o objetivo de não mostrar ao usuário um valor errado como se fosse lido com segurança. O resultado também mostra que a confirmação obrigatória funciona como barreira: o valor errado apareceu para conferência e não foi salvo. Mas o critério existe justamente porque um usuário apressado pode confirmar sem conferir.
+- **A luz decide.** Com lâmpada e sem reflexo no visor, 6 de 6 pares saíram exatos; com janela, 1 de 7, incluindo o erro. A leitura de sete segmentos por luminosidade é sensível a reflexo e sombra. Uma luz de apoio foi implementada depois, mas não foi testada (D-033), e o tamanho da amostra por condição é pequeno demais para afirmar mais do que uma tendência.
+- **Um agente induziu um desvio de protocolo.** As quatro tentativas "longe" enquadraram o aparelho inteiro na guia, que é do visor, por uma instrução ambígua do chat de instrução de testes. O desvio foi declarado e os números foram apresentados com e sem essas tentativas, sem mudar o veredito. É um custo do método assistido que os documentos não previam (§4A.5).
+- **Leitura do TAP.** O autor posicionou a fotografia pela cláusula de limites (P106) e entrega a modalidade como experimental, o que tensiona P117 (fotografia irredutível). Essa é uma **interpretação do autor**, não uma decisão aprovada. As mudanças posteriores a 06/10, inclusive a troca de abordagem e a inversão de prioridade (desvio real de P116, D-031), **não foram submetidas à orientadora** (D-029); P103 diz "sem revisão posterior".
+- **Voz:** formas curtas e ditas de corrido continuam falhando no Android (F1 e F4), coerente com a recusa por hipóteses divergentes; falar pausadamente ajudou, mas sem contagem formal. A voz Web depende do navegador: no Chrome do PC funcionou; no Chrome do celular o navegador não oferece o pacote local, e o produto não cai para reconhecimento remoto (D-022).
+- **PDF Android:** o uso em aparelho confirmou os critérios exercitados, inclusive a declaração de cobertura incompleta offline. Formato A4, cinza e multipágina real seguem sem verificação.
+- **Prazo.** Segundo o autor, a entrega passou a 01/12 (E-085), o que transformou a demonstração em vídeo e deixou como limites declarados S3b, S5, as fotos novas e a série pareada.

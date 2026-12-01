@@ -2,7 +2,9 @@
 
 [← 6. Decisão técnica](06-decisao-tecnica-comparacao.md) · [Índice](README.md) · [Próximo: 8. Dificuldades →](08-dificuldades.md)
 
-> **Resumo (29/11/2026).** O PDF Web está no produto e foi **validado pelo autor** em fluxo logado (relato, E-045). Voz (Web e Android), fotografia Web experimental e PDF Android estão no produto ou no APK de teste, mas foram testados **só com dublês**. Nada disso foi validado em aparelho. A revisão cruzada da voz recomendou **não ligar as flags**; o #109 tratou a maior parte dos achados no código. No laboratório de fotografia, o Tesseract.js leu 0 de 21 campos e o H-seg v1 acertou 6 de 7 pares, sem número errado válido, numa amostra pequena; os números do H-seg v2 são de **ajuste**. As rules novas foram publicadas pelo autor em 29/11; o App Check está sem enforcement. Os marcos de 06/10, 27/10, 10/11 e 24/11 não foram cumpridos no prazo.
+> **Resumo (01/12/2026).** Os ensaios do autor de 30/11 e 01/12 (relatos, §7.9) acrescentam: **PDF Android** usado pela primeira vez em aparelho, com 11 critérios compatíveis (E-089); **voz Android** no APK com 2 de 4 frases certas na primeira tentativa e comportamento seguro nos casos de recusa, cancelamento e interrupção (E-090); **voz Web** demonstrada no Chrome do PC (E-092) e indisponível no Chrome do celular, que responde `unavailable` (E-075); **PDF Web** conferido no Chrome do PC com a prévia embutida (E-091); e a **fotografia Web** numa rodada ao vivo com critério pré-registrado: 48 certos, **1 errado** e 44 vazios em 93 campos, veredito **"não funcionou"** (E-079). Tudo é "demonstrado (relato do autor)"; nada foi validado.
+
+*Versão anterior deste resumo (29/11):* O PDF Web está no produto e foi **validado pelo autor** em fluxo logado (relato, E-045). Voz (Web e Android), fotografia Web experimental e PDF Android estão no produto ou no APK de teste, mas foram testados **só com dublês**. Nada disso foi validado em aparelho. A revisão cruzada da voz recomendou **não ligar as flags**; o #109 tratou a maior parte dos achados no código. No laboratório de fotografia, o Tesseract.js leu 0 de 21 campos e o H-seg v1 acertou 6 de 7 pares, sem número errado válido, numa amostra pequena; os números do H-seg v2 são de **ajuste**. As rules novas foram publicadas pelo autor em 29/11; o App Check está sem enforcement. Os marcos de 06/10, 27/10, 10/11 e 24/11 não foram cumpridos no prazo.
 
 *Versão anterior deste resumo (28/11):* PDF Web validado pelo autor; PDF Android e voz no produto testados só com dublês; falha das frases curtas (0 de 10) com correção não validada; fotografia com resultado negativo nas condições observadas; nenhuma comparação executada.
 
@@ -30,6 +32,16 @@ Os níveis de evidência (implementado, testado com dublês, demonstrado, valida
 | Comparação de fotografia | Laboratório: Tesseract.js × H-seg (E-052) | — | 20 fotos, um autor | — | **TASK-20 não executada** |
 | Comparação de voz (TASK-21) | — | — | — | — | **Não executada** |
 
+**Atualização de 30/11 e 01/12 (relatos do autor; detalhes em §7.9).** Mudanças na coluna "Demonstrado" da tabela acima:
+
+| Componente | Demonstrado em 30/11 e 01/12 | Ref. |
+|---|---|---|
+| Fotografia: H-seg na Web (produção `ea5247e`) | Rodada ao vivo pré-registrada: 31 tentativas, 48 C, **1 E**, 44 –; pares 14/31; 0 falso positivo em 3 desligadas; veredito "não funcionou" | E-079 |
+| Voz no produto Android (APK `055bd125`) | Sim: F1–F4 com 2 de 4 na primeira tentativa; M1 e M2 compatíveis; offline sem duplicar | E-090 |
+| Voz no produto Web | Sim no Chrome do PC; no Chrome do celular, `unavailable` (limite) | E-092, E-075 |
+| PDF no Android | Sim: PDF-01, 03, 04, 06, 08, 09, 12, 14, 15, 16 e 19 compatíveis; A4 e cinza não verificados | E-089 |
+| PDF na Web | Kit sintético no Chrome do PC, com prévia embutida | E-091 |
+
 ## 7.2 O que NÃO está validado
 
 Lista direta, para leitura rápida. "Não validado" quer dizer que falta a evidência que a spec exige; não quer dizer que falhou.
@@ -49,6 +61,8 @@ Lista direta, para leitura rápida. "Não validado" quer dizer que falta a evid�
 | Comparação entre abordagens | Laboratório de fotografia (amostra pequena) | Corpus rotulado e execução (TASK-16, 17, 20, 21) | Cap. 6 |
 
 [PENDENTE: resultados dos ensaios do autor em andamento (PDF Android, voz Android, voz Web e fotografia Web; Q-027), causa da ausência da voz Web em produção (Q-029), validação do H-seg com fotos novas (Q-028) e confirmação da remoção da flag e do ACK da Vercel (Q-032).]
+
+**Atualização de 01/12:** o que restou da lista acima depois dos ensaios de 30/11 e 01/12 está em E-095 (ledger): PDF-10, PDF no Chrome do celular, PDF-17, 18 e 22, multipágina real; S3b da fotografia (FOT-02, 05, 08, 09, 12 e cancelar durante o processamento); TalkBack, fonte em 200% e tema escuro; SHA-256 do APK; fotos novas (Q-028); privacidade dos serviços de voz (VOZ-13 a 15); chegada aos coletores de erro.
 
 ## 7.3 Fotografia
 
@@ -220,11 +234,63 @@ Preservação do legado: o CSV e `getAllReadings` não mudaram, os 129 testes do
 | Modalidades integradas e casos coletados | 27/10/2026 | **Não atendido no prazo.** Em 27/10 havia clientes isolados (PR #62). A voz entrou no produto em **27/11/2026** (#99, #101) e a fotografia Web experimental em **28/11** (#110), atrás de flags desligadas e sem validação; nenhum corpus rotulado. Acompanhamento consolidado em 27/10 (TASK-19); demonstração prevista para 28/10 [PENDENTE: realização e resultado] |
 | Comparação concluída; apresentação e ajustes ([P096](../fontes/tap-aferi-v1.0.md#p096)) | 10/11/2026 | **Não atendido.** Até 28/11 nenhuma comparação; em **28/11**, comparação de laboratório Tesseract.js × H-seg com 20 fotos (E-052), que não é a TASK-20. [PENDENTE: realização e resultado da apresentação de 10/11] |
 | PDF operante; referencial, método e desenvolvimento redigidos | 24/11/2026 | **Não atendido no prazo.** PDF Web no produto em **26/11** (#87) e validado pelo autor depois (E-045, data não registrada); PDF Android implementado em **27/11** (#100), sem validação. Referencial, método e desenvolvimento redigidos em **27/11** (#96) e atualizados em 28/11. [PENDENTE: entrega da atividade avaliativa 02 em 24/11 e seu resultado] |
-| Atividade avaliativa 03 | 08/12/2026 | A realizar |
-| Encerramento | 15/12/2026 | A realizar |
+| Atividade avaliativa 03 | 08/12/2026 | Segundo o autor, a entrega na plataforma (código, relatório técnico final e vídeo) vence em **01/12/2026, 23:30**, e a apresentação de 08/12 foi dispensada (relato, E-085, M-006). Diverge de [P100](../fontes/tap-aferi-v1.0.md#p100) |
+| Encerramento | 15/12/2026 | [PENDENTE: destino de 15/12 depois da entrega de 01/12, Q-041] |
 
 Não se presume prorrogação de nenhum marco (TAP [P110](../fontes/tap-aferi-v1.0.md#p110); Q-003).
 
 ## 7.8 Esforço e custo
 
-Horas realizadas: **não informado**. Despesas realizadas: **não informado**. Saldo do teto de R$ 300,00: **não informado** (Q-009). Nenhum serviço pago de reconhecimento ou de geração foi contratado na arquitetura escolhida; isso é fato de arquitetura, não um levantamento de despesas.
+Horas: **estimativa do autor entre 50 e 100 h, sem registro** (D-026); não é medição. Despesas incrementais do projeto: **R$ 0,00**. Ferramenta paga preexistente usada no desenvolvimento: assinatura Claude Pro, R$ 110,00 por mensalidade, declarada **à parte**; se contada pela mensalidade inteira, o total é R$ 110,00 e o saldo do teto de R$ 300,00 (P048) é R$ 190,00. O TAP previa licenças a R$ 0 (P077), por isso os dois números são apresentados. Nenhum serviço pago de reconhecimento ou de geração foi contratado na arquitetura escolhida.
+
+## 7.9 Ensaios do autor em 30/11 e 01/12
+
+Relatos do autor, conduzidos com um chat de instrução de testes que só lia o repositório e devolvia blocos sanitizados; transcritos para o ledger (E-078 a E-095). Um autor, um celular Samsung (Android 17/API 37), um PC (Windows 11, Chrome 158.0.8127.89), conta de teste, dados e frases **sintéticos**. Nível: **demonstrado (relato do autor)**.
+
+### 7.9.1 Fotografia Web: rodada ao vivo com critério pré-registrado (Q-037)
+
+Produção `ea5247e` do início ao fim, aparelho G-Tech BSPII, memória do aparelho em ordem, uma tentativa por medição e condições em rodízio. Critério do [laboratório §11.2](../fotografia-lab.md#112-critério-de-sucesso-pré-registrado-agora-antes-das-fotos-novas): zero número errado apresentado como válido, zero falso positivo com o aparelho desligado, amostra mínima e par SIS/DIA exato em pelo menos 60%. Agregados reconferidos por script a partir das linhas do relato (E-079).
+
+| Medida (modelo certo) | Resultado |
+|---|---|
+| Tentativas com o visor ligado | 31, de 28 medições distintas |
+| Campos | 93: **48 certos, 1 errado, 44 vazios** |
+| Par SIS/DIA exato | 14 de 31 (45%) |
+| Aparelho desligado | 3 tentativas, 0 falso positivo |
+| Taxa de errado por campo | 1/93 ≈ 1,1%; IC 95% (Clopper-Pearson) de 0,03% a 5,9% |
+| **Veredito** | **"Não funcionou"**: um errado-válido viola a condição necessária. Sem ele, seria "parcial" (par abaixo de 60%) |
+
+| Condição | Pares exatos | Observação |
+|---|---|---|
+| Lâmpada | 6 de 6 | 15 de 18 campos certos |
+| Inclinado | 3 de 5 | |
+| Sombra | 3 de 5 | |
+| Reflexo | 1 de 4 | |
+| Janela | 1 de 7 | inclui o único erro (sistólica, com reflexo) |
+| Longe | 0 de 4 | **desvio de protocolo**: o aparelho inteiro foi enquadrado na guia, que é do visor, por instrução ambígua do chat de testes |
+
+Sem as quatro tentativas "longe", ficam 27 tentativas, 81 campos (48 C, 1 E, 32 –) e 14 de 27 pares (52%); o veredito não muda. Com o modelo errado de propósito (fora do denominador, D-023), 3 tentativas tiveram 6 campos certos, nenhum errado e 3 vazios; não permitem concluir nada (E-081). Comportamento compatível com FOT-03, FOT-06, FOT-07 (exceto cancelar durante o processamento, não testado) e FOT-16: cancelar, tirar outra, trocar de aba, Home e sair na revisão não gravaram nada e apagaram o indicador da câmera; a única confirmação gerou exatamente um registro, depois apagado (E-080). **Limites:** a versão v2 foi ajustada nas 20 fotos do laboratório; a rodada não foi cega; um aparelho, um autor, condições subjetivas.
+
+### 7.9.2 Voz
+
+| Frase sintética | Android (APK), 1ª tentativa | Web (Chrome do PC), 1ª tentativa |
+|---|---|---|
+| F1 | Falhou: "hipóteses diferentes" | Ok |
+| F2, F3 | Ok | Ok |
+| F4 | Falhou (vazio); acertou depois de cerca de 3 tentativas | Ok |
+| F5 | Escala incerta, campos vazios (esperado) | Idem |
+| F6, F7 | Mais de uma medição, vazios (esperado) | Idem |
+| F8 | "Nenhuma medição identificada", sem revisão (seguro, diferente do esperado) | Revisão aberta com os números na ordem dita e erro que bloqueia a confirmação |
+| F9 | Sem revisão (esperado) | Idem |
+| F10 | Sem revisão (esperado) | "Tempo de voz excedido", nada salvo |
+
+Nas duas plataformas: erro de validação bloqueia a confirmação; a confirmação gera exatamente um registro; cancelar não grava; trocar de aba, Home, alarme e bloqueio de tela não retomam a escuta; offline, a revisão abre e o registro entra uma única vez quando a rede volta (E-090, E-092). No Android, a recusa do microfone mostra a mensagem genérica de "interrompida"; na Web, a específica de permissão negada. No Chrome do celular, a voz Web fica indisponível porque o navegador responde `unavailable` (E-075, E-082). A diferença de acerto entre PC e Android **não** é uma comparação controlada: motores, microfones, ambientes e ritmo de fala diferem e houve uma tentativa por frase (E-093). Explorando sem contagem formal, falar pausadamente ("doze. por. oito") acertou em cerca de 9 de 10 vezes no Android; a explicação pelo consenso de hipóteses é hipótese.
+
+### 7.9.3 Relatório PDF
+
+- **Android (APK `055bd125`), primeiro uso em aparelho:** com o kit sintético, médias conferem com a spec (D1: N 3, 130,0/90,0 e pulso 70,0 com N 2; D1–D3: N 5, 128,2/88,0 e pulso 69,0 com N 4); nome do arquivo, rodapé com paginação e fuso, gráfico de 3 dias, sessão de duas leituras, observação de 280 caracteres e texto especial literal; cancelar a folha de compartilhamento sem erro; em modo avião, o relatório é preparado e **declara** "Cobertura não confirmada" (PDF-19). A4 e escala de cinza (PDF-10) não foram verificados; o "(continua)" não é alcançável pela interface, porque a observação tem no máximo 280 caracteres (E-088, E-089).
+- **Web (Chrome do PC):** os mesmos números, a prévia embutida (D-009), dia vazio sem PDF, período inválido bloqueado e toques repetidos ignorados. A URL ficou clicável no visualizador do Chrome, mas o arquivo não tem anotação de link: o clique vem do visualizador (E-091).
+
+### 7.9.4 Divergências observadas
+
+Os documentos pedem observação "com mais de 600 caracteres", mas o limite do produto é 280; o "Exportar CSV" fica abaixo do botão do PDF, não ao lado; "aguardando sincronização" só aparece com a rede de volta; o registro pendente não aparece no Histórico enquanto offline; F8 e a recusa do microfone têm tratamentos diferentes no Android e na Web; no Android, "Tentativa de voz interrompida" pode aparecer depois de a medição estar confirmada; na fotografia, "Confira os valores abaixo." aparece junto da mensagem de nada lido (E-094). Nenhuma foi corrigida antes da entrega.

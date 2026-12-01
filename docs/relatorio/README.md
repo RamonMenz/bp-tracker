@@ -1,6 +1,6 @@
 # Relatório técnico final — Aferi (ciclo 2º semestre de 2026)
 
-**Situação:** rascunho de 29/11/2026 (segunda versão, atualizada; a primeira é de 27/11, PR #96), para revisão do autor. Base verificada: `origin/staging @ 525289b`, com árvore idêntica à de `main @ 9a5574d`. A apresentação (pitch narrado) é outro documento e não está aqui.
+**Situação:** terceira atualização, de **01/12/2026**, para revisão do autor (versões anteriores: 27/11, PR #96; 29/11, PR #105). Os ensaios de 30/11 e 01/12 rodaram na produção `main @ ea5247e` e no APK de teste `055bd125` (commit `525289b`); `staging @ 4a37614` tem dois PRs posteriores, não testados em aparelho (E-084). Segundo o autor, a entrega na plataforma (código, relatório técnico final e vídeo) vence em **01/12/2026 às 23:30** e a apresentação de 08/12 foi dispensada (relato, E-085). O vídeo é outro artefato e não está aqui.
 
 O relatório atende à orientação de entrega (identificação, metodologia, desenvolvimento, dificuldades, resultados, conclusão e referências) e às seções que o TAP exige do relatório técnico final ([P024](../fontes/tap-aferi-v1.0.md#p024)).
 
@@ -24,15 +24,18 @@ O relatório atende à orientação de entrega (identificação, metodologia, de
 
 Fonte principal: [registro de decisões, evidências e pendências](decisoes-e-evidencias.md). Os IDs D-, E-, Q- e M- citados nos capítulos remetem a ele.
 
-## Estado em uma linha por entrega (29/11/2026)
+## Estado em uma linha por entrega (01/12/2026)
 
-- **PDF Web:** no produto; validado pelo autor em fluxo logado (53 registros; relato).
-- **PDF Android:** implementado, testado com dublês e incluído no APK de teste `055bd125…`; **não validado em aparelho**.
-- **Voz:** demonstrada nas demos; no produto Web e Android atrás de **flags desligadas**, com consenso de hipóteses; testada só com reconhecedor **simulado**. A revisão cruzada (#106) recomendou não ligar as flags; o #109 tratou a maior parte dos achados no código. Em produção, a entrada Web não apareceu (**em investigação**).
-- **Fotografia:** **não concluída**. Android fora do produto; em laboratório, Tesseract.js 0/21 e H-seg v1 6/7 pares sem errado-válido (amostra pequena); H-seg v2 só **ajuste**; entrada Web **experimental** atrás de flag, sem adoção (depende da orientadora).
-- **Comparação entre abordagens:** só a de laboratório na fotografia; TASK-20 e TASK-21 não executadas.
-- **Produção:** rules novas publicadas pelo autor em 29/11; App Check sem enforcement.
-- **Horas, despesas e saldo:** não informado.
+- **PDF Web:** no produto; validado pelo autor em fluxo logado (E-045); kit sintético conferido no Chrome do PC, com a prévia embutida (E-091). Navegador móvel sem teste.
+- **PDF Android:** primeiro uso em aparelho em 30/11, no APK `055bd125`: 11 critérios compatíveis, inclusive o aviso de cobertura offline; A4 e cinza não verificados (E-089). Demonstrado, não validado.
+- **Voz Android (APK):** demonstrada; na primeira tentativa de F1–F4, 2 de 4; recusa, cancelamento, interrupções e offline com o comportamento esperado (E-090).
+- **Voz Web:** demonstrada no Chrome do PC (E-092); no Chrome do celular o navegador responde `unavailable` ao reconhecimento local em pt-BR, limite declarado sem fallback remoto (E-075, D-022).
+- **Fotografia:** Web **experimental**. Rodada ao vivo com critério pré-registrado (Q-037): 31 tentativas, 93 campos, 48 certos, **1 errado** e 44 vazios; veredito **"não funcionou"** (E-079). Entrega posicionada como **análise comparativa dos limites** (P106, D-030). Android sem fotografia no produto.
+- **Comparação entre abordagens:** laboratório de fotografia (Tesseract.js × H-seg) e o ensaio ao vivo; na voz, só uma comparação informal PC × Android, não controlada (E-093). TASK-20 e TASK-21 não executadas.
+- **Orientadora:** as mudanças posteriores a 06/10 **não foram submetidas** a ela, por decisão do autor (D-029).
+- **Produção:** rules publicadas em 29/11; App Check sem enforcement; flags de homologação ligadas por decisão do autor (D-028).
+- **Horas e despesas:** estimativa de 50 a 100 h, sem registro; R$ 0,00 de despesa incremental; assinatura Claude Pro declarada à parte (D-026).
+- **Versão entregue:** [PENDENTE: commit do código entregue, Q-040.]
 
 Lista completa do que falta validar: [capítulo 7, §7.2](07-resultados.md#72-o-que-não-está-validado).
 
@@ -40,22 +43,19 @@ Lista completa do que falta validar: [capítulo 7, §7.2](07-resultados.md#72-o-
 
 | Lacuna | Capítulo |
 |---|---|
+| **Commit do código entregue** (Q-040) e destino de 08/12 e 15/12 (Q-041) | README, 7 |
 | Nome e código da unidade curricular | 1 |
-| Aprovação do TAP (data e canal) | 1 |
+| Aprovação do TAP: há só relato de nota máxima e de acordo verbal anterior (E-087); sem registro escrito (Q-008) | 1, 5 |
 | Recomendações de MRPA a citar das diretrizes; revisão de literatura da Fase 1; correlatos de voz; fonte sobre "doze por oito"; taxas de acerto de R9 e R10 | 2, 3, 11 |
-| Documento de decisão anterior a 06/10, se existir, ou tratamento formal de P02 | 6 |
-| **Mensagem à orientadora ainda não enviada** (Q-026): fotografia e H-seg, P116, comparação mínima, privacidade da voz, P01 | 6, 10 |
-| Data de corte do legado (Q-005) | 5 |
+| Documento de decisão anterior a 06/10, se existir (Q-003) | 6 |
 | Se o Galaxy S25 FE da voz é o mesmo aparelho `SM-S731B` da fotografia | 7 |
-| Commit e SHA-256 do APK das rodadas de 27/11 (Q-023); SHA-256 do APK `055bd125…` quando instalado | 7 |
+| Commit e SHA-256 do APK das rodadas de 27/11 (Q-023); SHA-256 do APK `055bd125…` instalado | 7 |
 | Ambiente, conta e data da validação do PDF Web (E-045) | 7 |
-| Resultados dos ensaios em andamento: PDF Android, voz Android, voz Web e fotografia Web (Q-027) | 7 |
-| Validação do H-seg com fotos novas (Q-028) | 7, 12 |
-| Causa da ausência da voz Web em produção (Q-029) | 7 |
-| Remoção da flag de fotografia e do ACK da Vercel depois do ensaio (Q-032) | 7 |
+| Ensaios que restam: PDF-10, PDF Web no celular, S3b, S5, fotos novas (Q-028), privacidade dos serviços de voz e o que está em E-095 | 7 |
+| Remoção das flags de homologação e do ACK da Vercel (Q-033; mantidas por D-028) | 7, 9 |
 | Atribuição por agente dos PRs #104 a #111; revisão cruzada do PDF pelo Codex | 4-A |
 | Atividades avaliativas 01 (22/09) e 02 (24/11), apresentações de 13/10 e 10/11 e demonstração de 28/10: realização e resultado | 7 |
 | Conferência das referências marcadas "a confirmar" e formatação ABNT | 11 |
-| Revisão da conclusão após as últimas entregas | 10 |
+| Revisão final da conclusão pelo autor | 10 |
 
 Todas as lacunas estão marcadas no texto como **[PENDENTE: …]**.
