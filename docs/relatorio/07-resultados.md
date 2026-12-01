@@ -25,7 +25,7 @@ Os níveis de evidência (implementado, testado com dublês, demonstrado, valida
 | Voz no produto Web (V2 + #109) | Sim | Sim (reconhecedor **SIMULADO**) | Sim, no Chrome do PC (E-092); no Chrome do celular, `unavailable` (E-075) | Não | Sim; flag ligada na produção para homologação (D-028) |
 | Voz no produto Android (V3 + #109) | Sim; Kotlin compilado no APK `055bd125…` (E-058) | Sim (reconhecedor **SIMULADO**) | Sim, no APK `055bd125`: F1–F4 com 2 de 4 na 1ª tentativa; M1 e M2 compatíveis (E-090) | Não | APK de teste com flag ligada; produto com flag desligada |
 | Consenso de hipóteses | Sim, no produto desde o #109 | Sim (simulado) | Indiretamente, nos ensaios de voz de 30/11 e 01/12 (E-090, E-092); efeito não isolado | Não | Sim, atrás das flags |
-| PDF na Web | Sim | Sim (19 de 22 critérios; conteúdo conferido com poppler no CI) | Sim | **Validado pelo autor** em fluxo logado (E-045); leitor de tela e navegador móvel pendentes | Sim, no Histórico |
+| PDF na Web | Sim | Sim (19 de 22 critérios; conteúdo conferido com poppler no CI) | Sim | **Validado pelo autor** em fluxo logado (E-045); leitor de tela pendente; navegador móvel conferido em 01/12 (E-097) | Sim, no Histórico |
 | PDF no Android (P3, #100) | Sim; no APK `055bd125…` | Sim (`expo-print` e `expo-sharing` simulados; aproximação em Chromium) | Sim, 11 critérios compatíveis (E-089) | **Não** | No APK de teste |
 | Privacidade do Sentry Web (#91) | Sim | Sim (SDK real com transporte espião) | Não (chegada ao Sentry real não verificada) | Não | Sim |
 | Privacidade do Crashlytics (#98) | Sim, no adapter | Sim (sentinelas) | Não | Não | Sim, no código |
@@ -51,7 +51,7 @@ Lista direta, para leitura rápida. "Não validado" quer dizer que falta a evid�
 |---|---|---|---|
 | Voz no produto Web | Código atrás de flag; consenso; testes com reconhecedor simulado | Teclado e leitor de tela; rede e retenção do navegador (VOZ-13, VOZ-15) | E-062, Q-029, Q-019 |
 | Voz no produto Android | APK `055bd125…` com Kotlin compilado; testes simulados | TalkBack; privacidade do serviço do SO (ensaio de 30/11 em E-090) | E-058, E-059, Q-027 |
-| Achados pendentes da revisão cruzada | A1, M3, M4 e outros tratados no #109 | B2, B5, B6 e T4; M1 e M2 só no aparelho | E-051, Q-031 |
+| Achados pendentes da revisão cruzada | A1, M3, M4 e outros tratados no #109 | B2, B5, B6 e T4 (M1 e M2 compatíveis no APK em 30/11, E-090) | E-051, Q-031 |
 | Rastreabilidade das rodadas Android | APK `055bd125…` com commit `525289b` publicado | Commit e SHA-256 das rodadas de 27/11 (Q-023); SHA-256 do APK `055bd125` instalado não registrado | Q-016, Q-023 |
 | PDF Android | Código, testes simulados, aproximação em Chromium; APK de teste | Temporários (`run-as`); tempo com 1.095 e 3.000 registros; TalkBack; multipágina real (leitor externo, A4 e cinza em E-089 e E-098) | E-040, [pdf-android §9](../pdf-android.md#9-o-que-o-autor-precisa-conferir-no-aparelho-samsung) |
 | PDF Web, critérios restantes | Validação do autor (E-045) | Leitor de tela real (PDF-21); prévia num Chrome com visualizador de PDF (D-009) | Q-011 |

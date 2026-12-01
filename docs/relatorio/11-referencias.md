@@ -56,7 +56,7 @@ Referências **verificadas por busca em 27/11/2026 e reconferidas em 28/11/2026*
 
 **[R20]** HANLEY, J. A.; LIPPMAN-HAND, A. If nothing goes wrong, is everything all right? Interpreting zero numerators. *JAMA*, v. 249, n. 13, p. 1743-1745, 1 abr. 1983. Disponível em: https://jamanetwork.com/journals/jama/article-abstract/389714. Origem da "regra de três" (0 eventos em n casos: limite superior de 95% ≈ 3/n), usada no [capítulo 9, §9.1](09-discussao-limitacoes.md#91-fotografia-o-que-o-resultado-negativo-permite-dizer).
 
-## A confirmar pelo autor (citadas em documentos do projeto, não verificadas nesta redação)
+## Fontes citadas em documentos do projeto e não verificadas (limite declarado)
 
 - Documentação do Firebase Crashlytics para React Native (`@react-native-firebase/crashlytics`) sobre os handlers globais de erro (Q-022). O comportamento foi confirmado no código da biblioteca instalada, não na documentação.
 - Documentação do Expo Sharing (SDK 57), usada no PDF Android; o comportamento de `shareAsync` foi confirmado no código do `expo-sharing` 57.0.7.

@@ -29,7 +29,7 @@
 
 | Item | Conteúdo |
 |---|---|
-| Situação | Versão para entrega, sujeita à revisão final do autor |
+| Situação | Versão para entrega, revisada pelo autor em 01/12/2026 |
 | Data da redação | 1ª versão em 27/11/2026 (PR #96); atualizada em 28/11 e 29/11 (PR #105) e em 30/11 e 01/12/2026 (PRs #131 e #133) |
 | Versão do código entregue | `main @ 1ad16dd` (01/12/2026), publicada na produção Web. Os ensaios do autor de 30/11 e 01/12 foram feitos na versão `ea5247e` e no APK de teste `055bd125` (commit `525289b`) |
 | Fonte principal | [Registro de decisões, evidências e pendências](decisoes-e-evidencias.md) (D-001 a D-043, E-001 a E-112, Q-001 a Q-049) |
