@@ -39,8 +39,9 @@ Os níveis de evidência (implementado, testado com dublês, demonstrado, valida
 | Fotografia: H-seg na Web (produção `ea5247e`) | Rodada ao vivo pré-registrada: 31 tentativas, 48 C, **1 E**, 44 –; pares 14/31; 0 falso positivo em 3 desligadas; veredito "não funcionou" | E-079 |
 | Voz no produto Android (APK `055bd125`) | Sim: F1–F4 com 2 de 4 na primeira tentativa; M1 e M2 compatíveis; offline sem duplicar | E-090 |
 | Voz no produto Web | Sim no Chrome do PC; no Chrome do celular, `unavailable` (limite) | E-092, E-075 |
-| PDF no Android | Sim: PDF-01, 03, 04, 06, 08, 09, 12, 14, 15, 16 e 19 compatíveis; A4 e cinza não verificados | E-089 |
-| PDF na Web | Kit sintético no Chrome do PC, com prévia embutida | E-091 |
+| PDF no Android | Sim: PDF-01, 03, 04, 06, 08, 09, 12, 14, 15, 16 e 19 compatíveis; PDF-10 com cinza legível e página 0,1 a 0,3 mm abaixo do A4 | E-089, E-098 |
+| PDF na Web | Kit sintético no Chrome do PC (prévia embutida) e do celular (prévia em texto); A4 exato e cinza legível | E-091, E-097, E-098 |
+| Fotografia: guardrails (S3b) | FOT-02, 05, 07, 08, 09 e 12 compatíveis | E-100 |
 
 ## 7.2 O que NÃO está validado
 
@@ -271,6 +272,8 @@ Produção `ea5247e` do início ao fim, aparelho G-Tech BSPII, memória do apare
 
 Sem as quatro tentativas "longe", ficam 27 tentativas, 81 campos (48 C, 1 E, 32 –) e 14 de 27 pares (52%); o veredito não muda. Com o modelo errado de propósito (fora do denominador, D-023), 3 tentativas tiveram 6 campos certos, nenhum errado e 3 vazios; não permitem concluir nada (E-081). Comportamento compatível com FOT-03, FOT-06, FOT-07 (exceto cancelar durante o processamento, não testado) e FOT-16: cancelar, tirar outra, trocar de aba, Home e sair na revisão não gravaram nada e apagaram o indicador da câmera; a única confirmação gerou exatamente um registro, depois apagado (E-080). **Limites:** a versão v2 foi ajustada nas 20 fotos do laboratório; a rodada não foi cega; um aparelho, um autor, condições subjetivas.
 
+**Guardrails (S3b, fora da contagem):** recusar a câmera, valor inválido, toques repetidos, cancelar durante o processamento, lente coberta e modo avião se comportaram como previsto; nada foi salvo sem confirmação (E-100). Não se testou abrir a fotografia pela primeira vez já offline.
+
 ### 7.9.2 Voz
 
 | Frase sintética | Android (APK), 1ª tentativa | Web (Chrome do PC), 1ª tentativa |
@@ -288,9 +291,17 @@ Nas duas plataformas: erro de validação bloqueia a confirmação; a confirmaç
 
 ### 7.9.3 Relatório PDF
 
-- **Android (APK `055bd125`), primeiro uso em aparelho:** com o kit sintético, médias conferem com a spec (D1: N 3, 130,0/90,0 e pulso 70,0 com N 2; D1–D3: N 5, 128,2/88,0 e pulso 69,0 com N 4); nome do arquivo, rodapé com paginação e fuso, gráfico de 3 dias, sessão de duas leituras, observação de 280 caracteres e texto especial literal; cancelar a folha de compartilhamento sem erro; em modo avião, o relatório é preparado e **declara** "Cobertura não confirmada" (PDF-19). A4 e escala de cinza (PDF-10) não foram verificados; o "(continua)" não é alcançável pela interface, porque a observação tem no máximo 280 caracteres (E-088, E-089).
-- **Web (Chrome do PC):** os mesmos números, a prévia embutida (D-009), dia vazio sem PDF, período inválido bloqueado e toques repetidos ignorados. A URL ficou clicável no visualizador do Chrome, mas o arquivo não tem anotação de link: o clique vem do visualizador (E-091).
+- **Android (APK `055bd125`), primeiro uso em aparelho:** com o kit sintético, médias conferem com a spec (D1: N 3, 130,0/90,0 e pulso 70,0 com N 2; D1–D3: N 5, 128,2/88,0 e pulso 69,0 com N 4); nome do arquivo, rodapé com paginação e fuso, gráfico de 3 dias, sessão de duas leituras, observação de 280 caracteres e texto especial literal; cancelar a folha de compartilhamento sem erro; em modo avião, o relatório é preparado e **declara** "Cobertura não confirmada" (PDF-19). Em escala de cinza o documento ficou legível, e a página mede 594,96 × 840,96 pt, cerca de 0,1 mm a menos na largura e 0,3 mm na altura do A4 exato, por causa não verificada (E-098); o "(continua)" não é alcançável pela interface, porque a observação tem no máximo 280 caracteres (E-088, E-089).
+- **Web (Chrome do PC):** os mesmos números, a prévia embutida (D-009), dia vazio sem PDF, período inválido bloqueado e toques repetidos ignorados. A URL ficou clicável no visualizador do Chrome, mas o arquivo não tem anotação de link: o clique vem do visualizador (E-091). No Chrome do celular, os mesmos números, com a prévia só em texto, como prevê D-009 (E-097). A página da Web é A4 exato e legível em cinza (E-098).
 
 ### 7.9.4 Divergências observadas
 
 Os documentos pedem observação "com mais de 600 caracteres", mas o limite do produto é 280; o "Exportar CSV" fica abaixo do botão do PDF, não ao lado; "aguardando sincronização" só aparece com a rede de volta; o registro pendente não aparece no Histórico enquanto offline; F8 e a recusa do microfone têm tratamentos diferentes no Android e na Web; no Android, "Tentativa de voz interrompida" pode aparecer depois de a medição estar confirmada; na fotografia, "Confira os valores abaixo." aparece junto da mensagem de nada lido (E-094). Nenhuma foi corrigida antes da entrega.
+
+### 7.9.5 Produção: o que a consulta do autor mostrou
+
+O Console do Firebase mostrou as rules publicadas e aceitando `source` `photo` e `voice`, iguais às do repositório, e a Vercel publica a `main` (E-099). **Nenhuma Cloud Function está implantada**: o projeto está no plano gratuito, e as Functions exigem um plano com faturamento. Pela leitura do código, isso tem duas consequências no **legado** (P044), fora da avaliação do ciclo: os lembretes por push não seriam enviados, e **a exclusão de conta não apagaria as medições**, porque o app depende de um gatilho do servidor para isso, embora a tela diga ao usuário que tudo foi apagado (E-101). Não foi testado. Até haver correção, "Excluir minha conta" não deve ser usado em produção (Q-046).
+
+### 7.9.6 Versão entregue
+
+A versão entregue inclui, por decisão do autor, a conta conectada em Ajustes (#128) e a luz de apoio na fotografia Web (#129), que **não foram testadas em aparelho** até esta redação (D-040). Os resultados das seções 7.9.1 a 7.9.4 são da versão `ea5247e` e não se transferem automaticamente para a nova. [PENDENTE: commit do release #132 e resultado da regressão, Q-049.]

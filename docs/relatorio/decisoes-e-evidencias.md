@@ -255,6 +255,13 @@ Formato: `AAAA-MM-DD — responsável — o que foi feito — evidência (arquiv
   `055bd125` (APK, commit `525289b`); resultados são **relato do autor** transcrito pelo chat de testes;
   médias do kit sintético conferidas à mão contra a spec; nenhum teste reexecutado; nada publicado.
 
+- 2026-12-01 — Claude Code (consolidação do bloco final do chat de testes) — D-035 a D-043, E-096 a
+  E-102, Q-046 a Q-049 e transições (seção "Entradas de 01/12/2026 — bloco final") — relatos do autor;
+  conferidos por leitura nesta sessão: o diff de código `main..staging` (só #128 e #129), o gatilho
+  `functions/src/triggers/onUserDelete.ts`, o fluxo `src/features/auth/deleteAccount.ts` e os textos de
+  exclusão em `app/(app)/settings.tsx`, o passo de poppler no CI e o prazo do PDF; release #132 aberto;
+  nenhum teste reexecutado; nada publicado.
+
 ---
 
 ## Entradas de 28/11/2026
@@ -660,3 +667,55 @@ O APK não exibe a versão; a conta foi identificada pelos registros do kit.
 | ID | Pendência | Referência |
 |---|---|---|
 | Q-045 | **(autor, trabalho futuro, depois de 01/12)** Ideia de devolver ao usuário as hipóteses do reconhecedor para escolher, tentar de novo ou registrar à mão. Exige reavaliar a decisão de 27/11 (mostrar só faixa e concordância, não o texto reconhecido; [task-12-voz-android.md](../task-12-voz-android.md)) e a privacidade (constituição §2) | E-090 |
+
+## Entradas de 01/12/2026 — bloco final
+
+Fonte: bloco final do chat de instrução de testes (30/11, 23:51 no horário do autor), com **relatos do
+autor**. O prazo da plataforma é 01/12/2026 às 23:30 no horário do autor. Nenhum valor real, e-mail ou
+conta registrado.
+
+### Decisões (do autor, em 30/11/2026)
+
+| ID | Decisão |
+|---|---|
+| D-035 | **Q-006 (comparação mínima):** declarar a comparação existente, com limites explícitos: fotografia (laboratório com 20 fotos, Tesseract.js × H-seg, mais o ensaio ao vivo da Q-037) e voz (Android nativo × Web, qualitativa, sem Whisper.cpp). S3c hoje não foi adotada |
+| D-036 | **Q-007:** não coletar voz de terceiros. T-10 e TASK-17 ficam "não realizadas" (exigiriam aprovação prévia e consentimento por escrito) |
+| D-037 | **Q-004 (P01):** adotar a definição conservadora, já implementada: `source` é o caminho da **primeira** gravação confirmada, preservado em edição e sessões. Decisão do autor, sem a orientadora |
+| D-038 | **Q-019:** declarar como limite que os serviços de reconhecimento do sistema e do navegador **não foram inspecionados** (VOZ-13, 14 e 15); a voz segue como funcionalidade de homologação, atrás de flag |
+| D-039 | **Telemetria:** não alterar código antes da entrega; Q-022 (handlers globais do Crashlytics) e B2 ficam como limites conhecidos |
+| D-040 | **Versão entregue (Q-040):** incluir #128 (conta conectada em Ajustes, com nome e e-mail completos) e #129 (luz de apoio na fotografia Web), contra a recomendação de deixar a luz de fora. Reconhecido pelo autor: a `main` passa a publicar versão nova; a Q-037 e os ensaios de 30/11 seguem sendo da `ea5247e`; exigem regressão e ensaio exploratório da luz, separados da Q-037; rede de segurança é promover na Vercel o deploy de `ea5247e`. Release aberto no PR #132; depois da regressão, só commits de documentação |
+| D-041 | **M5 (rótulos de 13 px, A-2):** limite declarado; correção depois de 01/12 |
+| D-042 | **Testes fora da entrega:** S5, S3c, série pareada (D-034) e S6 ficam "se der tempo", inclusive os ensaios de #128 e #129 |
+| D-043 | **Q-021:** consultar a produção em vez de declarar limite sem consulta; consulta feita pelo autor em modo somente leitura (E-099) |
+
+### Evidências
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-096 | **Correções do bloco 2 (relato):** o PDF Web no Chrome do celular, o PDF-10 e a S3b foram feitos (E-097, E-098 e E-100); Q-039 completa: Chrome 158.0.8127.89 (64 bits), Windows 11, pacote pt-BR já instalado antes do ensaio, F1–F10 feitas, um registro confirmado (+1), commit `ea5247e` | Bloco final, seção 0 |
+| E-097 | **PDF Web no Chrome do celular (S1, relato):** Android 17, conta de teste, `ea5247e`; D1 com N 3, 130/90 e pulso 70 (N 2), cerca de 1 s por percepção; **prévia só com o texto de conferência** (sem visualizador embutido, coerente com D-009); nome do arquivo confere; abriu sem erro; nenhum item faltou | Plano §3.3 |
+| E-098 | **PDF-10 (relato; método: `/MediaBox` lido por PowerShell e filtro de cores do Windows):** **Web** em A4 exato, 595,28 × 841,89 pt; **Android** com 594,96 × 840,96 pt (≈ 209,9 × 296,7 mm), retrato, cerca de 0,1 mm a menos na largura e 0,3 mm na altura (causa não verificada; hipótese: arredondamento do serviço de impressão do Android), igual nos dois PDFs gerados. Em escala de cinza, nas duas plataformas, séries do gráfico distinguíveis e números, rótulos e tabela legíveis. **PDF-10 compatível no Web; no Android, compatível com a ressalva da diferença de tamanho** | Bloco final, seção 2 |
+| E-099 | **Consulta à produção (relato, somente leitura):** rules publicadas em **28/11/2026** segundo o Console (E-060 registrou 29/11 por relato; a diferença de um dia não foi explicada, possivelmente fuso), com `source in ['manual', 'photo', 'voice']`, igual a `firestore.rules`; a produção aceitou gravações `photo` (Q-037) e `voice`. **Vercel: branch de produção = `main`** (responde Q-020). **Functions: nenhuma implantada**; o Console exige o plano Blaze (com faturamento) e o projeto está no plano Spark, sem custo | Bloco final, seção 5 |
+| E-100 | **S3b, guardrails da fotografia Web (relato; `ea5247e`, fora da contagem da Q-037; Histórico 9 → 9):** FOT-02 (recusar a câmera: mensagem de permissão negada, manual acessível, não pediu de novo), FOT-05 (valor inválido: erro por campo, confirmação bloqueada), FOT-08 (toques repetidos: no máximo +1, apagado), FOT-07 (cancelar **durante** o processamento: nada salvo), FOT-09 (lente coberta: nada lido, nada salvo) e FOT-12 (modo avião: leitura sem rede, com a tela já carregada) compatíveis. **Limite:** não se testou abrir a fotografia pela primeira vez já offline | Plano §5.5 |
+| E-101 | **Achado de LGPD em produção, conferido no código nesta sessão.** Sem Functions (E-099), o gatilho `onUserDelete` (`functions/src/triggers/onUserDelete.ts`, que faz `recursiveDelete` de `users/{uid}`, com medições e aparelhos, e apaga `schedules/{uid}`) **não roda**. O cliente (`src/features/auth/deleteAccount.ts`) só exclui a conta do Auth e **depende** do gatilho para apagar os dados. Mesmo assim, Ajustes promete "apaga definitivamente todas as suas medições" e, ao fim, mostra **"Suas medições, lembretes, aparelhos registrados e conta de acesso foram apagados."** (`app/(app)/settings.tsx`). Conclusão por leitura de código, **não testada**: em produção, excluir a conta deixaria **dados de saúde órfãos** no Firestore e a mensagem ao usuário seria falsa. O mesmo vale, por inferência, para o agendador de lembretes por push (`functions/src/scheduler/dispatchReminders.ts`): sem implantação, os lembretes push não seriam enviados. Lembretes e exclusão de conta são legado (P044), fora da avaliação do ciclo, mas o caminho de revogação do consentimento aponta para a exclusão de conta | Leitura dos arquivos citados |
+| E-102 | **Premissas desatualizadas em duas decisões do bloco final.** O autor aceitou declarar que a conferência do texto do PDF "roda só localmente" (Q-015) e corrigir a documentação porque o prazo de 30 s "não cobre o carregamento das bibliotecas" (Q-017). As duas premissas foram superadas antes: o CI instala `poppler-utils` e falha sem ele desde o #95 (E-036; `.github/workflows/ci.yml`), e o #97 pôs o `import()` do jsPDF/AutoTable dentro do prazo (E-037, D-013; comentário de `REPORT_PREPARATION_TIMEOUT_MS` em `useReportPdf.ts`). Por isso **nenhuma das duas declarações deve entrar no relatório**. Também Q-012 foi atendida no Web (#91) e Q-013/Q-018 tratadas no adapter (#98); o resíduo é Q-022 | `.github/workflows/ci.yml`; `src/features/report/useReportPdf.ts` |
+
+### Transições de pendências
+
+| ID | Situação em 01/12/2026 | Fonte |
+|---|---|---|
+| Q-004, Q-006, Q-007, Q-019 | Decididas pelo autor (D-037, D-035, D-036, D-038), sem a orientadora | D-035 a D-038 |
+| Q-015, Q-017 | Seguem superadas (E-036, E-037); as decisões do bloco final partiam de premissa antiga (E-102) | E-102 |
+| Q-020 | Respondida: produção segue `main` | E-099 |
+| Q-021 | Em parte respondida: rules publicadas aceitam `photo` e `voice`; **Functions não implantadas** (E-099, E-101) | E-099 |
+| Q-022 | Limite declarado (D-039) | D-039 |
+| Q-040 | Decidida (D-040); commit do release a registrar (Q-049) | D-040 |
+
+### Pendências
+
+| ID | Pendência | Referência |
+|---|---|---|
+| Q-046 | **(autor, antes da entrega)** Tratar E-101: no mínimo, **não usar "Excluir minha conta"** em produção e declarar o limite no relatório e no vídeo; se quiser corrigir, decidir entre ajustar o texto e o fluxo de exclusão (código novo, depois de 01/12) ou implantar as Functions (exige plano Blaze, descartado) | E-101 |
+| Q-047 | **(autor)** Build EAS novo: decisão pendente. Recomendação registrada: não buildar de commit intermediário; se buildar, fazê-lo do commit final depois do release e da regressão, registrar commit e hash e repetir a S4 | Bloco final, decisão 6 |
+| Q-048 | **(autor)** Conversa sobre o vídeo adiada: conferir na plataforma o formato pedido (slides, narração, duração); mostrar a fotografia como experimental e narrar o veredito da Q-037; sem Ajustes, sem conta e sem "Excluir minha conta" | E-085, Q-042 |
+| Q-049 | **(autor, depois do merge do #132)** Registrar o commit do release e do deploy; fazer a checagem S0, a regressão, a conta em Ajustes e o ensaio exploratório da luz (condição "flash", fora da Q-037); depois, só commits de documentação | D-040 |

@@ -64,6 +64,8 @@ D-008 é o único caso deste ciclo em que **duas abordagens foram de fato experi
 
 ## 6.3 Comparação entre abordagens: o que foi e o que **não** foi comparado
 
+**Decisão do autor (30/11, D-035):** declarar como comparação a que existe, com limites explícitos: na fotografia, o laboratório (Tesseract.js × H-seg, 20 fotos) e o ensaio ao vivo da Q-037; na voz, uma comparação **qualitativa** entre o reconhecedor nativo do Android e o reconhecimento local do Chrome, sem Whisper.cpp e sem voz de terceiros (D-036). Não equivale às TASK-20 e TASK-21.
+
 O TAP pede comparação entre abordagens alternativas de cada modalidade **sobre casos de teste rotulados** ([P024](../fontes/tap-aferi-v1.0.md#p024)); a fotografia e a comparação são irredutíveis ([P117](../fontes/tap-aferi-v1.0.md#p117)). O estado é:
 
 ### Não foi comparado
