@@ -4,7 +4,7 @@
 
 ## 2.1 Problema
 
-O automonitoramento residencial da pressão arterial ajuda a acompanhar pessoas hipertensas, mas depende de duas coisas: que o paciente meça e registre com regularidade (adesão) e que o valor registrado seja confiável (TAP [P014](../fontes/tap-aferi-v1.0.md#p014)). As diretrizes brasileiras de hipertensão tratam da medição fora do consultório (referências [R1] e [R2] do [capítulo 11](11-referencias.md)). [PENDENTE: o autor deve conferir nas diretrizes as recomendações específicas sobre MRPA e AMPA que quiser citar. Este rascunho não transcreve recomendações clínicas.]
+O automonitoramento residencial da pressão arterial ajuda a acompanhar pessoas hipertensas, mas depende de duas coisas: que o paciente meça e registre com regularidade (adesão) e que o valor registrado seja confiável (TAP [P014](../fontes/tap-aferi-v1.0.md#p014)). As diretrizes brasileiras de hipertensão tratam da medição fora do consultório (referências [R1] e [R2] do [capítulo 11](11-referencias.md)). Este relatório não transcreve recomendações clínicas das diretrizes, por escolha declarada: o app registra, não diagnostica.
 
 O Aferi existia antes deste ciclo com o nome BP Tracker. Ele atacava a adesão com lembretes programados, um registro curto (a tela inicial é o próprio formulário) e acessibilidade voltada a pessoas idosas. O TAP aponta duas lacunas desse produto:
 

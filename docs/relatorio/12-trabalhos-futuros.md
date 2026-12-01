@@ -2,24 +2,23 @@
 
 [← 11. Referências](11-referencias.md) · [Índice](README.md)
 
-> **Resumo.** Antes de 08/12, a prioridade é validar em aparelho o que já está no produto: a correção da voz, a V2, a V3 e o PDF Android. Depois vêm a decisão sobre a fotografia, o corpus e as comparações.
+> **Resumo.** Depois da entrega, as prioridades são corrigir a exclusão de conta sem Functions (E-101), validar a fotografia com fotos novas e uma rodada pré-registrada com a luz de apoio, e testar com mais aparelhos e pessoas.
 
 Itens derivados das pendências registradas, sem prazo nem compromisso. Os que dependem de decisão da orientadora estão marcados como tal. Nenhum deles foi autorizado por este documento.
 
-## 12.1 Para fechar as entregas deste ciclo, se o prazo e a orientadora permitirem
+## 12.1 Pendências deste ciclo, depois da entrega
 
-1. **Enviar a mensagem à orientadora** (Q-026): estado da fotografia e do H-seg, precedência de P116, comparação mínima, critério de privacidade da voz (VOZ-13/15) e P01.
-2. **Voz Android:** instalar o APK `055bd125…`, registrar o SHA-256 e executar o roteiro de [voz-android-produto §28/11](../voz-android-produto.md#28112026--preparação-para-homologação): recusar e conceder o microfone (M1), frases com e sem pulso (consenso), cancelamento e aviso de sincronização, com a conta de teste.
-3. **Voz Web:** investigar por que a entrada não apareceu em produção (Q-029) e decidir se o produto oferece a instalação explícita do pacote pt-BR (D-004).
-4. **PDF Android:** no mesmo APK, roteiro de [pdf-android §9](../pdf-android.md#9-o-que-o-autor-precisa-conferir-no-aparelho-samsung): leitor externo, A4, paginação, cinza, temporários, tempo com 1.095 e 3.000 registros e TalkBack.
-5. **PDF Web:** registrar ambiente e data da validação do autor (E-045); testar leitor de tela real, navegador móvel e prévia com visualizador de PDF (Q-011).
+1. **Orientadora:** a mensagem com o estado da fotografia, a precedência de P116, a comparação mínima, a privacidade da voz e P01 não foi enviada, por decisão do autor (D-029).
+2. **Voz Android:** registrar o SHA-256 do APK instalado; TalkBack; privacidade do serviço do sistema (VOZ-13 a 15). O roteiro de recusa e concessão do microfone, frases, cancelamento e sincronização foi feito em 30/11 (E-090).
+3. **Voz Web:** a causa da ausência no Chrome do celular é conhecida (`unavailable`, E-075); falta a privacidade do serviço do navegador e a regressão na versão `1ad16dd`.
+4. **PDF Android:** temporários, tempo com 1.095 e 3.000 registros, TalkBack e multipágina real; leitor externo, A4 e cinza foram conferidos (E-089, E-098).
+5. **PDF Web:** testar com leitor de tela real (Q-011); ambiente e data da validação já registrados (E-045) e navegador móvel conferido (E-097).
 6. **Achados restantes da revisão cruzada:** B2, B5, B6 e T4 (Q-031).
-7. **Produção:** decidir sobre o App Check (Q-030); verificar a Function `onUserDelete` (Q-021); remover a flag e o ACK depois dos ensaios (Q-032); decidir sobre os handlers globais do Crashlytics (Q-022).
+7. **Produção:** corrigir a exclusão de conta sem Functions (E-101, Q-046); decidir sobre o App Check (Q-030); remover as flags e o ACK (Q-033); decidir sobre os handlers globais do Crashlytics (Q-022).
 
 ## 12.2 Fotografia (depende da orientadora, Q-001/Q-002/Q-026)
 
 - **Validar o H-seg v2 com fotos novas** pelo protocolo pré-registrado: ≥ 30 fotos ligadas de ≥ 20 medições, ≥ 3 desligadas, zero errado-válido como condição necessária ([fotografia-lab §11](../fotografia-lab.md#11-protocolo-de-validação-independente-fotos-novas), Q-028).
-- Ensaiar a entrada experimental da Web no celular, com a conta de teste, registrando C/E/– por campo ([fotografia-produto](../fotografia-produto.md#roteiro-para-o-autor-testar-em-produção-conta-de-teste)).
 - Se a orientadora aceitar a mudança de abordagem (P02, P106, P048): estudar o porte do H-seg para o Android ([fotografia-lab §15](../fotografia-lab.md#15-android--estudo-de-porte-sem-alterar-native-modules)) e o tratamento de aparelhos sem gabarito.
 - Ensaiar o ML Kit no aparelho para distinguir as hipóteses da causa da falha; reensaiar o visor real num segundo modelo de aparelho.
 - Investigar a telemetria e o ID de instância do ML Kit e do DataTransport com ferramenta qualificada antes de qualquer habilitação clínica.

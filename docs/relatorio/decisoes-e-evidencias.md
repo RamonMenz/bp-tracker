@@ -740,3 +740,25 @@ conta registrado.
 | Q-049 | Commit registrado (E-103) e regressão feita (E-104); pendentes só a regressão da voz no `1ad16dd` e o TalkBack da luz | E-104, E-105 |
 | Q-044 | Luz de apoio com ensaio exploratório feito (E-105); rodada pré-registrada com luz segue como trabalho futuro | E-105 |
 
+## Entradas de 01/12/2026 — revisão do relatório (Fase 2)
+
+Fonte: bloco da Fase 2 do assistente de entrega (revisão do relatório com o autor, 01/12). Relatos do
+autor, salvo indicação.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-106 | **E-045 completada (relato):** a validação do PDF Web foi em **produção**, no Chrome do PC, com a **conta principal**, em **27/11/2026**; a versão do navegador não foi registrada | Relato do autor |
+| E-107 | **Identificação (relato):** código da unidade curricular **384150**; o Galaxy S25 FE da voz é o **mesmo** aparelho físico (`SM-S731B`) da fotografia | Relato do autor |
+| E-108 | **Marcos e atividades da disciplina (relato, sem registro escrito):** 22/09, TAP apresentado em aula, ajustado com a orientadora, entregue e avaliado com nota máxima (complementa E-087); 13/10 e 10/11, sem apresentação, com conversas de acompanhamento sem objeções; 27/10, Relatório de Acompanhamento apresentado à orientadora, entregue e avaliado com nota máxima; 28/10, a demonstração não ocorreu; 24/11, a atividade avaliativa 02 não ocorreu, porque o cronograma da disciplina mudou. **Q-041:** o ciclo se encerra com a entrega de 01/12; nada previsto para 08/12 e 15/12, salvo convocação da orientadora. **P02/Q-003:** não existe documento de decisão técnica anterior a 06/10 | Relato do autor |
+| E-109 | **Rules:** o autor reconferiu em 01/12 a condição `d.source in ['manual', 'photo', 'voice']` no Console, com última publicação em **28/11**. As menções a "29/11" no relatório passam a "28/11, segundo o Console" (E-060 continua como registro do relato da época) | Console do Firebase (relato) |
+| E-110 | **Atribuição dos PRs #104 a #111 (verificada pelo assistente de entrega na API do GitHub, 01/12):** #104, #105, #106, #107, #108, #110 e #111 com commits de autor "Claude" e assinatura do Claude Code; #109 com um único commit na identidade Git local do autor, sem assinatura, no padrão dos PRs do Codex (#93, #99, #101, #102): **Codex por inferência**. O autor declara que usou só Claude Code e Codex. **Revisão cruzada do PDF pelo Codex:** planejada (D-006), **sem registro de execução** (#87, #88, #89, #90, #95, #97 e #100 sem revisões nem comentários de linha) | API do GitHub, PR a PR |
+| E-111 | **Revisão do relatório aplicada (01/12):** correções frase a frase nos capítulos 1 a 12, 4-A e README, sem reescrever capítulos; as marcas [PENDENTE] foram resolvidas ou convertidas em limites declarados; a conclusão (capítulo 10) foi revisada pelo autor (sem a nota do assistente; "documentada" no lugar de "honesta"; frase sobre a regressão e a luz; intenção de seguir no TCC) | `git diff` do PR |
+
+### Transições de pendências
+
+| ID | Situação em 01/12/2026 | Fonte |
+|---|---|---|
+| Q-003 | Confirmado que não há documento anterior a 06/10; lacuna P02 declarada | E-108 |
+| Q-041 | Respondida: o ciclo se encerra em 01/12 | E-108 |
+| Q-023 | Commits e SHA-256 das rodadas de 27/11 não recuperáveis: limite declarado | E-111 |
+

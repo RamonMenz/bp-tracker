@@ -18,7 +18,7 @@
 
 **Delimitação operacional.** O código funcional de `7d72cb3` (26/10/2026) é idêntico ao de `main @ 3f8220f` (merge do PR #60, 08/10/2026). Entre as duas, só entraram constituição, specs e `tasks.md`, o que foi conferido por `git diff` em `src`, `app`, `functions`, `firestore.rules` e `package.json`. Este relatório trata como **produzido no ciclo** o que entrou em `staging` depois de `3f8220f`. De `3f8220f` a `525289b`, `src/`, `app/`, `functions/` e `firestore.rules` mudaram em 155 arquivos (+17.060/−76 linhas) (E-063; na base `f8cfdee`, 139 arquivos; na base `9de7d90`, 113). Fora disso ficam os módulos nativos, os clientes `demos/`, a PoC `pocs/`, as ferramentas `tools/`, os documentos e o CI.
 
-**Pendência de delimitação (Q-005).** O PR #1 é de 28/07/2026, uma semana antes do início da Fase 1 (04/08), e os PRs #4–#60 foram mesclados entre 13/08 e 08/10, já dentro das Fases 1 e 2. O histórico tem 41 commits antes de 04/08/2026; o total em `staging` é de 468 commits (E-063). **Data de corte decidida pelo autor em 30/11/2026: 22/09/2026**, data de entrega do TAP na plataforma (D-027; apoio factual em E-086, levantado pelo chat de testes e não reconferido). [PENDENTE: aprovação escrita do aproveitamento pela orientadora (TAP P105); há só o relato de um acordo verbal anterior ao TAP (E-087).] Aqui não se atribui ao ciclo nenhuma das funcionalidades da lista de P044.
+**Pendência de delimitação (Q-005).** O PR #1 é de 28/07/2026, uma semana antes do início da Fase 1 (04/08), e os PRs #4–#60 foram mesclados entre 13/08 e 08/10, já dentro das Fases 1 e 2. O histórico tem 41 commits antes de 04/08/2026; o total em `staging` é de 468 commits (E-063). **Data de corte decidida pelo autor em 30/11/2026: 22/09/2026**, data de entrega do TAP na plataforma (D-027; apoio factual em E-086, levantado pelo chat de testes e não reconferido). Não há aprovação escrita do aproveitamento (TAP P105); só o relato de um acordo verbal anterior ao TAP (E-087). Limite declarado. Aqui não se atribui ao ciclo nenhuma das funcionalidades da lista de P044.
 
 ## 5.2 Arquitetura
 
@@ -37,7 +37,7 @@ Princípios materializados:
 - **Interpretação determinística pura** em `src/domain/` (`interpret-photo.ts`, `interpret-voice-pt-br.ts`, `assisted-entry.ts`, `final-transcript.ts`). Não completa campos pelo histórico, não troca sistólica com diastólica e não escolhe por confiança.
 - **Revisão compartilhada** entre fotografia e voz (`CandidateReadingReview` e `useCandidateReview`). Há identidade de tentativa e de revisão, trava síncrona contra toques duplicados e descarte de respostas tardias, de background e de troca de conta.
 - **Porta de confirmação** (`confirmed-assisted-reading.ts`). Só uma ação explícita prepara o snapshot e chama o repositório, depois de conferir de novo UID, *epoch* e consentimento. O snapshot não inclui mídia, texto bruto nem confiança.
-- **Modelo de dados** (TASK-11, PR #62). `source` aceita `manual`, `photo` e `voice` em tipos, Zod e rules (`firestore.rules:114`) e é imutável no update. Documentos antigos e `sessionReadings` continuam válidos. A semântica de `source` após edição ou sessão segue a opção conservadora P01, **sem aceite formal** (Q-004). **Não há registro de publicação dessas rules em produção** (E-014, E-035).
+- **Modelo de dados** (TASK-11, PR #62). `source` aceita `manual`, `photo` e `voice` em tipos, Zod e rules (`firestore.rules:114`) e é imutável no update. Documentos antigos e `sessionReadings` continuam válidos. A semântica de `source` após edição ou sessão segue a opção conservadora P01, **sem aceite formal** (Q-004). As rules foram publicadas em produção em 28/11, segundo o Console (E-099).
 - **Carregamento sob demanda.** O caminho manual não inicializa câmera, microfone, motores nem bibliotecas de PDF.
 
 **Estado da integração (atualizado em 29/11):**
@@ -49,7 +49,9 @@ Princípios materializados:
 | Voz Web (V2) | Sim, **desligada por padrão** | Flag `EXPO_PUBLIC_WEB_VOICE_ENABLED`; sem ela, o código de voz fica fora do bundle (E-039); consenso desde o #109 |
 | Voz Android (V3) | Sim, **desligada por padrão** | Flag `EXPO_PUBLIC_ANDROID_VOICE_ENABLED`; o produto autolinka `aferi-local-voice` e declara `RECORD_AUDIO` (D-010, E-041) |
 | PDF Web | Sim | Histórico (`app/(app)/history.tsx`) |
-| PDF Android | Sim, no código | Presente no APK de teste `055bd125…` (E-058); sem ensaio |
+| PDF Android | Sim, no código | Presente no APK de teste `055bd125…` (E-058); demonstrado em 30/11 (E-089) |
+
+Na produção, as flags de fotografia e voz estão ligadas para homologação (D-028).
 
 Em qualquer flag assistida, um build de produção falha se ela estiver ligada sem `ASSISTED_ENTRY_PRODUCTION_ACK=homologacao` (D-016).
 
@@ -140,4 +142,4 @@ Feito em três etapas na Web, mescladas em 26/11/2026: P1 ([#87](https://github.
 - **Release (PR [#103](https://github.com/RamonMenz/bp-tracker/pull/103), 27/11/2026, D-012).** `staging` foi levada a `main` pelo autor. Segundo o PR, a Vercel de produção é alimentada por `main`; o efeito visível na Web é o PDF e a correção do Sentry, com a voz desligada. O merge não publica rules nem Functions.
 - **Build EAS de teste (PR [#104](https://github.com/RamonMenz/bp-tracker/pull/104), mesclado em 28/11).** Perfil `standalone-teste`: APK release com JS embutido e voz Android ligada só nele, pré-voo nativo gratuito no GitHub e inspeção do APK (E-049). O build `055bd125…` (commit `525289b`) terminou com sucesso, com Kotlin compilado (E-058). Um disparo anterior, feito na branch `main` com o workflow antigo, falhou sem criar build. *Nota:* em 28/11 este item dizia "aberto, não mesclado" (E-047).
 - **Segundo release (PR [#112](https://github.com/RamonMenz/bp-tracker/pull/112), 28/11, D-017).** Levou a `main` a voz com consenso, a fotografia experimental (ambas desligadas) e a guarda de produção. Depois dele, o autor fez ensaios em produção com flag temporária (E-062).
-- **Rules em produção.** Publicadas pelo autor em 29/11, pelo console no celular, com o conteúdo de `firestore.rules` (relato, D-018, E-060).
+- **Rules em produção.** Publicadas pelo autor pelo console no celular, com o conteúdo de `firestore.rules`; o Console registra a publicação em 28/11 (relato, D-018, E-060, E-099).

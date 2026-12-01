@@ -2,7 +2,7 @@
 
 [← 10. Conclusão](10-conclusao.md) · [Índice](README.md) · [Próximo: 12. Trabalhos futuros →](12-trabalhos-futuros.md)
 
-Referências **verificadas por busca em 27/11/2026 e reconferidas em 28/11/2026** (R2, R7, R8, R9, R10 e R19) **e 29/11/2026** (R20): a existência da obra e os dados bibliográficos indicados foram conferidos em fonte oficial ou indexada. Isso não significa que o conteúdo foi lido por inteiro. Onde algum dado não foi confirmado, ele está marcado como "a confirmar pelo autor". [PENDENTE: o autor deve padronizar no estilo ABNT (NBR 6023) exigido pela instituição.]
+Referências **verificadas por busca em 27/11/2026 e reconferidas em 28/11/2026** (R2, R7, R8, R9, R10 e R19) **e 29/11/2026** (R20): a existência da obra e os dados bibliográficos indicados foram conferidos em fonte oficial ou indexada. Isso não significa que o conteúdo foi lido por inteiro. Onde algum dado não foi confirmado, ele está marcado como "a confirmar pelo autor". As referências usam o sistema numérico de chamada admitido pela NBR 10520, com os códigos [Rn]; a conferência completa de cada entrada com a NBR 6023 não foi feita (limite declarado).
 
 ## Saúde, legislação e acessibilidade
 
