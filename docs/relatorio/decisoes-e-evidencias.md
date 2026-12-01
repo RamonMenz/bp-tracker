@@ -250,6 +250,11 @@ Formato: `AAAA-MM-DD — responsável — o que foi feito — evidência (arquiv
   e intervalo de Clopper-Pearson calculado nesta sessão; escopo do PR #129 conferido por `git diff`;
   nenhum teste reexecutado; nada publicado.
 
+- 2026-12-01 — Claude Code (consolidação do bloco 2 do chat de testes) — E-088 a E-095, Q-045 e
+  transições (seção "Entradas de 01/12/2026 — S1, S2 e S4") — base `origin/main @ ea5247e` (Web) e build
+  `055bd125` (APK, commit `525289b`); resultados são **relato do autor** transcrito pelo chat de testes;
+  médias do kit sintético conferidas à mão contra a spec; nenhum teste reexecutado; nada publicado.
+
 ---
 
 ## Entradas de 28/11/2026
@@ -619,3 +624,39 @@ valor de medição, imagem, e-mail ou conta é registrado. "Assistente de testes
 | Q-042 | **(autor)** Roteiro e gravação do **vídeo**: dados sintéticos; **sem e-mail nem conta na tela** (com o #128, Ajustes passa a mostrar o e-mail completo); decidir se o visor do aparelho, com medição real, aparece; citar o commit | E-085, Q-040 |
 | Q-043 | **(assistente, até 01/12)** Atualizar o relatório (README, capítulos 4-A, 6, 7, 9 e 10) com E-079 a E-087 e D-023 a D-034, inclusive a correção de E-083 no capítulo 6 | E-083 |
 | Q-044 | **(autor, opcional)** Rodadas exploratórias da luz de apoio (D-033) e da série pareada (D-034); sem tempo, limites declarados. Testes ainda não feitos: kit + S1 (PDF Web), S3b, S4 (APK), S5, S6, Q-028, Q-039 | D-033, D-034 |
+
+## Entradas de 01/12/2026 — S1, S2 e S4
+
+Fonte: bloco parcial 2 do chat de instrução de testes (30/11 a 01/12; somente leitura), com **relatos do
+autor**. Dados do kit e frases ditas são **sintéticos**; nenhum valor real, e-mail ou conta registrado.
+Sessões: **S4** no APK (build `055bd125`, commit `525289b`, Samsung com Android 17/API 37, conta de teste);
+**S1** e **S2** no PC (produção `ea5247e`, Chrome 158.0.8127.89 de 64 bits, Windows 11, conta de teste).
+O APK não exibe a versão; a conta foi identificada pelos registros do kit.
+
+### Evidências
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-088 | **Kit sintético (conta de teste, Web no celular):** 5 registros em 3 dias (D1: os 3 do exemplo da spec do PDF, um sem pulso; D2: observação com `<b>x</b>`, URL, aspas, travessão e acentos; D3: observação de tamanho máximo e uma sessão de duas leituras). Esperado e conferido: D1 = N 3, 130,0/90,0 mmHg, pulso 70,0 (N 2); D1–D3 = N 5, 128,2/88,0 mmHg, pulso 69,0 (N 4). **A observação tem limite de 280 caracteres** (`NOTE_MAX_LENGTH`, `reading.schema.ts`); plano, `pdf-android.md` §9 e o roteiro de 29/11 pediam "mais de 600" | Plano §3.3 |
+| E-089 | **PDF Android em aparelho, primeira vez (S4, relato).** Compatíveis: PDF-01 (botões; CSV com "Tudo" pré-selecionado abriu a folha e foi cancelado), PDF-03 e PDF-04 (D1 confere; cerca de 0,5 s por percepção; aviso de "sem prévia"), PDF-06 (D1–D3, "Pulso médio: 69,0 bpm (N = 4 de 5 registros com pulso informado)"), PDF-08 (gráfico com 3 dias, sem zeros), PDF-09 (sessão e observação de 280 completa), PDF-12 (texto literal; URL sem link no leitor do Google Drive), PDF-14 (gerar de novo), PDF-15 (nome `aferi-relatorio-2026-11-10_a_2026-11-10.pdf`; abriu no leitor externo), PDF-16 (cancelar a folha sem erro nem "enviado"), PDF-19 (em modo avião: "Cobertura não confirmada", botão "Salvar ou compartilhar recorte parcial" e o aviso impresso no PDF; com rede o aviso sumiu). Rodapé "Página 1 de 2"/"Página 2 de 2" com data, hora e fuso. FOT-13 no APK: um registro de fotografia teve a observação editada e salva. **Limites:** PDF-10 (A4 e cinza) não verificado; o "(continua)" não é alcançável pela interface (280 caracteres cabem num bloco); multipágina real com cabeçalho repetido não exercitado (as 2 páginas vêm das notas metodológicas); build anterior a #114, #116, #128 e #129 | Plano §3.4; [pdf-android.md](../pdf-android.md) §9 |
+| E-090 | **Voz Android no APK (S4, relato; uma tentativa oficial por frase).** F1 **falhou** ("O reconhecedor retornou hipóteses diferentes…"); F2 e F3 ok de primeira; F4 falhou na 1ª (campos vazios nas ~3 primeiras, depois acertou); F5 (escala incerta), F6 e F7 (mais de uma medição) com o comportamento esperado; F8 **seguro, mas diferente do esperado** ("Nenhuma medição identificada…", revisão não abriu); F9 e F10 sem revisão ("Nenhuma fala final identificável…"). Primeira tentativa de F1–F4: **2 de 4**. VOZ-01 e **M2 compatíveis** ("Registrar por voz" apareceu após verificar); **M1 compatível** (a tela permaneceu após permitir o microfone). VOZ-02 ao negar: mensagem **genérica** "Tentativa de voz interrompida…" (o contrato tem a específica de permissão; pelo código, a perda de foco para o diálogo do sistema marca a tentativa como interrompida: leitura de código, não teste); não pediu de novo sozinho. VOZ-07 (erro "A sistólica deve ser maior que a diastólica" bloqueou a confirmação), VOZ-08/10 (+1 exato, botão indisponível durante a gravação), VOZ-09, VOZ-10, VOZ-19 (Home, alarme com "Fala interrompida…", bloqueio de tela: não retomou, indicador apagou) compatíveis. **VOZ-12:** reconhecimento offline abriu a revisão; confirmação offline mostrou "Confirmação em andamento. Aguarde." e, com a rede, "Medição confirmada, aguardando sincronização"; contagens 9 → 9 → 10 → 10 → 9 (sem duplicar). Ao puxar a barra de notificações para sair do modo avião, apareceu "Tentativa de voz interrompida" com a medição já confirmada. Abrir o app já offline: Histórico vazio e voz invisível (limite). **Exploração sem contagem formal:** fala pausada ("doze. por. oito") deu certo em cerca de 9 de 10; hipótese não verificada de que a pausa torna as hipóteses iguais para o consenso (E-051) | Plano §3.4 e §5.4 |
+| E-091 | **PDF Web no Chrome do PC (S1, relato).** PDF-03/04 (D1 confere; ~0,5 s por percepção), **prévia embutida exibida** (evidência para D-009 no navegador de desktop), PDF-15, PDF-07 ("Nenhuma medição no período selecionado.", sem PDF), PDF-02 ("A data de fim deve ser igual ou posterior à de início."), PDF-06/08/09 (D1–D3, gráfico e sessão) e PDF-14 (botão indisponível após o primeiro toque) compatíveis. **PDF-12 com ressalva:** a URL ficou clicável no visualizador do Chrome, mas a busca por `/Subtype /Link` no arquivo deu falso (pressupõe anotações sem compressão, padrão do jsPDF) e não há `textWithLink` nem `link(` em `src/`: o clique vem do visualizador, não do arquivo. **PDF Web no Chrome do celular ainda não feito** | Plano §3.3 |
+| E-092 | **Voz Web no Chrome do PC (S2, relato; responde Q-039).** Commit `ea5247e`, Chrome 158.0.8127.89, Windows 11; pacote pt-BR **já instalado**. VOZ-02 ao negar: mensagem **específica** "Permissão de microfone negada…". F1–F4 ok na primeira tentativa (relato simplificado, sem contagem por campo); F5 a F7 com o comportamento esperado; F8 abriu a revisão com os números na ordem dita e o erro "A sistólica deve ser maior que a diastólica." bloqueando a confirmação (**diferente do Android**, E-090); F9 sem revisão; F10 ("Tempo de voz excedido…") após ouvir um vídeo, nada salvo. VOZ-08/10 (+1 exato), VOZ-09, VOZ-10 (o botão vira "Terminar fala"), VOZ-19 (trocar de aba: "Tentativa cancelada. Nenhuma medição foi salva.") e VOZ-12 (revisão offline; registro só aparece no Histórico após a rede voltar; +1 sem duplicar) compatíveis. Histórico limpo ao fim | Plano §3.5; quadro de [task-13-voz-web.md](../task-13-voz-web.md) |
+| E-093 | **Comparação informal, não controlada:** na primeira tentativa de F1–F4, PC 4 de 4 e Android 2 de 4; percepção do autor de que a voz Web no PC foi melhor. Motores, microfones, ambientes e ritmo de fala diferentes, uma tentativa por frase: **não mede acurácia** nem compara abordagens no sentido de P024 | E-090, E-092 |
+| E-094 | **Divergências entre documentos e produto (sem proposta de correção):** limite de 280 caracteres × "mais de 600" nos roteiros (E-088); "Exportar CSV" **abaixo** do PDF × "ao lado" nos documentos; o plano espera "aguardando sincronização" ainda offline, mas aparece só com a rede; recusa do microfone com mensagem específica na Web e genérica no Android; "Tentativa de voz interrompida" com a medição já confirmada (Android); registro pendente invisível no Histórico até a rede voltar (Android e Web); F8 tratado de forma diferente nas duas plataformas; na fotografia, "Confira os valores abaixo." junto da mensagem de nada lido (E-080) | E-080, E-088 a E-092 |
+| E-095 | **Não verificado até 01/12:** PDF-10 (A4 e cinza), PDF Web no Chrome do celular, PDF-17, PDF-18 (troca de conta), PDF-22 (3.000 registros), multipágina com cabeçalho repetido e "(continua)"; S3b (FOT-02, 05, 08, 09, 12 e cancelar durante o processamento); S5 (TalkBack, fonte 200%, tema escuro); SHA-256 do APK; S3c e Q-028; VOZ-13, 14 e 15 (privacidade dos serviços de reconhecimento); chegada aos coletores de erro; série pareada (D-034); luz de apoio (D-033) | Plano §7 |
+
+### Transições de pendências
+
+| ID | Situação em 01/12/2026 | Fonte |
+|---|---|---|
+| Q-011 | Prévia embutida demonstrada no Chrome do PC (E-091); navegador móvel segue sem teste | E-091 |
+| Q-034 | Em grande parte executada: S1 no PC, S2 no PC e S4 no APK (E-089 a E-092); restam o PDF Web no celular e o que está em E-095 | E-089 a E-092 |
+| Q-039 | Respondida (E-092) | E-092 |
+| Q-044 | Restantes em E-095 | E-095 |
+
+### Pendências
+
+| ID | Pendência | Referência |
+|---|---|---|
+| Q-045 | **(autor, trabalho futuro, depois de 01/12)** Ideia de devolver ao usuário as hipóteses do reconhecedor para escolher, tentar de novo ou registrar à mão. Exige reavaliar a decisão de 27/11 (mostrar só faixa e concordância, não o texto reconhecido; [task-12-voz-android.md](../task-12-voz-android.md)) e a privacidade (constituição §2) | E-090 |
