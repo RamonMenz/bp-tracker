@@ -2,7 +2,7 @@
 
 [← 3. Referencial](03-referencial-teorico-trabalhos-correlatos.md) · [Índice](README.md) · [Próximo: 4-A. Agentes de IA →](04a-desenvolvimento-assistido-por-agentes.md)
 
-> **Resumo.** O desenvolvimento foi dirigido por especificação (TAP → constituição → specs → plano) e por evidência (ledger só de acréscimos, com níveis de evidência explícitos; pré-registro no laboratório de fotografia). Os agentes de IA têm capítulo próprio (4-A). Os ensaios físicos usam estímulos sintéticos e retorno sanitizado. A homologação ocorre em produção, com conta de teste (D-003). Horas e despesas: não informado.
+> **Resumo.** O desenvolvimento foi dirigido por especificação, ou SDD (TAP → constituição → specs → plano) e por evidência (ledger só de acréscimos, com níveis de evidência explícitos; pré-registro no laboratório de fotografia). Os agentes de IA têm capítulo próprio (4-A). Os ensaios físicos usam estímulos sintéticos e retorno sanitizado. A homologação ocorre em produção, com conta de teste (D-003). Horas e despesas: não informado.
 
 ## 4.1 Visão geral
 
@@ -18,6 +18,8 @@ O ciclo seguiu um desenvolvimento **dirigido por especificação e por evidênci
 | Registro corrido | [Decisões e evidências](decisoes-e-evidencias.md) | Decisões (D), evidências (E), pendências (Q) e marcos (M), só acrescentados | Desde 26/11/2026 |
 
 A constituição, as specs e o plano entraram no repositório em **26/10/2026**, depois do marco de decisão técnica de 06/10 (ver [capítulo 6](06-decisao-tecnica-comparacao.md) e a pendência P02).
+
+Esse arranjo corresponde ao que se chama de **desenvolvimento dirigido por especificação** (SDD, do inglês *Spec-Driven Development*) [R21]: as regras (constituição), as especificações com critérios de aceite e as tarefas são escritas antes do código e orientam o trabalho dos agentes. O projeto adota a estrutura do método (constituição, specs, plano e tarefas), sem usar a ferramenta Spec Kit. Como esses documentos entraram em 26/10, o SDD foi adotado **a partir dessa data**, não desde o início do ciclo. Segundo o autor, o projeto também serviu para aprender esse método com agentes de IA (E-112); é um objetivo de aprendizagem dele, não um requisito do TAP.
 
 ## 4.2 Fluxo de trabalho no repositório
 
