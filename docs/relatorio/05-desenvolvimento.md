@@ -24,12 +24,7 @@
 
 A arquitetura do legado foi preservada: o cliente fala direto com o Firestore, protegido por Security Rules, e o backend serverless existe só para os lembretes. As modalidades novas seguem o desenho da TASK-03 ([arquitetura de IA](../arquitetura-ia.md)), a única tarefa de desenho marcada como concluída:
 
-```text
-captura em memória → reconhecimento local → interpretação pura → validação → revisão editável
-      (adaptador por plataforma)        (src/domain)                 (CandidateReadingReview)
-                                                                            │
-                                     somente "Confirmar e salvar medição" ──┘→ porta de confirmação → repositório
-```
+captura em memória → reconhecimento local (adaptador por plataforma) → interpretação pura (`src/domain`) → validação → revisão editável (`CandidateReadingReview`) → somente com "Confirmar e salvar medição" → porta de confirmação → repositório.
 
 Princípios materializados:
 
@@ -105,7 +100,7 @@ Feito em três etapas na Web, mescladas em 26/11/2026: P1 ([#87](https://github.
 - **Fluxo.** Botão "Gerar relatório PDF" no Histórico, diálogo de período, revisão e prévia (embutida só com `navigator.pdfViewerEnabled`, D-009) e "Salvar PDF" por `Blob` com revogação da URL depois de 60 s.
 - **Limites de operação.** Até 3.000 registros: acima disso o relatório é recusado, sem truncar. Prazo único de 30 s, que desde o #97 cobre também o import do jsPDF/AutoTable (E-037; antes não cobria, E-033). Geração na thread principal, porque um worker levaria 567 KB à abertura do app (D-008).
 - **Bundle Web (P1).** Entrada +12.101 B (+3.136 B gzip); chunks sob demanda +571.110 B (+179.705 B gzip). Valores medidos pelo agente e não reexecutados (E-018).
-- **Android (P3, #100).** Mesmo hook e mesmo modelo da Web. Template HTML/CSS autocontido (A4, `thead` repetido, SVG com a mesma geometria, escape de todo texto variável, CSP `default-src 'none'`) convertido por `expo-print` ~57.0.1. Revisão **sem prévia embutida** (declarado na interface). Entrega pela folha de compartilhamento do sistema. Temporários no cache, apagados na hora ou 5 min depois de a folha fechar, com varredura de resíduos; nunca em `documentDirectory`. O bundle `.hbc` cresceu 214 KB (sobretudo luxon) e não contém jsPDF. O jsPDF não serve no runtime nativo porque o `TextDecoder` do Expo só aceita UTF-8 (E-022). Exigia build nativo novo (E-040); desde 28/11 está no APK de teste `055bd125…` (E-058), sem ensaio.
+- **Android (P3, #100).** Mesmo hook e mesmo modelo da Web. Template HTML/CSS autocontido (A4, `thead` repetido, SVG com a mesma geometria, escape de todo texto variável, CSP `default-src 'none'`) convertido por `expo-print` ~57.0.1. Revisão **sem prévia embutida** (declarado na interface). Entrega pela folha de compartilhamento do sistema. Temporários no cache, apagados na hora ou 5 min depois de a folha fechar, com varredura de resíduos; nunca em `documentDirectory`. O bundle `.hbc` cresceu 214 KB (sobretudo luxon) e não contém jsPDF. O jsPDF não serve no runtime nativo porque o `TextDecoder` do Expo só aceita UTF-8 (E-022). Exigia build nativo novo (E-040); desde 28/11 está no APK de teste `055bd125…` (E-058), demonstrado em aparelho em 30/11 (E-089).
 
 ## 5.6 Privacidade
 

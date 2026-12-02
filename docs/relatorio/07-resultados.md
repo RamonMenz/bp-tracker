@@ -18,7 +18,7 @@ Os níveis de evidência (implementado, testado com dublês, demonstrado, valida
 | Fotografia: Tesseract.js (motor Web decidido) | Sim | Sim | Em laboratório, 20 fotos do autor: **0/21** campos na avaliação reservada (E-052) | Não | Não (motor da spec, fora do produto) |
 | Fotografia: H-seg (candidata, fora da decisão congelada) | Sim (v2 congelada) | Sim (visores sintéticos; e2e com câmera simulada) | Em laboratório: v1 6/7 pares, 0 errado-válido (avaliação reservada); v2 só **ajuste** (E-052, E-053) | Não | Web, **experimental**; flag desligada por padrão no código e ligada na produção para homologação (D-015, D-028) |
 | Fotografia: interpretação e revisão | Sim (`interpretPhoto` corrigido no #108) | Sim | Sim, em memória, nos clientes isolados | Não | Revisão compartilhada, só na entrada experimental |
-| Persistência assistida (`photo`/`voice`) | Sim | Sim (emulador no CI; suíte de rules com 107 testes) | Não | Não | Sim; rules publicadas em 28/11, segundo o Console (E-099) |
+| Persistência assistida (`photo`/`voice`) | Sim | Sim (emulador no CI; suíte de rules com 107 testes) | Sim, em produção: gravações `photo` e `voice` confirmadas (E-080, E-090, E-092, E-099) | Não | Sim; rules publicadas em 28/11, segundo o Console (E-099) |
 | Voz: parser pt-BR | Sim | Sim (lógica pura) | Sim, a partir de transcrições reais da V1 | Não | Sim, atrás de flag |
 | Voz: STT no Android, demo | Sim | Sim | Sim (V1; rodada de 27/11 com falha nas formas curtas) | Não | — |
 | Voz: STT na Web, demo | Sim | Sim (construtor falso) | Sim (V1, relato do autor) | Não | — |
@@ -62,11 +62,11 @@ Lista direta, para leitura rápida. "Não validado" quer dizer que falta a evid�
 | Comparação entre abordagens | Laboratório de fotografia (amostra pequena) | Corpus rotulado e execução (TASK-16, 17, 20, 21) | Cap. 6 |
 
 
-**Atualização de 01/12:** o que restou da lista acima depois dos ensaios de 30/11 e 01/12 está em E-095 (ledger): PDF-10, PDF no Chrome do celular, PDF-17, 18 e 22, multipágina real; S3b da fotografia (FOT-02, 05, 08, 09, 12 e cancelar durante o processamento); TalkBack, fonte em 200% e tema escuro; SHA-256 do APK; fotos novas (Q-028); privacidade dos serviços de voz (VOZ-13 a 15); chegada aos coletores de erro.
+**Atualização de 01/12:** o que restou da lista acima depois dos ensaios de 30/11 e 01/12 está em E-095 (ledger), descontado o que E-096 registra como feito (PDF-10, PDF no Chrome do celular e S3b; E-097, E-098, E-100): PDF-17, 18 e 22, multipágina real; TalkBack, fonte em 200% e tema escuro; SHA-256 do APK; fotos novas (Q-028); privacidade dos serviços de voz (VOZ-13 a 15); chegada aos coletores de erro.
 
 ## 7.3 Fotografia
 
-**Resumo.** No Android (ML Kit), resultado negativo nos cartões de sete segmentos, nas condições observadas. No laboratório de 28/11, com 20 fotos reais do autor, o Tesseract.js também não leu o visor, e uma abordagem candidata por lógica de segmentos (H-seg) leu a maior parte dos campos sem número errado válido. Essa abordagem está fora da decisão técnica congelada e depende da orientadora. A fotografia **não está concluída**.
+**Resumo.** No Android (ML Kit), resultado negativo nos cartões de sete segmentos, nas condições observadas. No laboratório de 28/11, com 20 fotos reais do autor, o Tesseract.js também não leu o visor, e uma abordagem candidata por lógica de segmentos (H-seg) leu a maior parte dos campos sem número errado válido no laboratório; ao vivo, em 30/11, mostrou 1 número errado em 93 campos, com veredito "não funcionou" (E-079). Essa abordagem está fora da decisão técnica congelada e depende da orientadora. A fotografia **não está concluída**.
 
 ### Android: ensaios no Samsung (até 26/11)
 
@@ -245,7 +245,7 @@ Horas: **estimativa do autor entre 50 e 100 h, sem registro** (D-026); não é m
 
 ## 7.9 Ensaios do autor em 30/11 e 01/12
 
-Relatos do autor, conduzidos com um chat de instrução de testes que só lia o repositório e devolvia blocos sanitizados; transcritos para o ledger (E-078 a E-095). Um autor, um celular Samsung (Android 17/API 37), um PC (Windows 11, Chrome 158.0.8127.89), conta de teste, dados e frases **sintéticos**. Nível: **demonstrado (relato do autor)**.
+Relatos do autor, conduzidos com um chat de instrução de testes que só lia o repositório e devolvia blocos sanitizados; transcritos para o ledger (E-078 a E-100, E-104 e E-105). Um autor, um celular Samsung (Android 17/API 37), um PC (Windows 11, Chrome 158.0.8127.89), conta de teste, dados e frases **sintéticos**. Nível: **demonstrado (relato do autor)**.
 
 ### 7.9.1 Fotografia Web: rodada ao vivo com critério pré-registrado (Q-037)
 
@@ -269,7 +269,7 @@ Produção `ea5247e` do início ao fim, aparelho G-Tech BSPII, memória do apare
 | Janela | 1 de 7 | inclui o único erro (sistólica, com reflexo) |
 | Longe | 0 de 4 | **desvio de protocolo**: o aparelho inteiro foi enquadrado na guia, que é do visor, por instrução ambígua do chat de testes |
 
-Sem as quatro tentativas "longe", ficam 27 tentativas, 81 campos (48 C, 1 E, 32 –) e 14 de 27 pares (52%); o veredito não muda. Com o modelo errado de propósito (fora do denominador, D-023), 3 tentativas tiveram 6 campos certos, nenhum errado e 3 vazios; não permitem concluir nada (E-081). Comportamento compatível com FOT-03, FOT-06, FOT-07 (exceto cancelar durante o processamento, não testado) e FOT-16: cancelar, tirar outra, trocar de aba, Home e sair na revisão não gravaram nada e apagaram o indicador da câmera; a única confirmação gerou exatamente um registro, depois apagado (E-080). **Limites:** a versão v2 foi ajustada nas 20 fotos do laboratório; a rodada não foi cega; um aparelho, um autor, condições subjetivas.
+Sem as quatro tentativas "longe", ficam 27 tentativas, 81 campos (48 C, 1 E, 32 –) e 14 de 27 pares (52%); o veredito não muda. Com o modelo errado de propósito (fora do denominador, D-023), 3 tentativas tiveram 6 campos certos, nenhum errado e 3 vazios; não permitem concluir nada (E-081). Comportamento compatível com FOT-03, FOT-06, FOT-07 (cancelar durante o processamento foi testado depois, na S3b, E-100) e FOT-16: cancelar, tirar outra, trocar de aba, Home e sair na revisão não gravaram nada e apagaram o indicador da câmera; a única confirmação gerou exatamente um registro, depois apagado (E-080). **Limites:** a versão v2 foi ajustada nas 20 fotos do laboratório; a rodada não foi cega; um aparelho, um autor, condições subjetivas.
 
 **Guardrails (S3b, fora da contagem):** recusar a câmera, valor inválido, toques repetidos, cancelar durante o processamento, lente coberta e modo avião se comportaram como previsto; nada foi salvo sem confirmação (E-100). Não se testou abrir a fotografia pela primeira vez já offline.
 
