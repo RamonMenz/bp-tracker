@@ -2,7 +2,7 @@
 
 [← 2. Contextualização](02-contextualizacao-justificativa.md) · [Índice](README.md) · [Próximo: 4. Metodologia →](04-metodologia.md)
 
-> **Situação deste capítulo:** é um esqueleto com fontes verificadas por busca em 27/11/2026, não uma revisão de literatura sistemática. A revisão de literatura da Fase 1 prevista no TAP ([P086](../fontes/tap-aferi-v1.0.md#p086)) **não tem registro no repositório**. Segundo o autor, houve leituras em aula, sem registro; este capítulo não substitui a revisão prevista (limite declarado). Os códigos [Rn] remetem ao [capítulo 11](11-referencias.md).
+> **Situação deste capítulo:** é uma síntese com fontes verificadas por busca em 27/11/2026, não uma revisão de literatura sistemática. A revisão de literatura da Fase 1 prevista no TAP ([P086](../fontes/tap-aferi-v1.0.md#p086)) **não tem registro no repositório**. Segundo o autor, houve leituras em aula, sem registro; este capítulo não substitui a revisão prevista (limite declarado). Os códigos [Rn] remetem ao [capítulo 11](11-referencias.md).
 
 ## 3.1 Automonitoramento da pressão arterial
 

@@ -768,3 +768,9 @@ autor, salvo indicação.
 |---|---|---|
 | E-112 | **Objetivo de aprendizagem (relato do autor, 01/12):** o autor usou o projeto também para aprender desenvolvimento dirigido por especificação (SDD, *Spec-Driven Development*) com agentes de IA. É intenção do autor, não requisito do TAP. O repositório segue a estrutura do método (constituição, specs com critérios de aceite, plano e tarefas, incluídos em 26/10/2026), sem a ferramenta Spec Kit (não há pasta `.specify`). Referência verificada por busca em 01/12: documentação oficial do GitHub Spec Kit ([R21] no capítulo 11) | Relato do autor; `git log -- constitution.md specs tasks.md` |
 
+
+## Entradas de 01/12/2026 — revisão do PDF antes da entrega
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-113 | **Revisão geral do PDF (chat de revisão, somente leitura, 01/12):** veredito "pronto, com ajustes pequenos"; sem problema de privacidade; números-chave conferidos contra o registro (E-079, E-105, E-101, E-103, E-104, D-029, E-085, E-112). Aplicados os 25 pedidos: frases antigas que contradiziam os ensaios de 30/11 e 01/12 (caps. 3, 4, 5, 7, 8, 9 e 10), horas e despesas coerentes com D-026, data das rules em 28/11, "A luz pesa" no lugar de "A luz decide", conclusão sem generalizar além das condições testadas, ordem [R20] antes de [R21] e notas de referências sem "a confirmar pelo autor". No gerador do DOCX (fora do repositório): legenda "Tabela 21 — Android" corrigida, linhas de tabela sem quebra entre páginas, página em branco antes do sumário removida e nota inicial apontando o registro na `staging` (até E-112) e o código na `main` (`1ad16dd`, registro até E-102, conferido por `git show`) | Bloco do chat de revisão; `git diff` do PR |

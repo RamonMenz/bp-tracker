@@ -2,7 +2,7 @@
 
 [← 3. Referencial](03-referencial-teorico-trabalhos-correlatos.md) · [Índice](README.md) · [Próximo: 4-A. Agentes de IA →](04a-desenvolvimento-assistido-por-agentes.md)
 
-> **Resumo.** O desenvolvimento foi dirigido por especificação, ou SDD (TAP → constituição → specs → plano) e por evidência (ledger só de acréscimos, com níveis de evidência explícitos; pré-registro no laboratório de fotografia). Os agentes de IA têm capítulo próprio (4-A). Os ensaios físicos usam estímulos sintéticos e retorno sanitizado. A homologação ocorre em produção, com conta de teste (D-003). Horas e despesas: não informado.
+> **Resumo.** O desenvolvimento foi dirigido por especificação, ou SDD (TAP → constituição → specs → plano) e por evidência (ledger só de acréscimos, com níveis de evidência explícitos; pré-registro no laboratório de fotografia). Os agentes de IA têm capítulo próprio (4-A). Os ensaios físicos usam estímulos sintéticos e retorno sanitizado. A homologação ocorre em produção, com conta de teste (D-003). Horas: estimativa do autor de 50 a 100 h, sem registro; despesa incremental R$ 0,00 (D-026).
 
 ## 4.1 Visão geral
 
@@ -23,7 +23,7 @@ Esse arranjo corresponde ao que se chama de **desenvolvimento dirigido por espec
 
 ## 4.2 Fluxo de trabalho no repositório
 
-- **Branches e PRs.** Cada entrega foi feita numa branch própria e integrada a `staging` por pull request. Até a base deste relatório, o histórico de `staging` tem 108 merges de PR (do #1, em 28/07/2026, ao #110, em 28/11/2026). O autor levou `staging` para `main` em 27/11 (PR #103, D-012) e em 28/11 (PR #112, D-017); depois de cada um, as árvores ficaram idênticas. Antes do primeiro, `main` estava em `3f8220f` (PR #60, 08/10/2026), com 220 commits de diferença (E-048, E-063).
+- **Branches e PRs.** Cada entrega foi feita numa branch própria e integrada a `staging` por pull request. Até a base deste relatório, o histórico de `staging` tem 108 merges de PR (do #1, em 28/07/2026, ao #110, em 28/11/2026). O autor levou `staging` para `main` em 27/11 (PR #103, D-012) e em 28/11 (PR #112, D-017); depois de cada um, as árvores ficaram idênticas. Antes do primeiro, `main` estava em `3f8220f` (PR #60, 08/10/2026), com 220 commits de diferença (E-048, E-063). Depois disso, houve releases em 29/11 (PRs #117 e #124) e em 01/12 (PR #132, commit `1ad16dd`, a versão entregue; E-103).
 - **Integração contínua.** O workflow `.github/workflows/ci.yml` tem quatro jobs: *App* (lint, typecheck, Jest e checks Node/PowerShell das ferramentas de campo), *Cloud Functions* (build e testes), *Security Rules* (emulador do Firestore) e *Bridge OCR* (Java puro). Um check "Vercel Preview Comments" também aparece nos PRs.
 - **Convenções.** Commits semânticos (Conventional Commits), TypeScript estrito, validação Zod de todo documento do Firestore e caminhos centralizados ([CLAUDE.md](../../CLAUDE.md) §3–§4).
 - **Clientes isolados.** As modalidades novas foram desenvolvidas em **clientes de avaliação separados do produto** (`demos/android-capture`, `demos/web-capture`, `demos/photo-review`, `demos/android-voice`, `demos/web-voice`), sem Firebase, sem gravação e com confirmação só em memória. Os módulos nativos (`native-modules/aferi-photo-capture`, `native-modules/aferi-local-voice`) não fazem parte do autolinking do produto.
@@ -74,4 +74,4 @@ Por decisão do autor (D-003, 26/11/2026), a homologação usa o **ambiente de p
 
 ## 4.7 Controle de esforço e custo
 
-O plano distribui **100 h estimadas** (18 + 38 + 28 + 16) e as despesas são limitadas a R$ 300,00. **Horas realizadas, despesas realizadas e saldo: não informado** (Q-009). As estimativas por tarefa de `tasks.md` são planejamento e não foram convertidas em horas executadas.
+O plano distribui **100 h estimadas** (18 + 38 + 28 + 16) e as despesas são limitadas a R$ 300,00. Horas realizadas sem registro; estimativa do autor de 50 a 100 h (D-026). Despesa incremental R$ 0,00, com a assinatura Claude Pro declarada à parte (§7.8). As estimativas por tarefa de `tasks.md` são planejamento e não foram convertidas em horas executadas.
