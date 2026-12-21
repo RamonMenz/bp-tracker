@@ -10,9 +10,11 @@
 // no teste do próprio decodificador, no diretório do leitor.
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
+import { ReadingSyncFeedback } from '@/components/bp/ReadingSyncFeedback';
 import type { UseSessionResult } from '@/features/auth/useSession';
 import { ConsentGateContext } from '@/features/privacy/useConsentGate';
-import { addReading } from '@/features/readings/readings.repo';
+import { useReadingSyncStatus } from '@/features/readings/reading-sync-status';
+import { addReading, type ReadingWrite } from '@/features/readings/readings.repo';
 import { logError } from '@/lib/logger';
 
 import { PhotoEntry } from './PhotoEntry.web';
@@ -189,8 +191,13 @@ function signInAs(uid: string, id: number) {
     signOut: jest.fn(),
   };
 }
+function SyncFeedback() {
+  return <ReadingSyncFeedback status={useReadingSyncStatus(mockSession.sessionEpoch)} />;
+}
+
 function view(hasConsent = true) {
   return <ConsentGateContext.Provider value={{ hasConsent, getHasConsent: () => hasConsent }}>
+    <SyncFeedback />
     <PhotoEntry onSaved={onSaved} />
   </ConsentGateContext.Provider>;
 }
@@ -226,7 +233,7 @@ beforeEach(() => {
   delete mockExpoExtra.webPhotoEnabled;
   mockIsFocused = true;
   signInAs('alice-synthetic', 1);
-  mockAdd.mockResolvedValue('reading-synthetic');
+  mockAdd.mockResolvedValue({ readingId: 'reading-synthetic', status: 'synchronized' });
   mockCamera.scene = { device: 'gtech', values: ['120', '80', '72'] };
   mockCamera.frameError = null;
   mockCamera.readCapabilities = () => ({ torch: true });
@@ -305,8 +312,8 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
   it('DECODIFICAÇÃO REAL · lê, revisa, confirma uma única vez com origem photo e a data da captura, e libera a câmera', async () => {
     mockExpoExtra.webPhotoEnabled = true;
     mockDecoder.real = true;
-    let acknowledge!: (id: string) => void;
-    mockAdd.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve; }));
+    let queue!: (write: ReadingWrite) => void;
+    mockAdd.mockImplementationOnce(() => new Promise(resolve => { queue = resolve; }));
     await render(view());
     const capture = await openCamera();
     await fireEvent.press(capture);
@@ -328,9 +335,15 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
       measuredAt: new Date(CAPTURE_INSTANT), source: 'photo', sessionReadings: null,
     });
     expect(onSaved).not.toHaveBeenCalled();
-    await act(() => acknowledge('reading-synthetic'));
+    let acknowledge!: () => void;
+    const sync = new Promise<void>(resolve => { acknowledge = resolve; });
+    await act(() => queue({ readingId: 'reading-synthetic', status: 'pending', sync }));
+    expect(screen.getByText('Pendente de sincronização')).toBeOnTheScreen();
     expect(onSaved).toHaveBeenCalledTimes(1);
     expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 'reading-synthetic', systolic: 135 }));
+    await act(() => acknowledge());
+    expect(screen.queryByText('Pendente de sincronização')).toBeNull();
+    expect(screen.getByText('Medição sincronizada')).toBeOnTheScreen();
     expect(logError).not.toHaveBeenCalled();
   });
 
@@ -492,14 +505,14 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
 
   it('sair da tela durante o ACK descarta o retorno tardio', async () => {
     mockExpoExtra.webPhotoEnabled = true;
-    let acknowledge!: (id: string) => void;
-    mockAdd.mockImplementationOnce(() => new Promise(resolve => { acknowledge = resolve; }));
+    let queue!: (write: ReadingWrite) => void;
+    mockAdd.mockImplementationOnce(() => new Promise(resolve => { queue = resolve; }));
     const { rerender } = await render(view());
     await fireEvent.press(await captured());
     expect(mockAdd).toHaveBeenCalledTimes(1);
     mockIsFocused = false;
     await rerender(view());
-    await act(() => acknowledge('late'));
+    await act(() => queue({ readingId: 'late', status: 'pending', sync: new Promise<void>(() => {}) }));
     expect(screen.queryByLabelText('Sistólica')).toBeNull();
     expect(onSaved).not.toHaveBeenCalled();
   });

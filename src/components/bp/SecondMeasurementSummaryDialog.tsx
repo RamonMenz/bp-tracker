@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Modal, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
@@ -13,6 +14,7 @@ import { BpCategoryBadge, CATEGORY_LABEL } from './BpCategoryBadge';
 export interface SecondMeasurementSummaryDialogProps {
   visible: boolean;
   average: SessionReading;
+  feedback?: ReactNode;
   onDismiss: () => void;
 }
 
@@ -36,7 +38,7 @@ const BACKDROP_COLOR = 'rgba(15, 23, 42, 0.55)';
  * Componente burro (CLAUDE.md §3.4): só props entram e desenho sai. Quem decide quando abrir e
  * fechar é `useSecondMeasurementFlow`.
  */
-export function SecondMeasurementSummaryDialog({ visible, average, onDismiss }: SecondMeasurementSummaryDialogProps) {
+export function SecondMeasurementSummaryDialog({ visible, average, feedback, onDismiss }: SecondMeasurementSummaryDialogProps) {
   const category = classifyBloodPressure(average.systolic, average.diastolic);
   const pulsePhrase = average.pulse !== null ? `, pulso ${average.pulse} batimentos por minuto` : '';
 
@@ -84,7 +86,7 @@ export function SecondMeasurementSummaryDialog({ visible, average, onDismiss }: 
           {/* A média fica no documento da primeira medição e as duas leituras individuais ficam
               preservadas em `sessionReadings` (ver useSecondMeasurementFlow.submitSecondMeasurement)
               — o texto precisa dizer que nada se perdeu. */}
-          <Text variant="caption">A média foi salva no seu histórico, junto com as duas medições.</Text>
+          {feedback ?? <Text variant="caption">A média foi salva no seu histórico, junto com as duas medições.</Text>}
 
           <Button label="Concluir" onPress={onDismiss} />
         </Card>

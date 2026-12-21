@@ -77,7 +77,7 @@ export function useAndroidVoiceReview(options: AndroidVoiceReviewOptions = { mod
     session.current = capture;
     function stop() {
       // O desfoque tardio do diálogo não deve encobrir a recusa enquanto a sessão termina.
-      // Após o gesto de confirmação, cancelar a revisão encaminha a escrita pendente à sincronização.
+      // Depois do envio, a escrita continua no Firestore mesmo se a revisão for fechada.
       const interruptVoice = (!capture.isReleased() && !permissionDenied) || isReviewing();
       review.cancel();
       onDiagnostic?.(null);

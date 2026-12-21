@@ -1,24 +1,68 @@
 import { act, renderHook } from '@testing-library/react-native';
-import { onSnapshot, type FirestoreError, type QuerySnapshot } from 'firebase/firestore';
+import { getDocFromCache, onSnapshot, setDoc, updateDoc, type FirestoreError, type QuerySnapshot, type SnapshotOptions } from 'firebase/firestore';
 
 import { useSession } from '@/features/auth/useSession';
 import { logError } from '@/lib/logger';
 
+import { useReadingSyncStatus } from './reading-sync-status';
+import { useAddReading } from './useAddReading';
 import { useReadings } from './useReadings';
+import { useSecondMeasurementFlow } from './useSecondMeasurementFlow';
 
 jest.mock('@/features/auth/useSession', () => ({ useSession: jest.fn() }));
 jest.mock('@/services/firebase', () => ({ firestore: {} }));
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 jest.mock('firebase/firestore', () => ({ collection: (_db: unknown, path: string) => path,
-  query: (path: string) => path, orderBy: jest.fn(), onSnapshot: jest.fn() }));
+  query: (path: string) => path, orderBy: jest.fn(), onSnapshot: jest.fn(),
+  doc: (parent: string, path?: string) => ({ id: 'synthetic-doc', path: path ?? `${parent}/synthetic-doc` }),
+  getDocFromCache: jest.fn(), setDoc: jest.fn(), updateDoc: jest.fn(), serverTimestamp: () => 'SERVER-TIMESTAMP',
+}));
 let callbacks: { next: (snapshot: QuerySnapshot) => void; error: (error: FirestoreError) => void; unsubscribe: jest.Mock }[];
 const alice = { uid: 'alice-synthetic' } as NonNullable<ReturnType<typeof useSession>['user']>;
 const bob = { uid: 'bob-synthetic' } as NonNullable<ReturnType<typeof useSession>['user']>;
-function account(user: typeof alice | null) { jest.mocked(useSession).mockReturnValue({ user, isLoading: false } as ReturnType<typeof useSession>); }
-function snapshot(systolic = 120, patch: Record<string, unknown> = {}): QuerySnapshot {
+function account(user: typeof alice | null) {
+  const sessionEpoch = user && { id: 1 };
+  jest.mocked(useSession).mockReturnValue({
+    user, isLoading: false, sessionEpoch, getSessionEpoch: () => sessionEpoch,
+  } as ReturnType<typeof useSession>);
+}
+function snapshot(systolic = 120, patch: Record<string, unknown> = {}, pending = false): QuerySnapshot {
   const data = { systolic, diastolic: 80, pulse: null, note: null, source: 'manual',
     createdAt: new Date('2026-01-01T10:00:00Z'), measuredAt: new Date('2026-01-01T10:00:00Z'), ...patch };
-  return { docs: [{ id: 'synthetic-doc', data: () => data, metadata: { hasPendingWrites: false } }] } as unknown as QuerySnapshot;
+  const localEstimate = new Date('2026-01-01T10:00:01Z');
+  return { docs: [{
+    id: 'synthetic-doc',
+    data: (options?: SnapshotOptions) => pending
+      ? { ...data, createdAt: options?.serverTimestamps === 'estimate' ? localEstimate : null }
+      : data,
+    metadata: { hasPendingWrites: pending },
+  }] } as unknown as QuerySnapshot;
+}
+
+const formValues = { systolic: '120', diastolic: '80', pulse: '', note: '', measuredAt: new Date('2026-01-01T10:00:00Z') };
+
+function useRegistrationAndHistory() {
+  const { sessionEpoch } = useSession();
+  return {
+    form: useAddReading(),
+    history: useReadings(),
+    sync: useReadingSyncStatus(sessionEpoch),
+    second: useSecondMeasurementFlow(),
+  };
+}
+
+function offlineWrite() {
+  let acknowledge!: () => void;
+  let reject!: (error: unknown) => void;
+  const server = new Promise<void>((resolve, fail) => { acknowledge = resolve; reject = fail; });
+  jest.mocked(getDocFromCache).mockResolvedValue({
+    metadata: { hasPendingWrites: true },
+  } as Awaited<ReturnType<typeof getDocFromCache>>);
+  jest.mocked(setDoc).mockImplementationOnce(async () => {
+    callbacks[0].next(snapshot(120, {}, true));
+    await server;
+  });
+  return { acknowledge, reject };
 }
 beforeEach(() => {
   jest.clearAllMocks(); callbacks = []; account(alice);
@@ -75,4 +119,80 @@ test('documento malformado e erro SDK não enviam mensagem bruta ao logger', asy
   const errors = jest.mocked(logError).mock.calls.map(call => call[1] instanceof Error ? call[1].message : JSON.stringify(call[1]));
   expect(errors.join(' ')).not.toContain('SENTINELA');
   expect(result.current.error).toBe('Sem permissão para ver seu histórico. Faça login novamente.');
+});
+
+test('salva offline e o Histórico mostra o mesmo ID pendente até o ACK', async () => {
+  const { result } = await renderHook(useRegistrationAndHistory);
+  const server = offlineWrite();
+  await act(async () => {
+    expect(await result.current.form.addReading(formValues)).toBe('synthetic-doc');
+  });
+
+  expect(result.current.form).toMatchObject({ isSaving: false, error: null });
+  expect(result.current.history.readings).toEqual([
+    expect.objectContaining({ id: 'synthetic-doc', hasPendingWrites: true, createdAt: new Date('2026-01-01T10:00:01Z') }),
+  ]);
+  expect(result.current.sync).toMatchObject({ pending: 1, error: null });
+  expect(onSnapshot).toHaveBeenCalledWith('users/alice-synthetic/readings', { includeMetadataChanges: true }, expect.any(Function), expect.any(Function));
+  await act(() => {
+    server.acknowledge();
+    callbacks[0].next(snapshot());
+  });
+
+  expect(result.current.history.readings).toEqual([expect.objectContaining({ id: 'synthetic-doc', hasPendingWrites: false })]);
+  expect(result.current.sync).toEqual({ pending: 0, synchronized: true, error: null });
+  expect(setDoc).toHaveBeenCalledTimes(1);
+  expect(logError).not.toHaveBeenCalled();
+});
+
+test('salva a média offline no mesmo documento e aguarda os dois ACKs', async () => {
+  const { result } = await renderHook(useRegistrationAndHistory);
+  const first = offlineWrite();
+  let acknowledgeAverage!: () => void;
+  jest.mocked(updateDoc).mockImplementationOnce(() => new Promise(resolve => { acknowledgeAverage = resolve; }));
+
+  await act(async () => {
+    const id = await result.current.form.addReading(formValues);
+    if (id) result.current.second.handleReadingSaved({ id, systolic: 120, diastolic: 80, pulse: null, note: null, measuredAt: formValues.measuredAt });
+  });
+  await act(() => result.current.second.acceptSecondMeasurement());
+  await act(async () => {
+    expect(await result.current.second.submitSecondMeasurement({ systolic: 130, diastolic: 90, pulse: null })).toBe(true);
+  });
+
+  expect(result.current.second).toMatchObject({ state: 'summary', average: { systolic: 125, diastolic: 85 } });
+  expect(result.current.sync.pending).toBe(2);
+  expect(updateDoc).toHaveBeenCalledWith({ id: 'synthetic-doc', path: 'users/alice-synthetic/readings/synthetic-doc' },
+    expect.objectContaining({ systolic: 125, diastolic: 85, sessionReadings: expect.arrayContaining([
+      { systolic: 120, diastolic: 80, pulse: null }, { systolic: 130, diastolic: 90, pulse: null },
+    ]) }));
+  expect(setDoc).toHaveBeenCalledTimes(1);
+  await act(() => first.acknowledge());
+  expect(result.current.sync.pending).toBe(1);
+  await act(() => acknowledgeAverage());
+  expect(result.current.sync).toMatchObject({ pending: 0, synchronized: true, error: null });
+});
+
+test('rejeição real após reconectar derruba a linha local e mostra erro de permissão seguro', async () => {
+  const { result } = await renderHook(useRegistrationAndHistory);
+  const server = offlineWrite();
+  await act(async () => { await result.current.form.addReading(formValues); });
+  expect(result.current.sync).toMatchObject({ pending: 1, error: null });
+
+  await act(() => {
+    server.reject({ code: 'permission-denied', message: 'SENTINELA-SINTETICA' });
+    callbacks[0].next({ docs: [] } as unknown as QuerySnapshot);
+  });
+  expect(result.current.history.readings).toEqual([]);
+  expect(result.current.sync).toMatchObject({ pending: 0, synchronized: false, error: 'Sem permissão para salvar. Faça login novamente.' });
+  expect(setDoc).toHaveBeenCalledTimes(1);
+});
+
+test('validação bloqueia antes de chegar ao Firestore', async () => {
+  const { result } = await renderHook(useRegistrationAndHistory);
+  await act(async () => {
+    expect(await result.current.form.addReading({ ...formValues, systolic: '70' })).toBe(false);
+  });
+  expect(result.current.form.error).toBe('A sistólica deve ser maior que a diastólica.');
+  expect(setDoc).not.toHaveBeenCalled();
 });

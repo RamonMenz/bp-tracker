@@ -1,4 +1,7 @@
 {
+  "react-native": {
+    "crashlytics_is_error_generation_on_js_crash_enabled": false
+  },
   "firestore": {
     "rules": "firestore.rules",
     "indexes": "firestore.indexes.json"

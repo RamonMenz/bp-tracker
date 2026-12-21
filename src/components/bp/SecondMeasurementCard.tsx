@@ -1,6 +1,8 @@
 import type { SessionReading } from '@/domain/session-average';
+import type { ReadingSyncStatus } from '@/features/readings/reading-sync-status';
 import type { SecondMeasurementState } from '@/features/readings/useSecondMeasurementFlow';
 
+import { ReadingSyncFeedback } from './ReadingSyncFeedback';
 import { SecondMeasurementDialog } from './SecondMeasurementDialog';
 import { SecondMeasurementOfferDialog } from './SecondMeasurementOfferDialog';
 import { SecondMeasurementSummaryDialog } from './SecondMeasurementSummaryDialog';
@@ -13,6 +15,7 @@ export interface SecondMeasurementCardProps {
   isSaving: boolean;
   /** `useSecondMeasurementFlow.saveError`: mensagem amigável já traduzida, nunca crua (§4.3). */
   saveError: string | null;
+  syncStatus?: ReadingSyncStatus;
   onAccept: () => void;
   onSubmitSecondMeasurement: (values: { systolic: string; diastolic: string; pulse: string }) => void;
   onDecline: () => void;
@@ -38,11 +41,16 @@ export function SecondMeasurementCard({
   average,
   isSaving,
   saveError,
+  syncStatus,
   onAccept,
   onSubmitSecondMeasurement,
   onDecline,
   onDismissSummary,
 }: SecondMeasurementCardProps) {
+  const feedback = syncStatus && (syncStatus.pending > 0 || syncStatus.synchronized || syncStatus.error)
+    ? <ReadingSyncFeedback status={syncStatus} />
+    : undefined;
+
   if (state === 'summary') {
     // A média é preenchida na mesma transição que leva o fluxo a 'summary'; a checagem existe
     // para o TypeScript — sem os dois valores não há resumo nenhum a mostrar.
@@ -50,7 +58,7 @@ export function SecondMeasurementCard({
       return null;
     }
 
-    return <SecondMeasurementSummaryDialog visible average={average} onDismiss={onDismissSummary} />;
+    return <SecondMeasurementSummaryDialog visible average={average} feedback={feedback} onDismiss={onDismissSummary} />;
   }
 
   // 'measuring' virou um pop-up: os valores da segunda medição são digitados ALI, não no
@@ -63,6 +71,7 @@ export function SecondMeasurementCard({
         visible
         isSaving={isSaving}
         error={saveError}
+        feedback={feedback}
         onSubmit={onSubmitSecondMeasurement}
         onCancel={onDecline}
       />
@@ -75,6 +84,7 @@ export function SecondMeasurementCard({
     <SecondMeasurementOfferDialog
       visible
       secondsRemaining={secondsRemaining}
+      feedback={feedback}
       onAccept={onAccept}
       onDecline={onDecline}
     />
