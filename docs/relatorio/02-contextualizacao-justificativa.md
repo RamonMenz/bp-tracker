@@ -4,7 +4,7 @@
 
 ## 2.1 Problema
 
-O automonitoramento residencial da pressão arterial ajuda a acompanhar pessoas hipertensas, mas depende de duas coisas: que o paciente meça e registre com regularidade (adesão) e que o valor registrado seja confiável (TAP [P014](../fontes/tap-aferi-v1.0.md#p014)). As diretrizes brasileiras de hipertensão tratam da medição fora do consultório (referências [R1] e [R2] do [capítulo 11](11-referencias.md)). [PENDENTE: o autor deve conferir nas diretrizes as recomendações específicas sobre MRPA e AMPA que quiser citar. Este rascunho não transcreve recomendações clínicas.]
+O automonitoramento residencial da pressão arterial ajuda a acompanhar pessoas hipertensas, mas depende de duas coisas: que o paciente meça e registre com regularidade (adesão) e que o valor registrado seja confiável (TAP [P014](../fontes/tap-aferi-v1.0.md#p014)). As diretrizes brasileiras de hipertensão tratam da medição fora do consultório (referências [R1] e [R2] do [capítulo 11](11-referencias.md)). Este relatório não transcreve recomendações clínicas das diretrizes, por escolha declarada: o app registra, não diagnostica.
 
 O Aferi existia antes deste ciclo com o nome BP Tracker. Ele atacava a adesão com lembretes programados, um registro curto (a tela inicial é o próprio formulário) e acessibilidade voltada a pessoas idosas. O TAP aponta duas lacunas desse produto:
 
@@ -17,11 +17,11 @@ Há uma terceira lacuna, de apresentação. A exportação em CSV não é um for
 
 Objetivo geral (TAP [P019](../fontes/tap-aferi-v1.0.md#p019)): desenvolver registro assistido de medições por fotografia e por voz, oferecer a informação registrada num formato adequado à consulta médica e fundamentar a escolha técnica de cada modalidade numa comparação documentada entre abordagens alternativas.
 
-| Entrega | Natureza no TAP | Estado em 29/11/2026 (detalhes no [capítulo 7](07-resultados.md)) |
+| Entrega | Natureza no TAP | Estado em 01/12/2026 (detalhes no [capítulo 7](07-resultados.md)) |
 |---|---|---|
-| Registro por fotografia, com confirmação | Principal e **irredutível** ([P021](../fontes/tap-aferi-v1.0.md#p021), [P117](../fontes/tap-aferi-v1.0.md#p117)) | Android fora do produto, com resultado negativo no visor nas condições observadas. Laboratório com fotos reais (28/11) e entrada **experimental** na Web atrás de flag, fora da decisão congelada; **não concluída** |
-| Registro por voz, em pt-BR, com confirmação | Principal; admite entrega parcial declarada ([P022](../fontes/tap-aferi-v1.0.md#p022), [P116](../fontes/tap-aferi-v1.0.md#p116)) | Demonstrada nas demos; no produto Web e Android atrás de flags desligadas, com consenso; testada só com reconhecedor simulado; não validada |
-| Relatório PDF para consulta | Principal ([P023](../fontes/tap-aferi-v1.0.md#p023)) | Web no produto e validada pelo autor em fluxo logado (relato); Android implementado e testado com dublês, não validado em aparelho |
+| Registro por fotografia, com confirmação | Principal e **irredutível** ([P021](../fontes/tap-aferi-v1.0.md#p021), [P117](../fontes/tap-aferi-v1.0.md#p117)) | Android fora do produto, com resultado negativo no visor nas condições observadas. Laboratório com fotos reais (28/11) e entrada **experimental** na Web atrás de flag, fora da decisão congelada; **não concluída**; rodada ao vivo com critério pré-registrado: veredito 'não funcionou' (E-079) |
+| Registro por voz, em pt-BR, com confirmação | Principal; admite entrega parcial declarada ([P022](../fontes/tap-aferi-v1.0.md#p022), [P116](../fontes/tap-aferi-v1.0.md#p116)) | No produto, demonstrada no APK Android e no Chrome do PC em 30/11 (E-090, E-092); indisponível no Chrome do celular (E-075); não validada |
+| Relatório PDF para consulta | Principal ([P023](../fontes/tap-aferi-v1.0.md#p023)) | Web no produto e validada pelo autor em fluxo logado (relato); Android demonstrado em aparelho em 30/11 (E-089), não validado |
 | Relatório técnico final com decisão e comparação | Principal e **irredutível** ([P024](../fontes/tap-aferi-v1.0.md#p024), [P117](../fontes/tap-aferi-v1.0.md#p117)) | Este documento. Comparação só em laboratório na fotografia, com amostra pequena ([capítulo 6](06-decisao-tecnica-comparacao.md)) |
 | Complementos: observabilidade anônima, serviço próprio, indicadores agregados, testes além do necessário | Cortáveis, do último para o primeiro ([P025–P029](../fontes/tap-aferi-v1.0.md#p025)) | Não realizados como complementos (TASK-28 aberta) |
 
@@ -29,7 +29,7 @@ Objetivo geral (TAP [P019](../fontes/tap-aferi-v1.0.md#p019)): desenvolver regis
 
 O TAP vincula o projeto à situação desafiadora da unidade curricular: processamento digital de sinais e imagens, arquitetura de sistemas, acessibilidade e medição sistemática aplicados a um software real ([P017](../fontes/tap-aferi-v1.0.md#p017)). Como benefícios esperados, lista um produto mais acessível, entrega legível ao profissional de saúde, evidência comparativa com casos de teste rotulados reaproveitáveis e decisão técnica rastreável ([P031–P035](../fontes/tap-aferi-v1.0.md#p031)).
 
-Neste rascunho, os três primeiros benefícios aparecem como **objetivos**, não como resultados. O estado de cada um é discutido nos capítulos [7](07-resultados.md) e [9](09-discussao-limitacoes.md). A rastreabilidade da decisão técnica é o resultado mais bem sustentado do ciclo ([capítulo 6](06-decisao-tecnica-comparacao.md)).
+Neste relatório, os três primeiros benefícios aparecem como **objetivos**, não como resultados. O estado de cada um é discutido nos capítulos [7](07-resultados.md) e [9](09-discussao-limitacoes.md). A rastreabilidade da decisão técnica é o resultado mais bem sustentado do ciclo ([capítulo 6](06-decisao-tecnica-comparacao.md)).
 
 ## 2.4 Restrições que moldaram o trabalho
 

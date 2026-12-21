@@ -719,3 +719,95 @@ conta registrado.
 | Q-047 | **(autor)** Build EAS novo: decisão pendente. Recomendação registrada: não buildar de commit intermediário; se buildar, fazê-lo do commit final depois do release e da regressão, registrar commit e hash e repetir a S4 | Bloco final, decisão 6 |
 | Q-048 | **(autor)** Conversa sobre o vídeo adiada: conferir na plataforma o formato pedido (slides, narração, duração); mostrar a fotografia como experimental e narrar o veredito da Q-037; sem Ajustes, sem conta e sem "Excluir minha conta" | E-085, Q-042 |
 | Q-049 | **(autor, depois do merge do #132)** Registrar o commit do release e do deploy; fazer a checagem S0, a regressão, a conta em Ajustes e o ensaio exploratório da luz (condição "flash", fora da Q-037); depois, só commits de documentação | D-040 |
+
+## Entradas de 01/12/2026 — versão entregue
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-103 | **Release e deploy da versão entregue.** PR #132 (`staging` → `main`) mesclado como `1ad16dd` ("Merge pull request #132"); `git diff origin/staging origin/main` vazio, ou seja, a `main` tem o mesmo conteúdo de `staging @ ee4c8cb` (código de #128 e #129 mais a documentação até o #131). O autor relata que o deploy de produção na Vercel publicou `1ad16dd`. A checagem "Update branch" do GitHub falhou por regra do repositório (mudanças na `staging` só por PR) e não foi necessária: os 4 commits da `main` ausentes na `staging` são merges de releases anteriores, sem diferença de conteúdo. Q-040 e a parte de registro do commit de Q-049 ficam respondidas; a regressão segue pendente | `git log -1 1ad16dd`; `git diff origin/staging origin/main` |
+
+## Entradas de 01/12/2026 — regressão da versão entregue
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-104 | **Regressão do `1ad16dd` (relato do autor, 01/12).** Produção Web `1ad16dd`, Chrome 158.0.8127.42 num Samsung Galaxy S25 FE (Android), conta de teste identificada pelo Histórico (9 registros), dados sintéticos, conduzida pelo assistente de entrega. S0 completa ok (Vercel Production = `1ad16dd`; HTTPS; flags visíveis). Registro manual salvo sem tocar em fotografia ou voz (Histórico 9 → 10); PDF D1 com médias e N iguais ao exemplo da spec, pulso ausente como "—", arquivo abre em cerca de 1 s; uma captura de fotografia **sem** luz: rótulo "experimental" visível, SIS C, DIA C, PUL – (reflexo sobre o pulso), cancelada, nada salvo, indicador da câmera apagado; Ajustes mostra "Conta conectada" com nome e e-mail completos, sem quebra de layout (conferido só pelo autor); exclusão de registro com confirmação (10 → 9). **Não regredidos:** voz, salvar depois da fotografia, APK (anterior ao `1ad16dd`), TalkBack. Fecha a parte de regressão da Q-049. **Nível: demonstrado (relato do autor)** | Plano §3.2; bloco da Fase 1 do assistente de entrega |
+| E-105 | **Luz de apoio (#129): ensaio exploratório (relato do autor, 01/12), fora da Q-037 e sem veredito.** Mesmo aparelho e versão. Comportamento: luz disponível (nenhum código `torch-*`), rótulo "Apagada"/"Ligada" com ícone; liga e apaga pelo botão; apaga ao capturar, ao cancelar e ao trocar de aba (ao voltar, câmera fechada e luz desligada; nada religa sozinho); reabre apagada. Capturas com luz (condição "flash"), todas canceladas na revisão: t01 C/C/C; t02 C/C/C (luz do cômodo); t03 C/–/C (inclinado 15–20°, reflexo do flash à esquerda, na altura do pulso); t04 C/C/– (janela de frente, reflexo do flash à esquerda, na altura da diastólica); t05 C/–/C (janela, inclinado, reflexo do flash à esquerda, na altura do pulso). **Total: 15 campos = 12 C, 0 E, 3 –**. Nas três tentativas com campo vazio houve reflexo do próprio flash no visor, mas, pelo relato, **na altura de outro campo**; a relação entre o reflexo e o campo vazio não está clara. **Limites:** n = 5, um aparelho, sem pré-registro, sem gabarito independente (comparação visual do autor), medições variadas sem número de medições distintas anotado, nenhuma leitura salva, sem comparação estatística com a Q-037. Indica, não demonstra, redução do problema do reflexo ambiente. TalkBack não testado | Roteiro da luz em [fotografia-produto.md](../fotografia-produto.md) |
+
+### Transições de pendências
+
+| ID | Situação em 01/12/2026 | Fonte |
+|---|---|---|
+| Q-049 | Commit registrado (E-103) e regressão feita (E-104); pendentes só a regressão da voz no `1ad16dd` e o TalkBack da luz | E-104, E-105 |
+| Q-044 | Luz de apoio com ensaio exploratório feito (E-105); rodada pré-registrada com luz segue como trabalho futuro | E-105 |
+
+## Entradas de 01/12/2026 — revisão do relatório (Fase 2)
+
+Fonte: bloco da Fase 2 do assistente de entrega (revisão do relatório com o autor, 01/12). Relatos do
+autor, salvo indicação.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-106 | **E-045 completada (relato):** a validação do PDF Web foi em **produção**, no Chrome do PC, com a **conta principal**, em **27/11/2026**; a versão do navegador não foi registrada | Relato do autor |
+| E-107 | **Identificação (relato):** código da unidade curricular **384150**; o Galaxy S25 FE da voz é o **mesmo** aparelho físico (`SM-S731B`) da fotografia | Relato do autor |
+| E-108 | **Marcos e atividades da disciplina (relato, sem registro escrito):** 22/09, TAP apresentado em aula, ajustado com a orientadora, entregue e avaliado com nota máxima (complementa E-087); 13/10 e 10/11, sem apresentação, com conversas de acompanhamento sem objeções; 27/10, Relatório de Acompanhamento apresentado à orientadora, entregue e avaliado com nota máxima; 28/10, a demonstração não ocorreu; 24/11, a atividade avaliativa 02 não ocorreu, porque o cronograma da disciplina mudou. **Q-041:** o ciclo se encerra com a entrega de 01/12; nada previsto para 08/12 e 15/12, salvo convocação da orientadora. **P02/Q-003:** não existe documento de decisão técnica anterior a 06/10 | Relato do autor |
+| E-109 | **Rules:** o autor reconferiu em 01/12 a condição `d.source in ['manual', 'photo', 'voice']` no Console, com última publicação em **28/11**. As menções a "29/11" no relatório passam a "28/11, segundo o Console" (E-060 continua como registro do relato da época) | Console do Firebase (relato) |
+| E-110 | **Atribuição dos PRs #104 a #111 (verificada pelo assistente de entrega na API do GitHub, 01/12):** #104, #105, #106, #107, #108, #110 e #111 com commits de autor "Claude" e assinatura do Claude Code; #109 com um único commit na identidade Git local do autor, sem assinatura, no padrão dos PRs do Codex (#93, #99, #101, #102): **Codex por inferência**. O autor declara que usou só Claude Code e Codex. **Revisão cruzada do PDF pelo Codex:** planejada (D-006), **sem registro de execução** (#87, #88, #89, #90, #95, #97 e #100 sem revisões nem comentários de linha) | API do GitHub, PR a PR |
+| E-111 | **Revisão do relatório aplicada (01/12):** correções frase a frase nos capítulos 1 a 12, 4-A e README, sem reescrever capítulos; as marcas [PENDENTE] foram resolvidas ou convertidas em limites declarados; a conclusão (capítulo 10) foi revisada pelo autor (sem a nota do assistente; "documentada" no lugar de "honesta"; frase sobre a regressão e a luz; intenção de seguir no TCC) | `git diff` do PR |
+
+### Transições de pendências
+
+| ID | Situação em 01/12/2026 | Fonte |
+|---|---|---|
+| Q-003 | Confirmado que não há documento anterior a 06/10; lacuna P02 declarada | E-108 |
+| Q-041 | Respondida: o ciclo se encerra em 01/12 | E-108 |
+| Q-023 | Commits e SHA-256 das rodadas de 27/11 não recuperáveis: limite declarado | E-111 |
+
+## Entradas de 01/12/2026 — método
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-112 | **Objetivo de aprendizagem (relato do autor, 01/12):** o autor usou o projeto também para aprender desenvolvimento dirigido por especificação (SDD, *Spec-Driven Development*) com agentes de IA. É intenção do autor, não requisito do TAP. O repositório segue a estrutura do método (constituição, specs com critérios de aceite, plano e tarefas, incluídos em 26/10/2026), sem a ferramenta Spec Kit (não há pasta `.specify`). Referência verificada por busca em 01/12: documentação oficial do GitHub Spec Kit ([R21] no capítulo 11) | Relato do autor; `git log -- constitution.md specs tasks.md` |
+
+
+## Entradas de 01/12/2026 — revisão do PDF antes da entrega
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-113 | **Revisão geral do PDF (chat de revisão, somente leitura, 01/12):** veredito "pronto, com ajustes pequenos"; sem problema de privacidade; números-chave conferidos contra o registro (E-079, E-105, E-101, E-103, E-104, D-029, E-085, E-112). Aplicados os 25 pedidos: frases antigas que contradiziam os ensaios de 30/11 e 01/12 (caps. 3, 4, 5, 7, 8, 9 e 10), horas e despesas coerentes com D-026, data das rules em 28/11, "A luz pesa" no lugar de "A luz decide", conclusão sem generalizar além das condições testadas, ordem [R20] antes de [R21] e notas de referências sem "a confirmar pelo autor". No gerador do DOCX (fora do repositório): legenda "Tabela 21 — Android" corrigida, linhas de tabela sem quebra entre páginas, página em branco antes do sumário removida e nota inicial apontando o registro na `staging` (até E-112) e o código na `main` (`1ad16dd`, registro até E-102, conferido por `git show`) | Bloco do chat de revisão; `git diff` do PR |
+
+## Entradas de 21/12/2026 — avaliação da disciplina
+
+Fonte: relato do autor em 21/12/2026. As falas da orientadora são **paráfrases** do comentário deixado
+na plataforma e de uma conversa por WhatsApp, não citações literais.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-114 | **Avaliação da entrega de 01/12 (relato do autor):** nota **8 de 10**. Comentários da orientadora na plataforma: a apresentação não teria narração, como solicitado, e o relatório está muito técnico e de difícil leitura e entendimento. Em conversa posterior, a orientadora reconheceu que a entrega continha o vídeo com a apresentação narrada (link do YouTube), mas informou que isso não alteraria a nota; sobre o relatório, disse que estava técnico demais até para um TCC e que termos técnicos devem ser explicados ao leitor. A descrição da atividade dizia que o formato era livre e que "quanto mais completo, melhor" (relato do autor) | Relato do autor |
+
+### Marcos
+
+| ID | Marco | Estado em 21/12/2026 |
+|---|---|---|
+| M-007 | Avaliação da entrega de 01/12 (código, relatório técnico final e pitch narrado) | **Concluído:** nota 8 de 10 (E-114) |
+
+### Pendências
+
+| ID | Pendência | Referência |
+|---|---|---|
+| Q-050 | **(autor)** Arquivar em `docs/entrega/` os arquivos exatamente como enviados (relatório em PDF, e DOCX se enviado; `pitch-slides.pptx` sem vídeos), com o SHA-256 de cada um; sem o `.pptx` da gravação, os vídeos e o link do YouTube | Pedido do autor de 01/12 |
+| Q-051 | **(autor, lição para o TCC)** Escrever para o leitor: resumo executivo, glossário e termos técnicos explicados no texto; IDs do registro, detalhes de engenharia e tabelas de evidência em apêndices; colocar o link do vídeo narrado em destaque na própria entrega | E-114 |
+
+## Entradas de 21/12/2026 — depois da disciplina
+
+### Decisões
+
+| ID | Decisão |
+|---|---|
+| D-044 | **(autor)** Manter ligadas as flags de homologação (fotografia e voz) na produção depois da disciplina, porque o autor é o único usuário. Revê D-028; Q-033 segue aberta sem prazo |
+| D-045 | **(autor)** Ordem dos próximos passos: (1) arrumação (arquivar a entrega, Q-050; levar a documentação da `staging` para a `main`; apagar branches já mescladas); (2) exclusão de conta sem Functions (E-101, Q-046); (3) lembretes. Análise da avaliação, lições para o TCC e prompts do Codex em [pos-disciplina-2026-12.md](../pos-disciplina-2026-12.md) |
+
+### Evidências
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-115 | **Correção sobre os lembretes (leitura de código, 21/12):** E-101 diz, por inferência, que sem Functions "os lembretes push não seriam enviados". Isso vale para o **push**. No **Android**, porém, os horários também são agendados **localmente** no aparelho (`src/features/reminders/localReminders.native.ts`, chamado por `useReminderSettings.ts` depois de salvar), como reforço ao push; esse caminho não depende do servidor, mas **não foi verificado em aparelho**. Na **Web**, o agendamento local é vazio de propósito (`localReminders.web.ts`), então os lembretes dependem do push, que não está implantado | Leitura dos arquivos citados |

@@ -184,9 +184,12 @@ não deve ser publicado na `main` durante a Q-037.
 - **Decisões** — padrão apagado a cada abertura, estado em memória e desligamento automático em
   60 s. Se um comando ficar sem resposta por 5 s ou falhar ao apagar, a câmera é liberada. A luz
   altera a iluminação antes da captura. A guarda SHA-256 cobre motor, guia, recorte e porta de escrita.
-- **Limitações** — testes com lanterna **SIMULADA**. O comportamento em aparelho real, o suporte
-  no Chrome do Samsung S25 FE e o TalkBack seguem pendentes. A leitura com luz em visores reais
-  também segue pendente.
+- **Limitações** — testes automatizados com lanterna **SIMULADA**. **Atualização de 01/12/2026
+  (relato do autor):** no Samsung Galaxy S25 FE, Chrome 158, versão `1ad16dd`, a luz estava
+  disponível, ligou e apagou pelo botão, apagou ao capturar, cancelar e trocar de aba e reabriu
+  apagada; num ensaio exploratório de 5 capturas, 12 campos certos, nenhum errado e 3 vazios
+  (E-105, fora da Q-037, sem pré-registro). TalkBack, outros aparelhos e navegadores e uma rodada
+  pré-registrada com luz seguem pendentes.
 - **Comandos** — a partir da raiz:
   ```sh
   npm run lint && npm run typecheck && npm test
