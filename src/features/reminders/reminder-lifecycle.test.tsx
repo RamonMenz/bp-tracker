@@ -1,0 +1,230 @@
+import { act, renderHook, waitFor } from '@testing-library/react-native';
+import * as Notifications from 'expo-notifications';
+import { deleteUser, onIdTokenChanged, signOut, type User } from 'firebase/auth';
+import type { ReactNode } from 'react';
+import { AppState, Platform } from 'react-native';
+
+import { deleteAccount } from '@/features/auth/deleteAccount';
+import { ensureUserProfile } from '@/features/auth/ensureUserProfile';
+import { SessionProvider, useSession } from '@/features/auth/useSession';
+import { auth } from '@/services/firebase';
+
+import { subscribeReminderSettings, writeReminderSettings, type ReminderSettings } from './reminders.repo';
+import { ReminderSettingsProvider, useReminderSettings } from './useReminderSettings';
+
+jest.mock('expo-notifications', () => ({
+  AndroidImportance: { DEFAULT: 3, NONE: 0 },
+  SchedulableTriggerInputTypes: { DAILY: 'daily' },
+  cancelScheduledNotificationAsync: jest.fn(),
+  getAllScheduledNotificationsAsync: jest.fn(),
+  getDevicePushTokenAsync: jest.fn(),
+  getPermissionsAsync: jest.fn(),
+  requestPermissionsAsync: jest.fn(),
+  scheduleNotificationAsync: jest.fn(),
+  setNotificationChannelAsync: jest.fn(),
+}));
+jest.mock('firebase/auth', () => ({ deleteUser: jest.fn(), onIdTokenChanged: jest.fn(), signOut: jest.fn() }));
+jest.mock('@/services/firebase', () => ({ auth: {} }));
+jest.mock('@/features/auth/ensureUserProfile', () => ({ ensureUserProfile: jest.fn() }));
+jest.mock('@/features/auth/signInWithGoogle', () => ({ signInWithGoogle: jest.fn() }));
+jest.mock('@/features/auth/reauthenticateWithGoogle', () => ({ reauthenticateWithGoogle: jest.fn() }));
+jest.mock('@/features/auth/delete-account.repo', () => ({
+  deleteAccountCollections: jest.fn(),
+  deleteAccountProfile: jest.fn(),
+}));
+jest.mock('./reminders.repo', () => ({
+  subscribeReminderSettings: jest.fn(),
+  writeReminderSettings: jest.fn(),
+}));
+
+const ALICE = { uid: 'alice' } as User;
+const BOB = { uid: 'bob' } as User;
+const granted = { granted: true, canAskAgain: true } as Notifications.NotificationPermissionsStatus;
+const undetermined = { granted: false, canAskAgain: true } as Notifications.NotificationPermissionsStatus;
+
+let authChanged: (user: User | null) => void;
+let stored: Map<string, Notifications.NotificationRequest>;
+let listeners: Map<string, (settings: ReminderSettings) => void>;
+
+function Wrapper({ children }: { children: ReactNode }) {
+  return (
+    <SessionProvider>
+      <ReminderSettingsProvider>{children}</ReminderSettingsProvider>
+    </SessionProvider>
+  );
+}
+
+function useTestSession() {
+  return { ...useSession(), ...useReminderSettings() };
+}
+
+async function openSession(user: User) {
+  await act(() => authChanged(user));
+  await waitFor(() => expect(listeners.has(user.uid)).toBe(true));
+}
+
+function setReminderSettings(uid: string, reminderTimes: string[], notificationsEnabled = true) {
+  listeners.get(uid)?.({ reminderTimes, notificationsEnabled });
+}
+
+beforeEach(() => {
+  jest.resetAllMocks();
+  jest.replaceProperty(Platform, 'OS', 'android');
+  jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
+  stored = new Map();
+  listeners = new Map();
+  jest.mocked(onIdTokenChanged).mockImplementation((_auth, next) => {
+    authChanged = (user) => {
+      Object.defineProperty(auth, 'currentUser', { configurable: true, value: user });
+      (next as (user: User | null) => void)(user);
+    };
+    return jest.fn();
+  });
+  jest.mocked(ensureUserProfile).mockResolvedValue(undefined);
+  jest.mocked(subscribeReminderSettings).mockImplementation((uid, onNext) => {
+    listeners.set(uid, onNext);
+    return () => { listeners.delete(uid); };
+  });
+  jest.mocked(writeReminderSettings).mockImplementation(async (uid, settings) => {
+    setReminderSettings(uid, settings.reminderTimes, settings.notificationsEnabled);
+  });
+  jest.mocked(signOut).mockImplementation(async () => authChanged(null));
+  // deleteUser do Firebase encerra a sessão ao concluir a exclusão do Auth.
+  jest.mocked(deleteUser).mockImplementation(async () => authChanged(null));
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(granted);
+  jest.mocked(Notifications.requestPermissionsAsync).mockResolvedValue(granted);
+  jest.mocked(Notifications.setNotificationChannelAsync).mockResolvedValue(null);
+  jest.mocked(Notifications.getAllScheduledNotificationsAsync).mockImplementation(async () => [...stored.values()]);
+  jest.mocked(Notifications.cancelScheduledNotificationAsync).mockImplementation(async (identifier) => {
+    stored.delete(identifier);
+  });
+  jest.mocked(Notifications.scheduleNotificationAsync).mockImplementation(async (request) => {
+    const identifier = request.identifier!;
+    stored.set(identifier, { identifier, content: request.content } as Notifications.NotificationRequest);
+    return identifier;
+  });
+});
+
+afterEach(() => jest.restoreAllMocks());
+
+it('restaura a agenda diária salva ao abrir e reabrir o app, sem duplicar nem pedir permissão', async () => {
+  const first = await renderHook(useTestSession, { wrapper: Wrapper });
+  await openSession(ALICE);
+  await act(() => setReminderSettings(ALICE.uid, ['08:00', '20:15', '08:00', '25:00']));
+  await waitFor(() => expect([...stored.keys()]).toEqual(['reminder-08:00', 'reminder-20:15']));
+  expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith({
+    identifier: 'reminder-20:15',
+    content: expect.objectContaining({ data: { deeplink: 'bptracker://record', reminderOwner: ALICE.uid } }),
+    trigger: { type: 'daily', hour: 20, minute: 15, channelId: 'reminders' },
+  });
+
+  await first.unmount();
+  jest.mocked(Notifications.scheduleNotificationAsync).mockClear();
+  await renderHook(useTestSession, { wrapper: Wrapper });
+  await openSession(ALICE);
+  expect(stored.size).toBe(2); // Mantém os alarmes enquanto a preferência ainda não chegou.
+  await act(() => setReminderSettings(ALICE.uid, ['08:00', '20:15']));
+  await waitFor(() => expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledTimes(2));
+  expect(stored.size).toBe(2);
+  expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+});
+
+it('só agenda horários salvos com notificações ativas e pede permissão sem registrar push', async () => {
+  const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
+  await openSession(ALICE);
+  await act(() => setReminderSettings(ALICE.uid, [], false));
+
+  await act(async () => { await result.current.updateReminderTimes(['09:30']); });
+  expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce(undetermined);
+  await act(async () => { await result.current.toggleNotifications(true); });
+  await waitFor(() => expect(stored.has('reminder-09:30')).toBe(true));
+  expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
+  expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
+    'reminders', { name: 'Lembretes de medição', importance: Notifications.AndroidImportance.DEFAULT },
+  );
+  expect(jest.mocked(Notifications.setNotificationChannelAsync).mock.invocationCallOrder[0])
+    .toBeLessThan(jest.mocked(Notifications.requestPermissionsAsync).mock.invocationCallOrder[0]);
+  expect(Notifications.getDevicePushTokenAsync).not.toHaveBeenCalled();
+
+  await act(async () => { await result.current.updateReminderTimes(['16:45']); });
+  await waitFor(() => expect([...stored.keys()]).toEqual(['reminder-16:45']));
+
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(undetermined);
+  await act(async () => { await result.current.toggleNotifications(false); });
+  await waitFor(() => expect(stored.size).toBe(0));
+});
+
+it('mantém a preferência desligada quando a permissão é negada', async () => {
+  const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
+  await openSession(ALICE);
+  await act(() => setReminderSettings(ALICE.uid, ['08:00'], false));
+
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(undetermined);
+  jest.mocked(Notifications.requestPermissionsAsync).mockResolvedValue(undetermined);
+  await act(async () => { expect(await result.current.toggleNotifications(true)).toBe(false); });
+
+  expect(writeReminderSettings).not.toHaveBeenCalled();
+  expect(result.current.error).toMatch(/Permita as notificações/);
+  expect(stored.size).toBe(0);
+});
+
+it('limpa horários da conta anterior antes de receber os da nova conta', async () => {
+  await renderHook(useTestSession, { wrapper: Wrapper });
+  await openSession(ALICE);
+  const notifyPreviousSession = listeners.get(ALICE.uid)!;
+  await act(() => setReminderSettings(ALICE.uid, ['08:00']));
+  await waitFor(() => expect(stored.size).toBe(1));
+
+  await openSession(BOB);
+  await waitFor(() => expect(stored.size).toBe(0));
+  await act(() => notifyPreviousSession({ notificationsEnabled: true, reminderTimes: ['06:00'] }));
+  await act(() => setReminderSettings(BOB.uid, ['08:00']));
+  await waitFor(() =>
+    expect(stored.get('reminder-08:00')?.content.data?.reminderOwner).toBe(BOB.uid),
+  );
+  expect([...stored.keys()]).toEqual(['reminder-08:00']);
+});
+
+it.each(['sair', 'excluir'])('cancela os lembretes da conta ao %s e preserva outros avisos locais', async (operation) => {
+  const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
+  await openSession(ALICE);
+  await act(() => setReminderSettings(ALICE.uid, ['08:00']));
+  await waitFor(() => expect(stored.size).toBe(1));
+
+  stored.set('outro-aviso', { identifier: 'outro-aviso' } as Notifications.NotificationRequest);
+  await act(async () => {
+    if (operation === 'sair') {
+      await result.current.signOut();
+    } else {
+      await expect(deleteAccount(ALICE.uid)).resolves.toEqual({ status: 'deleted' });
+      expect(deleteUser).toHaveBeenCalledWith(ALICE);
+    }
+  });
+
+  await waitFor(() => expect([...stored.keys()]).toEqual(['outro-aviso']));
+});
+
+it('cancela também um alarme cujo agendamento ainda estava em curso ao sair', async () => {
+  const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
+  await openSession(ALICE);
+  let completeSchedule: (() => void) | undefined;
+  jest.mocked(Notifications.scheduleNotificationAsync).mockImplementationOnce(
+    (request) => new Promise((resolve) => {
+      completeSchedule = () => {
+        const identifier = request.identifier!;
+        stored.set(identifier, { identifier, content: request.content } as Notifications.NotificationRequest);
+        resolve(identifier);
+      };
+    }),
+  );
+
+  await act(() => setReminderSettings(ALICE.uid, ['08:00']));
+  await waitFor(() => expect(completeSchedule).toBeDefined());
+  await act(() => result.current.signOut());
+  await act(() => completeSchedule?.());
+
+  await waitFor(() => expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith('reminder-08:00'));
+  expect(stored.size).toBe(0);
+});

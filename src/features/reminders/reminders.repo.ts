@@ -18,6 +18,7 @@ export interface ReminderSettings {
 const PERMISSION_MESSAGE = 'Sem permissão para salvar. Faça login novamente.';
 const NETWORK_MESSAGE = 'Sem conexão com a internet. Verifique sua rede e tente novamente.';
 const GENERIC_MESSAGE = 'Não foi possível salvar suas preferências. Tente novamente.';
+const REMINDER_TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 function getErrorCode(error: unknown): string | undefined {
   if (error !== null && typeof error === 'object' && 'code' in error) {
@@ -33,7 +34,7 @@ function getErrorCode(error: unknown): string | undefined {
  */
 function toReminderSettings(data: Record<string, unknown> | undefined): ReminderSettings {
   const reminderTimes = Array.isArray(data?.reminderTimes)
-    ? data.reminderTimes.filter((time): time is string => typeof time === 'string')
+    ? data.reminderTimes.filter((time): time is string => typeof time === 'string' && REMINDER_TIME_PATTERN.test(time))
     : [];
 
   return {
@@ -49,7 +50,13 @@ export function subscribeReminderSettings(
 ): Unsubscribe {
   return onSnapshot(
     doc(firestore, userDocPath(uid)),
-    (snapshot) => onNext(toReminderSettings(snapshot.data())),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      // Uma escrita rejeitada não pode alterar os alarmes. Sem rede e sem cache,
+      // a ausência do perfil também não é confirmação de que os horários foram apagados.
+      if (snapshot.metadata.hasPendingWrites || (snapshot.metadata.fromCache && !snapshot.exists())) return;
+      onNext(toReminderSettings(snapshot.data()));
+    },
     onError,
   );
 }

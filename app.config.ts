@@ -98,8 +98,12 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
   android: {
     // Não pode mudar depois de publicado na Play Store.
     package: 'com.ramonmenz.bptracker',
-    // Também declarada pelo módulo de voz. O pedido em runtime só ocorre ao iniciar uma fala.
-    permissions: ['android.permission.RECORD_AUDIO'],
+    permissions: [
+      // Também declarada pelo módulo de voz. O pedido em runtime só ocorre ao iniciar uma fala.
+      'android.permission.RECORD_AUDIO',
+      // Android 12+: permite liberar alarmes exatos no acesso especial do sistema.
+      'android.permission.SCHEDULE_EXACT_ALARM',
+    ],
     // Caminho, não credencial: o arquivo em si é gitignored (CLAUDE.md §4.4) e precisa ser baixado
     // do Firebase Console antes do primeiro build. Sem ele o prebuild falha com mensagem explícita
     // — preferível a gerar um build sem Crashlytics configurado, em silêncio.

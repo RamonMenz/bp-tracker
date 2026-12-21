@@ -30,7 +30,6 @@ import {
 import { useDeleteAccount } from '@/features/auth/useDeleteAccount';
 import { useSession } from '@/features/auth/useSession';
 import { usePrivacyConsent } from '@/features/privacy/usePrivacyConsent';
-import type { PushUnavailableReason } from '@/features/reminders/pushAvailability';
 import { useReminderSettings } from '@/features/reminders/useReminderSettings';
 import { useThemePreference } from '@/features/theme/useThemePreference';
 import type { ThemePreference } from '@/features/theme/theme-preference.storage';
@@ -52,26 +51,6 @@ interface ReminderSlot {
   enabled: boolean;
   time: string;
 }
-
-/**
- * Copy do popup exibido quando `pushUnavailableReason` (useReminderSettings) vem preenchido — o
- * navegador/ambiente, não o usuário, é o motivo de não dar para ativar notificações agora.
- * Mensagens em terceira pessoa amigável (CLAUDE.md §4.3) e sem jargão técnico ("VAPID key",
- * "service worker"): quem lê é o usuário final, não quem for depurar (esse já tem a mensagem
- * técnica original em `error`/nos logs).
- */
-const PUSH_UNAVAILABLE_COPY: Record<PushUnavailableReason, { title: string; message: string }> = {
-  'not-configured': {
-    title: 'Notificações ainda não disponíveis aqui',
-    message:
-      'Isso não é um problema no seu aparelho: as notificações push da web ainda não foram configuradas neste ambiente. Assim que estiverem prontas, o toque de "Notificações" volta a funcionar sem precisar fazer mais nada aqui.\n\nEnquanto isso, para não esquecer de medir nos horários definidos abaixo, você pode:\n\n• Configurar um alarme no celular para os mesmos horários.\n• Criar lembretes no Google Agenda ou no app de calendário que você já usa.',
-  },
-  'browser-unsupported': {
-    title: 'Este navegador não oferece notificações push',
-    message:
-      'Alguns navegadores — modo anônimo, versões antigas, ou alguns navegadores do iPhone — não têm suporte a notificações push na web.\n\nEnquanto isso, para não esquecer de medir nos horários definidos abaixo, você pode:\n\n• Configurar um alarme no celular para os mesmos horários.\n• Criar lembretes no Google Agenda ou no app de calendário que você já usa.\n• Tentar de novo no Chrome ou no Firefox atualizados, ou instalar o app no Android.',
-  },
-};
 
 const SAVE_TIMES_SUCCESS_MESSAGE = 'Horários salvos.';
 /** Some sozinho depois de um tempo — confirmação é feedback de passagem, não um estado que fica
@@ -133,17 +112,9 @@ function dateToTimeString(date: Date): string {
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { user, signOut, isLoading: isSigningOut } = useSession();
+  const { user, sessionEpoch, signOut, isLoading: isSigningOut } = useSession();
   const { consent } = usePrivacyConsent(user);
-  const {
-    settings,
-    updateReminderTimes,
-    toggleNotifications,
-    isSaving,
-    error,
-    pushUnavailableReason,
-    dismissPushUnavailable,
-  } = useReminderSettings();
+  const { settings, updateReminderTimes, toggleNotifications, isSaving, error } = useReminderSettings();
   const { requestDeletion, isDeleting } = useDeleteAccount();
   const { preference: themePreference, setPreference: setThemePreference } = useThemePreference();
   const scheme = useColorScheme();
@@ -151,7 +122,7 @@ export default function SettingsScreen() {
 
   const [signOutError, setSignOutError] = useState<string | null>(null);
   const [slots, setSlots] = useState<ReminderSlot[]>(DEFAULT_SLOTS);
-  const [hasInitializedSlots, setHasInitializedSlots] = useState(false);
+  const [slotsSession, setSlotsSession] = useState<{ epoch: typeof sessionEpoch } | null>(null);
   const [openSlotIndex, setOpenSlotIndex] = useState<number | null>(null);
   const [isPrivacyPolicyFailed, setIsPrivacyPolicyFailed] = useState(false);
   const [showSaveTimesSuccess, setShowSaveTimesSuccess] = useState(false);
@@ -166,15 +137,15 @@ export default function SettingsScreen() {
   }, [showSaveTimesSuccess]);
 
   useEffect(() => {
-    if (settings !== null && !hasInitializedSlots) {
-      // Semeia o estado local editável na PRIMEIRA chegada do listener assíncrono do Firestore —
-      // a guarda hasInitializedSlots é o que impede reexecutar a cada atualização do settings e
-      // sobrescrever uma edição do usuário ainda não salva.
+    if (settings !== null && (slotsSession === null || slotsSession.epoch !== sessionEpoch)) {
+      // Inicializa na primeira leitura de cada sessão, preservando edições em andamento.
       // eslint-disable-next-line react-hooks/set-state-in-effect
       setSlots(slotsFromReminderTimes(settings.reminderTimes));
-      setHasInitializedSlots(true);
+      setSlotsSession({ epoch: sessionEpoch });
+      setOpenSlotIndex(null);
+      setShowSaveTimesSuccess(false);
     }
-  }, [settings, hasInitializedSlots]);
+  }, [sessionEpoch, settings, slotsSession]);
 
   async function handleSignOut(): Promise<void> {
     setSignOutError(null);
@@ -229,21 +200,10 @@ export default function SettingsScreen() {
     }
   }
 
-  // Truthy check (não `!== null`) de propósito: cobre também `undefined`, o valor que um mock de
-  // teste desatualizado devolveria para um campo novo do hook — evita indexar
-  // PUSH_UNAVAILABLE_COPY com uma chave inexistente e quebrar em runtime.
-  const pushUnavailableCopy = pushUnavailableReason ? PUSH_UNAVAILABLE_COPY[pushUnavailableReason] : null;
-
+  const areRemindersUnavailable = Platform.OS === 'web';
+  const isReminderFormDisabled = settings === null || isSaving;
   const switchTrackColor = { false: palette.border, true: palette.primary };
-  // O thumb padrão do react-native-web é verde (#009688) e destoa da trilha azul; fixar em branco
-  // (claro) e no tom de superfície (escuro) mantém o controle dentro da paleta.
   const switchThumbColor = scheme === 'light' ? '#FFFFFF' : palette.text;
-
-  // `thumbColor` sozinho só pinta o estado DESLIGADO na web: o react-native-web tem uma prop
-  // separada, `activeThumbColor`, para o ligado — e ela não existe na tipagem do RN porque no
-  // nativo `thumbColor` já cobre os dois estados. Daí o spread condicional por plataforma.
-  const switchThumbProps: Record<string, string> =
-    Platform.OS === 'web' ? { activeThumbColor: switchThumbColor } : {};
 
   return (
     <Screen>
@@ -252,98 +212,115 @@ export default function SettingsScreen() {
       <Card className="gap-4">
         <SectionHeader title="Lembretes" icon={BellIcon} />
 
-        <View className="flex-row items-center justify-between gap-3">
-          <View className="flex-1">
-            <Text variant="body">Notificações</Text>
-            <Text variant="caption">Avisos nos horários abaixo, para não esquecer de medir.</Text>
-          </View>
-          {/* O Switch nativo mede ~34×20dp (Android) / ~51×31dp (iOS) — abaixo do alvo de toque
-              mínimo de 48×48dp do CLAUDE.md §4.7. Este Pressable é quem recebe o toque e a
-              semântica de acessibilidade; o Switch por dentro só desenha o estado visual (ver
-              pointerEvents/importantForAccessibility abaixo). */}
-          <Pressable
-            accessibilityRole="switch"
-            accessibilityLabel="Ativar notificações de lembrete"
-            accessibilityState={{ disabled: isSaving, checked: settings?.notificationsEnabled ?? false }}
-            disabled={isSaving}
-            onPress={() => void toggleNotifications(!(settings?.notificationsEnabled ?? false))}
-            className="h-12 w-12 items-center justify-center"
-          >
-            <Switch
-              value={settings?.notificationsEnabled ?? false}
-              disabled={isSaving}
-              trackColor={switchTrackColor}
-              thumbColor={switchThumbColor}
-              ios_backgroundColor={palette.border}
-              {...switchThumbProps}
-              pointerEvents="none"
-              importantForAccessibility="no-hide-descendants"
-            />
-          </Pressable>
-        </View>
-
-        <View className="gap-2">
-          {slots.map((slot, index) => (
-            <View
-              key={slot.id}
-              className="flex-row items-center justify-between gap-3 rounded-2xl bg-light-bg px-3 py-2 dark:bg-dark-bg"
-            >
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Horário ${index + 1}: ${slot.time}. Toque para editar.`}
-                onPress={() => setOpenSlotIndex(index)}
-                className="min-h-[48px] flex-1 flex-row items-center gap-2.5"
-              >
-                <ClockIcon size={18} color={slot.enabled ? palette.primary : palette.muted} strokeWidth={2.25} />
-                <Text
-                  variant="sectionHeader"
-                  color={slot.enabled ? undefined : palette.muted}
-                  style={{ fontVariant: ['tabular-nums'] }}
-                >
-                  {slot.time}
+        {areRemindersUnavailable ? (
+          <Text variant="body">
+            Nesta versão, os lembretes por notificação estão disponíveis apenas no app Android. Na Web, o recurso está indisponível.
+          </Text>
+        ) : (
+          <>
+            <View className="flex-row items-center justify-between gap-3">
+              <View className="flex-1">
+                <Text variant="body">Notificações</Text>
+                <Text variant="caption">
+                  {settings?.reminderTimes.length === 0
+                    ? 'Salve os horários em que deseja receber um aviso.'
+                    : 'Avisos diários neste aparelho nos horários salvos.'}
                 </Text>
-                <ChevronRightIcon size={16} color={palette.muted} strokeWidth={2} />
-              </Pressable>
-
+              </View>
+              {/* O Switch nativo mede ~34×20dp (Android) / ~51×31dp (iOS) — abaixo do alvo de toque
+                  mínimo de 48×48dp do CLAUDE.md §4.7. Este Pressable é quem recebe o toque e a
+                  semântica de acessibilidade; o Switch por dentro só desenha o estado visual (ver
+                  pointerEvents/importantForAccessibility abaixo). */}
               <Pressable
                 accessibilityRole="switch"
-                accessibilityLabel={`Ativar horário ${index + 1}`}
-                accessibilityState={{ checked: slot.enabled }}
-                onPress={() => handleToggleSlot(index, !slot.enabled)}
+                accessibilityLabel="Ativar notificações de lembrete"
+                accessibilityState={{ disabled: isReminderFormDisabled, checked: settings?.notificationsEnabled ?? false }}
+                disabled={isReminderFormDisabled}
+                onPress={() => void toggleNotifications(!(settings?.notificationsEnabled ?? false))}
                 className="h-12 w-12 items-center justify-center"
               >
                 <Switch
-                  value={slot.enabled}
+                  value={settings?.notificationsEnabled ?? false}
+                  disabled={isReminderFormDisabled}
                   trackColor={switchTrackColor}
                   thumbColor={switchThumbColor}
                   ios_backgroundColor={palette.border}
-                  {...switchThumbProps}
                   pointerEvents="none"
                   importantForAccessibility="no-hide-descendants"
                 />
               </Pressable>
             </View>
-          ))}
-        </View>
 
-        {openSlotIndex !== null ? (
-          <DateTimeField
-            value={timeStringToDate(slots[openSlotIndex].time)}
-            mode="time"
-            minuteInterval={15}
-            accessibilityLabel={`Horário ${openSlotIndex + 1}`}
-            onChange={(date) => handleChangeSlotTime(openSlotIndex, date)}
-            onClose={() => setOpenSlotIndex(null)}
-          />
-        ) : null}
+            <View className="gap-2">
+              {slots.map((slot, index) => (
+                <View
+                  key={slot.id}
+                  className="flex-row items-center justify-between gap-3 rounded-2xl bg-light-bg px-3 py-2 dark:bg-dark-bg"
+                >
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Horário ${index + 1}: ${slot.time}. Toque para editar.`}
+                    disabled={isReminderFormDisabled}
+                    onPress={() => setOpenSlotIndex(index)}
+                    className="min-h-[48px] flex-1 flex-row items-center gap-2.5"
+                  >
+                    <ClockIcon size={18} color={slot.enabled ? palette.primary : palette.muted} strokeWidth={2.25} />
+                    <Text
+                      variant="sectionHeader"
+                      color={slot.enabled ? undefined : palette.muted}
+                      style={{ fontVariant: ['tabular-nums'] }}
+                    >
+                      {slot.time}
+                    </Text>
+                    <ChevronRightIcon size={16} color={palette.muted} strokeWidth={2} />
+                  </Pressable>
 
-        <Button label="Salvar horários" onPress={handleSaveTimes} loading={isSaving} />
+                  <Pressable
+                    accessibilityRole="switch"
+                    accessibilityLabel={`Ativar horário ${index + 1}`}
+                    accessibilityState={{ disabled: isReminderFormDisabled, checked: slot.enabled }}
+                    disabled={isReminderFormDisabled}
+                    onPress={() => handleToggleSlot(index, !slot.enabled)}
+                    className="h-12 w-12 items-center justify-center"
+                  >
+                    <Switch
+                      value={slot.enabled}
+                      trackColor={switchTrackColor}
+                      thumbColor={switchThumbColor}
+                      ios_backgroundColor={palette.border}
+                      pointerEvents="none"
+                      importantForAccessibility="no-hide-descendants"
+                    />
+                  </Pressable>
+                </View>
+              ))}
+            </View>
 
-        {error ? (
-          <InlineFeedback tone="danger" message={error} />
-        ) : showSaveTimesSuccess ? (
-          <InlineFeedback tone="success" message={SAVE_TIMES_SUCCESS_MESSAGE} />
-        ) : null}
+            {openSlotIndex !== null ? (
+              <DateTimeField
+                value={timeStringToDate(slots[openSlotIndex].time)}
+                mode="time"
+                minuteInterval={15}
+                accessibilityLabel={`Horário ${openSlotIndex + 1}`}
+                onChange={(date) => handleChangeSlotTime(openSlotIndex, date)}
+                onClose={() => setOpenSlotIndex(null)}
+              />
+            ) : null}
+
+            <Button
+              label="Salvar horários"
+              onPress={handleSaveTimes}
+              disabled={isReminderFormDisabled}
+              loading={isSaving}
+            />
+
+            {error ? (
+              <InlineFeedback tone="danger" message={error} />
+            ) : showSaveTimesSuccess ? (
+              <InlineFeedback tone="success" message={SAVE_TIMES_SUCCESS_MESSAGE} />
+            ) : null}
+          </>
+        )}
       </Card>
 
       <Card className="gap-4">
@@ -484,16 +461,6 @@ export default function SettingsScreen() {
         message="Tente novamente mais tarde."
         confirmLabel="OK"
         onConfirm={() => setIsPrivacyPolicyFailed(false)}
-      />
-
-      {/* Aberto pelo estado do hook (não pelo estado local), porque quem decide abrir é o
-          resultado assíncrono de toggleNotifications, não um toque direto num botão desta tela. */}
-      <ConfirmDialog
-        visible={pushUnavailableCopy !== null}
-        title={pushUnavailableCopy?.title ?? ''}
-        message={pushUnavailableCopy?.message ?? ''}
-        confirmLabel="Entendi"
-        onConfirm={dismissPushUnavailable}
       />
     </Screen>
   );
