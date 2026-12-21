@@ -6,6 +6,8 @@ const RECORD_DEEPLINK = 'bptracker://record';
 const PERMISSION_DENIED_MESSAGE = 'Permita notificações nas configurações do aparelho para receber lembretes.';
 const GENERIC_MESSAGE = 'Não foi possível agendar os lembretes neste aparelho.';
 
+let reminderSync = Promise.resolve();
+
 function reminderIdentifier(time: string): string {
   return `${REMINDER_IDENTIFIER_PREFIX}${time}`;
 }
@@ -33,7 +35,14 @@ async function cancelAllReminderNotifications(): Promise<void> {
  * horário), para nunca sobrar um agendamento órfão de uma edição anterior. O cancelamento roda
  * mesmo sem permissão — desligar/limpar lembretes não pode depender de permissão concedida.
  */
-export async function syncLocalReminders(times: string[]): Promise<void> {
+export function syncLocalReminders(times: string[]): Promise<void> {
+  const next = reminderSync.then(() => replaceLocalReminders(times));
+  // O cancelamento da exclusão fica atrás de qualquer agendamento já em andamento.
+  reminderSync = next.catch(() => undefined);
+  return next;
+}
+
+async function replaceLocalReminders(times: string[]): Promise<void> {
   try {
     await cancelAllReminderNotifications();
 

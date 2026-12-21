@@ -96,6 +96,22 @@ test('mesmo UID em outra sessão, logout e desmontagem invalidam listener antigo
   expect(result.current.readings).toEqual([]); expect(result.current.isLoading).toBe(false);
   await unmount(); expect(callbacks[1].unsubscribe).toHaveBeenCalledTimes(1);
 });
+test('aceita o histórico vazio durante a limpeza e ignora snapshots atrasados depois da exclusão no Auth', async () => {
+  const { result, rerender } = await renderHook(useReadings);
+  const listener = callbacks[0];
+  await act(() => listener.next(snapshot()));
+  expect(result.current.readings).toHaveLength(1);
+
+  await act(() => listener.next({ docs: [] } as unknown as QuerySnapshot));
+  expect(result.current).toEqual({ readings: [], isLoading: false, error: null });
+  expect(listener.unsubscribe).not.toHaveBeenCalled();
+
+  account(null);
+  await rerender({});
+  await act(() => listener.next(snapshot()));
+  expect(listener.unsubscribe).toHaveBeenCalledTimes(1);
+  expect(result.current).toEqual({ readings: [], isLoading: false, error: null });
+});
 test('documento malformado e erro SDK não enviam mensagem bruta ao logger', async () => {
   const { result } = await renderHook(useReadings);
   await act(() => callbacks[0].next(snapshot(120, { measuredAt: { toDate: () => { throw new Error('SENTINELA-SINTETICA'); } } })));
