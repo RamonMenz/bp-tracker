@@ -19,13 +19,13 @@ import { useColorScheme } from '@/theme/useColorScheme';
 
 const PHOTO_EXPERIMENTAL_LABEL = 'Fotografia (homologação, experimental)';
 
-const STATUS: Record<PhotoHsegPhase, string> = {
+const STATUS: Record<PhotoHsegPhase, string | null> = {
   idle: 'Câmera desligada. Escolha o modelo do aparelho e abra a câmera.',
   permission: 'Aguardando a permissão de câmera…',
   ready: 'Encaixe as bordas do visor na guia e toque em Capturar.',
   reading: 'Lendo os valores…',
   closing: 'Liberando a câmera…',
-  reviewing: 'Confira os valores abaixo.',
+  reviewing: null,
   cancelled: 'Tentativa cancelada. Nada foi salvo.',
   failed: 'Tentativa encerrada. Nada foi salvo.',
 };
@@ -112,6 +112,7 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
   const guide = guideRect(frame.width, frame.height, device);
   const showVideo = CAMERA_PHASES.has(state.phase);
   const isReviewing = Boolean(review.state.draft || review.state.confirmed);
+  const status = STATUS[state.phase];
   const deviceLabel = devices.find(option => option.id === device)?.label ?? '';
   // Sem medida do espaço (primeiro quadro, ou ambiente sem ResizeObserver), cai no enquadramento
   // anterior: largura total com a proporção do stream. Nos dois casos a caixa tem a proporção do
@@ -219,7 +220,7 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
           <div className="aferi-cam-bottom">
             <div className="aferi-cam-status">
               <Text color={ON_DARK} accessibilityLiveRegion="polite">
-                {isShutterReady && torchIssue ? TORCH_MESSAGES[torchIssue] : STATUS[state.phase]}
+                {isShutterReady && torchIssue ? TORCH_MESSAGES[torchIssue] : status}
               </Text>
               {isShutterReady && torchIssue ? <Text color={ON_DARK}>Código: {torchIssue}</Text> : null}
             </div>
@@ -289,7 +290,7 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
               accessibilityState={{ checked: device === option.id, disabled: busy }}
               onPress={() => setDevice(option.id)} />)}
           </View>
-          <Text accessibilityLiveRegion="polite">{STATUS[state.phase]}</Text>
+          {status ? <Text accessibilityLiveRegion="polite">{status}</Text> : null}
           {state.issue && state.issue !== 'cancelled' ? <Text accessibilityRole="alert">{PHOTO_HSEG_MESSAGES[state.issue]}</Text> : null}
           {torchIssue === 'torch-apply-failed' ? <Text accessibilityRole="alert">{TORCH_MESSAGES[torchIssue]} Código: {torchIssue}</Text> : null}
           {inputIssue ? <Text accessibilityRole="alert">{inputIssue}</Text> : null}
