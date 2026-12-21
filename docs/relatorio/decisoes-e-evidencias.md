@@ -813,3 +813,15 @@ na plataforma e de uma conversa por WhatsApp, não citações literais.
 | ID | Evidência | Como reproduzir |
 |---|---|---|
 | E-115 | **Correção sobre os lembretes (leitura de código, 21/12):** E-101 diz, por inferência, que sem Functions "os lembretes push não seriam enviados". Isso vale para o **push**. No **Android**, porém, os horários também são agendados **localmente** no aparelho (`src/features/reminders/localReminders.native.ts`, chamado por `useReminderSettings.ts` depois de salvar), como reforço ao push; esse caminho não depende do servidor, mas **não foi verificado em aparelho**. Na **Web**, o agendamento local é vazio de propósito (`localReminders.web.ts`), então os lembretes dependem do push, que não está implantado | Leitura dos arquivos citados |
+
+## Entradas de 21/12/2026 — arquivo da entrega
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-116 | **Arquivo da entrega de 01/12/2026 (fecha Q-050).** O autor enviou o pacote baixado da plataforma; ele foi aberto numa pasta isolada da sessão do assistente, fora do repositório. Conteúdo do `Entrega_Final.zip`: relatório em PDF, slides do pitch, zip do código, link do código e link do vídeo. **Arquivados** em `docs/entrega/`: `relatorio-final.pdf` (1.043.905 bytes; SHA-256 `42ffabb230a57754bcf20ab49b7aa7a3cbadb0038b08eed5c5e863719334f0b4`; 79 páginas; **idêntico byte a byte** à versão 6 gerada pelo assistente a partir de `docs/relatorio/`) e `pitch-slides.pptx` (158.181 bytes; SHA-256 `25344292b3ae47b388a52cddf4c5c2f65ed9563c9d777461b8828d1ce56b64bc`; 9 slides, só texto e ícones, sem vídeo nem captura de tela; conferido sem e-mail, link ou valor real de medição; o único valor de pressão é o exemplo sintético 120/80). **Não arquivados, por repetição ou decisão do autor:** os dois `.zip`; `bp-tracker-main.zip`, cujo comentário registra o commit `1ad16ddfeb620c3ef6f6fa91ffd99deede6b53a5` (o código já está no repositório); `codigo-github-link.txt`, que contém o endereço do repositório (`https://github.com/RamonMenz/bp-tracker.git`); `pitch-youtube-link.txt` e os vídeos, que mostram medição real do autor (não abertos). Não havia DOCX na entrega | `sha256sum docs/entrega/*`; `unzip -z` no zip do código |
+
+### Transições de pendências
+
+| ID | Situação em 21/12/2026 | Fonte |
+|---|---|---|
+| Q-050 | Concluída | E-116 |
