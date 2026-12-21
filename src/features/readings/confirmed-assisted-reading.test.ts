@@ -1,6 +1,6 @@
 import { prepareAssistedReadingWriter } from './assisted-reading-writer';
 import { createAssistedConfirmation, type AssistedWriteContext, type AssistedReviewValues } from './confirmed-assisted-reading';
-import { addReading } from './readings.repo';
+import { addReading, type ReadingWrite } from './readings.repo';
 
 jest.mock('./readings.repo', () => ({ addReading: jest.fn() }));
 const mockAdd = jest.mocked(addReading);
@@ -11,7 +11,7 @@ let context: AssistedWriteContext;
 beforeEach(() => {
   jest.clearAllMocks();
   context = { uid: 'alice', epoch: {}, hasConsent: true, persistenceEnabled: true };
-  mockAdd.mockResolvedValue('synthetic-id');
+  mockAdd.mockResolvedValue({ readingId: 'synthetic-id', status: 'synchronized' });
 });
 
 test.each(['photo', 'voice'] as const)('%s só chama repositório após confirmar revisão válida', async source => {
@@ -19,7 +19,7 @@ test.each(['photo', 'voice'] as const)('%s só chama repositório após confirma
   const id = flow.begin(source, 'recognition')!;
   const ticket = flow.revise(id, DRAFT)!;
   expect(mockAdd).not.toHaveBeenCalled();
-  expect(await flow.confirmAndSave(ticket)).toEqual({ kind: 'acknowledged', readingId: 'synthetic-id' });
+  expect(await flow.confirmAndSave(ticket)).toEqual({ kind: 'saved', readingId: 'synthetic-id', status: 'synchronized' });
   expect(mockAdd).toHaveBeenCalledTimes(1);
   expect(mockAdd).toHaveBeenCalledWith('alice', { systolic: 120, diastolic: 80,
     pulse: null, note: null, measuredAt: DRAFT.measuredAt, source, sessionReadings: null });
@@ -76,8 +76,8 @@ test.each(['cancel', 'account', 'epoch', 'consent', 'disabled'] as const)('%s du
   expect(await pending).toEqual({ kind: 'stale' });
   expect(mockAdd).not.toHaveBeenCalled();
 });
-test('aguarda uma única Promise; não repete escrita offline/sem ACK', async () => {
-  let acknowledge!: (id: string) => void;
+test('conclui após a aceitação local e bloqueia confirmação repetida antes do ACK', async () => {
+  let acknowledge!: (write: ReadingWrite) => void;
   mockAdd.mockImplementation(() => new Promise(resolve => { acknowledge = resolve; }));
   const flow = prepareAssistedReadingWriter(() => context);
   const ticket = flow.revise(flow.begin('photo', 'recognition')!, DRAFT)!;
@@ -87,11 +87,13 @@ test('aguarda uma única Promise; não repete escrita offline/sem ACK', async ()
   expect(mockAdd).toHaveBeenCalledTimes(1);
   expect(await flow.confirmAndSave(ticket)).toEqual({ kind: 'blocked' });
   expect(mockAdd).toHaveBeenCalledTimes(1);
-  acknowledge('synthetic-id');
-  expect(await pending).toEqual({ kind: 'acknowledged', readingId: 'synthetic-id' });
+  const sync = new Promise<void>(() => {});
+  acknowledge({ readingId: 'synthetic-id', status: 'pending', sync });
+  expect(await pending).toEqual({ kind: 'saved', readingId: 'synthetic-id', status: 'pending', sync });
+  expect(await flow.confirmAndSave(ticket)).toEqual({ kind: 'blocked' });
 });
 test('troca de conta após envio suprime ACK; não promete desfazer escrita enviada', async () => {
-  let acknowledge!: (id: string) => void;
+  let acknowledge!: (write: ReadingWrite) => void;
   mockAdd.mockImplementation(() => new Promise(resolve => { acknowledge = resolve; }));
   const flow = prepareAssistedReadingWriter(() => context);
   const ticket = flow.revise(flow.begin('voice', 'recognition')!, DRAFT)!;
@@ -99,7 +101,7 @@ test('troca de conta após envio suprime ACK; não promete desfazer escrita envi
   for (let tick = 0; tick < 10; tick++) await Promise.resolve();
   expect(mockAdd).toHaveBeenCalledTimes(1);
   context = { ...context, uid: 'bob', epoch: {} };
-  acknowledge('synthetic-id');
+  acknowledge({ readingId: 'synthetic-id', status: 'synchronized' });
   expect(await pending).toEqual({ kind: 'stale' });
   expect(mockAdd.mock.calls[0][0]).toBe('alice');
   expect(mockAdd).toHaveBeenCalledTimes(1);
@@ -111,7 +113,7 @@ test('erro é seguro e retry precisa de nova revisão e confirmação', async ()
   const ticket = flow.revise(id, DRAFT)!;
   expect(await flow.confirmAndSave(ticket)).toEqual({ kind: 'rejected' });
   expect(await flow.confirmAndSave(ticket)).toEqual({ kind: 'blocked' });
-  mockAdd.mockResolvedValueOnce('retry-id');
+  mockAdd.mockResolvedValueOnce({ readingId: 'retry-id', status: 'synchronized' });
   await flow.confirmAndSave(flow.revise(id, DRAFT)!);
   expect(mockAdd).toHaveBeenCalledTimes(2);
 });
@@ -133,5 +135,5 @@ test('duplo toque antes de carregar writer não inicia duas cargas', async () =>
   expect(await flow.confirmAndSave(ticket)).toEqual({ kind: 'blocked' });
   expect(loadWriter).toHaveBeenCalledTimes(1);
   release(mockAdd);
-  expect(await pending).toEqual({ kind: 'acknowledged', readingId: 'synthetic-id' });
+  expect(await pending).toEqual({ kind: 'saved', readingId: 'synthetic-id', status: 'synchronized' });
 });

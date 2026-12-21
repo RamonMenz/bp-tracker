@@ -1,8 +1,10 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
+import { ReadingSyncFeedback } from '@/components/bp/ReadingSyncFeedback';
 import type { UseSessionResult } from '@/features/auth/useSession';
 import { ConsentGateContext } from '@/features/privacy/useConsentGate';
-import { addReading } from '@/features/readings/readings.repo';
+import { useReadingSyncStatus } from '@/features/readings/reading-sync-status';
+import { addReading, type ReadingWrite } from '@/features/readings/readings.repo';
 import type { LocalWebSpeech } from '@/services/recognition/web-voice.web';
 
 import { VoiceEntry } from './VoiceEntry.web';
@@ -57,7 +59,7 @@ const INSTALL = 'Instalar pacote pt-BR local';
 const CANCEL_INSTALL = 'Cancelar instalação';
 const RECHECK = 'Verificar pacote novamente';
 const MODEL_OPTIONS = { langs: ['pt-BR'], processLocally: true };
-const PENDING = 'Medição confirmada, aguardando sincronização';
+const PENDING = 'Pendente de sincronização';
 const CONFIRM = 'Confirmar e salvar medição';
 const mockAdd = jest.mocked(addReading);
 const onSaved = jest.fn();
@@ -80,8 +82,13 @@ function signInAs(uid: string, id: number) {
   };
 }
 
+function SyncFeedback() {
+  return <ReadingSyncFeedback status={useReadingSyncStatus(mockSession.sessionEpoch)} />;
+}
+
 function view(hasConsent = true) {
   return <ConsentGateContext.Provider value={{ hasConsent, getHasConsent: () => hasConsent }}>
+    <SyncFeedback />
     <VoiceEntry onSaved={onSaved} />
   </ConsentGateContext.Provider>;
 }
@@ -117,7 +124,7 @@ beforeEach(() => {
   signInAs('alice-synthetic', 1);
   SimulatedSpeechRecognition.available.mockResolvedValue('available');
   SimulatedSpeechRecognition.install.mockReset().mockResolvedValue(true);
-  mockAdd.mockResolvedValue('reading-synthetic');
+  mockAdd.mockResolvedValue({ readingId: 'reading-synthetic', status: 'synchronized' });
   replaceGlobal('isSecureContext', true);
   replaceGlobal('SpeechRecognition', SimulatedSpeechRecognition);
   replaceGlobal('navigator', { mediaDevices: { getUserMedia: SimulatedSpeechRecognition.getUserMedia } });
@@ -333,11 +340,8 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
 
   it('edita, confirma uma vez e aguarda ACK para oferecer segunda medição', async () => {
     mockExpoExtra.webVoiceEnabled = true;
-    let acknowledge!: (id: string) => void;
-    mockAdd.mockImplementationOnce((_uid, _input, submitted) => {
-      submitted?.();
-      return new Promise(resolve => { acknowledge = resolve; });
-    });
+    let queue!: (write: ReadingWrite) => void;
+    mockAdd.mockImplementationOnce(() => new Promise(resolve => { queue = resolve; }));
     await render(view());
     const speech = await startVoice();
     expect(speech).toMatchObject({ processLocally: true, lang: 'pt-BR', maxAlternatives: 5 });
@@ -357,12 +361,18 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     expect(mockAdd).toHaveBeenCalledWith('alice-synthetic', {
       systolic: 135, diastolic: 80, pulse: 72, note: null,
       measuredAt: expect.any(Date), source: 'voice', sessionReadings: null,
-    }, expect.any(Function));
+    });
     expect(screen.getByRole('button', { name: 'Cancelar' })).toBeDisabled();
     expect(onSaved).not.toHaveBeenCalled();
-    await act(() => acknowledge('reading-synthetic'));
+    let acknowledge!: () => void;
+    const sync = new Promise<void>(resolve => { acknowledge = resolve; });
+    await act(() => queue({ readingId: 'reading-synthetic', status: 'pending', sync }));
+    expect(screen.getByText('Pendente de sincronização')).toBeOnTheScreen();
     expect(onSaved).toHaveBeenCalledTimes(1);
     expect(onSaved).toHaveBeenCalledWith(expect.objectContaining({ id: 'reading-synthetic', systolic: 135 }));
+    await act(() => acknowledge());
+    expect(screen.queryByText('Pendente de sincronização')).toBeNull();
+    expect(screen.getByText('Medição sincronizada')).toBeOnTheScreen();
   });
 
   it('toques repetidos durante a verificação do pacote iniciam uma única captura', async () => {
@@ -507,31 +517,26 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     expect(mockAdd).not.toHaveBeenCalled();
   });
 
-  it.each([true, false])('ao sair, só avisa se a escrita chegou ao SDK (%s)', async sentToSdk => {
+  it('mantém a confirmação no epoch original se a revisão fecha durante a escrita local', async () => {
     mockExpoExtra.webVoiceEnabled = true;
-    let acknowledge!: (id: string) => void;
-    mockAdd.mockImplementationOnce((_uid, _input, submitted) => {
-      if (sentToSdk) submitted?.();
-      return new Promise(resolve => { acknowledge = resolve; });
-    });
+    let queue!: (write: ReadingWrite) => void;
+    mockAdd.mockImplementationOnce(() => new Promise(resolve => { queue = resolve; }));
     const { rerender } = await render(view());
     await fireEvent.press(await recognized(await startVoice()));
     expect(mockAdd).toHaveBeenCalledTimes(1);
     expect(screen.queryByText(PENDING)).toBeNull();
     mockIsFocused = false;
     await rerender(view());
+    await act(() => queue({ readingId: 'late', status: 'pending', sync: new Promise<void>(() => {}) }));
     mockIsFocused = true;
     await rerender(view());
-    if (sentToSdk) expect(await screen.findByText(PENDING)).toBeOnTheScreen();
-    else expect(screen.queryByText(PENDING)).toBeNull();
+    expect(screen.getByText(PENDING)).toBeOnTheScreen();
     expect(mockAdd).toHaveBeenCalledTimes(1);
+    expect(onSaved).not.toHaveBeenCalled();
 
     signInAs('alice-synthetic', 2);
     await rerender(view());
     expect(screen.queryByText(PENDING)).toBeNull();
-    await act(() => acknowledge('late'));
-    expect(screen.queryByText(PENDING)).toBeNull();
     expect(screen.queryByLabelText('Sistólica')).toBeNull();
-    expect(onSaved).not.toHaveBeenCalled();
   });
 });

@@ -21,7 +21,7 @@ export type SecondMeasurementState = 'idle' | 'offer' | 'measuring' | 'summary';
  * primeira medição entram em `sessionReadings`, junto com os da segunda.
  */
 export interface FirstMeasurement extends SessionReading {
-  /** Id do documento já salvo no Firestore (devolvido por useAddReading/submit() no Prompt 4.1). */
+  /** Id do documento aceito pelo Firestore local, mesmo enquanto aguarda sincronização. */
   id: string;
   note: string | null;
   measuredAt: Date;
@@ -98,7 +98,7 @@ export interface UseSecondMeasurementFlowResult {
  * habilitar/desabilitar botão.
  */
 export function useSecondMeasurementFlow(): UseSecondMeasurementFlowResult {
-  const update = useUpdateReading();
+  const update = useUpdateReading(true);
 
   const [state, setState] = useState<SecondMeasurementState>('idle');
   const [secondsRemaining, setSecondsRemaining] = useState(0);

@@ -61,16 +61,16 @@ test('a guarda enxerga os arquivos que deve vigiar', () => {
   for (const allowed of [...ALLOWED_PRODUCT_IMPORTERS, ...ALLOWED_TEST_MOCKS]) expect(statSync(join(ROOT, allowed)).isFile()).toBe(true);
 });
 
-// SHA-256 da staging antes da luz de apoio (8bc005a). O adaptador também contém a sessão,
-// então nele a guarda congela apenas os modelos, a geometria/recorte, a captura e a decodificação.
+// SHA-256 da staging antes da luz de apoio (8bc005a), com a porta de escrita revisada
+// para a aceitação offline. No adaptador, a guarda cobre modelos, recorte, captura e decodificação.
 const sha256 = (source: string) => createHash('sha256').update(source.replace(/\r\n/g, '\n')).digest('hex');
 
 test.each([
   ['src/domain/seven-segment/decode-seven-segment.ts', '61679be28926958ea729c0f8c7d569711a94028597308b4018bc5e3b770b33d2'],
   ['src/domain/seven-segment/image-ops.ts', '409154d3d5e3d24e18894e859514b25aed9d1570d89081ddca41ebce462f76a5'],
   ['src/lib/viewfinder-geometry.ts', 'e9e7114601094355696fccc931427effb7fa8dafa3c9eb80ddb6fe71d25c07fd'],
-  ['src/features/readings/assisted-reading-writer.ts', '2e3d3d48ac6f9a1b85f91d2bac43f90b7bd2503b41974ab3db87a18acba0e16e'],
-  ['src/features/readings/confirmed-assisted-reading.ts', 'd1173e09234c471612ddf849f1dcdebb7d2d2a1313dab1f28fb7291406efbb05'],
+  ['src/features/readings/assisted-reading-writer.ts', 'f938cf45974887fc1424a7a4b8b01eeafe1ae0aa8becabdfa5a9b6abb80f9594'],
+  ['src/features/readings/confirmed-assisted-reading.ts', '4b29d8bd98d24e4c51113b86b8b482d51d2d1faace006f75480a024fec1da56c'],
 ])('preserva o arquivo congelado %s', (file, hash) => {
   expect(sha256(readFileSync(join(ROOT, file), 'utf8'))).toBe(hash);
 });

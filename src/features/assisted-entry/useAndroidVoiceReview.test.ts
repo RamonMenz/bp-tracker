@@ -139,7 +139,7 @@ test('desmontagem remove listener, fecha mic e ignora retorno final', async () =
 });
 test('modo recognition com reconhecedor SIMULADO descarta final quando o contexto perde validade durante a escuta', async () => {
   let active = true;
-  const writer = jest.fn(async () => 'leitura-sintetica');
+  const writer = jest.fn(async () => ({ readingId: 'leitura-sintetica', status: 'synchronized' as const }));
   const onSaved = jest.fn();
   const epoch = {};
   const confirmation = createAssistedConfirmation({
