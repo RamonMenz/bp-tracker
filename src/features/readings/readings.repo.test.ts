@@ -1,4 +1,4 @@
-import { addDoc, updateDoc, deleteDoc, getDocs } from 'firebase/firestore';
+import { setDoc, getDocFromCache, updateDoc, deleteDoc, getDocs } from 'firebase/firestore';
 
 import { logError } from '@/lib/logger';
 import type { ReadingInput } from '@/types/models';
@@ -8,21 +8,22 @@ import { addReading, updateReading, deleteReading, getAllReadings } from './read
 jest.mock('@/services/firebase', () => ({ firestore: {} }));
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 jest.mock('firebase/firestore', () => ({
-  addDoc: jest.fn(), updateDoc: jest.fn(), deleteDoc: jest.fn(), getDocs: jest.fn(), query: jest.fn(), orderBy: jest.fn(), serverTimestamp: () => 'SERVER-TIME',
-  collection: (_db: unknown, path: string) => path, doc: (_db: unknown, path: string) => path,
+  setDoc: jest.fn(), getDocFromCache: jest.fn(), updateDoc: jest.fn(), deleteDoc: jest.fn(), getDocs: jest.fn(), query: jest.fn(), orderBy: jest.fn(), serverTimestamp: () => 'SERVER-TIME',
+  collection: (_db: unknown, path: string) => path, doc: (parent: unknown, path?: string) => path ?? { id: 'synthetic-id', path: `${parent}/synthetic-id` },
 }));
-const mockAdd = jest.mocked(addDoc);
+const mockAdd = jest.mocked(setDoc);
 const mockUpdate = jest.mocked(updateDoc);
 const INPUT: ReadingInput = { systolic: 125, diastolic: 85, pulse: null, note: null,
   measuredAt: new Date('2026-01-02T10:00:00Z'), source: 'manual', sessionReadings: null };
 beforeEach(() => {
   jest.clearAllMocks();
-  mockAdd.mockResolvedValue({ id: 'synthetic-id' } as Awaited<ReturnType<typeof addDoc>>);
+  mockAdd.mockResolvedValue(undefined);
+  jest.mocked(getDocFromCache).mockRejectedValue(new Error('SEM-CACHE'));
   mockUpdate.mockResolvedValue(undefined);
 });
 test.each(['manual', 'photo', 'voice'] as const)('cria %s no caminho do dono, somente whitelist e timestamp do servidor', async source => {
-  await expect(addReading('alice', { ...INPUT, source })).resolves.toBe('synthetic-id');
-  expect(mockAdd).toHaveBeenCalledWith('users/alice/readings', { ...INPUT, source, createdAt: 'SERVER-TIME' });
+  await expect(addReading('alice', { ...INPUT, source })).resolves.toEqual({ readingId: 'synthetic-id', status: 'synchronized' });
+  expect(mockAdd).toHaveBeenCalledWith({ id: 'synthetic-id', path: 'users/alice/readings/synthetic-id' }, { ...INPUT, source, createdAt: 'SERVER-TIME' });
 });
 test('update preserva source existente por omissão, createdAt e detalhes da sessão', async () => {
   const input = { ...INPUT, sessionReadings: [
@@ -37,6 +38,11 @@ test('update preserva source existente por omissão, createdAt e detalhes da ses
 test.each(['transcript', 'audio', 'image', 'rawText', 'confidence'])('repositório recusa %s antes de chegar ao SDK', async key => {
   await expect(addReading('alice', { ...INPUT, [key]: 'SENTINELA' })).rejects.toThrow('Não foi possível salvar');
   expect(mockAdd).not.toHaveBeenCalled();
+});
+
+test('permission-denied antes da aceitação local não é tratado como escrita pendente', async () => {
+  mockAdd.mockRejectedValueOnce({ code: 'permission-denied', message: 'SENTINELA-CLINICA' });
+  await expect(addReading('alice', INPUT)).rejects.toThrow('Sem permissão para salvar. Faça login novamente.');
 });
 test('erro bruto de SDK na atualização não chega ao logger', async () => {
   mockUpdate.mockRejectedValue(new Error('SENTINELA-CLINICA'));

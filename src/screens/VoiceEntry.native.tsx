@@ -5,7 +5,6 @@ import { AppState, Platform } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { isAndroidVoiceEnabled, useAssistedWriteContext } from '@/features/assisted-entry/useAssistedWriteContext';
-import { usePendingVoiceSync } from '@/features/assisted-entry/voice-sync-status';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
 
 import type { VoiceEntryProps } from './VoiceEntry.types';
@@ -145,13 +144,9 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
 function FocusedVoiceEntry(props: VoiceEntryProps) {
   const isFocused = useIsFocused();
   const { sessionEpoch, canUseVoice, getCurrentContext } = useAssistedWriteContext(isAndroidVoiceEnabled);
-  const hasPendingSync = usePendingVoiceSync(sessionEpoch);
   if (!isFocused || !canUseVoice || !sessionEpoch) return null;
   return <>
     <Text>Voz (homologação)</Text>
-    {hasPendingSync
-      ? <Text accessibilityLiveRegion="polite" role="status">Medição confirmada, aguardando sincronização</Text>
-      : null}
     <AvailableVoiceEntry key={sessionEpoch.id} getCurrentContext={getCurrentContext} {...props} />
   </>;
 }

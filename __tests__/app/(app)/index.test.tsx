@@ -6,6 +6,8 @@ import { fireEvent, render, screen } from '@testing-library/react-native';
 // barra de abas — mesmo motivo de history.test.tsx e settings.test.tsx.
 import RecordScreen from '../../../app/(app)/index';
 
+jest.mock('@/features/auth/useSession', () => ({ useSession: () => ({ sessionEpoch: null }) }));
+
 jest.mock('expo-router', () => ({
   useLocalSearchParams: () => ({}),
 }));

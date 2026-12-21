@@ -1,25 +1,12 @@
-import {
-  collection,
-  onSnapshot,
-  orderBy,
-  query,
-  type FirestoreError,
-} from 'firebase/firestore';
+import type { FirestoreError } from 'firebase/firestore';
 import { useEffect, useState } from 'react';
 
 import { useSession } from '@/features/auth/useSession';
-import { readingsCollectionPath } from '@/lib/firestore-paths';
 import { logError } from '@/lib/logger';
-import { firestore } from '@/services/firebase';
-import type { Reading } from '@/types/models';
 
-import { parseReading } from './reading.schema';
+import { subscribeReadings, type ReadingListItem } from './readings.repo';
 
-export interface ReadingListItem extends Reading {
-  id: string;
-  /** true enquanto a escrita só existe no cache local, ainda não confirmada pelo servidor. */
-  hasPendingWrites: boolean;
-}
+export type { ReadingListItem } from './readings.repo';
 
 export interface UseReadingsResult {
   readings: ReadingListItem[];
@@ -56,34 +43,10 @@ export function useReadings(): UseReadingsResult {
     if (user === null) return;
     let active = true;
 
-    const readingsQuery = query(
-      collection(firestore, readingsCollectionPath(user.uid)),
-      orderBy('measuredAt', 'desc'),
-    );
-
-    const unsubscribe = onSnapshot(
-      readingsQuery,
-      { includeMetadataChanges: true },
-      (snapshot) => {
-        if (!active) return;
-        const parsed: ReadingListItem[] = [];
-
-        for (const docSnapshot of snapshot.docs) {
-          try {
-            const reading = parseReading(docSnapshot.data());
-            parsed.push({
-              ...reading,
-              id: docSnapshot.id,
-              hasPendingWrites: docSnapshot.metadata.hasPendingWrites,
-            });
-          } catch {
-            // Um documento fora do formato esperado não derruba a lista inteira —
-            // só esse item some do histórico até o dado ser corrigido.
-            logError('readings.parse', new Error('reading-parse-failed'), { uid: user.uid, docId: docSnapshot.id });
-          }
-        }
-
-        setState({ owner: user, readings: parsed, error: null, isLoading: false });
+    const unsubscribe = subscribeReadings(
+      user.uid,
+      (readings) => {
+        if (active) setState({ owner: user, readings, error: null, isLoading: false });
       },
       (snapshotError) => {
         if (!active) return;

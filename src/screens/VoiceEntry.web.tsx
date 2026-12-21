@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { isWebVoiceEnabled, useAssistedWriteContext } from '@/features/assisted-entry/useAssistedWriteContext';
 import { useWebVoiceCapability } from '@/features/assisted-entry/useWebVoiceCapability.web';
-import { usePendingVoiceSync } from '@/features/assisted-entry/voice-sync-status';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
 import { WEB_VOICE_MODEL_MESSAGES, type WebVoiceCapability } from '@/services/recognition/web-voice-capability.web';
 
@@ -110,14 +109,8 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
 function FocusedVoiceEntry(props: VoiceEntryProps) {
   const isFocused = useIsFocused();
   const { sessionEpoch, canUseVoice, getCurrentContext } = useAssistedWriteContext();
-  const hasPendingSync = usePendingVoiceSync(sessionEpoch);
   if (!isFocused || !canUseVoice || !sessionEpoch) return null;
-  return <>
-    {hasPendingSync
-      ? <Text accessibilityLiveRegion="polite" role="status">Medição confirmada, aguardando sincronização</Text>
-      : null}
-    <AvailableVoiceEntry key={sessionEpoch.id} getCurrentContext={getCurrentContext} {...props} />
-  </>;
+  return <AvailableVoiceEntry key={sessionEpoch.id} getCurrentContext={getCurrentContext} {...props} />;
 }
 
 export function VoiceEntry(props: VoiceEntryProps) {
