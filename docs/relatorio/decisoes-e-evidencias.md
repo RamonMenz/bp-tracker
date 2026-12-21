@@ -774,3 +774,25 @@ autor, salvo indicação.
 | ID | Evidência | Como reproduzir |
 |---|---|---|
 | E-113 | **Revisão geral do PDF (chat de revisão, somente leitura, 01/12):** veredito "pronto, com ajustes pequenos"; sem problema de privacidade; números-chave conferidos contra o registro (E-079, E-105, E-101, E-103, E-104, D-029, E-085, E-112). Aplicados os 25 pedidos: frases antigas que contradiziam os ensaios de 30/11 e 01/12 (caps. 3, 4, 5, 7, 8, 9 e 10), horas e despesas coerentes com D-026, data das rules em 28/11, "A luz pesa" no lugar de "A luz decide", conclusão sem generalizar além das condições testadas, ordem [R20] antes de [R21] e notas de referências sem "a confirmar pelo autor". No gerador do DOCX (fora do repositório): legenda "Tabela 21 — Android" corrigida, linhas de tabela sem quebra entre páginas, página em branco antes do sumário removida e nota inicial apontando o registro na `staging` (até E-112) e o código na `main` (`1ad16dd`, registro até E-102, conferido por `git show`) | Bloco do chat de revisão; `git diff` do PR |
+
+## Entradas de 21/12/2026 — avaliação da disciplina
+
+Fonte: relato do autor em 21/12/2026. As falas da orientadora são **paráfrases** do comentário deixado
+na plataforma e de uma conversa por WhatsApp, não citações literais.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-114 | **Avaliação da entrega de 01/12 (relato do autor):** nota **8 de 10**. Comentários da orientadora na plataforma: a apresentação não teria narração, como solicitado, e o relatório está muito técnico e de difícil leitura e entendimento. Em conversa posterior, a orientadora reconheceu que a entrega continha o vídeo com a apresentação narrada (link do YouTube), mas informou que isso não alteraria a nota; sobre o relatório, disse que estava técnico demais até para um TCC e que termos técnicos devem ser explicados ao leitor. A descrição da atividade dizia que o formato era livre e que "quanto mais completo, melhor" (relato do autor) | Relato do autor |
+
+### Marcos
+
+| ID | Marco | Estado em 21/12/2026 |
+|---|---|---|
+| M-007 | Avaliação da entrega de 01/12 (código, relatório técnico final e pitch narrado) | **Concluído:** nota 8 de 10 (E-114) |
+
+### Pendências
+
+| ID | Pendência | Referência |
+|---|---|---|
+| Q-050 | **(autor)** Arquivar em `docs/entrega/` os arquivos exatamente como enviados (relatório em PDF, e DOCX se enviado; `pitch-slides.pptx` sem vídeos), com o SHA-256 de cada um; sem o `.pptx` da gravação, os vídeos e o link do YouTube | Pedido do autor de 01/12 |
+| Q-051 | **(autor, lição para o TCC)** Escrever para o leitor: resumo executivo, glossário e termos técnicos explicados no texto; IDs do registro, detalhes de engenharia e tabelas de evidência em apêndices; colocar o link do vídeo narrado em destaque na própria entrega | E-114 |
