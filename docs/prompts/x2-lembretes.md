@@ -16,7 +16,8 @@ pelo servidor (dispatchReminders), que NÃO está implantado; o agendamento loca
 ESCOPO
 1. Android: revisar o agendamento local como fonte principal enquanto não houver servidor (agenda diária
    repetida nos horários salvos, reagendar ao mudar horários, ao reiniciar o app e após trocar de conta;
-   cancelar ao sair da conta; deep link bptracker://record). Testes com expo-notifications simulado.
+   cancelar ao sair da conta E ao concluir a exclusão de conta (a exclusão do PR #141 não cancela as
+   notificações locais); deep link bptracker://record). Testes com expo-notifications simulado.
 2. Web: a interface não pode prometer lembrete que não chega. Mostrar em Ajustes, com texto fixo e calmo,
    que na Web os lembretes por notificação não estão disponíveis nesta versão (e onde estão: no app
    Android). Não implementar Web Push nem servidor.
