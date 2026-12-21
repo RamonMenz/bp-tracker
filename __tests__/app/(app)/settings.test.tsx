@@ -2,6 +2,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Linking } from 'react-native';
 
+import { AccountDeletionProvider } from '@/features/auth/AccountDeletionProvider';
+import { deleteAccount, hasPendingAccountDeletion } from '@/features/auth/deleteAccount';
 import { formatShortDate } from '@/lib/datetime';
 import { PRIVACY_POLICY_URL } from '@/lib/legal';
 import * as logger from '@/lib/logger';
@@ -28,8 +30,9 @@ jest.mock('@/features/reminders/useReminderSettings', () => ({
   useReminderSettings: jest.fn(),
 }));
 
-jest.mock('@/features/auth/useDeleteAccount', () => ({
-  useDeleteAccount: jest.fn(),
+jest.mock('@/features/auth/deleteAccount', () => ({
+  deleteAccount: jest.fn(),
+  hasPendingAccountDeletion: jest.fn(),
 }));
 
 // Mesmo motivo dos mocks acima: a tela consome o contexto de tema, e estes testes são sobre os
@@ -53,9 +56,6 @@ const { useSession } = jest.requireMock('@/features/auth/useSession') as {
 const { useReminderSettings } = jest.requireMock('@/features/reminders/useReminderSettings') as {
   useReminderSettings: jest.Mock;
 };
-const { useDeleteAccount } = jest.requireMock('@/features/auth/useDeleteAccount') as {
-  useDeleteAccount: jest.Mock;
-};
 const { useThemePreference } = jest.requireMock('@/features/theme/useThemePreference') as {
   useThemePreference: jest.Mock;
 };
@@ -73,7 +73,8 @@ beforeEach(() => {
     pushUnavailableReason: null,
     dismissPushUnavailable: jest.fn(),
   });
-  useDeleteAccount.mockReturnValue({ deleteAccount: jest.fn(), isDeleting: false, error: null });
+  jest.mocked(deleteAccount).mockReset();
+  jest.mocked(hasPendingAccountDeletion).mockResolvedValue(false);
   useThemePreference.mockReturnValue({ preference: 'system', setPreference: jest.fn() });
   usePrivacyConsent.mockReturnValue({ status: 'loading', consent: null });
 });
@@ -99,7 +100,7 @@ describe('SettingsScreen — conta conectada', () => {
   ])('exibe a conta com %s', async (_case, user, expectedText) => {
     setSessionUser(user);
 
-    await render(<SettingsScreen />);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
 
     const account = screen.getByText(expectedText, preserveLineBreaks);
     expect(account).toBeVisible();
@@ -111,7 +112,7 @@ describe('SettingsScreen — conta conectada', () => {
     const longEmail = `${'contateste'.repeat(6)}@${'exemplo'.repeat(8)}.example.com`;
     setSessionUser({ displayName: null, email: longEmail });
 
-    await render(<SettingsScreen />);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
 
     const account = screen.getByText(`Conta conectada\n${longEmail}`, preserveLineBreaks);
     expect(account).toHaveProp('selectable', true);
@@ -122,7 +123,7 @@ describe('SettingsScreen — conta conectada', () => {
 
   it('atualiza a conta ao trocar de sessão e remove a linha ao sair', async () => {
     setSessionUser({ displayName, email });
-    const { rerender } = await render(<SettingsScreen />);
+    const { rerender } = await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
     expect(screen.getByText(`Conta conectada\n${displayName}\n${email}`, preserveLineBreaks)).toBeVisible();
 
     const nextEmail = 'outra.conta@example.org';
@@ -146,7 +147,7 @@ describe('SettingsScreen — conta conectada', () => {
     const multiMerge = jest.spyOn(AsyncStorage, 'multiMerge');
     setSessionUser({ displayName, email });
 
-    await render(<SettingsScreen />);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
 
     expect(screen.getByText(`Conta conectada\n${displayName}\n${email}`, preserveLineBreaks)).toBeVisible();
     expect(logError).not.toHaveBeenCalled();
@@ -167,7 +168,7 @@ describe('SettingsScreen — conta conectada', () => {
  */
 describe('SettingsScreen — alvo de toque dos switches', () => {
   it('chama toggleNotifications ao tocar no controle de notificações', async () => {
-    await render(<SettingsScreen />);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
 
     const toggle = screen.getByRole('switch', { name: 'Ativar notificações de lembrete' });
     fireEvent.press(toggle);
@@ -177,7 +178,7 @@ describe('SettingsScreen — alvo de toque dos switches', () => {
   });
 
   it('chama o toggle do slot ao tocar no controle de um horário', async () => {
-    await render(<SettingsScreen />);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
 
     fireEvent.press(screen.getByRole('switch', { name: 'Ativar horário 1' }));
 
@@ -200,7 +201,7 @@ describe('SettingsScreen — alvo de toque dos switches', () => {
       dismissPushUnavailable: jest.fn(),
     });
 
-    await render(<SettingsScreen />);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
 
     const toggle = screen.getByRole('switch', { name: 'Ativar notificações de lembrete' });
     expect(toggle.props.accessibilityState?.disabled).toBe(true);
@@ -218,7 +219,7 @@ describe('SettingsScreen — atalho para reabrir o onboarding', () => {
    * a marca de "já viu" já existe desde a primeira exibição, e este atalho não deve reescrevê-la.
    */
   it('navega para /onboarding ao tocar em "Como usar o app"', async () => {
-    await render(<SettingsScreen />);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
 
     fireEvent.press(screen.getByRole('button', { name: 'Como usar o app' }));
 
@@ -232,7 +233,7 @@ describe('SettingsScreen — card Privacidade', () => {
     const acceptedAt = new Date(2026, 9, 2, 9, 30);
     usePrivacyConsent.mockReturnValue({ status: 'accepted', consent: { version: '2026-10-01', acceptedAt } });
 
-    await render(<SettingsScreen />);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
 
     expect(
       screen.getByText(
@@ -242,7 +243,7 @@ describe('SettingsScreen — card Privacidade', () => {
   });
 
   it('explica que revogar a autorização é excluir a conta', async () => {
-    await render(<SettingsScreen />);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
 
     expect(screen.getByText(/Para revogar essa autorização, exclua sua conta/)).toBeTruthy();
   });
@@ -250,11 +251,78 @@ describe('SettingsScreen — card Privacidade', () => {
   it('abre a política de privacidade ao tocar em "Política de privacidade"', async () => {
     const openURLSpy = jest.spyOn(Linking, 'openURL').mockResolvedValue(true);
 
-    await render(<SettingsScreen />);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
 
     await fireEvent.press(screen.getByRole('link', { name: 'Abrir política de privacidade' }));
 
     expect(openURLSpy).toHaveBeenCalledWith(PRIVACY_POLICY_URL);
     openURLSpy.mockRestore();
+  });
+});
+
+describe('SettingsScreen — exclusão de conta', () => {
+  const uid = 'conta-de-teste';
+  const successMessage = 'Suas medições, seu perfil, seus aparelhos registrados e sua conta de acesso foram apagados.';
+  const failureMessage = 'Seus dados foram apagados, mas sua conta de acesso não foi excluída. Tente novamente.';
+
+  beforeEach(() => {
+    useSession.mockReturnValue({ user: { uid }, signOut: jest.fn(), isLoading: false });
+  });
+
+  async function confirmDeletion() {
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir minha conta' }));
+    expect(deleteAccount).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Continuar' }));
+    expect(deleteAccount).not.toHaveBeenCalled();
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir definitivamente' }));
+  }
+
+  it('mostra a confirmação verdadeira mesmo quando Ajustes sai da árvore após cair a sessão', async () => {
+    jest.mocked(deleteAccount).mockResolvedValue({ status: 'deleted' });
+    const { rerender } = await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+
+    await confirmDeletion();
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    expect(deleteAccount).toHaveBeenCalledWith(uid, false);
+    useSession.mockReturnValue({ user: null, signOut: jest.fn(), isLoading: false });
+    await rerender(<></>);
+
+    expect(await screen.findByText('Conta excluída')).toBeVisible();
+    expect(screen.getByText(successMessage)).toBeVisible();
+  });
+
+  it('mostra a falha do Auth e mantém a opção de retomar depois de sair de Ajustes', async () => {
+    jest.mocked(deleteAccount).mockResolvedValue({ status: 'failed', message: failureMessage, canResume: true });
+    const { rerender } = await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+
+    await confirmDeletion();
+    await rerender(<></>);
+
+    expect(await screen.findByText(failureMessage)).toBeVisible();
+    expect(screen.queryByText(successMessage)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
+  });
+
+  it('oferece retomar uma exclusão pendente após reiniciar o app, sem executar automaticamente', async () => {
+    jest.mocked(hasPendingAccountDeletion).mockResolvedValue(true);
+    await render(<></>, { wrapper: AccountDeletionProvider });
+
+    await fireEvent.press(await screen.findByRole('button', { name: 'Tentar novamente' }));
+    expect(screen.getByText('Excluir minha conta?')).toBeVisible();
+    expect(deleteAccount).not.toHaveBeenCalled();
+  });
+
+  it('só abre a confirmação do Google ao tocar no botão, sem mostrar sucesso antes do Auth', async () => {
+    jest.mocked(deleteAccount)
+      .mockResolvedValueOnce({ status: 'requires-recent-login', message: 'Confirme sua identidade com o Google.' })
+      .mockResolvedValueOnce({ status: 'deleted' });
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+
+    await confirmDeletion();
+    expect(screen.queryByText(successMessage)).toBeNull();
+    await fireEvent.press(await screen.findByRole('button', { name: 'Confirmar com Google' }));
+
+    expect(deleteAccount).toHaveBeenNthCalledWith(2, uid, true);
+    expect(await screen.findByText(successMessage)).toBeVisible();
   });
 });

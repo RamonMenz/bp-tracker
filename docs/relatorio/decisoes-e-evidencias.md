@@ -700,6 +700,8 @@ conta registrado.
 | E-101 | **Achado de LGPD em produção, conferido no código nesta sessão.** Sem Functions (E-099), o gatilho `onUserDelete` (`functions/src/triggers/onUserDelete.ts`, que faz `recursiveDelete` de `users/{uid}`, com medições e aparelhos, e apaga `schedules/{uid}`) **não roda**. O cliente (`src/features/auth/deleteAccount.ts`) só exclui a conta do Auth e **depende** do gatilho para apagar os dados. Mesmo assim, Ajustes promete "apaga definitivamente todas as suas medições" e, ao fim, mostra **"Suas medições, lembretes, aparelhos registrados e conta de acesso foram apagados."** (`app/(app)/settings.tsx`). Conclusão por leitura de código, **não testada**: em produção, excluir a conta deixaria **dados de saúde órfãos** no Firestore e a mensagem ao usuário seria falsa. O mesmo vale, por inferência, para o agendador de lembretes por push (`functions/src/scheduler/dispatchReminders.ts`): sem implantação, os lembretes push não seriam enviados. Lembretes e exclusão de conta são legado (P044), fora da avaliação do ciclo, mas o caminho de revogação do consentimento aponta para a exclusão de conta | Leitura dos arquivos citados |
 | E-102 | **Premissas desatualizadas em duas decisões do bloco final.** O autor aceitou declarar que a conferência do texto do PDF "roda só localmente" (Q-015) e corrigir a documentação porque o prazo de 30 s "não cobre o carregamento das bibliotecas" (Q-017). As duas premissas foram superadas antes: o CI instala `poppler-utils` e falha sem ele desde o #95 (E-036; `.github/workflows/ci.yml`), e o #97 pôs o `import()` do jsPDF/AutoTable dentro do prazo (E-037, D-013; comentário de `REPORT_PREPARATION_TIMEOUT_MS` em `useReportPdf.ts`). Por isso **nenhuma das duas declarações deve entrar no relatório**. Também Q-012 foi atendida no Web (#91) e Q-013/Q-018 tratadas no adapter (#98); o resíduo é Q-022 | `.github/workflows/ci.yml`; `src/features/report/useReportPdf.ts` |
 
+**Correção de E-101 no cliente.** A exclusão de conta no plano Spark confirma no Firestore a remoção de `users/{uid}/readings` e `users/{uid}/devices` em lotes e depois de `users/{uid}`, antes de excluir a conta do Firebase Auth. O índice `schedules/{uid}` é exclusivo do Admin SDK. Sem Functions implantadas, esse índice não é criado. O gatilho `onUserDelete` continua disponível para um ambiente com Functions. A operação pode ser repetida após interrupção enquanto o usuário ainda tiver acesso à conta. A verificação em produção segue pendente.
+
 ### Transições de pendências
 
 | ID | Situação em 01/12/2026 | Fonte |
@@ -811,3 +813,15 @@ na plataforma e de uma conversa por WhatsApp, não citações literais.
 | ID | Evidência | Como reproduzir |
 |---|---|---|
 | E-115 | **Correção sobre os lembretes (leitura de código, 21/12):** E-101 diz, por inferência, que sem Functions "os lembretes push não seriam enviados". Isso vale para o **push**. No **Android**, porém, os horários também são agendados **localmente** no aparelho (`src/features/reminders/localReminders.native.ts`, chamado por `useReminderSettings.ts` depois de salvar), como reforço ao push; esse caminho não depende do servidor, mas **não foi verificado em aparelho**. Na **Web**, o agendamento local é vazio de propósito (`localReminders.web.ts`), então os lembretes dependem do push, que não está implantado | Leitura dos arquivos citados |
+
+## Entradas de 21/12/2026 — arquivo da entrega
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-116 | **Arquivo da entrega de 01/12/2026 (fecha Q-050).** O autor enviou o pacote baixado da plataforma; ele foi aberto numa pasta isolada da sessão do assistente, fora do repositório. Conteúdo do `Entrega_Final.zip`: relatório em PDF, slides do pitch, zip do código, link do código e link do vídeo. **Arquivados** em `docs/entrega/`: `relatorio-final.pdf` (1.043.905 bytes; SHA-256 `42ffabb230a57754bcf20ab49b7aa7a3cbadb0038b08eed5c5e863719334f0b4`; 79 páginas; **idêntico byte a byte** à versão 6 gerada pelo assistente a partir de `docs/relatorio/`) e `pitch-slides.pptx` (158.181 bytes; SHA-256 `25344292b3ae47b388a52cddf4c5c2f65ed9563c9d777461b8828d1ce56b64bc`; 9 slides, só texto e ícones, sem vídeo nem captura de tela; conferido sem e-mail, link ou valor real de medição; o único valor de pressão é o exemplo sintético 120/80). **Não arquivados, por repetição ou decisão do autor:** os dois `.zip`; `bp-tracker-main.zip`, cujo comentário registra o commit `1ad16ddfeb620c3ef6f6fa91ffd99deede6b53a5` (o código já está no repositório); `codigo-github-link.txt`, que contém o endereço do repositório (`https://github.com/RamonMenz/bp-tracker.git`); `pitch-youtube-link.txt` e os vídeos, que mostram medição real do autor (não abertos). Não havia DOCX na entrega | `sha256sum docs/entrega/*`; `unzip -z` no zip do código |
+
+### Transições de pendências
+
+| ID | Situação em 21/12/2026 | Fonte |
+|---|---|---|
+| Q-050 | Concluída | E-116 |
