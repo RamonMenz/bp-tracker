@@ -45,6 +45,7 @@ export type SafeLogContext<T> = {
 
 export type CrashReporter = {
   recordError: (scope: string, error: unknown, context: Record<string, unknown>) => void;
+  installGlobalHandler?: (getUid: () => string | undefined) => void;
 };
 
 let crashReporter: CrashReporter | null = null;
