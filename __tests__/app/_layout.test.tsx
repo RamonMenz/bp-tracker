@@ -37,6 +37,11 @@ jest.mock('@/features/auth/useSession', () => ({
   SessionProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+jest.mock('@/features/auth/deleteAccount', () => ({
+  deleteAccount: jest.fn(),
+  hasPendingAccountDeletion: jest.fn().mockResolvedValue(false),
+}));
+
 jest.mock('@/features/auth/useAuthRedirect', () => ({ useAuthRedirect: (...args: unknown[]) => mockUseAuthRedirect(...args) }));
 
 jest.mock('@/features/onboarding/useOnboardingGate', () => ({
