@@ -796,3 +796,18 @@ na plataforma e de uma conversa por WhatsApp, não citações literais.
 |---|---|---|
 | Q-050 | **(autor)** Arquivar em `docs/entrega/` os arquivos exatamente como enviados (relatório em PDF, e DOCX se enviado; `pitch-slides.pptx` sem vídeos), com o SHA-256 de cada um; sem o `.pptx` da gravação, os vídeos e o link do YouTube | Pedido do autor de 01/12 |
 | Q-051 | **(autor, lição para o TCC)** Escrever para o leitor: resumo executivo, glossário e termos técnicos explicados no texto; IDs do registro, detalhes de engenharia e tabelas de evidência em apêndices; colocar o link do vídeo narrado em destaque na própria entrega | E-114 |
+
+## Entradas de 21/12/2026 — depois da disciplina
+
+### Decisões
+
+| ID | Decisão |
+|---|---|
+| D-044 | **(autor)** Manter ligadas as flags de homologação (fotografia e voz) na produção depois da disciplina, porque o autor é o único usuário. Revê D-028; Q-033 segue aberta sem prazo |
+| D-045 | **(autor)** Ordem dos próximos passos: (1) arrumação (arquivar a entrega, Q-050; levar a documentação da `staging` para a `main`; apagar branches já mescladas); (2) exclusão de conta sem Functions (E-101, Q-046); (3) lembretes. Análise da avaliação, lições para o TCC e prompts do Codex em [pos-disciplina-2026-12.md](../pos-disciplina-2026-12.md) |
+
+### Evidências
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-115 | **Correção sobre os lembretes (leitura de código, 21/12):** E-101 diz, por inferência, que sem Functions "os lembretes push não seriam enviados". Isso vale para o **push**. No **Android**, porém, os horários também são agendados **localmente** no aparelho (`src/features/reminders/localReminders.native.ts`, chamado por `useReminderSettings.ts` depois de salvar), como reforço ao push; esse caminho não depende do servidor, mas **não foi verificado em aparelho**. Na **Web**, o agendamento local é vazio de propósito (`localReminders.web.ts`), então os lembretes dependem do push, que não está implantado | Leitura dos arquivos citados |
