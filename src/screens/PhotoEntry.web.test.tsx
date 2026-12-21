@@ -364,7 +364,11 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     mockCamera.scene = { device: 'gtech', values: ['', '', ''] };
     await render(view());
     await fireEvent.press(await openCamera());
-    expect(await screen.findByText(/Nenhum valor foi lido com segurança/, {}, SLOW)).toBeOnTheScreen();
+    expect(await screen.findByRole('alert', {}, SLOW)).toHaveTextContent(
+      'Nenhum valor foi lido com segurança. Tire outra fotografia ou use o registro manual.',
+    );
+    expect(screen.queryByText('Confira os valores abaixo.')).toBeNull();
+    expect(screen.queryByRole('header', { name: 'Revisar fotografia' })).toBeNull();
     expect(screen.queryByRole('button', { name: CONFIRM })).toBeNull();
     expect(released()).toBe(true);
     expect(mockAdd).not.toHaveBeenCalled();

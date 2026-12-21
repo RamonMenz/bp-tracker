@@ -172,10 +172,11 @@ export function useCandidateReview(modality: EntryModality, options: CandidateRe
   return { state, errors: validation.errors, modality, isSimulation: config.simulation,
     isPreviewOnly: 'previewOnly' in config, confirmationError,
     canConfirm: state.phase === 'reviewing' && validation.values !== null,
+    isReviewing: () => current.current.phase === 'reviewing',
     receive, isWaitingFor, recapture, cancel, edit, confirm };
 }
 export type CandidateReviewController = ReturnType<typeof useCandidateReview>;
-export type CandidateReviewView = Omit<CandidateReviewController, 'receive' | 'isWaitingFor'> & {
+export type CandidateReviewView = Omit<CandidateReviewController, 'receive' | 'isWaitingFor' | 'isReviewing'> & {
   recaptureDisabled?: boolean;
   cancelDisabled?: boolean;
   previewNotice?: string;

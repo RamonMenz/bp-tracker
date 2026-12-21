@@ -22,7 +22,7 @@ function access() {
 }
 export function useAndroidVoiceReview(options: AndroidVoiceReviewOptions = { mode: 'preview' }) {
   const [settings] = useState(() => options);
-  const { receivePreview, receiveRecognized, ...review } = useVoiceReview(settings);
+  const { receivePreview, receiveRecognized, isReviewing, ...review } = useVoiceReview(settings);
   const onDiagnostic = settings.mode === 'preview' ? settings.onDiagnostic : undefined;
   const [state, setState] = useState<VoiceState>({ phase: 'idle', attemptId: 0, issue: null });
   const [handles] = useState(access);
@@ -34,6 +34,7 @@ export function useAndroidVoiceReview(options: AndroidVoiceReviewOptions = { mod
     const cancelled = { code: 'cancelled' };
     let permissionPending = false;
     let permissionInterrupted = false;
+    let permissionDenied = false;
     const ports: AndroidVoicePorts = {
       availability: () => handles.get().availability(),
       requestPermission: async () => {
@@ -43,7 +44,8 @@ export function useAndroidVoiceReview(options: AndroidVoiceReviewOptions = { mod
         if (settings.mode === 'recognition') settings.onPermissionPending?.(true);
         try {
           const allowed = await handles.get().requestPermission();
-          if (permissionInterrupted) throw new VoiceCaptureError('cancelled');
+          permissionDenied = !allowed;
+          if (allowed && permissionInterrupted) throw new VoiceCaptureError('cancelled');
           return allowed;
         } finally {
           permissionPending = false;
@@ -57,6 +59,7 @@ export function useAndroidVoiceReview(options: AndroidVoiceReviewOptions = { mod
       listen: listener => handles.get().listen(listener),
     };
     function updateState(next: VoiceState) {
+      if (next.phase === 'checking') permissionDenied = false;
       setState(next);
       if (next.phase === 'failed' || next.phase === 'blocked' || next.phase === 'cancelled') review.cancel();
     }
@@ -72,7 +75,14 @@ export function useAndroidVoiceReview(options: AndroidVoiceReviewOptions = { mod
       onDiagnostic?.(diagnostic);
     });
     session.current = capture;
-    function stop() { review.cancel(); onDiagnostic?.(null); void capture.cancel(); }
+    function stop() {
+      // O desfoque tardio do diálogo não deve encobrir a recusa enquanto a sessão termina.
+      // Após o gesto de confirmação, cancelar a revisão encaminha a escrita pendente à sincronização.
+      const interruptVoice = (!capture.isReleased() && !permissionDenied) || isReviewing();
+      review.cancel();
+      onDiagnostic?.(null);
+      if (interruptVoice) void capture.cancel();
+    }
     const listener = AppState.addEventListener('change', next => {
       if (next === 'active') return;
       if (settings.mode === 'recognition' && permissionPending) {

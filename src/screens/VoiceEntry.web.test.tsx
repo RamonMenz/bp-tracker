@@ -101,9 +101,9 @@ async function startVoice() {
   return instances.at(-1)!;
 }
 
-async function recognized(speech: SimulatedSpeechRecognition) {
+async function recognized(speech: SimulatedSpeechRecognition, hypotheses = ['doze por oito, pulso setenta e dois', '12 por 8, pulso 72']) {
   await act(() => {
-    speech.onresult?.(simulatedResult(['doze por oito, pulso setenta e dois', '12 por 8, pulso 72']));
+    speech.onresult?.(simulatedResult(hypotheses));
     speech.onend?.();
   });
   return screen.findByRole('button', { name: CONFIRM });
@@ -402,6 +402,21 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     expect(screen.queryByLabelText('Sistólica')).toBeNull();
     expect(mockAdd).not.toHaveBeenCalled();
   });
+
+  it.each([['oitenta por cento e vinte', '80/120'], ['oito por doze', '8 por 12']])(
+    'F8: revisa hipóteses concordantes na ordem reconhecida e bloqueia a confirmação (%#)', async (...hypotheses) => {
+      mockExpoExtra.webVoiceEnabled = true;
+      await render(view());
+      const confirm = await recognized(await startVoice(), hypotheses);
+
+      expect(screen.getByLabelText('Sistólica')).toHaveDisplayValue('80');
+      expect(screen.getByLabelText('Diastólica')).toHaveDisplayValue('120');
+      expect(screen.getByText('A sistólica deve ser maior que a diastólica.')).toBeOnTheScreen();
+      expect(confirm).toBeDisabled();
+      await fireEvent.press(confirm);
+      expect(mockAdd).not.toHaveBeenCalled();
+    },
+  );
 
   it.each(['silêncio', 'parcial', 'falha', 'comando de voz'])('ignora %s sem salvar ou liberar confirmação', async reason => {
     mockExpoExtra.webVoiceEnabled = true;
