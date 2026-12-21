@@ -12,9 +12,17 @@ const config = getDefaultConfig(__dirname);
 // próprio jsPDF: ninguém mais no projeto depende desses pacotes.
 const JSPDF_UNUSED_OPTIONAL_DEPENDENCIES = new Set(['canvg', 'html2canvas', 'dompurify']);
 const JSPDF_ORIGIN = /[\\/]node_modules[\\/]jspdf[\\/]/;
+const CRASHLYTICS_ENTRY = /[\\/]@react-native-firebase[\\/]crashlytics[\\/](?:dist[\\/]module[\\/]index\.js|lib[\\/]index\.ts)$/;
 const upstreamResolveRequest = config.resolver.resolveRequest;
 
 config.resolver.resolveRequest = (context, moduleName, platform) => {
+  // Na 26.2.0, o construtor instala os dois hooks mesmo com a geração de erros JS desligada.
+  // Mantém o SDK para recordError e desativa as duas instalações no bundle nativo.
+  if ((platform === 'android' || platform === 'ios') &&
+    (moduleName === './handlers.js' || moduleName === './handlers') &&
+    CRASHLYTICS_ENTRY.test(context.originModulePath)) {
+    return { type: 'sourceFile', filePath: path.join(__dirname, 'tools/crashlytics/handlers.js') };
+  }
   // O export padrão nem inclui a voz ou seu chunk assíncrono no grafo do produto.
   if (moduleName === '@/screens/VoiceEntry' && (
     (platform === 'web' && process.env.EXPO_PUBLIC_WEB_VOICE_ENABLED !== 'true')

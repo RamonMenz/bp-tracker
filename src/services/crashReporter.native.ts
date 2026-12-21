@@ -1,6 +1,6 @@
 import type { Crashlytics } from '@react-native-firebase/crashlytics';
 
-import type { CrashReporter } from '@/lib/logger';
+import { logError, type CrashReporter } from '@/lib/logger';
 import { toError } from '@/lib/toError';
 
 /**
@@ -79,7 +79,61 @@ function redactError(original: Error): Error {
   return redacted;
 }
 
+const GLOBAL_FATAL_SCOPE = 'crashReporter.jsFatal';
+const SAFE_ERROR_NAMES = new Set([
+  'AggregateError',
+  'Error',
+  'EvalError',
+  'FirebaseError',
+  'RangeError',
+  'ReferenceError',
+  'SyntaxError',
+  'TypeError',
+  'URIError',
+]);
+
+type NativeException = { id: number; isFatal: boolean; name: string | null };
+type ExceptionsManager = {
+  unstable_setExceptionDecorator: (decorate: (data: NativeException) => NativeException) => void;
+};
+
 export const crashReporter: CrashReporter = {
+  installGlobalHandler(getUid) {
+    // A RN 0.86 usa este ponto tanto para ErrorUtils quanto para erros fatais do renderer.
+    // O retorno segue ao ExceptionsManager nativo, que faz o tratamento fatal usual.
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    const manager = require('react-native/Libraries/Core/ExceptionsManager').default as ExceptionsManager;
+    manager.unstable_setExceptionDecorator((data) => {
+      if (!data.isFatal) {
+        return data;
+      }
+
+      const errorName = data.name !== null && SAFE_ERROR_NAMES.has(data.name) ? data.name : 'Error';
+      const safeException = {
+        id: data.id,
+        isFatal: true,
+        name: errorName,
+        message: `${GLOBAL_FATAL_SCOPE}: ${errorName}`,
+        originalMessage: null,
+        componentStack: null,
+        stack: [],
+        extraData: {},
+      };
+
+      try {
+        const uid = getUid();
+        const error = new Error(REDACTED_MESSAGE);
+        error.name = errorName;
+        // Frame fixo para o parser do SDK. Nenhum campo da pilha original entra no relatório.
+        error.stack = `    at ${GLOBAL_FATAL_SCOPE} (app.js:1:1)`;
+        logError(GLOBAL_FATAL_SCOPE, error, { errorName, uid });
+      } catch {
+        // Mesmo se o contexto ou o logger falhar, a RN recebe a exceção redigida e encerra.
+      }
+
+      return safeException;
+    });
+  },
   recordError(scope, error, context) {
     try {
       const { api, instance } = getCrashlyticsApi();
