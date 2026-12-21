@@ -1,32 +1,17 @@
-import { waitForPendingWrites } from 'firebase/firestore';
-import { collection, doc, getDocs, getFirestore, limit, query, writeBatch } from 'firebase/firestore/lite';
+import { collection, doc, getDocs, getFirestore, limit, query, setDoc, writeBatch } from 'firebase/firestore/lite';
 
-import { devicesCollectionPath, readingsCollectionPath, userDocPath } from '@/lib/firestore-paths';
-import { app, firestore } from '@/services/firebase';
+import { accountDeletionDocPath, devicesCollectionPath, readingsCollectionPath, userDocPath } from '@/lib/firestore-paths';
+import { app } from '@/services/firebase';
 
 const BATCH_SIZE = 500;
-const PENDING_WRITES_TIMEOUT_MS = 10_000;
 
-async function flushPendingWrites(): Promise<void> {
-  // O SDK principal pode ter medições enfileiradas. Sincronize-as antes de listar o servidor.
-  let timeout: ReturnType<typeof setTimeout> | undefined;
-  try {
-    await Promise.race([
-      waitForPendingWrites(firestore),
-      new Promise<never>((_, reject) => {
-        timeout = setTimeout(() => {
-          reject(Object.assign(new Error('Escritas pendentes sem confirmação'), { code: 'deadline-exceeded' }));
-        }, PENDING_WRITES_TIMEOUT_MS);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timeout);
-  }
+export async function markAccountForDeletion(uid: string): Promise<void> {
+  // O commit no servidor fecha a entrada para todas as escritas, inclusive as que ainda
+  // estão na fila offline de outro cliente. O marcador fica válido após excluir o Auth.
+  await setDoc(doc(getFirestore(app), accountDeletionDocPath(uid)), {});
 }
 
-export async function deleteAccountCollections(uid: string): Promise<void> {
-  await flushPendingWrites();
-
+export async function deleteAccountCollections(uid: string, assertCurrentSession: () => void): Promise<void> {
   // Firestore Lite usa o Auth e o App Check do mesmo app. Leituras e commits vão direto ao
   // servidor, sem cache nem fila offline. As rules só permitem estas duas subcoleções.
   const server = getFirestore(app);
@@ -35,7 +20,9 @@ export async function deleteAccountCollections(uid: string): Promise<void> {
   for (const path of paths) {
     const page = query(collection(server, path), limit(BATCH_SIZE));
     while (true) {
+      assertCurrentSession();
       const snapshot = await getDocs(page);
+      assertCurrentSession();
       if (snapshot.empty) break;
 
       const batch = writeBatch(server);

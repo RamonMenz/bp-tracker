@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 
+import { isAccountDeletionInProgress } from '@/features/auth/deleteAccount';
 import { useSession } from '@/features/auth/useSession';
 
 import { syncLocalReminders } from './localReminders';
@@ -28,7 +29,7 @@ const NOT_SIGNED_IN_MESSAGE = 'Sessão expirada. Faça login novamente.';
 const GENERIC_MESSAGE = 'Não foi possível salvar suas preferências. Tente novamente.';
 
 export function useReminderSettings(): UseReminderSettingsResult {
-  const { user } = useSession();
+  const { user, sessionEpoch, getSessionEpoch } = useSession();
   const [settings, setSettings] = useState<ReminderSettings | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -78,6 +79,7 @@ export function useReminderSettings(): UseReminderSettingsResult {
    * (retorna `true`), só o erro amigável do agendamento local aparece em `error`.
    */
   async function syncLocalRemindersAfterSave(reminderTimes: string[]): Promise<void> {
+    if (user === null || getSessionEpoch() !== sessionEpoch || isAccountDeletionInProgress(user.uid)) return;
     try {
       await syncLocalReminders(reminderTimes);
     } catch (syncError) {
