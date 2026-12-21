@@ -14,6 +14,7 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   /** Pinta o confirmar com a paleta de perigo. Reforço visual do que o `confirmLabel` já diz. */
   isDestructive?: boolean;
+  isBusy?: boolean;
   onConfirm: () => void;
   /** Ausente = diálogo de aviso: um botão só, que apenas dispensa (o "OK" do antigo Alert). */
   onCancel?: () => void;
@@ -40,11 +41,12 @@ export function ConfirmDialog({
   confirmLabel,
   cancelLabel = 'Cancelar',
   isDestructive = false,
+  isBusy = false,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   // Sem `onCancel` não há o que cancelar: o confirmar vira o "OK" que só dispensa o aviso.
-  const handleDismiss = onCancel ?? onConfirm;
+  const handleDismiss = isBusy ? () => undefined : (onCancel ?? onConfirm);
 
   return (
     <Modal
@@ -78,6 +80,7 @@ export function ConfirmDialog({
               label={confirmLabel}
               variant={isDestructive ? 'destructive' : 'primary'}
               onPress={onConfirm}
+              loading={isBusy}
             />
           </View>
         </Card>

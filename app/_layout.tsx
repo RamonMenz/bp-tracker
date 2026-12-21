@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { AccountDeletionProvider } from '@/features/auth/AccountDeletionProvider';
 import { useAuthRedirect } from '@/features/auth/useAuthRedirect';
 import { SessionProvider, useSession } from '@/features/auth/useSession';
 import { useOnboardingGate } from '@/features/onboarding/useOnboardingGate';
@@ -52,7 +53,9 @@ export default function RootLayout() {
           a existir um usuário. */}
       <ThemePreferenceProvider>
         <SessionProvider>
-          <RootNavigator />
+          <AccountDeletionProvider>
+            <RootNavigator />
+          </AccountDeletionProvider>
         </SessionProvider>
       </ThemePreferenceProvider>
     </GestureHandlerRootView>
