@@ -54,17 +54,6 @@ interface ReminderSlot {
 }
 
 /**
- * Qual diálogo está aberto. Um estado só, e não um booleano por diálogo, porque eles são
- * mutuamente exclusivos por natureza — inclusive os dois passos da exclusão de conta.
- */
-type OpenDialog =
-  | 'deleteAccount'
-  | 'deleteAccountConfirm'
-  | 'accountDeleted'
-  | 'privacyPolicyFailed'
-  | null;
-
-/**
  * Copy do popup exibido quando `pushUnavailableReason` (useReminderSettings) vem preenchido — o
  * navegador/ambiente, não o usuário, é o motivo de não dar para ativar notificações agora.
  * Mensagens em terceira pessoa amigável (CLAUDE.md §4.3) e sem jargão técnico ("VAPID key",
@@ -155,7 +144,7 @@ export default function SettingsScreen() {
     pushUnavailableReason,
     dismissPushUnavailable,
   } = useReminderSettings();
-  const { deleteAccount, isDeleting, error: deleteError } = useDeleteAccount();
+  const { requestDeletion, isDeleting } = useDeleteAccount();
   const { preference: themePreference, setPreference: setThemePreference } = useThemePreference();
   const scheme = useColorScheme();
   const palette = colors[scheme];
@@ -164,7 +153,7 @@ export default function SettingsScreen() {
   const [slots, setSlots] = useState<ReminderSlot[]>(DEFAULT_SLOTS);
   const [hasInitializedSlots, setHasInitializedSlots] = useState(false);
   const [openSlotIndex, setOpenSlotIndex] = useState<number | null>(null);
-  const [openDialog, setOpenDialog] = useState<OpenDialog>(null);
+  const [isPrivacyPolicyFailed, setIsPrivacyPolicyFailed] = useState(false);
   const [showSaveTimesSuccess, setShowSaveTimesSuccess] = useState(false);
 
   useEffect(() => {
@@ -197,31 +186,6 @@ export default function SettingsScreen() {
   }
 
   /**
-   * Dupla confirmação deliberada: o primeiro diálogo explica o que será apagado, o segundo exige
-   * um "sim" para a ação irreversível em si. Excluir dado de saúde não pode acontecer por um
-   * toque acidental num botão vermelho. Os dois passos seguem em sequência — `deleteAccount`
-   * (abaixo) só roda depois do segundo.
-   */
-  function handleDeleteAccount(): void {
-    setOpenDialog('deleteAccount');
-  }
-
-  async function handleConfirmDeleteAccount(): Promise<void> {
-    setOpenDialog(null);
-
-    const success = await deleteAccount();
-
-    if (success) {
-      setOpenDialog('accountDeleted');
-      // Diferença conhecida em relação ao Alert nativo que existia aqui: aquele era um diálogo do
-      // sistema e sobrevivia à saída da tela; este vive na árvore desta tela, e o auth gate
-      // (useAuthRedirect) faz `router.replace` para o login assim que a sessão cai. O aviso pode,
-      // portanto, sair junto com a tela. Mantê-lo depois disso exigiria um host de diálogo no
-      // layout raiz — mudança maior, fora do escopo desta correção.
-    }
-  }
-
-  /**
    * Navegação direta, sem passar por `useOnboardingGate` nem chamar `markOnboardingSeen` — a
    * marca de "já viu" já foi gravada na primeira exibição (automática ou não) e não deve ser
    * escrita de novo aqui. `push`, não `replace`: veio de dentro do app por escolha do usuário,
@@ -236,7 +200,7 @@ export default function SettingsScreen() {
     try {
       await Linking.openURL(PRIVACY_POLICY_URL);
     } catch {
-      setOpenDialog('privacyPolicyFailed');
+      setIsPrivacyPolicyFailed(true);
     }
   }
 
@@ -473,22 +437,16 @@ export default function SettingsScreen() {
 
         <View className="gap-2">
           <Text variant="caption">
-            Excluir a conta apaga definitivamente todas as suas medições, lembretes e aparelhos registrados.
+            Excluir a conta apaga definitivamente seu perfil, suas medições e seus aparelhos registrados.
           </Text>
           <Button
             label="Excluir minha conta"
             variant="destructiveOutline"
             icon={TrashIcon}
-            onPress={handleDeleteAccount}
+            onPress={requestDeletion}
             loading={isDeleting}
           />
         </View>
-
-        {deleteError ? (
-          <Text variant="caption" accessibilityRole="alert" color={palette.danger}>
-            {deleteError}
-          </Text>
-        ) : null}
       </Card>
 
       <Card className="gap-4">
@@ -520,46 +478,15 @@ export default function SettingsScreen() {
         </Pressable>
       </Card>
 
-      {/* Passo 1 da exclusão de conta: explica o que será apagado e só encaminha para o passo 2. */}
       <ConfirmDialog
-        visible={openDialog === 'deleteAccount'}
-        title="Excluir minha conta?"
-        message="Serão apagados definitivamente: todas as suas medições, os horários de lembrete, os aparelhos registrados e sua conta de acesso."
-        confirmLabel="Continuar"
-        isDestructive
-        onConfirm={() => setOpenDialog('deleteAccountConfirm')}
-        onCancel={() => setOpenDialog(null)}
-      />
-
-      {/* Passo 2: o "sim" para a ação irreversível em si — é este que dispara deleteAccount. */}
-      <ConfirmDialog
-        visible={openDialog === 'deleteAccountConfirm'}
-        title="Tem certeza?"
-        message="Esta ação é irreversível. Seus dados não poderão ser recuperados."
-        confirmLabel="Excluir definitivamente"
-        isDestructive
-        onConfirm={() => void handleConfirmDeleteAccount()}
-        onCancel={() => setOpenDialog(null)}
-      />
-
-      {/* Avisos: sem onCancel, um botão só, equivalente ao Alert de mensagem única. */}
-      <ConfirmDialog
-        visible={openDialog === 'accountDeleted'}
-        title="Conta excluída"
-        message="Suas medições, lembretes, aparelhos registrados e conta de acesso foram apagados."
-        confirmLabel="OK"
-        onConfirm={() => setOpenDialog(null)}
-      />
-
-      <ConfirmDialog
-        visible={openDialog === 'privacyPolicyFailed'}
+        visible={isPrivacyPolicyFailed}
         title="Não foi possível abrir"
         message="Tente novamente mais tarde."
         confirmLabel="OK"
-        onConfirm={() => setOpenDialog(null)}
+        onConfirm={() => setIsPrivacyPolicyFailed(false)}
       />
 
-      {/* Aberto pelo estado do hook (não pelo OpenDialog local), porque quem decide abrir é o
+      {/* Aberto pelo estado do hook (não pelo estado local), porque quem decide abrir é o
           resultado assíncrono de toggleNotifications, não um toque direto num botão desta tela. */}
       <ConfirmDialog
         visible={pushUnavailableCopy !== null}
