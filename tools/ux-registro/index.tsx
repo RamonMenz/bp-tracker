@@ -9,15 +9,17 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { ConsentGateContext } from '@/features/privacy/useConsentGate';
 
+import HistoryScreen from '../../app/(app)/history';
 import RecordScreen from '../../app/(app)/index';
 
 const CONSENT = { hasConsent: true, getHasConsent: () => true };
-if (new URLSearchParams(globalThis.location?.search ?? '').get('tema') === 'escuro') colorScheme.set('dark');
+const params = new URLSearchParams(globalThis.location?.search ?? '');
+if (params.get('tema') === 'escuro') colorScheme.set('dark');
 
 function UxHarness() {
   return <SafeAreaProvider>
     <ConsentGateContext.Provider value={CONSENT}>
-      <RecordScreen />
+      {params.get('tela') === 'historico' ? <HistoryScreen /> : <RecordScreen />}
     </ConsentGateContext.Provider>
   </SafeAreaProvider>;
 }

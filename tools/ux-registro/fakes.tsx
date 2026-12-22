@@ -2,6 +2,7 @@
 // listener de medições, logger e roteador. Não guardam valores: só contam escritas e origem.
 import type { User } from 'firebase/auth';
 
+import type { ReadingListItem } from '@/features/readings/useReadings';
 import type { Reading, ReadingInput } from '@/types/models';
 
 // ---- useSession ----
@@ -30,7 +31,15 @@ export async function getAllReadings(): Promise<Reading[]> { return []; }
 
 // ---- useReadings ----
 const READINGS = { readings: [], isLoading: false, error: null };
-export function useReadings() { return READINGS; }
+const HISTORY_READING: ReadingListItem = {
+  id: 'ux-harness-reading', systolic: 118, diastolic: 76, pulse: null, source: 'manual',
+  measuredAt: new Date('2026-12-22T08:00:00Z'), createdAt: new Date('2026-12-22T08:00:00Z'),
+  note: null, sessionReadings: null, hasPendingWrites: false,
+};
+const HISTORY = { ...READINGS, readings: [HISTORY_READING] };
+export function useReadings() {
+  return new URLSearchParams(globalThis.location?.search ?? '').get('tela') === 'historico' ? HISTORY : READINGS;
+}
 
 // ---- logger ----
 export const FORBIDDEN_LOG_KEY_FRAGMENTS = [] as const;
