@@ -43,4 +43,5 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   return (upstreamResolveRequest ?? context.resolveRequest)(context, moduleName, platform);
 };
 
-module.exports = withNativeWind(config, { input: './global.css' });
+// Alinha as medidas em rem do CSS nativo à escala de 16 px do design Web.
+module.exports = withNativeWind(config, { input: './global.css', inlineRem: 16 });
