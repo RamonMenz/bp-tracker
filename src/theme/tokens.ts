@@ -6,7 +6,7 @@ const fontSize = {
   title: 28,
   section: 20,
   body: 16,
-  caption: 13,
+  caption: 16,
 } as const;
 
 const fontWeight = {

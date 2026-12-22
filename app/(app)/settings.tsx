@@ -330,7 +330,7 @@ export default function SettingsScreen() {
 
         {/* radiogroup + radio é a semântica correta para "escolha uma entre três": o leitor de
             tela anuncia "opção 2 de 3, marcada", em vez de tratar cada botão como isolado. */}
-        <View className="flex-row gap-2" accessibilityRole="radiogroup">
+        <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
           {THEME_OPTIONS.map((option) => {
             const isActive = themePreference === option.value;
             const OptionIcon = option.icon;
@@ -342,9 +342,7 @@ export default function SettingsScreen() {
                 accessibilityLabel={option.label}
                 accessibilityState={{ checked: isActive, selected: isActive }}
                 onPress={() => setThemePreference(option.value)}
-                // min-h-[48px] + py-3 garantem o alvo de toque de 48dp do CLAUDE.md §4.7 mesmo com
-                // a fonte no menor tamanho; flex-1 divide a largura igualmente entre as três.
-                className="min-h-[48px] flex-1 items-center justify-center gap-1.5 rounded-2xl border py-3"
+                className="min-h-[48px] min-w-[48px] shrink grow items-center justify-center gap-1.5 rounded-2xl border px-2 py-3"
                 style={{
                   backgroundColor: isActive ? palette.primaryTint : palette.bg,
                   borderColor: isActive ? palette.primary : palette.border,

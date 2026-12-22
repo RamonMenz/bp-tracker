@@ -82,6 +82,11 @@ orientadora ou do autor; **A** continua aberto nesta faixa.
 | R-1 | Delimitação legado × ciclo declarada | TAP P044 | Data de corte pendente (Q-005) | c | Declaração | F | F | O autor fixa a data de corte |
 | R-2 | Pitch narrado | Não está no TAP (P098 fala em "apresentação com demonstração"); citado em `docs/relatorio/README.md:3` | Sem artefato | b | AG-6 | F | F | Confirmar com a disciplina se o pitch é exigido |
 
+> **Nota de 22/12/2026 (A-2, M5).** As variantes `label` e `caption` passaram a 16 px.
+> A medição Web nos dois temas e com fonte a 200% está no
+> [registro de UX, §8](ux-registro-assistido.md#8-nota-de-22122026--m5).
+> A conferência no Android continua na trilha S5.
+
 ### 1.2 Fotografia (spec-fotografia §5)
 
 Plataformas exigidas: Android real e Web. No produto só existe a Web, com H-seg v2 congelado
@@ -265,6 +270,10 @@ Se qualquer item falhar: pare e devolva `S0 | falhou | item <n>`.
 
 O kit serve a S1 e a S4 (o APK lê a mesma conta).
 
+> **Nota de 22/12/2026 (E-088, E-089 e E-094).** Para o kit D3, use uma observação
+> sintética de até 280 caracteres, o limite do campo. No PDF, confira se os 280 caracteres
+> aparecem por inteiro. Na homologação, o texto coube em um bloco, sem marcador de continuação.
+
 **S1 — PDF Web e legado (15 min; conta de teste e conta principal só leitura).**
 Critérios: PDF-01 a PDF-09, PDF-12, PDF-14, PDF-15, PDF-19, PDF-21 (parcial), PDF-22, FOT-01,
 FOT-13, VOZ-01, VOZ-16, T-13, C-4; completo: PDF-18.
@@ -289,6 +298,10 @@ FOT-13, VOZ-01, VOZ-16, T-13, C-4; completo: PDF-18.
 11. Fonte do Android em 200 % e tema escuro: abra o diálogo do PDF e conclua uma geração (PDF-21,
     parcial).
 
+> **Nota de 22/12/2026 (E-094, S1/S4).** No Histórico da homologação, “Exportar CSV”
+> foi observado abaixo de “Gerar relatório PDF”. Em `staging` (`7b539ec`), o CSV
+> está acima do PDF. Identifique os botões pelo rótulo ao repetir o teste.
+
 **S2 — Voz Web no celular (15–20 min; conta de teste).**
 Critérios: VOZ-02 a VOZ-12, VOZ-19 (Web), T-12, C-3.
 1. S0.
@@ -308,6 +321,13 @@ Critérios: VOZ-02 a VOZ-12, VOZ-19 (Web), T-12, C-3.
 8. Modo avião → F2 → confirmar: aparece "Medição confirmada, aguardando sincronização" → desligue
    o modo avião → 1 registro (VOZ-12).
 9. Apague os registros de teste.
+
+> **Nota de 22/12/2026 (E-090, E-092 e E-094, VOZ-12).** Na homologação, “Medição
+> confirmada, aguardando sincronização” só apareceu após restaurar a rede. Durante
+> a confirmação offline no APK, foi exibido “Confirmação em andamento. Aguarde.”.
+> Após voltar à rede, confira que o Histórico ganhou exatamente um registro.
+> Em `staging` (`7b539ec`, PR #145), o aviso atual de escrita local pendente é
+> “Pendente de sincronização”.
 
 **Q-037 — Rodada protocolada ao vivo da fotografia Web (em andamento em 29/11, resultado a
 chegar).** Não replanejada. Critérios que pode fechar e vereditos: seção 5.2.

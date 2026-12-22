@@ -9,11 +9,11 @@ const VARIANT_CLASSNAME: Record<TextVariant, string> = {
   metric: 'text-[44px] font-bold text-light-text dark:text-dark-text',
   title: 'text-[28px] font-bold text-light-text dark:text-dark-text',
   sectionHeader: 'text-[20px] font-semibold text-light-text dark:text-dark-text',
-  body: 'text-base font-normal text-light-text dark:text-dark-text',
+  body: 'text-[16px] leading-[24px] font-normal text-light-text dark:text-dark-text',
   // Rótulo de campo/seção: mesmo tamanho da caption, mas em versalete e com peso — hierarquia por
   // forma, não só por cor, para continuar legível em alto contraste.
-  label: 'text-[13px] font-semibold uppercase tracking-wide text-light-muted dark:text-dark-muted',
-  caption: 'text-[13px] font-medium text-light-muted dark:text-dark-muted',
+  label: 'text-[16px] font-semibold uppercase tracking-wide text-light-muted dark:text-dark-muted',
+  caption: 'text-[16px] font-medium text-light-muted dark:text-dark-muted',
 };
 
 /** Números em fonte tabular não "dançam" quando o valor muda — vale para toda métrica de PA. */
