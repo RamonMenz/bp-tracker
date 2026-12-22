@@ -25,6 +25,7 @@ let mockSession: UseSessionResult;
 let mockEpoch: UseSessionResult['sessionEpoch'];
 let mockIsFocused: boolean;
 const mockLoadRegistration = jest.fn();
+const mockNetwork = { onLine: true };
 jest.mock('expo-constants', () => ({ expoConfig: { get extra() { return mockExpoExtra; } } }));
 jest.mock('expo-router', () => ({ useIsFocused: () => mockIsFocused }));
 jest.mock('@/features/auth/useSession', () => ({ useSession: () => mockSession }));
@@ -34,7 +35,7 @@ jest.mock('@/features/readings/readings.repo', () => ({ addReading: jest.fn() })
 // Jest CommonJS não executa import() nativo. O módulo retornado é a tela real.
 jest.mock('./loadPhotoRegistration.web', () => ({
   loadPhotoRegistration: async () => {
-    mockLoadRegistration();
+    await mockLoadRegistration();
     return jest.requireActual('./PhotoRegistration.web');
   },
 }));
@@ -245,6 +246,8 @@ beforeEach(() => {
   mockCamera.canvases = [];
   mockCamera.video = simulatedVideo() as unknown as HTMLVideoElement;
   mockCamera.environment.cameraAvailable.mockReturnValue(true);
+  mockNetwork.onLine = true;
+  replaceGlobal('navigator', mockNetwork);
   replaceGlobal('document', Object.assign(new EventTarget(), { visibilityState: 'visible' }));
   replaceGlobal('window', new EventTarget());
 });
@@ -282,6 +285,30 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     expect(screen.getByText(LABEL)).toBeOnTheScreen();
     expect(screen.getByRole('radio', { name: 'G-Tech BSPII' })).toBeOnTheScreen();
     expect(mockLoadRegistration).toHaveBeenCalledTimes(1);
+    expect(mockCamera.environment.getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it('na primeira abertura offline, permite tentar de novo pelo mesmo botão ao voltar a rede', async () => {
+    mockExpoExtra.webPhotoEnabled = true;
+    mockNetwork.onLine = false;
+    mockLoadRegistration.mockRejectedValueOnce(new Error('SENTINELA: falha ao carregar o chunk de fotografia'));
+    await render(view());
+    expect(mockLoadRegistration).not.toHaveBeenCalled();
+
+    await fireEvent.press(screen.getByRole('button', { name: ENTRY }));
+    const offlineMessage = 'Sem conexão para carregar o registro por fotografia. Use o registro manual.';
+    expect(await screen.findByText(offlineMessage)).toBeOnTheScreen();
+    expect(screen.queryByText(/SENTINELA/)).toBeNull();
+    expect(mockCamera.environment.getUserMedia).not.toHaveBeenCalled();
+    expect(mockAdd).not.toHaveBeenCalled();
+
+    mockNetwork.onLine = true;
+    await act(() => window.dispatchEvent(new Event('online')));
+    expect(mockLoadRegistration).toHaveBeenCalledTimes(1);
+    await fireEvent.press(screen.getByRole('button', { name: ENTRY }));
+    expect(await screen.findByRole('button', { name: 'Abrir câmera' })).toBeOnTheScreen();
+    expect(screen.queryByText(offlineMessage)).toBeNull();
+    expect(mockLoadRegistration).toHaveBeenCalledTimes(2);
     expect(mockCamera.environment.getUserMedia).not.toHaveBeenCalled();
   });
 

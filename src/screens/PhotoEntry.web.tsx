@@ -15,13 +15,14 @@ type Registration = typeof import('./PhotoRegistration.web').PhotoRegistration;
 // Texto fixo da entrada. A tela de registro repete o mesmo aviso, mas a entrada não importa
 // aquele módulo: ele só é carregado sob demanda, ao tocar.
 const EXPERIMENTAL_LABEL = 'Fotografia (homologação, experimental)';
+const OFFLINE_LOAD_MESSAGE = 'Sem conexão para carregar o registro por fotografia. Use o registro manual.';
 
 function AvailablePhotoEntry({ onSaved, getCurrentContext }: PhotoEntryProps & {
   getCurrentContext: () => AssistedWriteContext;
 }) {
   const [RegistrationView, setRegistrationView] = useState<Registration | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [hasLoadError, setHasLoadError] = useState(false);
+  const [loadError, setLoadError] = useState<'offline' | 'unavailable' | null>(null);
   const active = useRef(false);
   const pending = useRef<Promise<unknown> | null>(null);
 
@@ -40,7 +41,8 @@ function AvailablePhotoEntry({ onSaved, getCurrentContext }: PhotoEntryProps & {
 
   function open() {
     if (pending.current || !isCurrent()) return;
-    setHasLoadError(false);
+    const isOfflineAtStart = navigator.onLine === false;
+    setLoadError(null);
     setIsLoading(true);
     const load = loadPhotoRegistration();
     pending.current = load;
@@ -49,7 +51,9 @@ function AvailablePhotoEntry({ onSaved, getCurrentContext }: PhotoEntryProps & {
         if (pending.current === load && isCurrent()) setRegistrationView(() => PhotoRegistration);
       },
       () => {
-        if (pending.current === load && isCurrent()) setHasLoadError(true);
+        if (pending.current === load && isCurrent()) {
+          setLoadError(isOfflineAtStart || navigator.onLine === false ? 'offline' : 'unavailable');
+        }
       },
     ).finally(() => {
       if (pending.current !== load) return;
@@ -70,7 +74,8 @@ function AvailablePhotoEntry({ onSaved, getCurrentContext }: PhotoEntryProps & {
   return <View className="gap-2">
     <Text>{EXPERIMENTAL_LABEL}</Text>
     <Button label="Registrar por fotografia" variant="secondary" loading={isLoading} onPress={open} />
-    {hasLoadError ? <Text accessibilityRole="alert">Não foi possível abrir o registro por fotografia. Tente novamente ou use o registro manual.</Text> : null}
+    {loadError === 'offline' ? <Text accessibilityLiveRegion="polite" role="status">{OFFLINE_LOAD_MESSAGE}</Text> : null}
+    {loadError === 'unavailable' ? <Text accessibilityRole="alert">Não foi possível abrir o registro por fotografia. Tente novamente ou use o registro manual.</Text> : null}
   </View>;
 }
 
