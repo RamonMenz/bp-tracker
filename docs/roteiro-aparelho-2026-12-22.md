@@ -21,6 +21,8 @@ desse mesmo commit. Use **só a conta de teste** e dados **sintéticos**. Nada a
 | W3 | Fotografia: capture algo sem números (lente coberta) | Só a mensagem "Nenhum valor foi lido com segurança…", sem "Confira os valores abaixo." |
 | W4 | Ajustes → Lembretes | Aviso fixo de que na Web não há lembretes por notificação |
 | W5 | Olhe Registrar, Histórico e Ajustes | Rótulos e legendas maiores (16 px); nada cortado nem sobreposto |
+| W6 | Abra a página, ligue o **modo avião** e só então toque em **Registrar por fotografia** pela primeira vez | Mensagem calma "Sem conexão para carregar o registro por fotografia…"; com a rede de volta, tocar de novo abre |
+| W7 | Celular com fonte do sistema no máximo: Registrar com sistólica de 3 dígitos e o diálogo do PDF em "Personalizado" | Nada cortado de lado (X7) |
 
 ## 2. APK no Android
 
@@ -32,6 +34,14 @@ desse mesmo commit. Use **só a conta de teste** e dados **sintéticos**. Nada a
 | A4 | Ajustes → Lembretes: salve um horário daqui a 15–30 min, ligue **Notificações** e conceda a permissão; se o sistema pedir, permita **Alarmes e lembretes** | Sem erro na tela |
 | A5 | Remova o app dos recentes (sem "Forçar parada") e espere o horário | Chega "Hora de medir sua pressão"; o **toque abre o formulário** |
 | A6 | Configurações do Android → fonte no máximo; abra Registrar e Ajustes | Textos legíveis, botões alcançáveis rolando, nada cortado de lado |
+| A7 | Olhe as telas principais com a fonte normal | Tudo um pouco **mais espaçoso** que no APK anterior (cerca de 14%, X8) e igual à Web; nada sobreposto |
+
+## 2b. Voz Web no computador (Chrome), se tiver o PC à mão
+
+| # | Passo | Esperado |
+|---|---|---|
+| P1 | Num perfil do Chrome que **ainda não deu** permissão de microfone ao site, toque em **Começar a falar** e permita | A escuta começa normalmente; o pedido de permissão **não** cancela a fala (X9) |
+| P2 | Durante a escuta, clique em outra janela (com a aba ainda visível) | A escuta é encerrada com "Tentativa cancelada. Nenhuma medição foi salva." |
 
 ## 3. Exclusão de conta (por último)
 
