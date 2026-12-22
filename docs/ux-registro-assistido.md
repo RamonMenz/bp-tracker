@@ -127,3 +127,32 @@ Em todos os viewports, antes e depois: erro máximo entre a guia desenhada e a r
   node tools/fotografia-produto/bundle-off.check.cjs && node tools/voz-produto/bundle-off.check.cjs && node --test tools/assisted-prod-flags.test.cjs
   ```
   Para o "antes", rode o mesmo `measure.mjs` sobre `origin/staging` com a pasta `tools/ux-registro/` copiada.
+
+## 8. Nota de 22/12/2026 — M5
+
+`label` e `caption` passaram de **13 para 16 px**. Foi fixado o mesmo mínimo para
+`body` e para a entrada de texto de `Field`, pois o NativeWind resolvia `text-base`
+como 14 no nativo. O peso e a cor continuam distinguindo os papéis. O texto
+`muted` tem contraste de 4,55:1 ou mais sobre o fundo e a superfície dos dois temas.
+
+Playwright no Chromium 154 do contêiner, com as telas reais de registro manual, revisão de voz,
+Histórico, PDF e Ajustes. Sessão, dados e transcrição simulados. A fonte foi ampliada por CSS a
+200%, com a largura do viewport fixa. Foram feitas as mesmas medições a 100%.
+Base da comparação: `origin/staging` em `7b539ec`.
+
+| Viewport | Tema | `label` e `caption` a 200% | Borda inferior de “Salvar medição” a 200%, antes → depois | Rolagem horizontal da página |
+|---|---|---|---|---|
+| 360×640 | Claro | 26 → 32 px | 759 → 777 px | 0 → 0 px |
+| 360×640 | Escuro | 26 → 32 px | 759 → 777 px | 0 → 0 px |
+| 412×915 | Claro | 26 → 32 px | 640 → 689 px | 0 → 0 px |
+| 412×915 | Escuro | 26 → 32 px | 640 → 689 px | 0 → 0 px |
+
+“Salvar medição” e “Confirmar e salvar medição” continuaram alcançáveis por rolagem vertical e
+mediram pelo menos 48×48 px. O cartão de última medição passou a acomodar valor, unidades, pulso
+e estado de sincronização sem corte lateral. A classificação e as opções de tema podem quebrar
+linha. A prova de tamanho falhou na base (13 px) e passou com a correção.
+
+O teste já encontrava corte de um valor sistólico de três dígitos a 360 px com fonte a 200%,
+além de cortes no seletor de período do PDF a 200% nas duas larguras. Os mesmos cortes foram
+medidos após a mudança. A fonte a 200% foi simulada no navegador e a escala do Android em
+aparelho ainda requer conferência.

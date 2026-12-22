@@ -48,6 +48,11 @@ devolver.
 
 ## Teste 3 — PDF Android (APK, conta de teste)
 
+> **Nota de 22/12/2026 (E-088, E-089 e E-094).** Use uma observação sintética de até
+> 280 caracteres. Confira se ela aparece completa no PDF. Na homologação, ela coube
+> em um bloco, sem “(continua)”, e “Exportar CSV” foi observado abaixo do botão do PDF.
+> Em `staging` (`7b539ec`), o CSV aparece acima do PDF.
+
 Se necessário, instale o APK pela página do build (Install) por cima do atual.
 
 1. Cadastre dados **sintéticos**: registros em 3 dias, um sem pulso, uma observação longa e uma
@@ -62,6 +67,12 @@ Os itens 6 e 14 do roteiro de [pdf-android.md](./pdf-android.md) §9 exigem `adb
 **fora** deste roteiro.
 
 ## Teste 4 — Voz Android (APK, conta de teste)
+
+> **Nota de 22/12/2026 (E-090 e E-094).** No ensaio offline da voz, “Medição
+> confirmada, aguardando sincronização” só apareceu após restaurar a rede.
+> Enquanto offline, o APK mostrou “Confirmação em andamento. Aguarde.”.
+> Em `staging` (`7b539ec`, PR #145), o aviso atual de escrita local pendente é
+> “Pendente de sincronização”.
 
 1. Registrar, **Verificar voz local**. **Anote:** apareceu "Registrar por voz" ou uma mensagem
    fixa? (suspeita **M2** da [revisão cruzada](./revisao-cruzada-voz.md))

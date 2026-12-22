@@ -175,6 +175,12 @@ O que a aproximação **não** prova:
 
 ## 9. O que o autor precisa conferir no aparelho (Samsung)
 
+> **Nota de 22/12/2026 (E-088, E-089 e E-094).** Ao repetir o roteiro, cadastre uma
+> observação sintética de até 280 caracteres. No item 10, confira se o texto foi exportado
+> por inteiro. Na homologação, 280 caracteres couberam em um bloco, sem “(continua)”.
+> No item 1, “Exportar CSV” foi observado abaixo de “Gerar relatório PDF” na homologação.
+> Em `staging` (`7b539ec`), o CSV aparece acima do PDF.
+
 **Pré-requisito:** build **novo** do Dev Client (o `expo-print` é nativo; o build atual não o tem):
 ```bash
 eas build --profile development --platform android
