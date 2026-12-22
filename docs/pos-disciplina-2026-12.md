@@ -59,10 +59,12 @@ sobreposição de arquivos; o assistente principal revisa cada PR antes do merge
 
 | Ordem | Prompt | Frente | Situação em 21/12 |
 |---|---|---|---|
-| 1 | [X1](prompts/x1-exclusao-de-conta.md) | Exclusão de conta sem Functions | PR #141, revisado: aprovado com ressalvas |
-| 1 | [X3](prompts/x3-divergencias-ux.md) | Divergências de mensagens e UX da voz e da fotografia | PR #140, revisado: aprovado com ressalvas |
-| 2 | [X5](prompts/x5-crashlytics-handlers.md) | Handlers globais do Crashlytics (Q-022) | Rodar já, em paralelo |
-| 2 | [X6](prompts/x6-offline-pendente.md) | Offline: salvar sem travar e medição pendente visível (M4, E-094) | Rodar já, em paralelo |
-| 3 | [X1-R](prompts/x1r-revisao-adversarial-x1.md) | Revisão adversarial da exclusão de conta | Depois do merge do #141 |
-| 3 | [X2](prompts/x2-lembretes.md) | Lembretes: Android local verificável e Web honesta; cancelar notificações na exclusão | Depois do merge do #141 |
-| 4 | [X4](prompts/x4-tipografia-m5.md) | Rótulos de 13 px (M5) e textos de documentação | Por último, depois do merge do X6 |
+| 1 | [X1](prompts/x1-exclusao-de-conta.md) | Exclusão de conta sem Functions | Mesclado (#141) |
+| 1 | [X3](prompts/x3-divergencias-ux.md) | Divergências de mensagens e UX da voz e da fotografia | Mesclado (#140) |
+| 2 | [X5](prompts/x5-crashlytics-handlers.md) | Handlers globais do Crashlytics (Q-022) | Mesclado (#144) |
+| 2 | [X6](prompts/x6-offline-pendente.md) | Offline: salvar sem travar e medição pendente visível (M4, E-094) | Mesclado (#145) |
+| 3 | [X1-R](prompts/x1r-revisao-adversarial-x1.md) | Revisão adversarial da exclusão de conta | Mesclado (#147); mudou as rules |
+| 3 | [X2](prompts/x2-lembretes.md) | Lembretes: Android local verificável e Web honesta; cancelar notificações na exclusão | Mesclado (#146) |
+| 4 | [X4](prompts/x4-tipografia-m5.md) | Rótulos de 13 px (M5) e textos de documentação | Em execução no Codex |
+
+Depois do X4: publicar as rules do #147 (Q-052), release `staging` → `main`, APK novo e roteiro em aparelho (Q-053). Registro completo em E-117 a E-123.

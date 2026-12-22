@@ -825,3 +825,42 @@ na plataforma e de uma conversa por WhatsApp, não citações literais.
 | ID | Situação em 21/12/2026 | Fonte |
 |---|---|---|
 | Q-050 | Concluída | E-116 |
+
+## Entradas de 22/12/2026 — correções pós-disciplina feitas pelo Codex
+
+Fonte: PRs do Codex mesclados entre 21 e 22/12, com prompts em `docs/prompts/x1` a `x6` e revisão do
+assistente antes de cada merge. **Nada abaixo foi testado em aparelho**; as mudanças de Android só valem
+num APK novo. Hashes são os commits de merge na `staging`.
+
+### Decisões
+
+| ID | Decisão |
+|---|---|
+| D-046 | **(autor)** Usar o Codex até o fim da assinatura nas correções pós-disciplina (X1 a X6), com revisão cruzada do assistente antes de cada merge e uma revisão adversarial (X1-R) por uma tarefa separada do próprio Codex |
+
+### Evidências
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-117 | **X1, exclusão de conta sem Functions (PR #141, `343d2bc`).** O cliente passou a apagar `users/{uid}/readings` e `users/{uid}/devices` em lotes de 500 e depois `users/{uid}`, antes de excluir a conta do Auth, com mensagens verdadeiras para cada falha parcial, retomada e reautenticação. **Nota de forma:** o PR inseriu um parágrafo sem número ("Correção de E-101 no cliente") dentro da seção de 01/12 do registro, fora da regra de só acrescentar ao final; ele fica como está, e esta entrada e a E-118 são o registro válido | PR #141 |
+| E-118 | **X1-R, revisão adversarial (PR #147, `fb25c63`).** Encontrou falha real: escritas offline ou de outra janela podiam chegar depois da limpeza e recriar medições ou o perfil. Correção: marcador vazio e permanente `accountDeletions/{uid}`, gravado antes da limpeza, e **mudança nas `firestore.rules`** (`canWriteUserData` recusa criar ou atualizar dados do usuário quando o marcador existe; o marcador só pode ser criado vazio pelo dono, sem leitura em lista nem exclusão). Também: validação da sessão a cada lote, cancelamento dos lembretes locais antes de excluir o Auth e Firestore Lite carregado sob demanda (entrypoint Web −31.629 bytes com gzip, medido pelo Codex). Rules testadas no emulador do CI. As rules novas são compatíveis com o app anterior, mas **precisam estar publicadas antes do release** (Q-052) | PR #147; `tests/firestore.rules.test.ts` |
+| E-119 | **X3, divergências de UX (PR #140, `a872998`).** Android: mensagem específica de microfone negado e sem "Tentativa de voz interrompida" depois de confirmar; fotografia Web: sem "Confira os valores abaixo." junto da mensagem de nada lido. **F8 não mudou:** o Codex mostrou com testes que as plataformas já tratam igual quando as hipóteses concordam; a diferença vista no aparelho depende de reteste com o reconhecedor real | PR #140 |
+| E-120 | **X5, Crashlytics (PR #144, `d154bab`; trata Q-022 no código).** `firebase.json` desliga a geração automática de relatório por erro JS, e o Metro troca os dois instaladores de handlers globais da biblioteca (versão 26.2.0) por funções inertes; erros fatais vão ao coletor só com nome de uma lista fechada, escopo fixo e uid. Rejeições de promise sem tratamento deixam de ser reportadas. **Fragilidade:** depende de arquivo interno da biblioteca e de API "unstable" do React Native; reconferir a cada atualização | PR #144; `docs/sentry-privacidade.md` |
+| E-121 | **X6, offline (PR #145, `17bf27d`; trata M4 e E-094).** Causa da medição invisível offline: `createdAt` do servidor fica `null` até a confirmação e o schema rejeitava o registro; a leitura passou a usar a estimativa do horário. O "Salvar" manual não espera mais o servidor, e a medição aparece como pendente; recusa posterior do servidor mostra erro fixo e o registro sai da lista | PR #145 |
+| E-122 | **X2, lembretes (PR #146, `7b539ec`).** Android: notificações locais diárias como fonte principal, restauradas ao abrir o app e limpas na troca de sessão, ao sair e na exclusão de conta, numa fila única; toque abre o formulário pela rota nova `/record`; permissão `SCHEDULE_EXACT_ALARM` acrescentada. Web: aviso fixo de que não há lembretes por notificação. Conflitos com o #147 resolvidos pelo Codex e revisados | PR #146 |
+| E-123 | **Revisões do assistente:** cada PR foi lido contra o prompt e os guardrails antes do merge; X1, X3, X5 e X2 aprovados com ressalvas, X6 e X1-R aprovados. Simulação local de merge de #144, #145 e #147 sobre a `staging`: sem conflito de texto, typecheck sem erro e 607 testes das áreas afetadas passando; o #146 conflitava com o #147 e foi atualizado antes do merge | Conversa de 21 e 22/12 |
+
+### Transições de pendências
+
+| ID | Situação em 22/12/2026 | Fonte |
+|---|---|---|
+| Q-046 | Tratada no código (E-117, E-118); falta teste em produção com a conta de teste, depois do release | E-117, E-118 |
+| Q-022 | Tratada no código (E-120); vale só num APK novo | E-120 |
+
+### Pendências
+
+| ID | Pendência | Referência |
+|---|---|---|
+| Q-052 | **(autor)** Confirmar que as `firestore.rules` com `accountDeletions/{uid}` e `canWriteUserData` estão publicadas em produção antes do release | E-118 |
+| Q-053 | **(autor)** Release `staging` → `main`, APK novo pelo EAS e roteiro em aparelho: exclusão de conta, lembretes locais e toque no lembrete, salvar offline e pendente no Histórico, mensagens do X3, luz de apoio | E-117 a E-122 |
+| Q-054 | **(autor, antes de qualquer publicação na Play Store)** Revisar a política da loja para `SCHEDULE_EXACT_ALARM` | E-122 |
