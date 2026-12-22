@@ -13,6 +13,6 @@
  * nativo (toque em segundo plano + cold start) não têm um equivalente web único porque a origem
  * do toque já é outro código em cada caso — daí este hook continuar sem nada a fazer aqui.
  */
-export function useNotificationRedirect(): void {
+export function useNotificationRedirect(_canOpenRecord: boolean, _uid: string | undefined): void {
   // Intencionalmente vazio.
 }

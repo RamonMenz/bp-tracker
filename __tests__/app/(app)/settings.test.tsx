@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Linking } from 'react-native';
+import { Linking, Platform } from 'react-native';
 
 import { AccountDeletionProvider } from '@/features/auth/AccountDeletionProvider';
 import { deleteAccount, watchPendingAccountDeletion } from '@/features/auth/deleteAccount';
@@ -70,8 +70,6 @@ beforeEach(() => {
     toggleNotifications: toggleNotificationsMock,
     isSaving: false,
     error: null,
-    pushUnavailableReason: null,
-    dismissPushUnavailable: jest.fn(),
   });
   jest.mocked(deleteAccount).mockReset();
   jest.mocked(watchPendingAccountDeletion).mockImplementation(() => () => undefined);
@@ -167,6 +165,20 @@ describe('SettingsScreen — conta conectada', () => {
  * Switch — e o toque nele precisa disparar a mesma lógica que antes vivia em onValueChange.
  */
 describe('SettingsScreen — alvo de toque dos switches', () => {
+  it('na Web mostra a disponibilidade no Android e oculta os controles de lembretes', async () => {
+    const platform = jest.replaceProperty(Platform, 'OS', 'web');
+    try {
+      await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+
+      expect(screen.getByText(/disponíveis apenas no app Android/)).toBeVisible();
+      expect(screen.getByText(/Na Web, o recurso está indisponível/)).toBeVisible();
+      expect(screen.queryByRole('switch', { name: 'Ativar notificações de lembrete' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Salvar horários' })).toBeNull();
+    } finally {
+      platform.restore();
+    }
+  });
+
   it('chama toggleNotifications ao tocar no controle de notificações', async () => {
     await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
 
@@ -197,8 +209,6 @@ describe('SettingsScreen — alvo de toque dos switches', () => {
       toggleNotifications: toggleNotificationsMock,
       isSaving: true,
       error: null,
-      pushUnavailableReason: null,
-      dismissPushUnavailable: jest.fn(),
     });
 
     await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });

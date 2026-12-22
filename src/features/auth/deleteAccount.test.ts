@@ -273,7 +273,11 @@ it('cancela lembretes locais do Android antes do Auth, preservando outras notifi
 it('mantém a conta recuperável se o Android não confirma o cancelamento local', async () => {
   jest.mocked(Notifications.cancelScheduledNotificationAsync).mockRejectedValueOnce(new Error('Falha sintética'));
 
-  await expect(deleteAccount(UID)).resolves.toMatchObject({ status: 'failed', canResume: true });
+  await expect(deleteAccount(UID)).resolves.toEqual({
+    status: 'failed',
+    message: 'Seus dados foram apagados do servidor. Não foi possível cancelar os lembretes deste aparelho. Tente novamente.',
+    canResume: true,
+  });
   expect(mockDeleteUser).not.toHaveBeenCalled();
   await expect(deleteAccount(UID)).resolves.toEqual({ status: 'deleted' });
   expect(scheduled).toEqual(new Set(['outra-notificacao']));
@@ -296,7 +300,7 @@ it('cancela também o lembrete cujo agendamento local já estava em andamento', 
       };
     })
   ));
-  const scheduling = syncLocalReminders(['09:00']);
+  const scheduling = syncLocalReminders(UID, ['09:00']);
   await waitFor(() => expect(finishScheduling).toBeDefined());
 
   const deletion = deleteAccount(UID);

@@ -1,6 +1,8 @@
 import { onIdTokenChanged, signOut as firebaseSignOut, type User } from 'firebase/auth';
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { clearLocalRemindersExcept } from '@/features/reminders/localReminders';
+import { logError } from '@/lib/logger';
 import { auth } from '@/services/firebase';
 
 import { ensureUserProfile } from './ensureUserProfile';
@@ -49,6 +51,11 @@ function useSessionState(): UseSessionResult {
       // Retirar a identidade anterior antes de aguardar qualquer sincronização.
       currentIdentity.current = null;
       setIdentity(null);
+      // O Firebase também encerra a sessão após deleteUser. Limpe a agenda antes
+      // de carregar o perfil seguinte, preservando os alarmes da mesma conta ao abrir offline.
+      void clearLocalRemindersExcept(nextUser?.uid ?? null).catch(() => {
+        logError('reminders.session', new Error('Não foi possível limpar os lembretes da sessão anterior.'));
+      });
       if (nextUser === null) {
         setIsLoading(false);
         return;
@@ -95,10 +102,10 @@ function useSessionState(): UseSessionResult {
     }
   }
 
-  function getSessionEpoch(): SessionEpoch | null {
+  const getSessionEpoch = useCallback((): SessionEpoch | null => {
     const active = currentIdentity.current;
     return active && active.user === auth.currentUser ? active.epoch : null;
-  }
+  }, []);
 
   return {
     user: identity?.user ?? null,

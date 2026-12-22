@@ -125,7 +125,7 @@ async function performDeletion(uid: string, shouldReauthenticate: boolean): Prom
     return { status: 'failed', message: NOT_SIGNED_IN_MESSAGE, canResume: true };
   }
   try {
-    await syncLocalReminders([]);
+    await syncLocalReminders(uid, []);
   } catch {
     logError('auth.deleteAccount.reminders', new Error('Cancelamento de lembretes não concluído'), { uid });
     return { status: 'failed', message: REMINDERS_FAILURE_MESSAGE, canResume: true };

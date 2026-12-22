@@ -61,6 +61,10 @@ jest.mock('@/features/reminders/useForegroundPush', () => ({
   useForegroundPush: (...args: unknown[]) => mockUseForegroundPush(...args),
 }));
 
+jest.mock('@/features/reminders/useReminderSettings', () => ({
+  ReminderSettingsProvider: ({ children }: { children: React.ReactNode }) => children,
+}));
+
 beforeEach(() => {
   jest.clearAllMocks();
   mockUseConsentGate.mockReturnValue({ hasConsent: true });
