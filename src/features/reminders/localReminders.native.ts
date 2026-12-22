@@ -11,7 +11,7 @@ const GENERIC_MESSAGE = 'Não foi possível atualizar os lembretes neste aparelh
 
 let scheduleQueue = Promise.resolve();
 
-// Uma limpeza de sessão precisa rodar depois de qualquer atualização anterior da agenda.
+// A limpeza de sessão e da exclusão de conta esperam as atualizações anteriores da agenda.
 function queueScheduleChange(change: () => Promise<void>): Promise<void> {
   const result = scheduleQueue.then(change);
   scheduleQueue = result.catch(() => undefined);
@@ -71,7 +71,7 @@ export function syncLocalReminders(uid: string, times: readonly string[]): Promi
   return queueScheduleChange(async () => {
     try {
       await cancelReminders(
-        (request) => request.content.data?.reminderOwner !== uid || !reminders.has(request.identifier),
+        (request) => !reminders.has(request.identifier) || request.content.data?.reminderOwner !== uid,
       );
 
       if (reminders.size === 0) return;

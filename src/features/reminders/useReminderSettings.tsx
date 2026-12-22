@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
+import { isAccountDeletionInProgress } from '@/features/auth/deleteAccount';
 import { useSession } from '@/features/auth/useSession';
 import { logError } from '@/lib/logger';
 
@@ -43,7 +44,7 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
     const isCurrent = () => isActive && getSessionEpoch() === sessionEpoch;
 
     function sync(next: ReminderSettings, force = false): void {
-      if (!isCurrent() || uid === undefined || !sessionEpoch) return;
+      if (!isCurrent() || uid === undefined || !sessionEpoch || isAccountDeletionInProgress(uid)) return;
       const times = next.notificationsEnabled ? [...new Set(next.reminderTimes)].sort() : [];
       const key = times.join(',');
       if (!force && key === pendingTimes) return;

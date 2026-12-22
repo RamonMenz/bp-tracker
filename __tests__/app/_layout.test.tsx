@@ -39,7 +39,7 @@ jest.mock('@/features/auth/useSession', () => ({
 
 jest.mock('@/features/auth/deleteAccount', () => ({
   deleteAccount: jest.fn(),
-  hasPendingAccountDeletion: jest.fn().mockResolvedValue(false),
+  watchPendingAccountDeletion: jest.fn(() => () => undefined),
 }));
 
 jest.mock('@/features/auth/useAuthRedirect', () => ({ useAuthRedirect: (...args: unknown[]) => mockUseAuthRedirect(...args) }));

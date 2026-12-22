@@ -2,6 +2,7 @@ import { setCrashReporter } from '@/lib/logger';
 import { crashReporter } from '@/services/crashReporter';
 
 import { initAppCheck } from './appCheck';
+import { auth } from './firebase';
 
 // O Metro resolve './firebase' para firebase.native.ts ou firebase.web.ts conforme a plataforma —
 // é o que mantém a diferença de plataforma fora do código de aplicação (CLAUDE.md §3.3).
@@ -15,10 +16,11 @@ export { app, auth, firestore } from './firebase';
  * Só fora de `__DEV__`: em desenvolvimento `logError` já imprime tudo em `console.error` e nem
  * chega a consultar o coletor, e mandar erro de dev para o Crashlytics só sujaria o painel de
  * produção. `crashReporter` resolve por extensão de arquivo (CLAUDE.md §3.3): Crashlytics de
- * verdade no nativo, no-op declarado na web (ver `crashReporter.web.ts`).
+ * verdade no nativo e Sentry na web.
  */
 if (!__DEV__) {
   setCrashReporter(crashReporter);
+  crashReporter.installGlobalHandler?.(() => auth.currentUser?.uid);
 }
 
 /**

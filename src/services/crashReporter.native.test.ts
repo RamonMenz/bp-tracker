@@ -1,11 +1,17 @@
 const mockGetCrashlytics = jest.fn();
 const mockLog = jest.fn();
 const mockRecordError = jest.fn();
+const mockReportNativeException = jest.fn();
 
 jest.mock('@react-native-firebase/crashlytics', () => ({
   getCrashlytics: mockGetCrashlytics,
   log: mockLog,
   recordError: mockRecordError,
+}));
+
+jest.mock('react-native/Libraries/Core/NativeExceptionsManager', () => ({
+  __esModule: true,
+  default: { reportException: mockReportNativeException },
 }));
 
 const INSTANCE = { app: {} };
@@ -27,6 +33,89 @@ function loadAdapter() {
 beforeEach(() => {
   jest.clearAllMocks();
   mockGetCrashlytics.mockReturnValue(INSTANCE);
+});
+
+describe('crashReporter (nativo) — erro global fatal', () => {
+  const pressure = 'PA 120/80';
+  const email = 'paciente.ficticio@example.test';
+  const scope = 'crashReporter.jsFatal';
+
+  function runFatal(error: unknown, getUid: () => string | undefined) {
+    const wasDev = __DEV__;
+    const consoleError = jest.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      Object.assign(globalThis, { __DEV__: false });
+      jest.isolateModules(() => {
+        const { crashReporter } = jest.requireActual<typeof import('./crashReporter.native')>('./crashReporter.native');
+        const { setCrashReporter } = jest.requireActual<typeof import('@/lib/logger')>('@/lib/logger');
+        const manager = jest.requireActual<{ default: { handleException: (error: unknown, isFatal: boolean) => void } }>(
+          'react-native/Libraries/Core/ExceptionsManager',
+        ).default;
+        setCrashReporter(crashReporter);
+        crashReporter.installGlobalHandler?.(getUid);
+        manager.handleException(error, true);
+      });
+    } finally {
+      Object.assign(globalThis, { __DEV__: wasDev });
+      consoleError.mockRestore();
+    }
+  }
+
+  it('passa ao SDK e ao encerramento nativo apenas os dados permitidos', () => {
+    const error = new TypeError(pressure, { cause: new Error(email) });
+    error.stack = `TypeError: ${pressure}\n    at ${email} (app.js:2:3)`;
+    Object.assign(error, { componentStack: pressure });
+
+    runFatal(error, () => 'uid-ficticio');
+
+    expect(mockLog).toHaveBeenCalledWith(INSTANCE, `[${scope}] {"errorName":"TypeError","uid":"uid-ficticio"}`);
+    expect(mockRecordError).toHaveBeenCalledTimes(1);
+    const [, reported, reportedScope] = mockRecordError.mock.calls[0] as [unknown, Error, string];
+    expect(reportedScope).toBe(scope);
+    expect(reported.name).toBe('TypeError');
+    expect(reported.cause).toBeUndefined();
+    expect(mockReportNativeException).toHaveBeenCalledTimes(1);
+    expect(mockReportNativeException).toHaveBeenCalledWith({
+      id: expect.any(Number),
+      isFatal: true,
+      message: `${scope}: TypeError`,
+      name: 'TypeError',
+      originalMessage: null,
+      componentStack: null,
+      stack: [],
+      extraData: {},
+    });
+    const outgoing = JSON.stringify([
+      mockLog.mock.calls, reported.message, reported.stack, mockReportNativeException.mock.calls,
+    ]);
+    expect(outgoing).not.toContain(pressure);
+    expect(outgoing).not.toContain(email);
+  });
+
+  it.each([
+    Object.assign(new Error(pressure), { name: email }),
+    `${pressure} ${email}`,
+  ])('usa um tipo fixo se o nome for livre ou o valor lançado não for Error', (error) => {
+    runFatal(error, () => undefined);
+
+    const [, reported] = mockRecordError.mock.calls[0] as [unknown, Error];
+    expect(reported.name).toBe('Error');
+    expect(mockLog).toHaveBeenCalledWith(INSTANCE, `[${scope}] {"errorName":"Error"}`);
+    expect(mockReportNativeException).toHaveBeenCalledWith(expect.objectContaining({
+      isFatal: true, message: `${scope}: Error`, stack: [], extraData: {},
+    }));
+  });
+
+  it('ainda encaminha a exceção fatal redigida se o SDK estiver indisponível', () => {
+    mockGetCrashlytics.mockImplementationOnce(() => { throw new Error(email); });
+
+    runFatal(new Error(pressure), () => undefined);
+
+    expect(mockRecordError).not.toHaveBeenCalled();
+    expect(mockReportNativeException).toHaveBeenCalledWith(expect.objectContaining({
+      isFatal: true, message: `${scope}: Error`, originalMessage: null,
+    }));
+  });
 });
 
 describe('crashReporter (nativo) — entrega ao Crashlytics', () => {

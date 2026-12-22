@@ -28,9 +28,12 @@ jest.mock('@/services/firebase', () => ({ auth: {} }));
 jest.mock('@/features/auth/ensureUserProfile', () => ({ ensureUserProfile: jest.fn() }));
 jest.mock('@/features/auth/signInWithGoogle', () => ({ signInWithGoogle: jest.fn() }));
 jest.mock('@/features/auth/reauthenticateWithGoogle', () => ({ reauthenticateWithGoogle: jest.fn() }));
-jest.mock('@/features/auth/delete-account.repo', () => ({
-  deleteAccountCollections: jest.fn(),
-  deleteAccountProfile: jest.fn(),
+jest.mock('@/features/auth/loadAccountDeletionRepository', () => ({
+  loadAccountDeletionRepository: async () => ({
+    markAccountForDeletion: jest.fn(),
+    deleteAccountCollections: jest.fn(),
+    deleteAccountProfile: jest.fn(),
+  }),
 }));
 jest.mock('./reminders.repo', () => ({
   subscribeReminderSettings: jest.fn(),
@@ -227,4 +230,37 @@ it('cancela também um alarme cujo agendamento ainda estava em curso ao sair', a
 
   await waitFor(() => expect(Notifications.cancelScheduledNotificationAsync).toHaveBeenCalledWith('reminder-08:00'));
   expect(stored.size).toBe(0);
+});
+
+it('ignora novos horários e a volta ao primeiro plano enquanto a exclusão aguarda o Auth', async () => {
+  await renderHook(useTestSession, { wrapper: Wrapper });
+  await openSession(ALICE);
+  await act(() => setReminderSettings(ALICE.uid, ['08:00']));
+  await waitFor(() => expect(stored.has('reminder-08:00')).toBe(true));
+  jest.mocked(Notifications.scheduleNotificationAsync).mockClear();
+
+  let finishAuthDeletion: (() => void) | undefined;
+  jest.mocked(deleteUser).mockImplementationOnce(() => new Promise<void>((resolve) => {
+    finishAuthDeletion = () => {
+      authChanged(null);
+      resolve();
+    };
+  }));
+  const deletion = deleteAccount(ALICE.uid);
+
+  try {
+    await waitFor(() => expect(finishAuthDeletion).toBeDefined());
+    expect(stored.size).toBe(0);
+    await act(() => {
+      setReminderSettings(ALICE.uid, ['09:00']);
+      jest.mocked(AppState.addEventListener).mock.calls[0][1]('active');
+    });
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => {
+      finishAuthDeletion?.();
+      await deletion;
+    });
+  }
+  await expect(deletion).resolves.toEqual({ status: 'deleted' });
 });

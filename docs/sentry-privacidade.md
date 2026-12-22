@@ -92,3 +92,38 @@ A pendência acima foi fechada em `src/services/crashReporter.native.ts`:
   um de promise rejeitada sem tratamento (`lib/handlers.ts`). Os dois enviam `error.message` cru e
   não passam por este adapter; o fatal ainda registra `Unknown Error: ${valor}` para valor não-Error.
   Fechar isso pede outra decisão (desligar via `firebase.json` ou trocar o handler global).
+
+## Nota de 2026-12-21 — handlers globais do Crashlytics (Q-022)
+
+No `@react-native-firebase/crashlytics` 26.2.0, o construtor em `lib/index.ts` instala os dois
+handlers ao chamar `getCrashlytics()`. `lib/handlers.ts` consulta
+`crashlytics_is_error_generation_on_js_crash_enabled` para gerar o relatório JS de um `Error`.
+O ramo de valores lançados que não são `Error` registra o valor antes dessa checagem. O rastreador
+de rejeições também é instalado independentemente dela e pode gravar a mensagem na versão release.
+
+- `firebase.json` desliga a geração de relatório por erro JS no SDK com a chave acima, sob
+  `react-native`. O resolver do Metro troca apenas os dois instaladores no bundle Android/iOS
+  por funções inertes e reaproveita o helper do SDK para os relatórios explícitos do adapter.
+- Em produção, o decorator de exceções do React Native 0.86 envia ao logger o escopo fixo
+  `crashReporter.jsFatal`, um nome de erro de uma lista fechada e o UID quando disponível.
+  O adapter recebe um `Error` novo com mensagem e frame fixos. A exceção que segue ao encerramento
+  padrão também contém apenas dados fixos e o identificador da ocorrência. A coleta de crashes
+  nativos continua ativa. Rejeições sem tratamento deixam de gerar relatórios automáticos do SDK.
+- Os testes conferem o redirecionamento do SDK no Metro e usam `PA 120/80` e um e-mail fictício
+  para conferir o adapter e o objeto entregue ao módulo de exceções nativo. A cobertura em JS
+  começa após o bootstrap e abrange a rota de exceções JavaScript da RN. Erros anteriores ao
+  bootstrap e o fallback C++ da RN ficam fora dessa cobertura.
+
+**Conferência no APK.** O Gradle do RNFirebase embute `firebase.json` em `BuildConfig.FIREBASE_JSON_RAW`.
+A configuração exige recompilar o binário. Gere e instale um APK release novo, com o bundle
+desta branch e um projeto Firebase de teste. Use apenas sentinelas fictícias.
+
+1. Com um usuário de teste, acione um erro fatal JS via `ErrorUtils.reportFatalError` com uma
+   mensagem e uma pilha contendo as sentinelas. Confirme que o app encerra como de costume. Reabra-o
+   para o Crashlytics enviar os relatórios pendentes e confira a ocorrência `crashReporter.jsFatal`
+   no painel, inclusive os detalhes e logs anexados.
+2. Inicialize o adapter com um `logError` de teste e provoque uma rejeição sem tratamento contendo
+   as mesmas sentinelas. Confirme no painel a chegada do erro explícito e a ausência de evento da
+   rejeição e das sentinelas nos eventos e logs. O erro explícito serve de controle de envio.
+3. Em outra execução, acione `crash(getCrashlytics())` em código temporário de teste. Confirme o
+   encerramento e, após reabrir o app, a chegada do crash nativo ao painel.

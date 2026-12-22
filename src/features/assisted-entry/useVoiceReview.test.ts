@@ -97,7 +97,7 @@ test('duplo toque na simulação confirma uma vez', async () => {
 
 function clinicalFlow() {
   const context: AssistedWriteContext = { uid: 'alice', epoch: {}, hasConsent: true, persistenceEnabled: true };
-  const writer = jest.fn(async () => 'synthetic-id');
+  const writer = jest.fn(async () => ({ readingId: 'synthetic-id', status: 'synchronized' as const }));
   const loadWriter = jest.fn(async () => writer);
   const confirmation = createAssistedConfirmation({ currentContext: () => context, loadWriter });
   return { context, writer, loadWriter, confirmation };
@@ -166,8 +166,8 @@ test('não promove revisão sintética para clínica por mudança de props', asy
   expect(flow.loadWriter).not.toHaveBeenCalled();
 });
 test('cancelar durante carga da porta clínica bloqueia escrita e resultado tardio', async () => {
-  let release!: (writer: (uid: string, input: unknown) => Promise<string>) => void;
-  const writer = jest.fn(async () => 'synthetic-id');
+  const writer = jest.fn(async () => ({ readingId: 'synthetic-id', status: 'synchronized' as const }));
+  let release!: (value: typeof writer) => void;
   const confirmation = createAssistedConfirmation({
     currentContext: () => ({ uid: 'alice', epoch, hasConsent: true, persistenceEnabled: true }),
     loadWriter: () => new Promise(resolve => { release = resolve; }),

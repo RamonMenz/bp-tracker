@@ -15,6 +15,8 @@ import HistoryScreen from '../../../app/(app)/history';
 const deleteReadingMock = jest.fn<Promise<boolean>, [string]>();
 const mockPush = jest.fn();
 
+jest.mock('@/features/auth/useSession', () => ({ useSession: () => ({ sessionEpoch: null }) }));
+
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
 }));
@@ -121,6 +123,18 @@ beforeEach(() => {
   prepareReportMock.mockResolvedValue(true);
   saveReportMock.mockReturnValue(true);
   reportPdfAvailable(true);
+});
+
+it('mostra o selo só enquanto a linha está pendente e mantém uma única medição ao sincronizar', async () => {
+  useReadings.mockReturnValue({ readings: [{ ...READING, hasPendingWrites: true }], isLoading: false, error: null });
+  const { rerender } = await render(<HistoryScreen />);
+  expect(screen.getByText(/Pendente de sincronização/)).toBeOnTheScreen();
+  expect(screen.getAllByLabelText('Excluir medição')).toHaveLength(1);
+
+  useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null });
+  await rerender(<HistoryScreen />);
+  expect(screen.queryByText(/Pendente de sincronização/)).toBeNull();
+  expect(screen.getAllByLabelText('Excluir medição')).toHaveLength(1);
 });
 
 /**

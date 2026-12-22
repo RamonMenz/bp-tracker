@@ -9,7 +9,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 
-import { userDocPath } from '@/lib/firestore-paths';
+import { accountDeletionDocPath, userDocPath } from '@/lib/firestore-paths';
 import { logError } from '@/lib/logger';
 import { firestore } from '@/services/firebase';
 import type { AcceptedPrivacyConsent, UserProfile } from '@/types/models';
@@ -40,6 +40,19 @@ type UserProfileWritePayload = UserProfileInput & {
 export async function userProfileExists(uid: string): Promise<boolean> {
   const snapshot = await getDoc(doc(firestore, userDocPath(uid)));
   return snapshot.exists();
+}
+
+export async function accountDeletionExists(uid: string): Promise<boolean> {
+  const snapshot = await getDoc(doc(firestore, accountDeletionDocPath(uid)));
+  return snapshot.exists();
+}
+
+export function subscribeAccountDeletion(uid: string, onPending: () => void): Unsubscribe {
+  return onSnapshot(
+    doc(firestore, accountDeletionDocPath(uid)),
+    (snapshot) => { if (snapshot.exists()) onPending(); },
+    () => logError('auth.deleteAccount.watchMarker', new Error('Falha ao acompanhar estado da exclusão'), { uid }),
+  );
 }
 
 /**

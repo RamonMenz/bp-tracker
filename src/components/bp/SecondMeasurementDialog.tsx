@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Modal, TextInput, View } from 'react-native';
 
 import { BpNumberInput } from '@/components/bp/BpNumberInput';
@@ -14,6 +14,7 @@ export interface SecondMeasurementDialogProps {
   /** Mensagem amigável já traduzida (useSecondMeasurementFlow.saveError) — nunca error.message
    *  cru (CLAUDE.md §4.3). */
   error: string | null;
+  feedback?: ReactNode;
   onSubmit: (values: { systolic: string; diastolic: string; pulse: string }) => void;
   onCancel: () => void;
 }
@@ -41,6 +42,7 @@ export function SecondMeasurementDialog({
   visible,
   isSaving,
   error,
+  feedback,
   onSubmit,
   onCancel,
 }: SecondMeasurementDialogProps) {
@@ -119,6 +121,7 @@ export function SecondMeasurementDialog({
           </View>
 
           {error ? <InlineFeedback tone="danger" message={error} /> : null}
+          {feedback}
 
           {/* Empilhado e em largura cheia, mesmo motivo de ConfirmDialog: com o texto ampliado
               (o app nunca desativa allowFontScaling — §4.7) os rótulos não cabem em meia linha. */}

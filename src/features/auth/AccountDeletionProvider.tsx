@@ -1,13 +1,14 @@
+import type { User } from 'firebase/auth';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { ConfirmDialog, type ConfirmDialogProps } from '@/components/ui/ConfirmDialog';
 
-import { deleteAccount, hasPendingAccountDeletion, type AccountDeletionResult } from './deleteAccount';
+import { deleteAccount, watchPendingAccountDeletion, type AccountDeletionResult } from './deleteAccount';
 import { DeleteAccountContext } from './useDeleteAccount';
 import { useSession } from './useSession';
 
 interface AccountConfirmation {
-  uid: string;
+  user: User;
   step: 'details' | 'confirm';
 }
 
@@ -19,32 +20,28 @@ interface AccountOutcome {
 // O navegador pode sair de Ajustes assim que o perfil ou a sessão desaparecem. O diálogo fica
 // junto do provedor da sessão para que a confirmação e a opção de retomar continuem acessíveis.
 export function AccountDeletionProvider({ children }: { children: ReactNode }) {
-  const { user, signOut } = useSession();
+  const { user, signOut, sessionEpoch, getSessionEpoch } = useSession();
   const uid = user?.uid;
   const [confirmation, setConfirmation] = useState<AccountConfirmation | null>(null);
   const [outcome, setOutcome] = useState<AccountOutcome | null>(null);
   const [pendingUid, setPendingUid] = useState<string | null>(null);
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [deletingUid, setDeletingUid] = useState<string | null>(null);
   const [signOutError, setSignOutError] = useState(false);
 
   useEffect(() => {
     if (uid === undefined) return;
-    let active = true;
-    void hasPendingAccountDeletion(uid).then((pending) => {
-      if (active) setPendingUid(pending ? uid : null);
-    });
-    return () => { active = false; };
+    return watchPendingAccountDeletion(uid, () => setPendingUid(uid));
   }, [uid]);
 
   function requestDeletion(): void {
-    if (uid !== undefined) setConfirmation({ uid, step: 'details' });
+    if (user !== null) setConfirmation({ user, step: 'details' });
   }
 
   async function confirmDeletion(shouldReauthenticate = false): Promise<void> {
-    if (uid === undefined || isDeleting) return;
+    if (uid === undefined || deletingUid !== null || getSessionEpoch() !== sessionEpoch) return;
     setConfirmation(null);
     setSignOutError(false);
-    setIsDeleting(true);
+    setDeletingUid(uid);
     try {
       const result = await deleteAccount(uid, shouldReauthenticate);
       setOutcome({ uid, result });
@@ -53,7 +50,7 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
         setPendingUid(uid);
       }
     } finally {
-      setIsDeleting(false);
+      setDeletingUid(null);
     }
   }
 
@@ -74,7 +71,7 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   const isReauthRequired = currentOutcome?.status === 'requires-recent-login';
   let dialog: ConfirmDialogProps | undefined;
 
-  if (isDeleting) {
+  if (deletingUid !== null && (uid === undefined || deletingUid === uid)) {
     dialog = {
       visible: true,
       title: 'Excluindo conta',
@@ -87,23 +84,23 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
     dialog = {
       visible: true,
       title: 'Conta excluída',
-      message: 'Suas medições, seu perfil, seus aparelhos registrados e sua conta de acesso foram apagados.',
+      message: 'Suas medições, seu perfil e seus aparelhos registrados foram apagados do servidor. Sua conta de acesso foi excluída.',
       confirmLabel: 'OK',
       onConfirm: () => setOutcome(null),
     };
-  } else if (confirmation !== null && confirmation.uid === uid) {
+  } else if (confirmation !== null && confirmation.user === user) {
     const isFinal = confirmation.step === 'confirm';
     dialog = {
       visible: true,
       title: isFinal ? 'Tem certeza?' : 'Excluir minha conta?',
       message: isFinal
-        ? 'Esta ação é irreversível. Seus dados não poderão ser recuperados.'
-        : 'Serão apagados definitivamente seu perfil, suas medições, seus aparelhos registrados e sua conta de acesso.',
+        ? 'Esta ação é irreversível. Os dados apagados do servidor não poderão ser recuperados pelo app.'
+        : 'Seu perfil, suas medições e seus aparelhos registrados serão apagados do servidor. Sua conta de acesso será excluída.',
       confirmLabel: isFinal ? 'Excluir definitivamente' : 'Continuar',
       isDestructive: true,
       onConfirm: isFinal
         ? () => void confirmDeletion()
-        : () => setConfirmation({ uid, step: 'confirm' }),
+        : () => setConfirmation({ user, step: 'confirm' }),
       onCancel: () => setConfirmation(null),
     };
   } else if (hasPendingDeletion || currentOutcome?.status === 'failed' || isReauthRequired) {
@@ -124,7 +121,7 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   }
 
   return (
-    <DeleteAccountContext.Provider value={{ requestDeletion, isDeleting }}>
+    <DeleteAccountContext.Provider value={{ requestDeletion, isDeleting: deletingUid !== null }}>
       {children}
       {dialog ? <ConfirmDialog {...dialog} /> : null}
     </DeleteAccountContext.Provider>

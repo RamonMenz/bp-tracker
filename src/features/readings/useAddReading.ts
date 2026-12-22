@@ -1,9 +1,10 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ZodError } from 'zod';
 
 import { useSession } from '@/features/auth/useSession';
 import type { ReadingInput, SessionReadings } from '@/types/models';
 
+import { trackReadingSync } from './reading-sync-status';
 import { parseReadingInput } from './reading.schema';
 import { addReading as persistReading } from './readings.repo';
 
@@ -28,17 +29,20 @@ const NOT_SIGNED_IN_MESSAGE = 'Sessão expirada. Faça login novamente.';
 const GENERIC_MESSAGE = 'Não foi possível salvar sua medição. Tente novamente.';
 
 export function useAddReading(): UseAddReadingResult {
-  const { user } = useSession();
+  const { user, sessionEpoch, getSessionEpoch } = useSession();
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const saving = useRef(false);
 
   async function addReading(values: ReadingFormValues): Promise<string | false> {
+    if (saving.current) return false;
     if (user === null) {
       setError(NOT_SIGNED_IN_MESSAGE);
       return false;
     }
 
     setError(null);
+    saving.current = true;
     setIsSaving(true);
 
     try {
@@ -65,12 +69,19 @@ export function useAddReading(): UseAddReadingResult {
         return false;
       }
 
-      const readingId = await persistReading(user.uid, input);
-      return readingId;
+      const write = await persistReading(user.uid, input);
+      if (sessionEpoch) {
+        trackReadingSync(sessionEpoch, write);
+        if (getSessionEpoch() !== sessionEpoch) return false;
+      }
+      return write.readingId;
     } catch (persistError) {
-      setError(persistError instanceof Error ? persistError.message : GENERIC_MESSAGE);
+      if (!sessionEpoch || getSessionEpoch() === sessionEpoch) {
+        setError(persistError instanceof Error ? persistError.message : GENERIC_MESSAGE);
+      }
       return false;
     } finally {
+      saving.current = false;
       setIsSaving(false);
     }
   }

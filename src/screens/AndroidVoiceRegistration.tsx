@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
 import { useAndroidVoiceReview } from '@/features/assisted-entry/useAndroidVoiceReview';
-import { trackPendingVoiceSync } from '@/features/assisted-entry/voice-sync-status';
 import { prepareAssistedReadingWriter } from '@/features/readings/assisted-reading-writer';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
 import type { FirstMeasurement } from '@/features/readings/useSecondMeasurementFlow';
@@ -28,7 +27,7 @@ export function AndroidVoiceRegistration({ getCurrentContext, onClose, onSaved, 
   onClose: (capabilityLost: boolean) => void;
   onSaved: (reading: FirstMeasurement) => void;
 }) {
-  const [confirmation] = useState(() => prepareAssistedReadingWriter(getCurrentContext, trackPendingVoiceSync));
+  const [confirmation] = useState(() => prepareAssistedReadingWriter(getCurrentContext));
   const datePickerOpen = useRef(false);
   const setDatePickerOpen = useCallback((isOpen: boolean) => { datePickerOpen.current = isOpen; }, []);
   const { state, busy, start, finish, review } = useAndroidVoiceReview({

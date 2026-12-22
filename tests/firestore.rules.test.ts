@@ -10,14 +10,19 @@ import {
 import {
   collection,
   deleteDoc,
+  disableNetwork,
   doc,
+  enableNetwork,
   getDoc,
   getDocs,
   serverTimestamp,
   setDoc,
   Timestamp,
   updateDoc,
+  writeBatch,
 } from 'firebase/firestore';
+
+import { accountDeletionDocPath, devicesCollectionPath, readingsCollectionPath, readingDocPath, userDocPath } from '@/lib/firestore-paths';
 
 const ALICE = 'alice-uid';
 const BOB = 'bob-uid';
@@ -546,4 +551,127 @@ describe('schedules — exclusivo do Admin SDK', () => {
     const db = asGoogleUser(ALICE).firestore();
     await assertFails(deleteDoc(doc(db, `schedules/${ALICE}`)));
   });
+});
+
+describe('exclusão de conta', () => {
+  const profile = userDocPath(ALICE);
+  const reading = readingDocPath(ALICE, 'reading-1');
+  const device = `${devicesCollectionPath(ALICE)}/aparelho-sintetico`;
+  const marker = accountDeletionDocPath(ALICE);
+  const validDevice = () => ({ token: 'sintetico', platform: 'android', lastSeenAt: serverTimestamp() });
+
+  it('só o dono apaga perfil, medições e aparelhos, inclusive com a exclusão em curso', async () => {
+    const owner = asGoogleUser(ALICE).firestore();
+    const other = asGoogleUser(BOB).firestore();
+    await assertSucceeds(setDoc(doc(owner, device), validDevice()));
+    for (const document of [profile, reading, device]) {
+      await assertFails(deleteDoc(doc(other, document)));
+    }
+    await assertSucceeds(setDoc(doc(owner, marker), {}));
+    for (const document of [reading, device, profile]) {
+      await assertSucceeds(deleteDoc(doc(owner, document)));
+    }
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      for (const document of [profile, reading, device]) {
+        expect((await getDoc(doc(context.firestore(), document))).exists()).toBe(false);
+      }
+    });
+  });
+
+  it('rejeita a medição que outra janela enfileirou offline e transmite só após a limpeza', async () => {
+    const otherWindow = asGoogleUser(ALICE).firestore();
+    const deletingWindow = asGoogleUser(ALICE).firestore();
+    const lateReading = readingDocPath(ALICE, 'offline');
+    await disableNetwork(otherWindow);
+    const queuedWrite = setDoc(doc(otherWindow, lateReading), validReading());
+    // Observe a conclusão imediatamente para evitar uma rejeição sem handler ao religar a rede.
+    const outcome = queuedWrite.then(() => 'gravada', (error: { code: string }) => error.code);
+
+    // Semeia o bloqueio separadamente para testar a proteção contra a corrida nas rules.
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), marker), {});
+    });
+    await assertSucceeds(deleteDoc(doc(deletingWindow, reading)));
+    await assertSucceeds(deleteDoc(doc(deletingWindow, profile)));
+    await enableNetwork(otherWindow);
+
+    await expect(outcome).resolves.toBe('permission-denied');
+    expect((await getDocs(collection(deletingWindow, readingsCollectionPath(ALICE)))).empty).toBe(true);
+  });
+
+  it('nega recriação do perfil e criação de aparelhos em outra janela depois da limpeza', async () => {
+    const deletingWindow = asGoogleUser(ALICE).firestore();
+    const otherWindow = asGoogleUser(ALICE).firestore();
+    await testEnv.withSecurityRulesDisabled(async (context) => {
+      await setDoc(doc(context.firestore(), marker), {});
+    });
+    await assertSucceeds(deleteDoc(doc(deletingWindow, profile)));
+    await assertFails(setDoc(doc(otherWindow, profile), validProfile(), { merge: true }));
+    await assertFails(setDoc(doc(otherWindow, device), validDevice()));
+  });
+
+  it('dois clientes podem retomar a limpeza do mesmo UID sem afetar outra conta', async () => {
+    const first = asGoogleUser(ALICE).firestore();
+    const second = asGoogleUser(ALICE).firestore();
+    const other = asGoogleUser(BOB).firestore();
+    const otherReading = readingDocPath(BOB, 'medicao');
+    await assertSucceeds(setDoc(doc(other, otherReading), validReading()));
+    await assertSucceeds(setDoc(doc(first, device), validDevice()));
+
+    async function clean(db: typeof first): Promise<void> {
+      await assertSucceeds(setDoc(doc(db, marker), {}));
+      for (const document of [reading, device, profile]) {
+        await assertSucceeds(deleteDoc(doc(db, document)));
+      }
+    }
+    await Promise.all([clean(first), clean(second)]);
+
+    expect((await getDocs(collection(first, readingsCollectionPath(ALICE)))).empty).toBe(true);
+    expect((await getDocs(collection(second, devicesCollectionPath(ALICE)))).empty).toBe(true);
+    expect((await getDoc(doc(second, profile))).exists()).toBe(false);
+    expect((await getDoc(doc(other, otherReading))).exists()).toBe(true);
+  });
+
+  it('nega todos os updates depois do bloqueio e impede gravar dados no lote que o cria', async () => {
+    const owner = asGoogleUser(ALICE).firestore();
+    await assertSucceeds(setDoc(doc(owner, device), validDevice()));
+    const batch = writeBatch(owner);
+    batch.set(doc(owner, marker), {});
+    batch.set(doc(owner, readingDocPath(ALICE, 'no-mesmo-lote')), validReading());
+    await assertFails(batch.commit());
+
+    await assertSucceeds(setDoc(doc(owner, marker), {}));
+    await assertFails(updateDoc(doc(owner, profile), { updatedAt: serverTimestamp() }));
+    await assertFails(updateDoc(doc(owner, reading), { note: 'Sintético' }));
+    await assertFails(updateDoc(doc(owner, device), { lastSeenAt: serverTimestamp() }));
+    await assertSucceeds(setDoc(doc(asGoogleUser(BOB).firestore(), userDocPath(BOB)), validProfile()));
+  });
+
+  it('restringe a marcação ao dono, sem conteúdo, remoção ou listagem', async () => {
+    const owner = asGoogleUser(ALICE).firestore();
+    const other = asGoogleUser(BOB).firestore();
+    await assertFails(setDoc(doc(other, marker), {}));
+    await assertFails(setDoc(doc(owner, marker), { extra: 'sintetico' }));
+    await assertSucceeds(setDoc(doc(owner, marker), {}));
+    await assertSucceeds(setDoc(doc(owner, marker), {}));
+    await assertSucceeds(getDoc(doc(owner, marker)));
+    await assertFails(getDoc(doc(other, marker)));
+    await assertFails(getDoc(doc(testEnv.unauthenticatedContext().firestore(), marker)));
+    await assertFails(getDocs(collection(owner, 'accountDeletions')));
+    await assertFails(updateDoc(doc(owner, marker), { extra: 'sintetico' }));
+    await assertFails(deleteDoc(doc(owner, marker)));
+  });
+
+  it.each(['extra/doc', 'readings/reading-1/extra/doc', 'devices/aparelho/extra/doc'])(
+    'nega criação em caminhos que a limpeza não lista (%s)',
+    async (nestedPath) => {
+      const owner = asGoogleUser(ALICE).firestore();
+      const nested = doc(owner, `${profile}/${nestedPath}`);
+      await assertFails(setDoc(nested, validReading()));
+      await assertFails(setDoc(nested, validDevice()));
+      await assertFails(setDoc(nested, validProfile()));
+      await assertFails(getDoc(nested));
+      await assertFails(deleteDoc(nested));
+    },
+  );
 });
