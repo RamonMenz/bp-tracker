@@ -19,10 +19,13 @@ export function useWebVoiceReview(options: WebVoiceReviewOptions = { mode: 'prev
   const session = useRef<ReturnType<typeof createVoiceSessionWithResult> | null>(null);
   const isCurrent = () => options.mode === 'preview' || options.isCurrent();
   useLayoutEffect(() => {
+    let hasStartedListening = false;
     const capture = createVoiceSessionWithResult({
       ...ports,
       start: id => isCurrent() ? ports.start(id) : Promise.resolve({ code: 'cancelled' }),
     }, next => {
+      if (next.phase === 'checking') hasStartedListening = false;
+      if (next.phase === 'listening') hasStartedListening = true;
       setState(next);
       if (next.phase === 'failed' || next.phase === 'blocked' || next.phase === 'cancelled') review.cancel();
     }, interpretFinalHypotheses, (_id, { candidates }) => {
@@ -35,8 +38,8 @@ export function useWebVoiceReview(options: WebVoiceReviewOptions = { mode: 'prev
     const stop = () => { ports.cancelModelInstallation(); review.cancel(); void capture.cancel(); };
     const visibility = () => { if (document.visibilityState !== 'visible') stop(); };
     const blur = () => {
-      // Uma revisão aberta já liberou o reconhecedor.
-      if (!capture.isReleased()) void capture.cancel();
+      // O diálogo de permissão pode tirar o foco antes do onstart.
+      if (hasStartedListening && !capture.isReleased()) void capture.cancel();
     };
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pagehide', stop);

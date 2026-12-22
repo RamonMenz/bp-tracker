@@ -33,6 +33,7 @@ class SimulatedSpeechRecognition implements LocalWebSpeech {
   static available = jest.fn<Promise<unknown>, [unknown]>();
   static install = jest.fn<Promise<boolean>, [unknown]>();
   static getUserMedia = jest.fn();
+  static startImmediately = true;
 
   #local = false;
   get processLocally() { return this.#local; }
@@ -47,7 +48,9 @@ class SimulatedSpeechRecognition implements LocalWebSpeech {
   onresult: LocalWebSpeech['onresult'] = null;
   onerror: LocalWebSpeech['onerror'] = null;
   onend: LocalWebSpeech['onend'] = null;
-  start = jest.fn(() => this.onstart?.());
+  start = jest.fn(() => {
+    if (SimulatedSpeechRecognition.startImmediately) this.onstart?.();
+  });
   stop = jest.fn();
   abort = jest.fn(() => this.onend?.());
 
@@ -124,6 +127,7 @@ beforeEach(() => {
   signInAs('alice-synthetic', 1);
   SimulatedSpeechRecognition.available.mockResolvedValue('available');
   SimulatedSpeechRecognition.install.mockReset().mockResolvedValue(true);
+  SimulatedSpeechRecognition.startImmediately = true;
   mockAdd.mockResolvedValue({ readingId: 'reading-synthetic', status: 'synchronized' });
   replaceGlobal('isSecureContext', true);
   replaceGlobal('SpeechRecognition', SimulatedSpeechRecognition);
@@ -492,7 +496,28 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     },
   );
 
-  it.each(['visibilitychange', 'pagehide', 'blur'])('aborta captura e descarta final tardio no evento Web %s', async event => {
+  it('ignora o blur enquanto o navegador aguarda a permissão do microfone', async () => {
+    mockExpoExtra.webVoiceEnabled = true;
+    SimulatedSpeechRecognition.startImmediately = false;
+    await render(view());
+    await fireEvent.press(await screen.findByRole('button', { name: ENTRY }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Começar a falar' }));
+    expect(await screen.findByText('Abrindo o microfone…')).toBeOnTheScreen();
+    const speech = instances.at(-1)!;
+    expect(speech.start).toHaveBeenCalledTimes(1);
+
+    await act(() => window.dispatchEvent(new Event('blur')));
+    expect(speech.abort).not.toHaveBeenCalled();
+    expect(screen.getByText('Abrindo o microfone…')).toBeOnTheScreen();
+    expect(screen.queryByRole('alert')).toBeNull();
+
+    await act(() => speech.onstart?.());
+    expect(screen.getByText('Ouvindo. Diga uma única medição.')).toBeOnTheScreen();
+    expect(await recognized(speech)).toBeOnTheScreen();
+    expect(mockAdd).not.toHaveBeenCalled();
+  });
+
+  it.each(['visibilitychange', 'pagehide', 'blur'])('aborta durante a escuta e descarta final tardio no evento Web %s', async event => {
     mockExpoExtra.webVoiceEnabled = true;
     await render(view());
     const speech = await startVoice();
