@@ -338,7 +338,7 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     expect(SimulatedSpeechRecognition.getUserMedia).not.toHaveBeenCalled();
   });
 
-  it('edita, confirma uma vez e aguarda ACK para oferecer segunda medição', async () => {
+  it('preserva a revisão no blur, confirma uma vez e aguarda ACK para oferecer segunda medição', async () => {
     mockExpoExtra.webVoiceEnabled = true;
     let queue!: (write: ReadingWrite) => void;
     mockAdd.mockImplementationOnce(() => new Promise(resolve => { queue = resolve; }));
@@ -355,7 +355,10 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     expect(mockAdd).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Sistólica').props.value).toBe('120');
     await fireEvent.changeText(screen.getByLabelText('Sistólica'), '135');
+    await act(() => window.dispatchEvent(new Event('blur')));
+    expect(screen.getByLabelText('Sistólica').props.value).toBe('135');
     await fireEvent.press(confirm);
+    await act(() => window.dispatchEvent(new Event('blur')));
     await fireEvent.press(confirm);
     expect(mockAdd).toHaveBeenCalledTimes(1);
     expect(mockAdd).toHaveBeenCalledWith('alice-synthetic', {
@@ -489,7 +492,7 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     },
   );
 
-  it.each(['visibilitychange', 'pagehide'])('aborta captura e descarta final tardio no evento Web %s', async event => {
+  it.each(['visibilitychange', 'pagehide', 'blur'])('aborta captura e descarta final tardio no evento Web %s', async event => {
     mockExpoExtra.webVoiceEnabled = true;
     await render(view());
     const speech = await startVoice();
@@ -513,6 +516,7 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     });
     expect(speech.abort).toHaveBeenCalledTimes(1);
     expect(speech.start).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('alert')).toHaveTextContent('Tentativa cancelada. Nenhuma medição foi salva.');
     expect(screen.queryByRole('button', { name: CONFIRM })).toBeNull();
     expect(mockAdd).not.toHaveBeenCalled();
   });

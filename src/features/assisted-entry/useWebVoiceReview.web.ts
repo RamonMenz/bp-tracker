@@ -34,12 +34,18 @@ export function useWebVoiceReview(options: WebVoiceReviewOptions = { mode: 'prev
     session.current = capture;
     const stop = () => { ports.cancelModelInstallation(); review.cancel(); void capture.cancel(); };
     const visibility = () => { if (document.visibilityState !== 'visible') stop(); };
+    const blur = () => {
+      // Uma revisão aberta já liberou o reconhecedor.
+      if (!capture.isReleased()) void capture.cancel();
+    };
     document.addEventListener('visibilitychange', visibility);
     window.addEventListener('pagehide', stop);
+    window.addEventListener('blur', blur);
     return () => {
       session.current = null;
       document.removeEventListener('visibilitychange', visibility);
       window.removeEventListener('pagehide', stop);
+      window.removeEventListener('blur', blur);
       activeInstallation.current = null;
       ports.cancelModelInstallation();
       if (options.mode === 'recognition') options.confirmation.cancel();
