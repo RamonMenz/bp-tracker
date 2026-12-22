@@ -10,6 +10,8 @@ export interface BpNumberInputProps {
   value: string;
   onChangeText: (text: string) => void;
   maxLength: number;
+  /** Reserva 148 dp úteis para três dígitos de 44 px ampliados a 200%. */
+  reserveThreeDigits?: boolean;
   /** Unidade exibida sob o número — contexto clínico sem custar um toque a mais. */
   unit?: string;
   /** Disparado quando o texto atinge `maxLength` — usado para focar o próximo campo. */
@@ -29,7 +31,7 @@ export interface BpNumberInputProps {
  * a borda vermelha sozinha não comunicaria nada a quem não distingue a cor (CLAUDE.md §4.7).
  */
 export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function BpNumberInput(
-  { label, value, onChangeText, maxLength, unit, onDigitsComplete, errorMessage, returnKeyType, onSubmitEditing, editable = true, autoComplete },
+  { label, value, onChangeText, maxLength, reserveThreeDigits = false, unit, onDigitsComplete, errorMessage, returnKeyType, onSubmitEditing, editable = true, autoComplete },
   ref,
 ) {
   const scheme = useColorScheme();
@@ -49,14 +51,12 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
   }
 
   return (
-    // min-w: com zoom ou tela muito estreita, os campos lado a lado quebram linha (quem os agrupa usa
-    // flex-wrap) em vez de encolher abaixo do alvo de toque de 48dp.
-    <View className="min-w-[120px] flex-1 gap-1.5">
+    <View className="flex-1 gap-1.5" style={{ minWidth: reserveThreeDigits ? 152 : 120 }}>
       <Text variant="label">{label}</Text>
 
       <View
-        className="items-center justify-center rounded-2xl border-2 bg-light-surface px-2 pb-2 pt-3 dark:bg-dark-surface"
-        style={{ borderColor }}
+        className="items-center justify-center rounded-2xl border-2 bg-light-surface pb-2 pt-3 dark:bg-dark-surface"
+        style={{ borderColor, paddingHorizontal: reserveThreeDigits ? 0 : 8 }}
       >
         <TextInput
           ref={ref}

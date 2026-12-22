@@ -42,7 +42,7 @@ interface ShortcutOption {
   label: string;
 }
 
-/** Mesmo arranjo do ExportCsvDialog: dois por linha, para caber com o texto ampliado (§4.7). */
+/** Mantém os pares de opções quando a largura comporta os dois rótulos. */
 const SHORTCUT_ROWS: readonly ShortcutOption[][] = [
   [
     { value: 'last7', label: 'Últimos 7 dias' },
@@ -134,7 +134,7 @@ export function ExportPdfDialog({
 
                 <View className="gap-2" accessibilityRole="radiogroup">
                   {SHORTCUT_ROWS.map((row) => (
-                    <View key={row.map((option) => option.value).join('-')} className="flex-row gap-2">
+                    <View key={row.map((option) => option.value).join('-')} className="flex-row flex-wrap gap-2">
                       {row.map((option) => {
                         const isSelected = option.value === shortcut;
 
@@ -149,7 +149,7 @@ export function ExportPdfDialog({
                             aria-checked={isSelected}
                             disabled={isGenerating}
                             onPress={() => setShortcut(option.value)}
-                            className="min-h-[48px] flex-1 items-center justify-center rounded-2xl border px-2"
+                            className="min-h-[48px] min-w-[48px] max-w-full grow items-center justify-center rounded-2xl border px-2"
                             style={{
                               backgroundColor: isSelected ? palette.primaryTint : palette.bg,
                               borderColor: isSelected ? palette.primary : palette.border,
@@ -157,6 +157,7 @@ export function ExportPdfDialog({
                           >
                             <Text
                               variant="body"
+                              className="max-w-full text-center"
                               color={isSelected ? palette.primary : palette.muted}
                               style={{ fontWeight: isSelected ? '700' : '500' }}
                             >
@@ -171,29 +172,29 @@ export function ExportPdfDialog({
 
                 {isCustom ? (
                   <View className="gap-2">
-                    <View className="flex-row items-start gap-3">
-                      <View className="flex-1 gap-1.5">
+                    <View className="flex-row flex-wrap items-start gap-3">
+                      <View className="max-w-full grow gap-1.5">
                         <Text variant="label">Início</Text>
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={`Início do período: ${formatShortDate(customStart)}. Toque para editar.`}
                           disabled={isGenerating}
                           onPress={() => setIsStartPickerOpen(true)}
-                          className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-border px-3 dark:border-dark-border"
+                          className="min-h-[48px] min-w-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-border px-3 dark:border-dark-border"
                         >
                           <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
                           <Text variant="body">{formatShortDate(customStart)}</Text>
                         </Pressable>
                       </View>
 
-                      <View className="flex-1 gap-1.5">
+                      <View className="max-w-full grow gap-1.5">
                         <Text variant="label">Fim</Text>
                         <Pressable
                           accessibilityRole="button"
                           accessibilityLabel={`Fim do período: ${formatShortDate(customEnd)}. Toque para editar.`}
                           disabled={isGenerating}
                           onPress={() => setIsEndPickerOpen(true)}
-                          className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-border px-3 dark:border-dark-border"
+                          className="min-h-[48px] min-w-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-border px-3 dark:border-dark-border"
                         >
                           <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
                           <Text variant="body">{formatShortDate(customEnd)}</Text>
