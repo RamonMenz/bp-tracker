@@ -7,6 +7,7 @@ import { useReadingSyncStatus } from '@/features/readings/reading-sync-status';
 import { addReading, type ReadingWrite } from '@/features/readings/readings.repo';
 import type { LocalWebSpeech } from '@/services/recognition/web-voice.web';
 
+import { auditAccessibility } from '../../test-mocks/audit-accessibility';
 import { VoiceEntry } from './VoiceEntry.web';
 
 const mockExpoExtra: { webVoiceEnabled?: boolean } = {};
@@ -354,6 +355,7 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     const confirm = await recognized(speech);
     expect(mockAdd).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Sistólica').props.value).toBe('120');
+    expect(auditAccessibility(screen)).toEqual([]);
     await fireEvent.changeText(screen.getByLabelText('Sistólica'), '135');
     await fireEvent.press(confirm);
     await fireEvent.press(confirm);
