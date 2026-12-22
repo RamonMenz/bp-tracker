@@ -203,7 +203,6 @@ export default function SettingsScreen() {
   const areRemindersUnavailable = Platform.OS === 'web';
   const isReminderFormDisabled = settings === null || isSaving;
   const switchTrackColor = { false: palette.border, true: palette.primary };
-  const switchThumbColor = scheme === 'light' ? '#FFFFFF' : palette.text;
 
   return (
     <Screen>
@@ -243,7 +242,7 @@ export default function SettingsScreen() {
                   value={settings?.notificationsEnabled ?? false}
                   disabled={isReminderFormDisabled}
                   trackColor={switchTrackColor}
-                  thumbColor={switchThumbColor}
+                  thumbColor={settings?.notificationsEnabled ? palette.switchThumbOn : palette.switchThumbOff}
                   ios_backgroundColor={palette.border}
                   pointerEvents="none"
                   importantForAccessibility="no-hide-descendants"
@@ -286,7 +285,7 @@ export default function SettingsScreen() {
                     <Switch
                       value={slot.enabled}
                       trackColor={switchTrackColor}
-                      thumbColor={switchThumbColor}
+                      thumbColor={slot.enabled ? palette.switchThumbOn : palette.switchThumbOff}
                       ios_backgroundColor={palette.border}
                       pointerEvents="none"
                       importantForAccessibility="no-hide-descendants"

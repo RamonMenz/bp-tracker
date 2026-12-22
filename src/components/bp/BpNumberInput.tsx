@@ -71,12 +71,9 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
           editable={editable}
           autoComplete={autoComplete}
           placeholder="—"
-          // slate-300 e não a cor da borda: no tom da borda o traço sumia contra o fundo e a
-          // caixa lia como quebrada em vez de vazia. Aqui ele aparece como marca d'água sem
-          // chegar a parecer um valor já preenchido.
-          placeholderTextColor={scheme === 'light' ? '#CBD5E1' : '#475569'}
+          placeholderTextColor={palette.numberPlaceholder}
           accessibilityLabel={label}
-          selectionColor={palette.primary}
+          selectionColor={palette.numberSelection}
           className="w-full text-center text-[44px] font-bold text-light-text dark:text-dark-text"
           style={{ fontVariant: ['tabular-nums'] }}
         />

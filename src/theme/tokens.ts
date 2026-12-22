@@ -68,6 +68,7 @@ export const tokens = {
   spacing,
   radius,
   shadow,
+  opacity: { pressedButton: 0.95, deletingReading: 0.95 },
   minTouchTarget: MIN_TOUCH_TARGET,
 } as const;
 
