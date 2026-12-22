@@ -29,7 +29,7 @@ export function LastReadingCard({ lastReading, isLoading }: LastReadingCardProps
 
   return (
     <Card className="gap-3">
-      <SectionHeader title="Última medição" icon={HeartPulseIcon} />
+      <SectionHeader title="Última medição" icon={HeartPulseIcon} titleNumberOfLines={2} />
 
       {isLoading ? (
         <View className="h-16 items-center justify-center">
@@ -62,8 +62,8 @@ function LastReadingContent({ reading, mutedColor }: LastReadingContentProps) {
       accessibilityLabel={`Última medição: ${reading.systolic} por ${reading.diastolic} milímetros de mercúrio${pulsePhrase}, ${CATEGORY_LABEL[category].toLowerCase()}, ${formatDayAndTime(reading.measuredAt)}${pendingPhrase}`}
       className="gap-2.5"
     >
-      <View className="flex-row items-end justify-between gap-3">
-        <View className="flex-row items-baseline gap-1.5">
+      <View className="flex-row flex-wrap items-end justify-between gap-3">
+        <View className="max-w-full flex-row flex-wrap items-baseline gap-1.5">
           <Text variant="metric">
             {reading.systolic}/{reading.diastolic}
           </Text>
@@ -82,10 +82,10 @@ function LastReadingContent({ reading, mutedColor }: LastReadingContentProps) {
 
       <BpCategoryBadge category={category} />
 
-      <View className="flex-row items-center gap-1.5">
+      <View className="flex-row flex-wrap items-center gap-1.5">
         <ClockIcon size={14} color={mutedColor} strokeWidth={2} />
         <Text variant="caption">{formatDayAndTime(reading.measuredAt)}</Text>
-        {reading.hasPendingWrites ? <Text variant="caption">· Pendente de sincronização</Text> : null}
+        {reading.hasPendingWrites ? <Text variant="caption" className="max-w-full">· Pendente de sincronização</Text> : null}
       </View>
     </View>
   );

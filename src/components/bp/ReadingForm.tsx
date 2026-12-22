@@ -150,8 +150,8 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
       ) : null}
 
       {form.previewCategory ? (
-        <View className="flex-row items-center justify-between gap-3 rounded-2xl bg-light-bg px-3 py-2.5 dark:bg-dark-bg">
-          <Text variant="caption" className="flex-1">
+        <View className="flex-row flex-wrap items-center justify-between gap-3 rounded-2xl bg-light-bg px-3 py-2.5 dark:bg-dark-bg">
+          <Text variant="caption" className="max-w-full">
             Classificação de referência
           </Text>
           <BpCategoryBadge category={form.previewCategory} size="sm" />
