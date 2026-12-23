@@ -879,3 +879,41 @@ num APK novo. Hashes são os commits de merge na `staging`.
 | ID | Situação em 22/12/2026 | Fonte |
 |---|---|---|
 | Q-031 | B2 tratado no código (E-127); B5 (Kotlin) e T4 seguem abertos; B6 decidido em D-037 | E-127 |
+
+## Entradas de 23/12/2026 — acessibilidade, contraste e dependências (X10, X11, X12)
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-128 | **X10, auditoria automatizada de acessibilidade (PR #158, `bd48388`).** Teste que renderiza Registrar, Histórico, Ajustes, CSV, PDF, visor da fotografia e revisões de voz e reprova alvo de toque sem papel, ação sem rótulo, fonte travada e pressão anunciada com barra. Achou e corrigiu a média diária do Histórico ("Média 120 por 80"). Alvos de 48 dp ficam para conferência manual (lista no PR) | `__tests__/app/accessibility.test.tsx` |
+| E-129 | **X11, contraste AA nos temas (PR #159, `ee48ab9`).** Teste com 206 pares; 75 abaixo do mínimo na base, todos corrigidos. Na revisão, a primeira versão escurecia todas as bordas; o ajuste separou `border` (decorativo, tom suave original) de `controlBorder` (≥ 3:1, só em campos, trilho do switch desligado, opções e datas), e os selos de classificação voltaram às bordas suaves, porque texto e fundo já identificam a categoria (WCAG 1.4.11 isenta bordas decorativas) | `__tests__/theme/contrast.test.ts` |
+| E-130 | **X12, auditoria de dependências (PR #160, `e621c81`, só relatório).** Vulnerabilidades transitivas na raiz, nas Functions e nas PoCs, a maioria em ferramentas de desenvolvimento; várias com correção dentro das faixas compatíveis com o Expo SDK 57; algumas sem correção compatível (cadeias do Jest e do Xcode) | `docs/auditoria-dependencias-2026-12.md` |
+
+## Entradas de 23/12/2026 — dependências, e2e da Web e texto para leitores (Y1, Y2, Y3)
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-047 | Manter o Zod 4.6.6 trazido pelo Y1, aceitando cerca de 31 kB (gzip) a mais no bundle Web | Corrige advisory de severidade alta; custo de cerca de 2% no bundle; recomendação do assistente aceita pelo autor ao mesclar o #164 |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-131 | **Y1, dependências (PR #164, `ee33ea0`).** Só os dois `package-lock.json`, sem mudança de versão maior. `npm audit` crítica/alta/moderada: raiz 4/43/36 → 0/30/28; Functions 4/4/15 → 0/0/10. Lint, typecheck, 1.529 testes, build e testes das Functions e 116 testes de rules verdes, também em Node 20. **Build nativo Android não verificado** (o próximo APK confere) | PR #164; nota em `docs/auditoria-dependencias-2026-12.md` |
+| E-132 | **Y2, e2e da Web (PR #163, `e7cefa7`).** `npm run test:e2e:web`: app exportado no Chromium contra emuladores de Auth e Firestore (`demo-aferi-e2e`), rules reais, nenhum arquivo do app alterado. Cobre W1/W2, W3, W4, W6 e a exclusão de conta com o marcador; 5 de 5, e os 5 testes falharam com 5 defeitos introduzidos de propósito. Fora do CI; popup do Google e reautenticação não exercitados | PR #163; `tools/e2e-web/README.md` |
+| E-133 | **Y3, texto para leitores (PR #162, `88b9f5c`).** `docs/aferi-em-linguagem-simples.md` e `docs/glossario.md`; números conferidos com o registro pelo assistente na revisão. Responde à crítica da avaliação (E-114) | PR #162 |
+
+| ID | Pendência | Origem |
+|---|---|---|
+| Q-055 | Depois de "Pular" nas boas-vindas, a tela Registrar fica montada duas vezes (uma oculta) até recarregar. Sem efeito visível observado | Achado do Y2 (E-132) |
+
+## Entradas de 23/12/2026 — navegação, alvos de toque e plano do TCC (Y4, Y5, Y6)
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-134 | **Y4, tela Registrar duplicada (PR #167, `31042bb`).** Causa: as boas-vindas eram empilhadas sobre o grupo `(app)` e saíam com `replace`, deixando dois `(app)` na pilha. Correção: `dismissTo` nas duas saídas de `app/onboarding.tsx`. Teste com o roteador real (3 de 5 casos falham sem a correção) e e2e sem o recarregamento que contornava o defeito, com teste do Voltar do navegador (6 de 6). **Voltar do Android não testado em aparelho.** Responde Q-055 no código | `__tests__/app/navigation.test.tsx`; `npm run test:e2e:web` |
+| E-135 | **Y5, alvos de toque na Web (PR #168).** 65 controles medidos a 360×740 e 1280×800, com zoom de 100% e 200% (área efetiva por `getBoundingClientRect` e `elementFromPoint`); 3 reprovavam: linha do Histórico (47 → 48 px), "Cancelar" do diálogo de CSV fora da tela a 200% (diálogo passa a rolar) e opção "Tudo" com 23,5 px de largura (mínimo de 48 px com quebra de linha). Base do e2e extraída para `harness.mjs`. **Android e telas de revisão de voz e fotografia não medidos** | `npm run check:touch-targets` |
+| E-136 | **Y6, rascunho do plano de estudo com pessoas para o TCC (PR #166, `5d21989`).** Parte A sem participantes (nova rodada da fotografia, que barra a parte B se houver um número errado) e parte B com pelo menos 12 pessoas de 60 anos ou mais, com números fictícios e critérios escritos antes. Ética como pendência a confirmar com a orientação e o CEP. As contas foram conferidas na revisão; a citação da Lei nº 14.874/2024 e do decreto de 2025 veio de busca e precisa ser conferida na fonte oficial antes de uso | `docs/tcc/plano-estudo-com-pessoas.md` |
+
+### Transições de pendências
+
+| ID | Situação em 23/12/2026 | Fonte |
+|---|---|---|
+| Q-055 | Corrigido no código e coberto por teste; falta o Voltar do Android no aparelho (entra no roteiro do próximo APK) | E-134 |

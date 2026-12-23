@@ -17,6 +17,7 @@ import { useReadingSyncStatus } from '@/features/readings/reading-sync-status';
 import { addReading, type ReadingWrite } from '@/features/readings/readings.repo';
 import { logError } from '@/lib/logger';
 
+import { auditAccessibility } from '../../test-mocks/audit-accessibility';
 import { PhotoEntry } from './PhotoEntry.web';
 
 type Device = 'gtech' | 'generic';
@@ -331,6 +332,7 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     expect(screen.getByText(LABEL)).toBeOnTheScreen();
     expect(screen.getByText('Encaixe as bordas do visor na guia e toque em Capturar.').props.accessibilityLiveRegion).toBe('polite');
     expect(screen.getAllByRole('button', { name: 'Cancelar' })).toHaveLength(1);
+    expect(auditAccessibility(screen)).toEqual([]);
     await fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
     expect(released()).toBe(true);
     expect(mockAdd).not.toHaveBeenCalled();
@@ -352,6 +354,7 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     expect(mockAdd).not.toHaveBeenCalled();
     expect([value('Sistólica'), value('Diastólica'), value('Pulso')]).toEqual(['120', '80', '72']);
     expect(screen.getByText(LABEL)).toBeOnTheScreen();
+    expect(auditAccessibility(screen)).toEqual([]);
 
     await fireEvent.changeText(screen.getByLabelText('Sistólica'), '135');
     await fireEvent.press(confirm);

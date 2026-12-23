@@ -172,7 +172,7 @@ export function DateTimeField({
     fontFamily: 'inherit',
     padding: '0 16px',
     borderRadius: 16,
-    border: `1px solid ${palette.border}`,
+    border: `1px solid ${palette.controlBorder}`,
     backgroundColor: palette.surface,
     color: palette.text,
     // Faz o navegador desenhar o calendário/relógio nativo no mesmo tema do app.
