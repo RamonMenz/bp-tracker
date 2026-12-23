@@ -887,3 +887,19 @@ num APK novo. Hashes são os commits de merge na `staging`.
 | E-128 | **X10, auditoria automatizada de acessibilidade (PR #158, `bd48388`).** Teste que renderiza Registrar, Histórico, Ajustes, CSV, PDF, visor da fotografia e revisões de voz e reprova alvo de toque sem papel, ação sem rótulo, fonte travada e pressão anunciada com barra. Achou e corrigiu a média diária do Histórico ("Média 120 por 80"). Alvos de 48 dp ficam para conferência manual (lista no PR) | `__tests__/app/accessibility.test.tsx` |
 | E-129 | **X11, contraste AA nos temas (PR #159, `ee48ab9`).** Teste com 206 pares; 75 abaixo do mínimo na base, todos corrigidos. Na revisão, a primeira versão escurecia todas as bordas; o ajuste separou `border` (decorativo, tom suave original) de `controlBorder` (≥ 3:1, só em campos, trilho do switch desligado, opções e datas), e os selos de classificação voltaram às bordas suaves, porque texto e fundo já identificam a categoria (WCAG 1.4.11 isenta bordas decorativas) | `__tests__/theme/contrast.test.ts` |
 | E-130 | **X12, auditoria de dependências (PR #160, `e621c81`, só relatório).** Vulnerabilidades transitivas na raiz, nas Functions e nas PoCs, a maioria em ferramentas de desenvolvimento; várias com correção dentro das faixas compatíveis com o Expo SDK 57; algumas sem correção compatível (cadeias do Jest e do Xcode) | `docs/auditoria-dependencias-2026-12.md` |
+
+## Entradas de 23/12/2026 — dependências, e2e da Web e texto para leitores (Y1, Y2, Y3)
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-047 | Manter o Zod 4.6.6 trazido pelo Y1, aceitando cerca de 31 kB (gzip) a mais no bundle Web | Corrige advisory de severidade alta; custo de cerca de 2% no bundle; recomendação do assistente aceita pelo autor ao mesclar o #164 |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-131 | **Y1, dependências (PR #164, `ee33ea0`).** Só os dois `package-lock.json`, sem mudança de versão maior. `npm audit` crítica/alta/moderada: raiz 4/43/36 → 0/30/28; Functions 4/4/15 → 0/0/10. Lint, typecheck, 1.529 testes, build e testes das Functions e 116 testes de rules verdes, também em Node 20. **Build nativo Android não verificado** (o próximo APK confere) | PR #164; nota em `docs/auditoria-dependencias-2026-12.md` |
+| E-132 | **Y2, e2e da Web (PR #163, `e7cefa7`).** `npm run test:e2e:web`: app exportado no Chromium contra emuladores de Auth e Firestore (`demo-aferi-e2e`), rules reais, nenhum arquivo do app alterado. Cobre W1/W2, W3, W4, W6 e a exclusão de conta com o marcador; 5 de 5, e os 5 testes falharam com 5 defeitos introduzidos de propósito. Fora do CI; popup do Google e reautenticação não exercitados | PR #163; `tools/e2e-web/README.md` |
+| E-133 | **Y3, texto para leitores (PR #162, `88b9f5c`).** `docs/aferi-em-linguagem-simples.md` e `docs/glossario.md`; números conferidos com o registro pelo assistente na revisão. Responde à crítica da avaliação (E-114) | PR #162 |
+
+| ID | Pendência | Origem |
+|---|---|---|
+| Q-055 | Depois de "Pular" nas boas-vindas, a tela Registrar fica montada duas vezes (uma oculta) até recarregar. Sem efeito visível observado | Achado do Y2 (E-132) |
