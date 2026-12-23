@@ -60,6 +60,7 @@ npm run typecheck                # tsc --noEmit
 npm test                         # Jest (jest-expo)
 npm test -- --watch              # modo watch durante o desenvolvimento
 npm run test:rules               # Rules no emulador, projeto fictício demo-aferi-task11 (Java 21+)
+npm run test:e2e:web             # e2e da Web com Playwright e emuladores de Auth/Firestore, projeto demo-aferi-e2e (Java 21+; ver tools/e2e-web/README.md)
 ```
 
 ### Build e distribuição
