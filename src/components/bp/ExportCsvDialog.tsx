@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, View } from 'react-native';
+import { Modal, Pressable, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -101,117 +101,121 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
       onRequestClose={onCancel}
     >
       <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}>
-        <Card accessibilityViewIsModal elevation="flat" className="w-full max-w-[420px] gap-4">
-          {/* Não repete o rótulo "Exportar CSV" do botão que abre este pop-up — evitar dois nós
-              de texto iguais na árvore ao mesmo tempo (um deles some ao fechar, mas os dois
-              coexistem enquanto o diálogo está aberto). */}
-          <Text variant="sectionHeader">Período da exportação</Text>
+        <Card accessibilityViewIsModal elevation="flat" className="w-full max-w-[420px]" style={{ maxHeight: '92%' }}>
+          {/* Com zoom ou fonte ampliada o conteúdo passa da altura da tela: sem rolagem, "Cancelar"
+              ficaria fora de alcance (CLAUDE.md §4.7). */}
+          <ScrollView contentContainerStyle={{ gap: 16 }}>
+            {/* Não repete o rótulo "Exportar CSV" do botão que abre este pop-up — evitar dois nós
+                de texto iguais na árvore ao mesmo tempo (um deles some ao fechar, mas os dois
+                coexistem enquanto o diálogo está aberto). */}
+            <Text variant="sectionHeader">Período da exportação</Text>
 
-          {/* radiogroup/radio, não um grupo de botões soltos: as quatro opções são mutuamente
-              exclusivas — mesmo padrão de semântica do seletor de tema em Ajustes. O visual
-              (fundo/borda conforme selecionado) é o dos botões segmentados de TrendChart.tsx. */}
-          <View className="gap-2" accessibilityRole="radiogroup">
-            {SHORTCUT_ROWS.map((row) => (
-              <View key={row.map((option) => option.value).join('-')} className="flex-row gap-2">
-                {row.map((option) => {
-                  const isSelected = option.value === shortcut;
+            {/* radiogroup/radio, não um grupo de botões soltos: as quatro opções são mutuamente
+                exclusivas — mesmo padrão de semântica do seletor de tema em Ajustes. O visual
+                (fundo/borda conforme selecionado) é o dos botões segmentados de TrendChart.tsx. */}
+            <View className="gap-2" accessibilityRole="radiogroup">
+              {SHORTCUT_ROWS.map((row) => (
+                <View key={row.map((option) => option.value).join('-')} className="flex-row flex-wrap gap-2">
+                  {row.map((option) => {
+                    const isSelected = option.value === shortcut;
 
-                  return (
-                    <Pressable
-                      key={option.value}
-                      accessibilityRole="radio"
-                      accessibilityLabel={option.label}
-                      accessibilityState={{ checked: isSelected, selected: isSelected }}
-                      onPress={() => setShortcut(option.value)}
-                      className="min-h-[48px] flex-1 items-center justify-center rounded-2xl border px-2"
-                      style={{
-                        backgroundColor: isSelected ? palette.primaryTint : palette.bg,
-                        borderColor: isSelected ? palette.primary : palette.controlBorder,
-                      }}
-                    >
-                      <Text
-                        variant="body"
-                        color={isSelected ? palette.primary : palette.muted}
-                        style={{ fontWeight: isSelected ? '700' : '500' }}
+                    return (
+                      <Pressable
+                        key={option.value}
+                        accessibilityRole="radio"
+                        accessibilityLabel={option.label}
+                        accessibilityState={{ checked: isSelected, selected: isSelected }}
+                        onPress={() => setShortcut(option.value)}
+                        className="min-h-[48px] min-w-[48px] flex-1 items-center justify-center rounded-2xl border px-2"
+                        style={{
+                          backgroundColor: isSelected ? palette.primaryTint : palette.bg,
+                          borderColor: isSelected ? palette.primary : palette.controlBorder,
+                        }}
                       >
-                        {option.label}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </View>
-            ))}
-          </View>
-
-          {isCustom ? (
-            <View className="gap-2">
-              <View className="flex-row items-start gap-3">
-                <View className="flex-1 gap-1.5">
-                  <Text variant="label">Início</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Início do período: ${formatShortDate(customStart)}. Toque para editar.`}
-                    onPress={() => setIsStartPickerOpen(true)}
-                    className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-3 dark:border-dark-controlBorder"
-                  >
-                    <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
-                    <Text variant="body">{formatShortDate(customStart)}</Text>
-                  </Pressable>
+                        <Text
+                          variant="body"
+                          color={isSelected ? palette.primary : palette.muted}
+                          style={{ fontWeight: isSelected ? '700' : '500' }}
+                        >
+                          {option.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
                 </View>
-
-                <View className="flex-1 gap-1.5">
-                  <Text variant="label">Fim</Text>
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`Fim do período: ${formatShortDate(customEnd)}. Toque para editar.`}
-                    onPress={() => setIsEndPickerOpen(true)}
-                    className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-3 dark:border-dark-controlBorder"
-                  >
-                    <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
-                    <Text variant="body">{formatShortDate(customEnd)}</Text>
-                  </Pressable>
-                </View>
-              </View>
-
-              {isCustomRangeInverted ? (
-                <Text variant="caption" accessibilityRole="alert" color={palette.danger}>
-                  {INVALID_CUSTOM_RANGE_MESSAGE}
-                </Text>
-              ) : null}
+              ))}
             </View>
-          ) : null}
 
-          {isStartPickerOpen ? (
-            <DateTimeField
-              value={customStart}
-              mode="date"
-              maximumDate={new Date()}
-              accessibilityLabel="Início do período"
-              onChange={setCustomStart}
-              onClose={() => setIsStartPickerOpen(false)}
-            />
-          ) : null}
+            {isCustom ? (
+              <View className="gap-2">
+                <View className="flex-row flex-wrap items-start gap-3">
+                  <View className="min-w-[48px] flex-1 gap-1.5">
+                    <Text variant="label">Início</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Início do período: ${formatShortDate(customStart)}. Toque para editar.`}
+                      onPress={() => setIsStartPickerOpen(true)}
+                      className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-3 dark:border-dark-controlBorder"
+                    >
+                      <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
+                      <Text variant="body">{formatShortDate(customStart)}</Text>
+                    </Pressable>
+                  </View>
 
-          {isEndPickerOpen ? (
-            <DateTimeField
-              value={customEnd}
-              mode="date"
-              // Nunca depois de hoje — não faz sentido exportar até uma data que ainda não chegou.
-              maximumDate={new Date()}
-              accessibilityLabel="Fim do período"
-              onChange={setCustomEnd}
-              onClose={() => setIsEndPickerOpen(false)}
-            />
-          ) : null}
+                  <View className="min-w-[48px] flex-1 gap-1.5">
+                    <Text variant="label">Fim</Text>
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`Fim do período: ${formatShortDate(customEnd)}. Toque para editar.`}
+                      onPress={() => setIsEndPickerOpen(true)}
+                      className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-3 dark:border-dark-controlBorder"
+                    >
+                      <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
+                      <Text variant="body">{formatShortDate(customEnd)}</Text>
+                    </Pressable>
+                  </View>
+                </View>
 
-          {error ? <InlineFeedback tone="danger" message={error} /> : null}
+                {isCustomRangeInverted ? (
+                  <Text variant="caption" accessibilityRole="alert" color={palette.danger}>
+                    {INVALID_CUSTOM_RANGE_MESSAGE}
+                  </Text>
+                ) : null}
+              </View>
+            ) : null}
 
-          {/* Empilhado e em largura cheia, mesmo motivo de ConfirmDialog: com o texto ampliado
-              (§4.7) os rótulos não cabem em meia linha. */}
-          <View className="gap-3">
-            <Button label="Exportar" onPress={handleExport} loading={isExporting} disabled={!canExport} />
-            <Button label="Cancelar" variant="ghost" onPress={onCancel} disabled={isExporting} />
-          </View>
+            {isStartPickerOpen ? (
+              <DateTimeField
+                value={customStart}
+                mode="date"
+                maximumDate={new Date()}
+                accessibilityLabel="Início do período"
+                onChange={setCustomStart}
+                onClose={() => setIsStartPickerOpen(false)}
+              />
+            ) : null}
+
+            {isEndPickerOpen ? (
+              <DateTimeField
+                value={customEnd}
+                mode="date"
+                // Nunca depois de hoje — não faz sentido exportar até uma data que ainda não chegou.
+                maximumDate={new Date()}
+                accessibilityLabel="Fim do período"
+                onChange={setCustomEnd}
+                onClose={() => setIsEndPickerOpen(false)}
+              />
+            ) : null}
+
+            {error ? <InlineFeedback tone="danger" message={error} /> : null}
+
+            {/* Empilhado e em largura cheia, mesmo motivo de ConfirmDialog: com o texto ampliado
+                (§4.7) os rótulos não cabem em meia linha. */}
+            <View className="gap-3">
+              <Button label="Exportar" onPress={handleExport} loading={isExporting} disabled={!canExport} />
+              <Button label="Cancelar" variant="ghost" onPress={onCancel} disabled={isExporting} />
+            </View>
+          </ScrollView>
         </Card>
       </View>
     </Modal>
