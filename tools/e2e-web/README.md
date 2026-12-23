@@ -25,6 +25,24 @@ no contêiner do Claude Code; em outra máquina, instale-o globalmente e aponte 
 
 W5 e W7 (leitura visual e fonte do sistema no máximo) continuam no roteiro em aparelho.
 
+## Alvos de toque
+
+```bash
+npm run check:touch-targets
+```
+
+`touch-targets.mjs` usa a mesma base (`harness.mjs`) e os mesmos requisitos. Abre Registrar, Histórico,
+Ajustes, os diálogos de CSV e PDF e o visor da fotografia a 360×740 e 1280×800, com zoom de 100% e 200%,
+e imprime uma tabela com a área clicável efetiva de cada controle. Sai com erro se algum ficar abaixo de
+48×48 px CSS (CLAUDE.md §4.7).
+
+- **Zoom:** simulado como o navegador faz, com metade do viewport em px CSS e o dobro da densidade.
+- **Área efetiva:** parte do `getBoundingClientRect` e confirma com `elementFromPoint`, então desconta o
+  que está cortado ou coberto. O `react-native-web` ignora `hitSlop`; na Web, use `min-h`/`min-w`.
+- **Fonte:** métricas verticais da Roboto, para o resultado não depender da fonte da máquina.
+- **Fora do alcance:** lembretes (só existem no Android), seletores nativos do Android e a revisão da
+  fotografia, que exige uma leitura reconhecida.
+
 ## Como funciona
 
 - `metro.config.js` usa a config do produto e troca só três arquivos: a inicialização do Firebase, que

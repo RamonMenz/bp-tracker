@@ -113,7 +113,7 @@ export function ReadingRow({
               handleDeletePress();
             }
           }}
-          className="flex-1 flex-row items-center justify-between gap-3"
+          className="min-h-[48px] flex-1 flex-row items-center justify-between gap-3"
         >
           <View className="flex-1 gap-1">
             <View className="flex-row items-baseline gap-1.5">
