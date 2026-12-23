@@ -161,7 +161,7 @@ export default function SettingsScreen() {
    * marca de "já viu" já foi gravada na primeira exibição (automática ou não) e não deve ser
    * escrita de novo aqui. `push`, não `replace`: veio de dentro do app por escolha do usuário,
    * "Voltar" precisa devolver para Ajustes normalmente — diferente da entrada automática em
-   * `app/onboarding.tsx`, que sempre usa `replace`.
+   * `app/onboarding.tsx`, que sai com `dismissTo`.
    */
   function handleOpenOnboarding(): void {
     router.push('/onboarding');

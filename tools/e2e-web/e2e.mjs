@@ -116,6 +116,8 @@ async function waitUntil(condition, description) {
 const button = (page, name) => page.getByRole('button', { name, exact: true });
 const visible = (page, text) => page.getByText(text).filter({ visible: true }).first().waitFor({ timeout: TIMEOUT });
 const openTab = (page, name) => page.getByRole('tab', { name }).click();
+// Conta também cópias escondidas (display: none), por isso não usa getByRole.
+const registerForms = page => page.getByLabel('Sistólica', { exact: true });
 const rows = page => page.getByRole('button', { name: /^\d+ por \d+/ }).filter({ visible: true });
 
 /** Abre um perfil de navegador novo, entra com uma conta sintética e passa por aceite e boas-vindas. */
@@ -140,9 +142,8 @@ async function withSignedInPage(name, run) {
     await page.getByRole('checkbox').click();
     await button(page, 'Continuar').click();
     await button(page, 'Pular apresentação').click();
-    // Recarrega: o app fica com uma só tela Registrar montada, como numa abertura normal.
-    await page.goto(ORIGIN);
     await button(page, 'Salvar medição').waitFor();
+    assert.equal(await registerForms(page).count(), 1, 'uma só tela Registrar montada');
 
     await run({ context, page, uid: await findUid(account.email), account });
 
@@ -182,6 +183,26 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
     server?.close();
     if (output) rmSync(output, { recursive: true, force: true });
   });
+
+  test('Depois das boas-vindas há uma só tela Registrar e Voltar não as reabre', () =>
+    withSignedInPage('boas-vindas', async ({ page }) => {
+      // Reabertas por Ajustes, a saída também volta à tela que já estava montada.
+      await openTab(page, 'Ajustes');
+      await button(page, 'Como usar o app').click();
+      await button(page, 'Pular apresentação').click();
+      await button(page, 'Salvar medição').waitFor();
+      assert.equal(await registerForms(page).count(), 1);
+
+      // Voltar até sair do app (a página em branco anterior): as boas-vindas não reaparecem no caminho.
+      for (let step = 0; step < 4 && page.url() !== 'about:blank'; step += 1) {
+        await page.goBack();
+        // Dá tempo de o roteador redesenhar: a ausência checada a seguir não tem o que esperar.
+        await page.waitForTimeout(1000);
+        assert.equal(await button(page, 'Pular apresentação').count(), 0);
+        assert.ok(await registerForms(page).count() <= 1);
+      }
+      assert.equal(page.url(), 'about:blank');
+    }));
 
   test('W1/W2: medição salva offline fica pendente e sincroniza sem duplicar', () =>
     withSignedInPage('offline', async ({ context, page, uid }) => {
