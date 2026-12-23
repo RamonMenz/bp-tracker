@@ -7,8 +7,8 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 
 import {
-  admin, button, fakeCamera, findUid, FIRESTORE, getDocument, listDocuments, openTab, startApp, stopApp, visible,
-  waitUntil, withSignedInPage,
+  admin, button, fakeCamera, findUid, FIRESTORE, getDocument, listDocuments, openTab, registerForms, startApp, stopApp,
+  visible, waitUntil, withSignedInPage,
 } from './harness.mjs';
 
 const PENDING = 'Pendente de sincronização';
@@ -26,6 +26,26 @@ async function saveReading(page, systolic, diastolic) {
 describe('App Web nos emuladores', { concurrency: true }, () => {
   before(startApp);
   after(stopApp);
+
+  test('Depois das boas-vindas há uma só tela Registrar e Voltar não as reabre', () =>
+    withSignedInPage('boas-vindas', async ({ page }) => {
+      // Reabertas por Ajustes, a saída também volta à tela que já estava montada.
+      await openTab(page, 'Ajustes');
+      await button(page, 'Como usar o app').click();
+      await button(page, 'Pular apresentação').click();
+      await button(page, 'Salvar medição').waitFor();
+      assert.equal(await registerForms(page).count(), 1);
+
+      // Voltar até sair do app (a página em branco anterior): as boas-vindas não reaparecem no caminho.
+      for (let step = 0; step < 4 && page.url() !== 'about:blank'; step += 1) {
+        await page.goBack();
+        // Dá tempo de o roteador redesenhar: a ausência checada a seguir não tem o que esperar.
+        await page.waitForTimeout(1000);
+        assert.equal(await button(page, 'Pular apresentação').count(), 0);
+        assert.ok(await registerForms(page).count() <= 1);
+      }
+      assert.equal(page.url(), 'about:blank');
+    }));
 
   test('W1/W2: medição salva offline fica pendente e sincroniza sem duplicar', () =>
     withSignedInPage('offline', async ({ context, page, uid }) => {

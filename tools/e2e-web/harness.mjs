@@ -112,6 +112,8 @@ export async function waitUntil(condition, description) {
 export const button = (page, name) => page.getByRole('button', { name, exact: true });
 export const visible = (page, text) => page.getByText(text).filter({ visible: true }).first().waitFor({ timeout: TIMEOUT });
 export const openTab = (page, name) => page.getByRole('tab', { name }).click();
+// Conta também cópias escondidas (display: none), por isso não usa getByRole.
+export const registerForms = page => page.getByLabel('Sistólica', { exact: true });
 
 /**
  * Abre um perfil de navegador novo, entra com uma conta sintética e passa por aceite e boas-vindas.
@@ -138,9 +140,8 @@ export async function withSignedInPage(name, run, contextOptions = {}) {
     await page.getByRole('checkbox').click();
     await button(page, 'Continuar').click();
     await button(page, 'Pular apresentação').click();
-    // Recarrega: o app fica com uma só tela Registrar montada, como numa abertura normal.
-    await page.goto(ORIGIN);
     await button(page, 'Salvar medição').waitFor();
+    assert.equal(await registerForms(page).count(), 1, 'uma só tela Registrar montada');
 
     await run({ context, page, uid: await findUid(account.email), account });
 

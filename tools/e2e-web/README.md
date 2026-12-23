@@ -16,6 +16,7 @@ no contêiner do Claude Code; em outra máquina, instale-o globalmente e aponte 
 
 | Teste | Confere |
 |---|---|
+| Boas-vindas | Depois de "Pular", uma só tela Registrar (também reabrindo por Ajustes); Voltar não as reabre |
 | W1/W2 | Salvar offline mostra "Pendente de sincronização"; com a rede de volta, um registro a mais no servidor, sem duplicar, inclusive após recarregar |
 | W3 | Fotografia sem números (câmera simulada, quadro escuro): só a mensagem de nada lido, sem revisão nem escrita |
 | W4 | Aviso fixo de que a Web não tem lembretes, sem controles de lembrete |

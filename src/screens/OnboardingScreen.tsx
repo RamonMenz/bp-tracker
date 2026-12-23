@@ -26,7 +26,7 @@ export interface OnboardingScreenProps {
   /**
    * Sai da apresentação. Quem navega é a ROTA, não esta tela: o argumento só diz para ONDE o
    * usuário pediu para ir — `'settings'` quando ele escolheu configurar lembretes, ausente quando
-   * ele apenas concluiu ou pulou. Traduzir isso em `router.replace`/`router.push` é trabalho de
+   * ele apenas concluiu ou pulou. Traduzir isso em navegação é trabalho de
    * `app/onboarding`, que é o único lugar com contexto para decidir a pilha de navegação.
    */
   onFinish: (destination?: 'settings') => void;
