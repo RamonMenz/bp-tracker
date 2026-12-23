@@ -35,6 +35,8 @@ desse mesmo commit. Use **só a conta de teste** e dados **sintéticos**. Nada a
 | A5 | Remova o app dos recentes (sem "Forçar parada") e espere o horário | Chega "Hora de medir sua pressão"; o **toque abre o formulário** |
 | A6 | Configurações do Android → fonte no máximo; abra Registrar e Ajustes | Textos legíveis, botões alcançáveis rolando, nada cortado de lado |
 | A7 | Olhe as telas principais com a fonte normal | Tudo um pouco **mais espaçoso** que no APK anterior (cerca de 14%, X8) e igual à Web; nada sobreposto |
+| A8 | Em Ajustes, toque em **Como usar o app**, depois em **Pular apresentação** e então no **Voltar** do Android | Volta para fora do app ou para a tela anterior, **sem** reabrir as boas-vindas (Y4) |
+| A9 | Histórico: toque numa linha sem observação; exportar CSV com a fonte no máximo | A linha responde ao toque; o diálogo do CSV rola e o "Cancelar" fica alcançável (Y5) |
 
 ## 2b. Voz Web no computador (Chrome), se tiver o PC à mão
 
