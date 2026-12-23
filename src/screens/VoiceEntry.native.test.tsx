@@ -9,6 +9,7 @@ import { ConsentGateContext } from '@/features/privacy/useConsentGate';
 import { useReadingSyncStatus } from '@/features/readings/reading-sync-status';
 import { addReading, type ReadingWrite } from '@/features/readings/readings.repo';
 
+import { auditAccessibility } from '../../test-mocks/audit-accessibility';
 import { VoiceEntry } from './VoiceEntry.native';
 
 const mockExpoExtra: { androidVoiceEnabled?: boolean; webVoiceEnabled?: boolean } = {};
@@ -227,6 +228,7 @@ describe('V3 Android · módulo reconhecedor SIMULADO', () => {
     expect(screen.getByLabelText('Sistólica').props.value).toBe('120');
     expect(screen.getByLabelText('Observação').props.value).toBe('');
     expect(screen.queryByText(FINAL.hypotheses[0])).toBeNull();
+    expect(auditAccessibility(screen)).toEqual([]);
     await fireEvent.changeText(screen.getByLabelText('Sistólica'), '135');
     const confirm = screen.getByRole('button', { name: CONFIRM });
     await fireEvent.press(confirm);
