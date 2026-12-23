@@ -279,7 +279,7 @@ export default function HistoryScreen() {
             <View className="flex-row items-baseline justify-between gap-3 bg-light-bg px-4 pb-2 pt-5 dark:bg-dark-bg">
               <Text variant="label">{item.label}</Text>
               <Text variant="caption">
-                Média {item.averageSystolic}/{item.averageDiastolic}
+                Média {item.averageSystolic} por {item.averageDiastolic}
               </Text>
             </View>
           ) : (
