@@ -864,3 +864,18 @@ num APK novo. Hashes são os commits de merge na `staging`.
 | Q-052 | **(autor)** Confirmar que as `firestore.rules` com `accountDeletions/{uid}` e `canWriteUserData` estão publicadas em produção antes do release | E-118 |
 | Q-053 | **(autor)** Release `staging` → `main`, APK novo pelo EAS e roteiro em aparelho: exclusão de conta, lembretes locais e toque no lembrete, salvar offline e pendente no Histórico, mensagens do X3, luz de apoio | E-117 a E-122 |
 | Q-054 | **(autor, antes de qualquer publicação na Play Store)** Revisar a política da loja para `SCHEDULE_EXACT_ALARM` | E-122 |
+
+## Entradas de 22/12/2026 — tipografia e ajustes noturnos (X4, X7, X8, X9)
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-124 | **X4, tipografia (PR #149).** Rótulos e legendas de 13 para 16 px (M5); corpo e campos fixados em 16 px, porque o NativeWind calculava `text-base` como 14 no nativo; quebras de linha no cartão da última medição, na classificação e no tema; documentos alinhados a E-094 (280 caracteres, posição do CSV, aviso de sincronização). Medido pelo Codex com Playwright a 100% e 200%, sem rolagem lateral | PR #149; `docs/ux-registro-assistido.md` §8 |
+| E-125 | **X8, `rem` no nativo (PR #153).** `inlineRem: 16` em `withNativeWind` (padrão da versão instalada: 14, conferido no código da biblioteca). No APK, as 54 classes em `rem` (espaçamentos, raios, tamanhos) crescem cerca de 14,3% e passam a coincidir com a Web; a Web não muda | PR #153; `__tests__/theme/native-rem.test.tsx` |
+| E-126 | **X7, cortes a 200% (PR #155).** Sistólica de 3 dígitos a 360 px (21 px de corte → 0) e seletor de período do PDF (até 4 controles cortados → 0), medidos com Playwright; "Salvar medição" na mesma posição; script de regressão `tools/ux-registro/font-scale.check.mjs`. Os campos do par avançam sobre parte da margem interna do cartão | PR #155 |
+| E-127 | **X9, voz Web no blur e fotografia offline (PR #154).** A captura de voz Web é encerrada ao perder o foco da janela (achado B2), **só depois de a escuta começar**: o ajuste pedido na revisão evita que o pedido de permissão do microfone cancele a primeira fala. A primeira abertura da fotografia sem rede mostra mensagem calma e permite tentar de novo | PR #154 |
+
+### Transições de pendências
+
+| ID | Situação em 22/12/2026 | Fonte |
+|---|---|---|
+| Q-031 | B2 tratado no código (E-127); B5 (Kotlin) e T4 seguem abertos; B6 decidido em D-037 | E-127 |
