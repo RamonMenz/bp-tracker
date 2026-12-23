@@ -31,7 +31,7 @@ export function useVoiceReview(options: VoiceReviewOptions = { mode: 'simulation
       const ticket = settings.confirmation.revise(attempt.persistAttempt, draft);
       if (!ticket) return false;
       const result = await settings.confirmation.confirmAndSave(ticket);
-      if (result.kind !== 'acknowledged' || clinical.current !== attempt) return false;
+      if (result.kind !== 'saved' || clinical.current !== attempt) return false;
       settings.onSaved?.({ ...values, id: result.readingId });
       return true;
     },

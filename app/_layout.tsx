@@ -4,12 +4,14 @@ import { Stack } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
+import { AccountDeletionProvider } from '@/features/auth/AccountDeletionProvider';
 import { useAuthRedirect } from '@/features/auth/useAuthRedirect';
 import { SessionProvider, useSession } from '@/features/auth/useSession';
 import { useOnboardingGate } from '@/features/onboarding/useOnboardingGate';
 import { ConsentGateContext, useConsentGate } from '@/features/privacy/useConsentGate';
 import { useForegroundPush } from '@/features/reminders/useForegroundPush';
 import { useNotificationRedirect } from '@/features/reminders/useNotificationRedirect';
+import { ReminderSettingsProvider } from '@/features/reminders/useReminderSettings';
 import { ThemePreferenceProvider } from '@/features/theme/useThemePreference';
 
 function RootNavigator() {
@@ -23,7 +25,7 @@ function RootNavigator() {
   // consentimento, chamado antes, tira o usuário de /consent. A ordem das chamadas importa.
   const consent = useConsentGate(user, isLoading, sessionEpoch);
   useOnboardingGate(user, isLoading || !consent.hasConsent);
-  useNotificationRedirect();
+  useNotificationRedirect(consent.hasConsent && !isLoading, user?.uid);
   useForegroundPush();
 
   if (isLoading) {
@@ -52,7 +54,11 @@ export default function RootLayout() {
           a existir um usuário. */}
       <ThemePreferenceProvider>
         <SessionProvider>
-          <RootNavigator />
+          <AccountDeletionProvider>
+            <ReminderSettingsProvider>
+              <RootNavigator />
+            </ReminderSettingsProvider>
+          </AccountDeletionProvider>
         </SessionProvider>
       </ThemePreferenceProvider>
     </GestureHandlerRootView>

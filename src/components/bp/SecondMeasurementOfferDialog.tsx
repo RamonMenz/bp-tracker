@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { Modal, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
@@ -7,6 +8,7 @@ import { Text } from '@/components/ui/Text';
 export interface SecondMeasurementOfferDialogProps {
   visible: boolean;
   secondsRemaining: number;
+  feedback?: ReactNode;
   onAccept: () => void;
   onDecline: () => void;
 }
@@ -40,6 +42,7 @@ function countdownLabel(secondsRemaining: number): string {
 export function SecondMeasurementOfferDialog({
   visible,
   secondsRemaining,
+  feedback,
   onAccept,
   onDecline,
 }: SecondMeasurementOfferDialogProps) {
@@ -65,6 +68,7 @@ export function SecondMeasurementOfferDialog({
           </Text>
 
           <Text variant="caption">{countdownLabel(secondsRemaining)}</Text>
+          {feedback}
 
           {/* Empilhado e em largura cheia, mesmo motivo dos outros dois diálogos: com o texto
               ampliado (o app nunca desativa allowFontScaling — §4.7) os rótulos não cabem em

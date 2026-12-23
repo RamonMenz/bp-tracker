@@ -6,7 +6,6 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
 import { useWebVoiceReview } from '@/features/assisted-entry/useWebVoiceReview.web';
-import { trackPendingVoiceSync } from '@/features/assisted-entry/voice-sync-status';
 import { prepareAssistedReadingWriter } from '@/features/readings/assisted-reading-writer';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
 import type { FirstMeasurement } from '@/features/readings/useSecondMeasurementFlow';
@@ -27,7 +26,7 @@ export function VoiceRegistration({ getCurrentContext, onClose, onSaved }: {
   onClose: () => void;
   onSaved: (reading: FirstMeasurement) => void;
 }) {
-  const [confirmation] = useState(() => prepareAssistedReadingWriter(getCurrentContext, trackPendingVoiceSync));
+  const [confirmation] = useState(() => prepareAssistedReadingWriter(getCurrentContext));
   const { state, busy, start, finish, review } = useWebVoiceReview({
     mode: 'recognition',
     confirmation,

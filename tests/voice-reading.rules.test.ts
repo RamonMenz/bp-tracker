@@ -57,11 +57,12 @@ describe('Voz Web e Android · rascunho de reconhecimento SIMULADO, repositório
     expect((await readings().get({ source: 'server' })).empty).toBe(true);
 
     const [saved, repeated] = await Promise.all([flow.confirmAndSave(ticket), flow.confirmAndSave(ticket)]);
-    expect(saved).toEqual({ kind: 'acknowledged', readingId: expect.any(String) });
+    expect(saved).toMatchObject({ kind: 'saved', readingId: expect.any(String) });
+    if (saved.kind === 'saved' && saved.status === 'pending') await saved.sync;
     expect(repeated).toEqual({ kind: 'blocked' });
     const result = await readings().get({ source: 'server' });
     expect(result.size).toBe(1);
-    expect(result.docs[0].id).toBe(saved.kind === 'acknowledged' ? saved.readingId : null);
+    expect(result.docs[0].id).toBe(saved.kind === 'saved' ? saved.readingId : null);
     expect(result.docs[0].data()).toEqual({
       systolic: 135, diastolic: 85, pulse: 72, note: null, sessionReadings: null, source: 'voice',
       measuredAt: Timestamp.fromDate(SYNTHETIC_DRAFT.measuredAt), createdAt: expect.any(Timestamp),
@@ -112,7 +113,13 @@ describe('Voz Web e Android · rascunho de reconhecimento SIMULADO, repositório
     mockFirestore = client === 'anônimo' ? testEnv.unauthenticatedContext().firestore() : googleUser(BOB);
     const flow = prepareAssistedReadingWriter(() => context);
     const ticket = flow.revise(flow.begin('voice', 'recognition')!, SYNTHETIC_DRAFT)!;
-    expect(await flow.confirmAndSave(ticket)).toEqual({ kind: 'rejected' });
+    const saved = await flow.confirmAndSave(ticket);
+    // O servidor pode recusar após a projeção local. Em ambos os casos a escrita deve falhar.
+    if (saved.kind === 'saved' && saved.status === 'pending') {
+      await expect(saved.sync).rejects.toThrow('Sem permissão para salvar.');
+    } else {
+      expect(saved.kind).toBe('rejected');
+    }
     expect((await readings(googleUser(ALICE)).get({ source: 'server' })).empty).toBe(true);
   });
 

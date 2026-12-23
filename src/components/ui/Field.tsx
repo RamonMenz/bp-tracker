@@ -21,7 +21,7 @@ export function Field({ label, errorMessage, className, ...inputProps }: FieldPr
         accessibilityLabel={label}
         placeholderTextColor={colors[scheme].muted}
         className={[
-          'min-h-[52px] rounded-2xl border bg-light-surface px-4 text-base text-light-text dark:bg-dark-surface dark:text-dark-text',
+          'min-h-[52px] rounded-2xl border bg-light-surface px-4 text-[16px] leading-[24px] text-light-text dark:bg-dark-surface dark:text-dark-text',
           hasError ? 'border-light-danger dark:border-dark-danger' : 'border-light-border dark:border-dark-border',
           className,
         ]

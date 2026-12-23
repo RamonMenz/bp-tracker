@@ -1,16 +1,21 @@
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
+  getDocFromCache,
   getDocs,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
+  setDoc,
   updateDoc,
   where,
   type FieldValue,
+  type DocumentReference,
+  type FirestoreError,
   type QueryConstraint,
+  type Unsubscribe,
 } from 'firebase/firestore';
 
 import { readingDocPath, readingsCollectionPath } from '@/lib/firestore-paths';
@@ -22,6 +27,16 @@ import type { Reading, ReadingInput } from '@/types/models';
 import { parseReading, parseReadingInput } from './reading.schema';
 
 type ReadingWritePayload = ReadingInput & { createdAt: FieldValue };
+
+export type ReadingWrite = { readingId: string } & (
+  | { status: 'pending'; sync: Promise<void> }
+  | { status: 'synchronized' }
+);
+
+export interface ReadingListItem extends Reading {
+  id: string;
+  hasPendingWrites: boolean;
+}
 
 /** Recorte por período para `getAllReadings` — usado pela exportação de CSV com range escolhido. */
 export interface ReadingDateRange {
@@ -67,7 +82,36 @@ function getErrorCode(error: unknown): string | undefined {
   return undefined;
 }
 
-export async function addReading(uid: string, input: ReadingInput, onSubmitted?: () => void): Promise<string> {
+class ReadingWriteError extends Error {}
+
+function readingWriteError(error: unknown): ReadingWriteError {
+  if (error instanceof ReadingWriteError) return error;
+  const code = getErrorCode(error);
+  if (code === 'permission-denied') return new ReadingWriteError(PERMISSION_MESSAGE);
+  if (code === 'unavailable') return new ReadingWriteError(NETWORK_MESSAGE);
+  return new ReadingWriteError(GENERIC_MESSAGE);
+}
+
+function waitForLocalWrite(reference: DocumentReference, write: Promise<void>): Promise<ReadingWrite> {
+  const readingId = reference.id;
+  const sync = write.catch(error => { throw readingWriteError(error); });
+  const acknowledged = sync.then((): ReadingWrite => ({ readingId, status: 'synchronized' }));
+
+  // O SDK executa a leitura de cache na mesma fila, após aplicar a mutação local.
+  // O ACK continua observável para distinguir sincronização de rejeição pelo servidor.
+  const local = (async (): Promise<ReadingWrite> => {
+    try {
+      const snapshot = await getDocFromCache(reference);
+      if (snapshot.metadata.hasPendingWrites) return { readingId, status: 'pending', sync };
+    } catch {
+      // Sem confirmação pelo cache, só o ACK pode indicar sucesso.
+    }
+    return acknowledged;
+  })();
+  return Promise.race([acknowledged, local]);
+}
+
+export async function addReading(uid: string, input: ReadingInput): Promise<ReadingWrite> {
   try {
     // Validação também na fronteira do repositório. Campos extras são rejeitados,
     // inclusive mídia/transcrição/confiança; createdAt continua exclusivo do servidor.
@@ -77,48 +121,62 @@ export async function addReading(uid: string, input: ReadingInput, onSubmitted?:
       createdAt: serverTimestamp(),
     };
 
-    const pending = addDoc(collection(firestore, readingsCollectionPath(uid)), payload);
-    onSubmitted?.();
-    const docRef = await pending;
-    return docRef.id;
+    const reference = doc(collection(firestore, readingsCollectionPath(uid)));
+    return await waitForLocalWrite(reference, setDoc(reference, payload));
   } catch (error) {
-    const code = getErrorCode(error);
-
-    if (code === 'permission-denied') {
-      throw new Error(PERMISSION_MESSAGE);
-    }
-
-    if (code === 'unavailable') {
-      throw new Error(NETWORK_MESSAGE);
-    }
-
-    throw new Error(GENERIC_MESSAGE);
+    throw readingWriteError(error);
   }
 }
 
-export async function updateReading(uid: string, readingId: string, input: ReadingInput): Promise<void> {
+export async function updateReading(
+  uid: string,
+  readingId: string,
+  input: ReadingInput,
+  onQueued?: (write: ReadingWrite) => void,
+): Promise<void> {
   try {
     const validated = parseReadingInput(input);
     // Os hooks legados validam source manual; atualizar nunca reclassifica a
     // origem já armazenada, inclusive na edição e média de sessionReadings.
     const { source: _source, ...changes } = validated;
-    await updateDoc(doc(firestore, readingDocPath(uid, readingId)), changes);
+    const reference = doc(firestore, readingDocPath(uid, readingId));
+    const write = updateDoc(reference, changes);
+    if (onQueued) {
+      onQueued(await waitForLocalWrite(reference, write));
+    } else {
+      await write;
+    }
   } catch (error) {
     // Erros de validação/SDK são potencialmente clínicos: não encaminhar o objeto bruto.
     logError('readings.update', new Error('reading-update-failed'), { uid });
 
-    const code = getErrorCode(error);
-
-    if (code === 'permission-denied') {
-      throw new Error(PERMISSION_MESSAGE);
-    }
-
-    if (code === 'unavailable') {
-      throw new Error(NETWORK_MESSAGE);
-    }
-
-    throw new Error(GENERIC_MESSAGE);
+    throw readingWriteError(error);
   }
+}
+
+export function subscribeReadings(
+  uid: string,
+  onReadings: (readings: ReadingListItem[]) => void,
+  onError: (error: FirestoreError) => void,
+): Unsubscribe {
+  return onSnapshot(
+    query(collection(firestore, readingsCollectionPath(uid)), orderBy('measuredAt', 'desc')),
+    { includeMetadataChanges: true },
+    snapshot => {
+      const readings: ReadingListItem[] = [];
+      for (const document of snapshot.docs) {
+        try {
+          // Sem a estimativa, serverTimestamp() vira null até o ACK e o schema omite a linha.
+          const reading = parseReading(document.data({ serverTimestamps: 'estimate' }));
+          readings.push({ ...reading, id: document.id, hasPendingWrites: document.metadata.hasPendingWrites });
+        } catch {
+          logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: document.id });
+        }
+      }
+      onReadings(readings);
+    },
+    onError,
+  );
 }
 
 export async function deleteReading(uid: string, readingId: string): Promise<void> {

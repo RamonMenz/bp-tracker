@@ -37,6 +37,11 @@ jest.mock('@/features/auth/useSession', () => ({
   SessionProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
+jest.mock('@/features/auth/deleteAccount', () => ({
+  deleteAccount: jest.fn(),
+  watchPendingAccountDeletion: jest.fn(() => () => undefined),
+}));
+
 jest.mock('@/features/auth/useAuthRedirect', () => ({ useAuthRedirect: (...args: unknown[]) => mockUseAuthRedirect(...args) }));
 
 jest.mock('@/features/onboarding/useOnboardingGate', () => ({
@@ -54,6 +59,10 @@ jest.mock('@/features/reminders/useNotificationRedirect', () => ({
 
 jest.mock('@/features/reminders/useForegroundPush', () => ({
   useForegroundPush: (...args: unknown[]) => mockUseForegroundPush(...args),
+}));
+
+jest.mock('@/features/reminders/useReminderSettings', () => ({
+  ReminderSettingsProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
 beforeEach(() => {

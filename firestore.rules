@@ -14,6 +14,11 @@ service cloud.firestore {
       return signedIn() && request.auth.uid == uid;
     }
 
+    function canWriteUserData(uid) {
+      return isOwner(uid)
+          && !existsAfter(/databases/$(database)/documents/accountDeletions/$(uid));
+    }
+
     function intBetween(v, lo, hi) {
       return v is int && v >= lo && v <= hi;
     }
@@ -60,9 +65,9 @@ service cloud.firestore {
 
       allow get:    if isOwner(uid);
       allow list:   if false;                       // ninguém enumera usuários
-      allow create: if isOwner(uid) && validProfile(request.resource.data)
+      allow create: if canWriteUserData(uid) && validProfile(request.resource.data)
                     && consentStampedNow(request.resource.data, null);
-      allow update: if isOwner(uid) && validProfile(request.resource.data)
+      allow update: if canWriteUserData(uid) && validProfile(request.resource.data)
                     && request.resource.data.createdAt == resource.data.createdAt
                     && consentStampedNow(request.resource.data, resource.data.get('privacyConsent', null));
       allow delete: if isOwner(uid);                // exclusão de conta (LGPD)
@@ -116,9 +121,9 @@ service cloud.firestore {
         }
 
         allow read:   if isOwner(uid);              // get + list (o export usa list)
-        allow create: if isOwner(uid) && validReading(request.resource.data)
+        allow create: if canWriteUserData(uid) && validReading(request.resource.data)
                       && request.resource.data.createdAt == request.time;
-        allow update: if isOwner(uid) && validReading(request.resource.data)
+        allow update: if canWriteUserData(uid) && validReading(request.resource.data)
                       // Origem da criação, não proveniência individual dos números da sessão.
                       && request.resource.data.source == resource.data.source
                       && request.resource.data.createdAt == resource.data.createdAt;
@@ -137,9 +142,16 @@ service cloud.firestore {
 
         allow read:           if isOwner(uid);
         // create/update separados de delete: em delete request.resource é null e validDevice erraria.
-        allow create, update: if isOwner(uid) && validDevice(request.resource.data);
+        allow create, update: if canWriteUserData(uid) && validDevice(request.resource.data);
         allow delete:         if isOwner(uid);
       }
+    }
+
+    // Marcador vazio e permanente: nenhuma gravação tardia deve recriar os dados enquanto
+    // outra janela ainda consegue usar o UID, inclusive entre apagar o perfil e apagar o Auth.
+    match /accountDeletions/{uid} {
+      allow get: if isOwner(uid);
+      allow create, update: if isOwner(uid) && request.resource.data.keys().size() == 0;
     }
 
     // ---------- ÍNDICE DE DISPARO: exclusivo do Admin SDK ----------

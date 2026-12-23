@@ -1,60 +1,155 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { deleteUser } from 'firebase/auth';
 
+import { syncLocalReminders } from '@/features/reminders/localReminders';
 import { logError } from '@/lib/logger';
 import { auth } from '@/services/firebase';
 
+import { accountDeletionExists, subscribeAccountDeletion } from './auth.repo';
+import { loadAccountDeletionRepository } from './loadAccountDeletionRepository';
 import { reauthenticateWithGoogle } from './reauthenticateWithGoogle';
 
 const NOT_SIGNED_IN_MESSAGE = 'Sessão expirada. Faça login novamente.';
 const NETWORK_MESSAGE = 'Sem conexão com a internet. Verifique sua rede e tente novamente.';
-const GENERIC_MESSAGE = 'Não foi possível excluir sua conta. Tente novamente.';
+const DATA_FAILURE_MESSAGE = 'Não foi possível confirmar a exclusão de todos os seus dados. Tente novamente.';
+const AUTH_FAILURE_MESSAGE = 'Seus dados foram apagados do servidor. Não foi possível confirmar a exclusão da conta de acesso. Tente novamente.';
+const REAUTH_MESSAGE = 'Seus dados foram apagados do servidor. Confirme sua identidade com o Google para excluir sua conta de acesso.';
+const REAUTH_FAILURE_MESSAGE = 'A confirmação com o Google não foi concluída. Tente novamente.';
+const REMINDERS_FAILURE_MESSAGE = 'Seus dados foram apagados do servidor. Não foi possível cancelar os lembretes deste aparelho. Tente novamente.';
+// No Firestore Lite, uma falha de fetch sem resposta HTTP chega como `unknown`.
+const NETWORK_ERROR_CODES = new Set(['unavailable', 'unknown', 'deadline-exceeded', 'auth/network-request-failed']);
+const SESSION_ERROR_CODES = new Set(['unauthenticated', 'auth/user-token-expired', 'auth/invalid-user-token']);
 
-function getErrorCode(error: unknown): string | undefined {
-  if (error !== null && typeof error === 'object' && 'code' in error) {
-    const code = (error as { code: unknown }).code;
-    return typeof code === 'string' ? code : undefined;
-  }
-  return undefined;
+export type AccountDeletionResult =
+  | { status: 'deleted' }
+  | { status: 'failed'; message: string; canResume: boolean }
+  | { status: 'requires-recent-login'; message: string };
+
+const activeDeletions = new Map<string, Promise<AccountDeletionResult>>();
+
+function getErrorCode(error: unknown): unknown {
+  return error !== null && typeof error === 'object' && 'code' in error ? error.code : undefined;
 }
 
-/**
- * Exclui a conta do Auth, o que dispara o trigger `onUserDelete` nas Functions — é ele que apaga
- * `users/{uid}` (com readings e devices) e `schedules/{uid}`.
- *
- * O cliente NÃO apaga os dados do Firestore por conta própria de propósito: uma varredura
- * client-side pode ser interrompida no meio (app fechado, rede caindo) e deixaria dado de saúde
- * órfão, sem ninguém para terminar o serviço. O trigger roda no servidor, com retry.
- *
- * Só deve ser chamada DEPOIS da confirmação explícita do usuário — esta função não pergunta nada.
- */
-export async function deleteAccount(): Promise<void> {
-  const user = auth.currentUser;
+function pendingDeletionKey(uid: string): string {
+  return `@aferi/pending-account-deletion/${uid}`;
+}
 
-  if (user === null) {
-    throw new Error(NOT_SIGNED_IN_MESSAGE);
+async function hasLegacyPendingDeletion(uid: string): Promise<boolean> {
+  // Recupera exclusões iniciadas na versão que guardava a intenção só no aparelho.
+  try {
+    return (await AsyncStorage.getItem(pendingDeletionKey(uid))) === 'true';
+  } catch {
+    logError('auth.deleteAccount.resume', new Error('Falha ao ler estado da exclusão'), { uid });
+    return false;
+  }
+}
+
+export async function hasPendingAccountDeletion(uid: string): Promise<boolean> {
+  try {
+    if (await accountDeletionExists(uid)) return true;
+  } catch {
+    logError('auth.deleteAccount.readMarker', new Error('Falha ao consultar estado da exclusão'), { uid });
+  }
+  return hasLegacyPendingDeletion(uid);
+}
+
+export function watchPendingAccountDeletion(uid: string, onPending: () => void): () => void {
+  let active = true;
+  function notify(): void {
+    if (active) onPending();
+  }
+  const unsubscribe = subscribeAccountDeletion(uid, notify);
+  void hasLegacyPendingDeletion(uid).then((pending) => { if (pending) notify(); });
+  return () => { active = false; unsubscribe(); };
+}
+
+export function isAccountDeletionInProgress(uid: string): boolean {
+  return activeDeletions.has(uid);
+}
+
+/** Só chamar depois da confirmação explícita. Uma nova tentativa lista novamente o servidor. */
+export function deleteAccount(uid: string, shouldReauthenticate = false): Promise<AccountDeletionResult> {
+  const active = activeDeletions.get(uid);
+  if (active) return active;
+
+  const deletion = performDeletion(uid, shouldReauthenticate).finally(() => activeDeletions.delete(uid));
+  activeDeletions.set(uid, deletion);
+  return deletion;
+}
+
+async function performDeletion(uid: string, shouldReauthenticate: boolean): Promise<AccountDeletionResult> {
+  const user = auth.currentUser;
+  if (user?.uid !== uid) {
+    return { status: 'failed', message: NOT_SIGNED_IN_MESSAGE, canResume: false };
   }
 
-  const { uid } = user;
+  function assertCurrentSession(): void {
+    if (auth.currentUser !== user) {
+      throw Object.assign(new Error(NOT_SIGNED_IN_MESSAGE), { code: 'unauthenticated' });
+    }
+  }
+
+  if (shouldReauthenticate) {
+    try {
+      // Chamado pelo botão do diálogo para que o navegador permita abrir o popup do Google.
+      await reauthenticateWithGoogle(user);
+    } catch {
+      logError('auth.deleteAccount.reauthenticate', new Error('Reautenticação não concluída'), { uid });
+      return { status: 'requires-recent-login', message: REAUTH_FAILURE_MESSAGE };
+    }
+  }
+
+  let canResume = false;
+  try {
+    const { deleteAccountCollections, deleteAccountProfile, markAccountForDeletion } = await loadAccountDeletionRepository();
+    assertCurrentSession();
+    await markAccountForDeletion(uid);
+    canResume = true;
+    await deleteAccountCollections(uid, assertCurrentSession);
+    assertCurrentSession();
+    await deleteAccountProfile(uid);
+  } catch (error) {
+    logError('auth.deleteAccount.data', new Error('Exclusão dos dados não concluída'), { uid });
+    const code = getErrorCode(error);
+    if (auth.currentUser !== user || (typeof code === 'string' && SESSION_ERROR_CODES.has(code))) {
+      return { status: 'failed', message: NOT_SIGNED_IN_MESSAGE, canResume };
+    }
+    if (typeof code === 'string' && NETWORK_ERROR_CODES.has(code)) {
+      return { status: 'failed', message: NETWORK_MESSAGE, canResume };
+    }
+    return { status: 'failed', message: DATA_FAILURE_MESSAGE, canResume };
+  }
+
+  if (auth.currentUser !== user) {
+    return { status: 'failed', message: NOT_SIGNED_IN_MESSAGE, canResume: true };
+  }
+  try {
+    await syncLocalReminders(uid, []);
+  } catch {
+    logError('auth.deleteAccount.reminders', new Error('Cancelamento de lembretes não concluído'), { uid });
+    return { status: 'failed', message: REMINDERS_FAILURE_MESSAGE, canResume: true };
+  }
 
   try {
+    assertCurrentSession();
     await deleteUser(user);
   } catch (error) {
-    if (getErrorCode(error) !== 'auth/requires-recent-login') {
-      logError('auth.deleteAccount', error, { uid });
-      throw new Error(getErrorCode(error) === 'auth/network-request-failed' ? NETWORK_MESSAGE : GENERIC_MESSAGE);
+    const code = getErrorCode(error);
+    if (code === 'auth/requires-recent-login') {
+      return { status: 'requires-recent-login', message: REAUTH_MESSAGE };
     }
-
-    // O Firebase recusa excluir conta com login antigo. Renova a prova de identidade e tenta de
-    // novo — o cancelamento na tela do Google propaga a mensagem própria de "cancelado".
-    await reauthenticateWithGoogle(user);
-
-    try {
-      await deleteUser(user);
-    } catch (retryError) {
-      logError('auth.deleteAccount.retry', retryError, { uid });
-      throw new Error(
-        getErrorCode(retryError) === 'auth/network-request-failed' ? NETWORK_MESSAGE : GENERIC_MESSAGE,
-      );
+    logError('auth.deleteAccount.access', new Error('Exclusão da conta de acesso não concluída'), { uid });
+    if (typeof code === 'string' && SESSION_ERROR_CODES.has(code)) {
+      return { status: 'failed', message: NOT_SIGNED_IN_MESSAGE, canResume: true };
     }
+    return { status: 'failed', message: AUTH_FAILURE_MESSAGE, canResume: true };
   }
+
+  try {
+    await AsyncStorage.removeItem(pendingDeletionKey(uid));
+  } catch {
+    logError('auth.deleteAccount.complete', new Error('Falha ao limpar estado da exclusão'), { uid });
+  }
+  return { status: 'deleted' };
 }

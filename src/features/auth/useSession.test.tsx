@@ -8,6 +8,7 @@ import { ensureUserProfile } from './ensureUserProfile';
 import { SessionProvider, useSession } from './useSession';
 
 jest.mock('@/services/firebase', () => ({ auth: {} }));
+jest.mock('@/features/reminders/localReminders', () => ({ clearLocalRemindersExcept: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('firebase/auth', () => ({ onIdTokenChanged: jest.fn(), signOut: jest.fn() }));
 jest.mock('./ensureUserProfile', () => ({ ensureUserProfile: jest.fn() }));
 jest.mock('./signInWithGoogle', () => ({ signInWithGoogle: jest.fn() }));

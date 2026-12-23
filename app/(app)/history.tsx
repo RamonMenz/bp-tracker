@@ -15,7 +15,9 @@ import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { ClipboardListIcon, DownloadIcon, FileTextIcon, HeartPulseIcon, TriangleAlertIcon } from '@/components/ui/icons';
+import { useSession } from '@/features/auth/useSession';
 import { useExportCsv } from '@/features/export/useExportCsv';
+import { useReadingSyncStatus } from '@/features/readings/reading-sync-status';
 import { useDeleteReading } from '@/features/readings/useDeleteReading';
 import type { ReadingListItem } from '@/features/readings/useReadings';
 import { useReadings } from '@/features/readings/useReadings';
@@ -100,6 +102,8 @@ function buildListItems(readings: ReadingListItem[]): { items: ListItem[]; stick
 
 export default function HistoryScreen() {
   const { readings, isLoading, error } = useReadings();
+  const { sessionEpoch } = useSession();
+  const { error: syncError } = useReadingSyncStatus(sessionEpoch);
   const { trend7d, trend30d, isLoading: isTrendLoading } = useReadingsTrend();
   const { deleteReading, isDeleting, error: deleteError } = useDeleteReading();
   const { exportCsv, isExporting, error: exportError } = useExportCsv();
@@ -208,6 +212,7 @@ export default function HistoryScreen() {
   if (readings.length === 0) {
     return (
       <Screen contentContainerStyle={{ justifyContent: 'center' }}>
+        {syncError ? <InlineFeedback tone="danger" message={syncError} /> : null}
         <Card className="items-center gap-3 py-8">
           <View className="h-14 w-14 items-center justify-center rounded-2xl bg-light-primaryTint dark:bg-dark-primaryTint">
             <ClipboardListIcon size={26} color={palette.primary} strokeWidth={2} />
@@ -294,8 +299,9 @@ export default function HistoryScreen() {
       {/* Fora da FlashList de propósito (BUG-07): dentro do ListHeaderComponent, o erro nascia no
           topo absoluto da lista — quem excluía uma linha várias rolagens abaixo nunca via a
           mensagem. Ancorado aqui, ela fica visível não importa até onde a lista tenha rolado. */}
-      {exportError || deleteError || pendingReportError ? (
+      {exportError || deleteError || pendingReportError || syncError ? (
         <View pointerEvents="box-none" className="absolute inset-x-4 bottom-4 gap-2">
+          {syncError ? <InlineFeedback tone="danger" message={syncError} style={tokens.shadow.raised} /> : null}
           {exportError ? <InlineFeedback tone="danger" message={exportError} style={tokens.shadow.raised} /> : null}
           {deleteError ? <InlineFeedback tone="danger" message={deleteError} style={tokens.shadow.raised} /> : null}
           {pendingReportError ? (

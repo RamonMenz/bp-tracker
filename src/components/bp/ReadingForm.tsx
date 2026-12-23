@@ -65,9 +65,8 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
     <Card className="gap-4">
       <SectionHeader title={title} icon={ActivityIcon} />
 
-      {/* Sistólica e diastólica lado a lado: é assim que o par aparece no aparelho de pressão
-          e no papel, e mantém os dois campos na mesma dobra, acima do teclado. */}
-      <View className="flex-row flex-wrap items-start gap-3">
+      {/* Usa parte do padding do cartão para manter o par lado a lado a 360 px. */}
+      <View className="-mx-2 flex-row flex-wrap items-start gap-1.5">
         <BpNumberInput
           ref={resolvedSystolicRef}
           label="Sistólica"
@@ -75,6 +74,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
           value={form.systolic}
           onChangeText={form.setSystolic}
           maxLength={3}
+          reserveThreeDigits
           errorMessage={form.fieldErrors.systolic ?? undefined}
           onDigitsComplete={() => diastolicRef.current?.focus()}
           // Sistólica de 2 dígitos não dispara o avanço automático: a tecla "próximo" do teclado
@@ -89,6 +89,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
           value={form.diastolic}
           onChangeText={form.setDiastolic}
           maxLength={3}
+          reserveThreeDigits
           errorMessage={form.fieldErrors.diastolic ?? undefined}
           onDigitsComplete={() => pulseRef.current?.focus()}
           // Com pulso fechado, "concluído" recolhe o teclado e deixa o Salvar à vista.
@@ -150,8 +151,8 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
       ) : null}
 
       {form.previewCategory ? (
-        <View className="flex-row items-center justify-between gap-3 rounded-2xl bg-light-bg px-3 py-2.5 dark:bg-dark-bg">
-          <Text variant="caption" className="flex-1">
+        <View className="flex-row flex-wrap items-center justify-between gap-3 rounded-2xl bg-light-bg px-3 py-2.5 dark:bg-dark-bg">
+          <Text variant="caption" className="max-w-full">
             Classificação de referência
           </Text>
           <BpCategoryBadge category={form.previewCategory} size="sm" />

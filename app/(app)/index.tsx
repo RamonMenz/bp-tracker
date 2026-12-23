@@ -5,12 +5,15 @@ import { TextInput, View } from 'react-native';
 
 import { LastReadingCard } from '@/components/bp/LastReadingCard';
 import { ReadingForm } from '@/components/bp/ReadingForm';
+import { ReadingSyncFeedback } from '@/components/bp/ReadingSyncFeedback';
 import { SecondMeasurementCard } from '@/components/bp/SecondMeasurementCard';
 import { Card } from '@/components/ui/Card';
 import { Disclaimer } from '@/components/ui/Disclaimer';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import type { SessionReading } from '@/domain/session-average';
+import { useSession } from '@/features/auth/useSession';
+import { useReadingSyncStatus } from '@/features/readings/reading-sync-status';
 import { useLastReading } from '@/features/readings/useLastReading';
 import { useReadingForm } from '@/features/readings/useReadingForm';
 import { useSecondMeasurementFlow } from '@/features/readings/useSecondMeasurementFlow';
@@ -24,6 +27,8 @@ const DISCLAIMER_DISMISSED_KEY = 'bp-tracker:disclaimer-dismissed';
 export default function RecordScreen() {
   const form = useReadingForm();
   const flow = useSecondMeasurementFlow();
+  const { sessionEpoch } = useSession();
+  const syncStatus = useReadingSyncStatus(sessionEpoch);
   const { lastReading, isLoading: isLastReadingLoading } = useLastReading();
   const { autoFocus } = useLocalSearchParams<{ autoFocus?: string }>();
 
@@ -120,6 +125,7 @@ export default function RecordScreen() {
           systolicRef={systolicRef}
           onSubmit={() => void handleSubmit()}
         />
+        {!isSecondMeasurementOpen ? <ReadingSyncFeedback status={syncStatus} /> : null}
         {!isSecondMeasurementOpen ? <VoiceEntry onSaved={flow.handleReadingSaved} /> : null}
         {!isSecondMeasurementOpen ? <PhotoEntry onSaved={flow.handleReadingSaved} /> : null}
       </View>
@@ -135,6 +141,7 @@ export default function RecordScreen() {
           average={flow.average}
           isSaving={flow.isSaving}
           saveError={flow.saveError}
+          syncStatus={syncStatus}
           onAccept={flow.acceptSecondMeasurement}
           onSubmitSecondMeasurement={handleSubmitSecondMeasurement}
           onDecline={flow.decline}

@@ -1,24 +1,31 @@
 import * as Notifications from 'expo-notifications';
-import { useRouter } from 'expo-router';
+import { useNavigationContainerRef, useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
-const RECORD_DEEPLINK = 'bptracker://record';
+import { RECORD_DEEPLINK } from './localReminders.native';
 
-/**
- * `useLastNotificationResponse` cobre os dois casos num só hook: toque com o app aberto em
- * segundo plano E abertura a frio a partir do toque (cold start) — ver exemplo oficial do
- * expo-notifications. Local (`localReminders.native.ts`) e push (`dispatchReminders` no backend) usam
- * o mesmo campo `data.deeplink`, então o mesmo tratamento cobre as duas origens.
- */
-export function useNotificationRedirect(): void {
+export function useNotificationRedirect(canOpenRecord: boolean, uid: string | undefined): void {
   const router = useRouter();
+  const navigation = useNavigationContainerRef();
   const lastResponse = Notifications.useLastNotificationResponse();
 
   useEffect(() => {
-    const deeplink = lastResponse?.notification.request.content.data?.deeplink;
+    const data = lastResponse?.notification.request.content.data;
+    if (!canOpenRecord || uid === undefined || data?.deeplink !== RECORD_DEEPLINK) return;
+    const owner = data.reminderOwner;
 
-    if (typeof deeplink === 'string' && deeplink === RECORD_DEEPLINK) {
-      router.push({ pathname: '/(app)', params: { autoFocus: 'systolic' } });
+    function openRecord(): void {
+      // Consumir também um toque antigo de outra conta para que ele não volte em outro cold start.
+      Notifications.clearLastNotificationResponse();
+      if (owner === undefined || owner === uid) {
+        router.push({ pathname: '/(app)', params: { autoFocus: 'systolic' } });
+      }
     }
-  }, [lastResponse, router]);
+
+    if (navigation.isReady()) {
+      openRecord();
+      return;
+    }
+    return navigation.addListener('ready', openRecord);
+  }, [canOpenRecord, lastResponse, navigation, router, uid]);
 }

@@ -4,6 +4,10 @@ export function userDocPath(uid: string): string {
   return `users/${uid}`;
 }
 
+export function accountDeletionDocPath(uid: string): string {
+  return `accountDeletions/${uid}`;
+}
+
 export function readingsCollectionPath(uid: string): string {
   return `users/${uid}/readings`;
 }
