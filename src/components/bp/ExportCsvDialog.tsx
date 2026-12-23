@@ -126,7 +126,7 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
                       className="min-h-[48px] flex-1 items-center justify-center rounded-2xl border px-2"
                       style={{
                         backgroundColor: isSelected ? palette.primaryTint : palette.bg,
-                        borderColor: isSelected ? palette.primary : palette.border,
+                        borderColor: isSelected ? palette.primary : palette.controlBorder,
                       }}
                     >
                       <Text
@@ -152,7 +152,7 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
                     accessibilityRole="button"
                     accessibilityLabel={`Início do período: ${formatShortDate(customStart)}. Toque para editar.`}
                     onPress={() => setIsStartPickerOpen(true)}
-                    className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-border px-3 dark:border-dark-border"
+                    className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-3 dark:border-dark-controlBorder"
                   >
                     <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
                     <Text variant="body">{formatShortDate(customStart)}</Text>
@@ -165,7 +165,7 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
                     accessibilityRole="button"
                     accessibilityLabel={`Fim do período: ${formatShortDate(customEnd)}. Toque para editar.`}
                     onPress={() => setIsEndPickerOpen(true)}
-                    className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-border px-3 dark:border-dark-border"
+                    className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-3 dark:border-dark-controlBorder"
                   >
                     <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
                     <Text variant="body">{formatShortDate(customEnd)}</Text>

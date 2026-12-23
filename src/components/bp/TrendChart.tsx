@@ -100,7 +100,7 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
                 'min-h-[48px] flex-1 items-center justify-center rounded-xl',
                 isSelected ? 'bg-light-surface dark:bg-dark-surface' : 'bg-transparent',
               ].join(' ')}
-              style={isSelected ? { borderWidth: 1, borderColor: palette.border } : undefined}
+              style={isSelected ? { borderWidth: 1, borderColor: palette.controlBorder } : undefined}
             >
               <Text
                 variant="body"

@@ -39,7 +39,7 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
   const [isFocused, setIsFocused] = useState(false);
   const hasError = Boolean(errorMessage);
 
-  const borderColor = hasError ? palette.danger : isFocused ? palette.primary : palette.border;
+  const borderColor = hasError ? palette.danger : isFocused ? palette.primary : palette.controlBorder;
 
   function handleChangeText(text: string): void {
     const digitsOnly = text.replace(/[^0-9]/g, '');

@@ -18,7 +18,8 @@ export const colors = {
     primaryTint: '#EFF6FF',
     bg: '#F8FAFC',
     surface: '#FFFFFF',
-    border: '#7D8BA0',
+    border: '#E2E8F0',
+    controlBorder: '#7D8BA0',
     text: '#1E293B',
     // Passa também sobre primaryTint e na linha de histórico durante a exclusão.
     muted: '#5F6F86',
@@ -48,7 +49,8 @@ export const colors = {
     primaryTint: '#152238',
     bg: '#0B1220',
     surface: '#172033',
-    border: '#64748B',
+    border: '#2A3852',
+    controlBorder: '#64748B',
     text: '#E2E8F0',
     muted: '#94A3B8',
     danger: '#FB7185',
@@ -85,8 +87,7 @@ export const cameraColors = {
  * Cores da classificação de pressão, uma entrada por categoria do domínio.
  *
  * `fg` é texto/ícone e passa em AA sobre `surface`; `tint` é fundo do badge; `border` fecha a
- * forma. Cor NUNCA é o único portador do significado (CLAUDE.md §4.7) — o label textual da
- * categoria acompanha sempre.
+ * forma com tom suave. O rótulo e o fundo tingido identificam a categoria (CLAUDE.md §4.7).
  *
  * As três famílias (emerald / amber / rose) são as pedidas no redesign; os três níveis de
  * hipertensão se separam por profundidade dentro do rose, não por matizes diferentes, para
@@ -94,18 +95,18 @@ export const cameraColors = {
  */
 export const categoryColors = {
   light: {
-    normal: { fg: '#047857', tint: '#ECFDF5', border: '#059669' },
-    elevated: { fg: '#B45309', tint: '#FFFBEB', border: '#D97706' },
-    stage1: { fg: '#BE123C', tint: '#FFF1F2', border: '#F43F5E' },
-    stage2: { fg: '#9F1239', tint: '#FFE4E6', border: '#E11D48' },
-    crisis: { fg: '#881337', tint: '#FECDD3', border: '#BE123C' },
+    normal: { fg: '#047857', tint: '#ECFDF5', border: '#A7F3D0' },
+    elevated: { fg: '#B45309', tint: '#FFFBEB', border: '#FDE68A' },
+    stage1: { fg: '#BE123C', tint: '#FFF1F2', border: '#FECDD3' },
+    stage2: { fg: '#9F1239', tint: '#FFE4E6', border: '#FDA4AF' },
+    crisis: { fg: '#881337', tint: '#FECDD3', border: '#FB7185' },
   },
   dark: {
-    normal: { fg: '#34D399', tint: '#0C2B22', border: '#059669' },
-    elevated: { fg: '#FBBF24', tint: '#2E2310', border: '#D97706' },
-    stage1: { fg: '#FB7185', tint: '#33141C', border: '#E11D48' },
-    stage2: { fg: '#FDA4AF', tint: '#3B1620', border: '#F43F5E' },
-    crisis: { fg: '#FECDD3', tint: '#45182A', border: '#FB7185' },
+    normal: { fg: '#34D399', tint: '#0C2B22', border: '#115E4A' },
+    elevated: { fg: '#FBBF24', tint: '#2E2310', border: '#78500B' },
+    stage1: { fg: '#FB7185', tint: '#33141C', border: '#7F1D33' },
+    stage2: { fg: '#FDA4AF', tint: '#3B1620', border: '#9F1239' },
+    crisis: { fg: '#FECDD3', tint: '#45182A', border: '#BE123C' },
   },
 } as const;
 

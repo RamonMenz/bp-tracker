@@ -4,6 +4,10 @@ import { tokens } from '@/theme/tokens';
 const NORMAL_TEXT = 4.5;
 const LARGE_TEXT = 3;
 const NON_TEXT = 3;
+const DECORATIVE_BORDER_EXEMPTIONS = [
+  'cards e divisórias usam border com contraste abaixo de 3:1 porque não identificam controles; texto, espaçamento e estrutura identificam essas regiões.',
+  'bordas de selos de classificação acompanham o fundo tingido. O texto fg e o rótulo identificam a categoria.',
+] as const;
 
 type Rgb = readonly number[];
 
@@ -72,7 +76,8 @@ for (const scheme of schemes) {
     themed(`ícone, foco ou controle primary / ${surface}`, palette.primary, background, NON_TEXT);
     themed(`texto danger / ${surface}`, palette.danger, background, NORMAL_TEXT);
     themed(`borda de erro ou ícone danger / ${surface}`, palette.danger, background, NON_TEXT);
-    themed(`borda ou trilho inativo / ${surface}`, palette.border, background, NON_TEXT);
+    themed(`borda decorativa / ${surface} (isenta)`, palette.border, background, 0);
+    themed(`borda de controle / ${surface}`, palette.controlBorder, background, NON_TEXT);
   }
 
   // Seletor de tema, filtros de exportação, consentimento, aviso de PDF e ícones de seção.
@@ -91,7 +96,7 @@ for (const scheme of schemes) {
   themed('disabledFg / disabledBg (texto)', palette.disabledFg, palette.disabledBg, NORMAL_TEXT);
   themed('disabledFg / disabledBg (indicador)', palette.disabledFg, palette.disabledBg, NON_TEXT);
   themed('switchThumbOn / primary', palette.switchThumbOn, palette.primary, NON_TEXT);
-  themed('switchThumbOff / border', palette.switchThumbOff, palette.border, NON_TEXT);
+  themed('switchThumbOff / controlBorder', palette.switchThumbOff, palette.controlBorder, NON_TEXT);
 
   themed('numberPlaceholder / surface (texto grande)', palette.numberPlaceholder, palette.surface, LARGE_TEXT);
   themed('text / numberSelection (texto grande)', palette.text, palette.numberSelection, LARGE_TEXT);
@@ -106,8 +111,8 @@ for (const scheme of schemes) {
     themed(`dangerFg / danger pressionado sobre ${surface}`, pressed(palette.dangerFg), pressed(palette.danger), NORMAL_TEXT);
     themed(`danger pressionado / ${surface}`, pressed(palette.danger), canvas, NON_TEXT);
     themed(`text / surface pressionado sobre ${surface}`, pressed(palette.text), pressed(palette.surface), NORMAL_TEXT);
-    themed(`borda de botão secundário pressionado / ${surface}`, pressed(palette.border), canvas, NON_TEXT);
-    themed(`borda de botão secundário / preenchimento pressionado sobre ${surface}`, pressed(palette.border), pressed(palette.surface), NON_TEXT);
+    themed(`borda decorativa de botão secundário pressionado / ${surface} (isenta)`, pressed(palette.border), canvas, 0);
+    themed(`borda decorativa secundária / preenchimento pressionado sobre ${surface} (isenta)`, pressed(palette.border), pressed(palette.surface), 0);
     themed(`texto ghost pressionado / ${surface}`, pressed(palette.primary), canvas, NORMAL_TEXT);
     themed(`texto destructiveOutline pressionado / ${surface}`, pressed(palette.danger), canvas, NORMAL_TEXT);
   }
@@ -116,16 +121,17 @@ for (const scheme of schemes) {
   themed('text / surface durante exclusão', deleting(palette.text), deleting(palette.surface), NORMAL_TEXT);
   themed('muted / surface durante exclusão', deleting(palette.muted), deleting(palette.surface), NORMAL_TEXT);
   themed('indicador danger / surface durante exclusão', deleting(palette.danger), deleting(palette.surface), NON_TEXT);
-  themed('borda / surface durante exclusão', deleting(palette.border), deleting(palette.surface), NON_TEXT);
-  themed('borda durante exclusão / bg', deleting(palette.border), palette.bg, NON_TEXT);
+  themed('borda decorativa / surface durante exclusão (isenta)', deleting(palette.border), deleting(palette.surface), 0);
+  themed('borda decorativa durante exclusão / bg (isenta)', deleting(palette.border), palette.bg, 0);
+  themed('controlBorder / surface durante exclusão', deleting(palette.controlBorder), deleting(palette.surface), NON_TEXT);
 
   for (const [category, { fg, tint, border }] of Object.entries(categoryColors[scheme])) {
     themed(`${category}: texto / tint`, fg, tint, NORMAL_TEXT);
     themed(`${category}: ponto / tint`, fg, tint, NON_TEXT);
-    themed(`${category}: borda / tint`, border, tint, NON_TEXT);
+    themed(`${category}: borda de selo / tint (isenta)`, border, tint, 0);
     for (const surface of surfaces) {
       themed(`${category}: fg / ${surface}`, fg, palette[surface], NORMAL_TEXT);
-      themed(`${category}: borda / ${surface}`, border, palette[surface], NON_TEXT);
+      themed(`${category}: borda de selo / ${surface} (isenta)`, border, palette[surface], 0);
     }
     themed(`${category}: faixa / surface durante exclusão`, deleting(fg), deleting(palette.surface), NON_TEXT);
   }
@@ -146,4 +152,8 @@ add('câmera · guia / contorno interno sobre o vídeo (pior caso)', guide, rgba
 
 test.each(cases)('$name ≥ $minimum:1', ({ ratio, minimum }) => {
   expect(ratio).toBeGreaterThanOrEqual(minimum);
+});
+
+test('documenta bordas decorativas isentas do mínimo WCAG 1.4.11', () => {
+  expect(DECORATIVE_BORDER_EXEMPTIONS).toHaveLength(2);
 });

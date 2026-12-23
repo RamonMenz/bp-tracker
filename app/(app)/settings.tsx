@@ -202,7 +202,7 @@ export default function SettingsScreen() {
 
   const areRemindersUnavailable = Platform.OS === 'web';
   const isReminderFormDisabled = settings === null || isSaving;
-  const switchTrackColor = { false: palette.border, true: palette.primary };
+  const switchTrackColor = { false: palette.controlBorder, true: palette.primary };
 
   return (
     <Screen>
@@ -243,7 +243,7 @@ export default function SettingsScreen() {
                   disabled={isReminderFormDisabled}
                   trackColor={switchTrackColor}
                   thumbColor={settings?.notificationsEnabled ? palette.switchThumbOn : palette.switchThumbOff}
-                  ios_backgroundColor={palette.border}
+                  ios_backgroundColor={palette.controlBorder}
                   pointerEvents="none"
                   importantForAccessibility="no-hide-descendants"
                 />
@@ -286,7 +286,7 @@ export default function SettingsScreen() {
                       value={slot.enabled}
                       trackColor={switchTrackColor}
                       thumbColor={slot.enabled ? palette.switchThumbOn : palette.switchThumbOff}
-                      ios_backgroundColor={palette.border}
+                      ios_backgroundColor={palette.controlBorder}
                       pointerEvents="none"
                       importantForAccessibility="no-hide-descendants"
                     />
@@ -344,7 +344,7 @@ export default function SettingsScreen() {
                 className="min-h-[48px] min-w-[48px] shrink grow items-center justify-center gap-1.5 rounded-2xl border px-2 py-3"
                 style={{
                   backgroundColor: isActive ? palette.primaryTint : palette.bg,
-                  borderColor: isActive ? palette.primary : palette.border,
+                  borderColor: isActive ? palette.primary : palette.controlBorder,
                 }}
               >
                 <OptionIcon
