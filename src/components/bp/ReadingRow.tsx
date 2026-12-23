@@ -6,6 +6,7 @@ import { classifyBloodPressure } from '@/domain/bp-classification';
 import { formatTime } from '@/lib/datetime';
 import { formatSessionReadings, formatSessionReadingsForSpeech } from '@/lib/session-readings-format';
 import { categoryColors, colors } from '@/theme/colors';
+import { tokens } from '@/theme/tokens';
 import { useColorScheme } from '@/theme/useColorScheme';
 import type { Reading } from '@/types/models';
 
@@ -73,7 +74,7 @@ export function ReadingRow({
 
   return (
     <View
-      style={[isDeleting ? { opacity: 0.6 } : undefined, { marginHorizontal: GROUP_HORIZONTAL_MARGIN }]}
+      style={[isDeleting ? { opacity: tokens.opacity.deletingReading } : undefined, { marginHorizontal: GROUP_HORIZONTAL_MARGIN }]}
       className={[
         // overflow-hidden é o que faz a faixa lateral colorida acompanhar o canto arredondado
         // em vez de vazar para fora dele.

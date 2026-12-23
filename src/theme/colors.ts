@@ -19,13 +19,14 @@ export const colors = {
     bg: '#F8FAFC',
     surface: '#FFFFFF',
     border: '#E2E8F0',
+    controlBorder: '#7D8BA0',
     text: '#1E293B',
-    // slate-500: 4.58:1 sobre o fundo slate-50 — passa em AA, mas é o piso da rampa.
-    // Não escureça o fundo nem clareie este token sem refazer a conta.
-    muted: '#64748B',
+    // Passa também sobre primaryTint e na linha de histórico durante a exclusão.
+    muted: '#5F6F86',
     // Ação destrutiva genérica (botão, erro de campo). rose-700, não rose-500: precisa carregar
     // texto branco por cima (6.28:1). Distinta da paleta de classificação abaixo.
     danger: '#BE123C',
+    dangerFg: '#FFFFFF',
     // Feedback de sucesso genérico (fora da classificação de pressão — ver categoryColors). Mesmo
     // tom de categoryColors.normal.fg, que já passa em AA sobre superfície branca: reaproveita a
     // conta de contraste em vez de introduzir um verde novo.
@@ -35,6 +36,10 @@ export const colors = {
     // tela abre. Este par dá 6.15:1 e continua lendo como "indisponível".
     disabledBg: '#E2E8F0',
     disabledFg: '#475569',
+    numberPlaceholder: '#7D8BA0',
+    numberSelection: '#3B82F6',
+    switchThumbOff: '#FFFFFF',
+    switchThumbOn: '#FFFFFF',
   },
   dark: {
     // Blue-400: o 600 sobre fundo escuro cai para ~2.9:1.
@@ -45,14 +50,20 @@ export const colors = {
     bg: '#0B1220',
     surface: '#172033',
     border: '#2A3852',
+    controlBorder: '#64748B',
     text: '#E2E8F0',
     muted: '#94A3B8',
     danger: '#FB7185',
+    dangerFg: '#0B1220',
     // Mesmo tom de categoryColors.normal.fg no escuro — mesma razão do par claro acima.
     success: '#34D399',
     // 4.59:1 — mesmo critério do par claro.
     disabledBg: '#2A3852',
     disabledFg: '#94A3B8',
+    numberPlaceholder: '#64748B',
+    numberSelection: '#2563EB',
+    switchThumbOff: '#E2E8F0',
+    switchThumbOn: '#0B1220',
   },
 } as const;
 
@@ -60,12 +71,23 @@ export type ColorScheme = keyof typeof colors;
 
 export type ColorToken = keyof typeof colors.light;
 
+/** O visor da câmera tem fundo escuro próprio em ambos os temas. */
+export const cameraColors = {
+  bg: '#0F172A',
+  fg: '#FFFFFF',
+  muted: '#CBD5E1',
+  guide: '#FACC15',
+  shutterDisabled: '#64748B',
+  cancelBorder: 'rgba(255,255,255,0.6)',
+  hintBg: 'rgba(15,23,42,0.85)',
+  guideInset: 'rgba(15,23,42,0.9)',
+} as const;
+
 /**
  * Cores da classificação de pressão, uma entrada por categoria do domínio.
  *
  * `fg` é texto/ícone e passa em AA sobre `surface`; `tint` é fundo do badge; `border` fecha a
- * forma. Cor NUNCA é o único portador do significado (CLAUDE.md §4.7) — o label textual da
- * categoria acompanha sempre.
+ * forma com tom suave. O rótulo e o fundo tingido identificam a categoria (CLAUDE.md §4.7).
  *
  * As três famílias (emerald / amber / rose) são as pedidas no redesign; os três níveis de
  * hipertensão se separam por profundidade dentro do rose, não por matizes diferentes, para

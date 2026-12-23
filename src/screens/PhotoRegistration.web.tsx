@@ -14,7 +14,7 @@ import type { FirstMeasurement } from '@/features/readings/useSecondMeasurementF
 import { fitContain, rectToPercent, type Size } from '@/lib/viewfinder-geometry';
 import { guideRect, PHOTO_HSEG_MESSAGES, type PhotoHsegPhase } from '@/services/recognition/web-photo-hseg.web';
 import type { PhotoTorchIssue } from '@/services/recognition/web-photo-torch.web';
-import { colors } from '@/theme/colors';
+import { cameraColors, colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
 const PHOTO_EXPERIMENTAL_LABEL = 'Fotografia (homologação, experimental)';
@@ -42,7 +42,7 @@ const TORCH_MESSAGES: Record<PhotoTorchIssue, string> = {
 // a barra do navegador móvel; env(safe-area-inset-*) afasta os controles do entalhe e da barra de
 // gestos. Sem animação própria; com movimento reduzido, nem o indicador de atividade gira.
 const CAMERA_CSS = `
-.aferi-cam{position:fixed;inset:0;z-index:1000;height:100vh;height:100dvh;background:#0F172A;display:grid;
+.aferi-cam{position:fixed;inset:0;z-index:1000;height:100vh;height:100dvh;background:${cameraColors.bg};display:grid;
   grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(160px,1fr) auto;overflow-y:auto;overscroll-behavior:contain}
 .aferi-cam:focus{outline:none}
 .aferi-cam-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
@@ -58,10 +58,10 @@ const CAMERA_CSS = `
   gap:3px;align-items:center}
 .aferi-cam-torch{grid-column:1;justify-self:end;width:76px}
 .aferi-cam-shutter{grid-column:2}
-.aferi-cam-torch [role=button]:focus-visible{outline:3px solid #FACC15;outline-offset:2px}
+.aferi-cam-torch [role=button]:focus-visible{outline:3px solid ${cameraColors.guide};outline-offset:2px}
 .aferi-cam-torch-icon{position:relative;display:flex}
 .aferi-cam-torch-icon[data-off]::after{content:"";position:absolute;top:50%;left:-1px;width:22px;height:2px;
-  background:#FFF;box-shadow:0 -1px #0F172A;transform:rotate(-45deg)}
+  background:${cameraColors.fg};box-shadow:0 -1px ${cameraColors.bg};transform:rotate(-45deg)}
 @media (orientation:landscape) and (max-height:600px){
   .aferi-cam{grid-template-columns:minmax(0,1fr) minmax(200px,38%);grid-template-rows:auto minmax(0,1fr)}
   .aferi-cam-viewer{grid-column:1;grid-row:1 / span 2;padding-left:env(safe-area-inset-left)}
@@ -75,7 +75,7 @@ const CAMERA_CSS = `
 @media (max-height:480px){.aferi-cam-hint{display:none}}
 @media (prefers-reduced-motion:reduce){.aferi-cam *{animation:none!important;transition:none!important}}
 `;
-const ON_DARK = '#FFFFFF';
+const ON_DARK = cameraColors.fg;
 const CAMERA_HINT = 'Só a área dos números na guia amarela, sem a moldura. De frente e sem reflexo.';
 
 /**
@@ -188,29 +188,29 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
           <div className="aferi-cam-top">
             <Pressable accessibilityRole="button" accessibilityLabel="Cancelar" onPress={close}
               className="min-h-[48px] min-w-[48px] items-center justify-center rounded-2xl px-4"
-              style={{ borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }}>
+              style={{ borderWidth: 1, borderColor: cameraColors.cancelBorder }}>
               <Text color={ON_DARK} style={{ fontWeight: '600' }}>Cancelar</Text>
             </Pressable>
             <div className="aferi-cam-labels">
               <Text color={ON_DARK}>{PHOTO_EXPERIMENTAL_LABEL}</Text>
-              <div className="aferi-cam-model"><Text color="#CBD5E1">Modelo: {deviceLabel}</Text></div>
+              <div className="aferi-cam-model"><Text color={cameraColors.muted}>Modelo: {deviceLabel}</Text></div>
             </div>
-            <div className="aferi-cam-side-hint"><Text color="#CBD5E1">{CAMERA_HINT}</Text></div>
+            <div className="aferi-cam-side-hint"><Text color={cameraColors.muted}>{CAMERA_HINT}</Text></div>
           </div>
         ) : null}
         <div ref={viewer} className="aferi-cam-viewer">
-          <div style={{ position: 'relative', background: '#0F172A', overflow: 'hidden',
+          <div style={{ position: 'relative', background: cameraColors.bg, overflow: 'hidden',
             ...(box ? { width: box.width, height: box.height } : { width: '100%', aspectRatio: `${frame.width} / ${frame.height}` }) }}>
             <video ref={attachVideo} muted playsInline autoPlay aria-label="Prévia da câmera"
               onLoadedMetadata={event => setFrame({ width: event.currentTarget.videoWidth || 4, height: event.currentTarget.videoHeight || 3 })}
               style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'fill' }} />
             <div aria-hidden style={{ position: 'absolute', ...rectToPercent(guide, frame),
-              border: '3px solid #FACC15', boxShadow: '0 0 0 9999px rgba(15,23,42,0.55), inset 0 0 0 1px rgba(15,23,42,0.9)' }} />
+              border: `3px solid ${cameraColors.guide}`, boxShadow: `0 0 0 9999px rgba(15,23,42,0.55), inset 0 0 0 1px ${cameraColors.guideInset}` }} />
           </div>
           {/* Instrução curta sobre o visor; em paisagem baixa vai para a coluna, para não cobrir a guia. */}
           {showVideo ? (
             <div className="aferi-cam-hint">
-              <div style={{ background: 'rgba(15,23,42,0.85)', borderRadius: 16, padding: '8px 12px', maxWidth: 520 }}>
+              <div style={{ background: cameraColors.hintBg, borderRadius: 16, padding: '8px 12px', maxWidth: 520 }}>
                 <Text color={ON_DARK} className="text-center">{CAMERA_HINT}</Text>
               </div>
             </div>
@@ -231,7 +231,7 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
                   accessibilityState={{ disabled: Boolean(torchIssue), busy: state.torch.isPending }}
                   onPress={toggleTorch}
                   style={{ width: '100%', minHeight: 56, alignItems: 'center', justifyContent: 'center', padding: 4,
-                    borderRadius: 12, borderWidth: 1, borderColor: '#CBD5E1' }}>
+                    borderRadius: 12, borderWidth: 1, borderColor: cameraColors.muted }}>
                   <div className="aferi-cam-torch-icon" data-off={isTorchOn ? undefined : ''} aria-hidden>
                     <SunIcon size={20} color={ON_DARK} />
                   </div>
@@ -246,12 +246,12 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
                     style={{ width: 80, height: 80, borderRadius: 40, borderWidth: 4, borderColor: ON_DARK,
                       alignItems: 'center', justifyContent: 'center' }}>
                     <View style={{ width: 62, height: 62, borderRadius: 31, alignItems: 'center', justifyContent: 'center',
-                      backgroundColor: isShutterReady ? ON_DARK : '#475569' }}>
+                      backgroundColor: isShutterReady ? ON_DARK : cameraColors.shutterDisabled }}>
                       {shutterBusy ? <ActivityIndicator color={ON_DARK} /> : null}
                     </View>
                   </Pressable>
                 ) : (
-                  <View accessible={false} style={{ width: 80, height: 80, borderRadius: 40, borderWidth: 4, borderColor: '#475569',
+                  <View accessible={false} style={{ width: 80, height: 80, borderRadius: 40, borderWidth: 4, borderColor: cameraColors.shutterDisabled,
                     alignItems: 'center', justifyContent: 'center' }}>
                     <ActivityIndicator color={ON_DARK} />
                   </View>

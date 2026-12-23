@@ -22,7 +22,7 @@ export function Field({ label, errorMessage, className, ...inputProps }: FieldPr
         placeholderTextColor={colors[scheme].muted}
         className={[
           'min-h-[52px] rounded-2xl border bg-light-surface px-4 text-[16px] leading-[24px] text-light-text dark:bg-dark-surface dark:text-dark-text',
-          hasError ? 'border-light-danger dark:border-dark-danger' : 'border-light-border dark:border-dark-border',
+          hasError ? 'border-light-danger dark:border-dark-danger' : 'border-light-controlBorder dark:border-dark-controlBorder',
           className,
         ]
           .filter(Boolean)

@@ -106,7 +106,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
         accessibilityLabel="Pulso e observação"
         accessibilityState={{ expanded: areOptionalFieldsOpen }}
         onPress={() => setAreOptionalFieldsOpen((open) => !open)}
-        className="min-h-[48px] flex-row items-center justify-between gap-2 rounded-2xl border border-light-border px-4 dark:border-dark-border"
+        className="min-h-[48px] flex-row items-center justify-between gap-2 rounded-2xl border border-light-controlBorder px-4 dark:border-dark-controlBorder"
       >
         <Text variant="body">Pulso e observação</Text>
         <ChevronDownIcon
@@ -163,7 +163,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
         accessibilityRole="button"
         accessibilityLabel={`Horário da medição: ${formatShortDateTime(form.measuredAt)}. Toque para editar.`}
         onPress={() => setIsPickerOpen(true)}
-        className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-border px-4 dark:border-dark-border"
+        className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-4 dark:border-dark-controlBorder"
       >
         <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
         <Text variant="body">{formatShortDateTime(form.measuredAt)}</Text>

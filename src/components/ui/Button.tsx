@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, View, type PressableProps } from 'react-native';
 
 import { colors } from '@/theme/colors';
+import { tokens } from '@/theme/tokens';
 import { useColorScheme } from '@/theme/useColorScheme';
 
 import { Text } from './Text';
@@ -60,7 +61,7 @@ export function Button({
     variant === 'primary'
       ? palette.primaryFg
       : variant === 'destructive'
-        ? '#FFFFFF'
+        ? palette.dangerFg
         : variant === 'ghost'
           ? palette.primary
           : variant === 'destructiveOutline'
@@ -91,12 +92,11 @@ export function Button({
       ]
         .filter(Boolean)
         .join(' ')}
-      // Desabilitado troca de COR, não de opacidade: esmaecer a primária derrubaria o texto
-      // branco para ~2:1. A opacidade fica só para o press, onde é momentânea.
+      // As cores do estado desabilitado e a opacidade no toque preservam o contraste do rótulo.
       style={
         isDisabled
           ? { backgroundColor: palette.disabledBg, borderColor: 'transparent' }
-          : { opacity: isPressed ? 0.75 : 1 }
+          : { opacity: isPressed ? tokens.opacity.pressedButton : 1 }
       }
       {...props}
     >
