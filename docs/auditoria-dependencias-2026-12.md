@@ -123,3 +123,55 @@ O comando `npx --no-install expo export -p web --source-maps external --max-work
 - O acesso ao proxy falhou no sandbox de comandos para o primeiro `git fetch` e para o teste inicial do registry. As novas execuções com o acesso autorizado do ambiente concluíram o fetch de `staging`, as seis auditorias e as consultas de metadados npm. Os checks Expo e os exports foram executados offline, com dependências instaladas por `npm ci --ignore-scripts --no-audit --no-fund` a partir dos locks em cópia isolada.
 - `npm run lint` e `npm run typecheck` passaram. Na primeira execução do Jest, o sandbox bloqueou o Poppler com `spawnSync pdftotext EPERM`. A reexecução completa com acesso autorizado ao Poppler passou, com 99 conjuntos e 1.309 testes aprovados (um conjunto e três testes pulados).
 - Os mapas do Android são de um export JavaScript. A análise não abrange Gradle, CocoaPods, binários de loja, serviços ativos nem o conteúdo executado de CDN. A classificação de runtime identifica módulos observados nos artefatos e caminhos de código no repositório. A exposição efetiva em serviços implantados e a resolução de um lock corrigido exigem validação no ambiente correspondente.
+
+## Nota de 23/12/2026 — correções compatíveis aplicadas
+
+**Base** `origin/staging` em `56d48f7`. Só mudaram `package-lock.json` e `functions/package-lock.json`, um commit por área. Os manifests, as faixas declaradas e as PoCs ficaram como estavam. O critério foi fixar a versão corrigida citada neste relatório, mesmo quando a faixa aceitava uma mais nova.
+
+### Aplicado
+
+| Área | Atualizações |
+| --- | --- |
+| Raiz, código distribuído | Zod 4.4.3 → 4.6.6, RE2JS 2.8.6 → 2.8.7, Nano ID 3.3.16 → 3.3.18, SemVer do Reanimated 7.8.5 → 7.8.6. |
+| Raiz, build e teste | `cross-spawn` 7.1.1, `shell-quote` 1.11.0, `websocket-driver` 0.8.3, `proxy-addr` 2.0.8, `@xmldom/xmldom` 0.8.15 e 0.9.12, `brace-expansion` 1.1.21, 2.1.7 e 5.0.12, `compression` 1.8.2, `js-yaml` 3.15.2 e 4.3.2, `node-forge` 1.4.4, `postcss-selector-parser` 6.1.6, `source-map-js` 1.2.2, `terser` 5.51.3, `ws` 7.5.14 e 8.23.0, gRPC 1.14.5 (cópia do Firebase CLI), `@hono/node-server` 2.1.6, `@modelcontextprotocol/sdk` 1.32.0, `body-parser` 1.20.9 e 2.4.0, `fast-uri` 3.1.9, `hono` 4.13.26, `ip-address` 10.7.4, `morgan` 1.12.1, `protobufjs` 7.6.6, `undici` 6.29.1 e 8.12.2, demais cópias de SemVer (6.3.2 e 7.8.6). |
+| Functions | `proxy-addr` 2.0.8, `cross-spawn` 7.1.1, `websocket-driver` 0.8.3, gRPC 1.14.5, `body-parser` 2.4.0, `brace-expansion` 1.1.21 e 2.1.7, `@fastify/busboy` 3.2.2, `fast-xml-parser` 5.12.1, `protobufjs` 7.6.6, `qs` 6.16.1, SemVer 6.3.2 e 7.8.6, `handlebars` 4.7.10, `js-yaml` 3.15.2. |
+
+- `hono` 4.13.26 e `postcss-selector-parser` 6.1.6 passam das versões citadas acima (4.13.16 e 6.1.5) porque advisories publicados depois da coleta alcançam essas duas. O parser 6.1.6 incorporou o `cssesc`, que saiu do lock.
+- O `websocket-driver` 0.8.3 exige `websocket-extensions` ≥0.2.0, resolvido em 0.3.0. Os dois são saltos de versão menor em pacotes 0.x, sem pacote direto envolvido. Um eco local por `faye-websocket` funcionou na raiz e nas Functions.
+- A resolução trouxe junto transitivas pedidas pelas novas versões: cópias aninhadas de `qs` na raiz e, nas Functions, `strnum`, `is-unsafe`, `@nodable/entities` e `fast-xml-builder`.
+
+### Resultado do npm audit
+
+Contagem em 23/12, crítica / alta / moderada / total. A linha de base já tinha um achado a mais que a coleta de 22/12.
+
+| Projeto e escopo | Antes | Depois |
+| --- | --- | --- |
+| Raiz, completo | 4 / 43 / 36 / 83 | 0 / 30 / 28 / 58 |
+| Raiz, `--omit=dev` | 3 / 27 / 13 / 43 | 0 / 18 / 9 / 27 |
+| Functions, completo | 4 / 4 / 15 / 23 | 0 / 0 / 10 / 10 |
+| Functions, `--omit=dev` | 3 / 3 / 15 / 21 | 0 / 0 / 10 / 10 |
+
+### Tamanho do export Web
+
+| JavaScript, minificado / gzip / Brotli | Antes | Depois |
+| --- | --- | --- |
+| Entrada | 5.607,0 / 1.279,2 / 992,1 kB | 5.755,2 / 1.310,5 / 1.016,6 kB |
+| Total, 6 arquivos | 6.346,7 / 1.495,5 / 1.174,2 kB | 6.494,9 / 1.526,8 / 1.198,7 kB |
+
+O aumento de 148 kB minificados (31 kB gzip) veio na área do código distribuído. Pelos mapas, o Zod passou de cerca de 377 para 512 kB. O alerta corrigido é de esgotamento de memória ao validar coleções enormes. Vale medir esse custo junto com Sentry e Reanimated. O CSS gerado é idêntico ao da base.
+
+### Ficou de fora
+
+| Item | Motivo |
+| --- | --- |
+| `decode-uri-component` (Expo Router), `css-what`, gRPC 1.9 do Firestore, `plist`, `parse5`, `tar`, `basic-ftp`, `uuid`, `@opentelemetry/core`, `qs` do Express 4 na raiz | Sem correção dentro das faixas atuais, como descrito acima. |
+| `@typescript-eslint` 8.77.0 | Passa a exigir `minimatch` 11, troca de versão maior numa transitiva. Os alertas de `minimatch` e parte dos de `glob` continuam. |
+| Patch do SDK Expo 57.0.34 (leva o Zod 3 da CLI, `image-size`, parte de `glob` e de `uuid`) | Muda dependências diretas e pede o alinhamento nativo planejado na seção 4. |
+| `csv-parse` 7, `glob` 14 e `stream-json` 3 via Firebase CLI 15.40.0 | Exigiriam atualizar o `firebase-tools`, dependência direta, com saltos de versão maior nas transitivas. |
+| `domutils` | Advisories ausentes da coleta de 22/12. Não avaliados nesta rodada. |
+| Node 20 × `firebase-admin` 14 (Node ≥22) | Troca de runtime, fora do escopo. Segue como prioridade. |
+| PoCs | Fora do escopo desta rodada. |
+
+### Verificação
+
+`npm ci`, lint, typecheck e testes do app (1.529 aprovados, 3 pulados) passaram depois de cada área, em Node 22. Ao final passaram também os testes das Functions (16) e das security rules no emulador (116). `npm ci` e os testes do app foram repetidos em Node 20, versão do CI, assim como o build, os testes e a carga das entradas das Functions. O export Web abriu a tela de login no Chromium sem erro de página. Não houve build nativo, deploy nem validação em staging.
