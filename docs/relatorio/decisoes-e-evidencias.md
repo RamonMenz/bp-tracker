@@ -879,3 +879,11 @@ num APK novo. Hashes são os commits de merge na `staging`.
 | ID | Situação em 22/12/2026 | Fonte |
 |---|---|---|
 | Q-031 | B2 tratado no código (E-127); B5 (Kotlin) e T4 seguem abertos; B6 decidido em D-037 | E-127 |
+
+## Entradas de 23/12/2026 — acessibilidade, contraste e dependências (X10, X11, X12)
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-128 | **X10, auditoria automatizada de acessibilidade (PR #158, `bd48388`).** Teste que renderiza Registrar, Histórico, Ajustes, CSV, PDF, visor da fotografia e revisões de voz e reprova alvo de toque sem papel, ação sem rótulo, fonte travada e pressão anunciada com barra. Achou e corrigiu a média diária do Histórico ("Média 120 por 80"). Alvos de 48 dp ficam para conferência manual (lista no PR) | `__tests__/app/accessibility.test.tsx` |
+| E-129 | **X11, contraste AA nos temas (PR #159, `ee48ab9`).** Teste com 206 pares; 75 abaixo do mínimo na base, todos corrigidos. Na revisão, a primeira versão escurecia todas as bordas; o ajuste separou `border` (decorativo, tom suave original) de `controlBorder` (≥ 3:1, só em campos, trilho do switch desligado, opções e datas), e os selos de classificação voltaram às bordas suaves, porque texto e fundo já identificam a categoria (WCAG 1.4.11 isenta bordas decorativas) | `__tests__/theme/contrast.test.ts` |
+| E-130 | **X12, auditoria de dependências (PR #160, `e621c81`, só relatório).** Vulnerabilidades transitivas na raiz, nas Functions e nas PoCs, a maioria em ferramentas de desenvolvimento; várias com correção dentro das faixas compatíveis com o Expo SDK 57; algumas sem correção compatível (cadeias do Jest e do Xcode) | `docs/auditoria-dependencias-2026-12.md` |
