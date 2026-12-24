@@ -57,6 +57,7 @@ jest.mock('@/features/reminders/useNotificationRedirect', () => ({
   useNotificationRedirect: (...args: unknown[]) => mockUseNotificationRedirect(...args),
 }));
 
+jest.mock('@/features/readings/useResumeInterruptedWrites', () => ({ useResumeInterruptedWrites: jest.fn() }));
 jest.mock('@/features/reminders/useForegroundPush', () => ({
   useForegroundPush: (...args: unknown[]) => mockUseForegroundPush(...args),
 }));

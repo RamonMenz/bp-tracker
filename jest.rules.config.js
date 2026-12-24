@@ -16,4 +16,7 @@ module.exports = {
   // Alias `@/` do tsconfig: tests/report-readings.rules.test.ts exercita o repositório real
   // (getReadingsForReport) contra o emulador, e o repositório importa por `@/`.
   moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
+  // Pares .native/.web: em Node vale a variante Web, que não depende de módulo nativo. O teste que
+  // precisa do comportamento do Android simula o armazenamento (tests/offline-resume.rules.test.ts).
+  moduleFileExtensions: ['web.ts', 'ts', 'tsx', 'js', 'mjs', 'cjs', 'jsx', 'json', 'node'],
 };

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { deleteUser } from 'firebase/auth';
 
+import { clearReadingOutbox } from '@/features/readings/reading-outbox';
 import { syncLocalReminders } from '@/features/reminders/localReminders';
 import { logError } from '@/lib/logger';
 import { auth } from '@/services/firebase';
@@ -16,6 +17,7 @@ const AUTH_FAILURE_MESSAGE = 'Seus dados foram apagados do servidor. Não foi po
 const REAUTH_MESSAGE = 'Seus dados foram apagados do servidor. Confirme sua identidade com o Google para excluir sua conta de acesso.';
 const REAUTH_FAILURE_MESSAGE = 'A confirmação com o Google não foi concluída. Tente novamente.';
 const REMINDERS_FAILURE_MESSAGE = 'Seus dados foram apagados do servidor. Não foi possível cancelar os lembretes deste aparelho. Tente novamente.';
+const OUTBOX_FAILURE_MESSAGE = 'Seus dados foram apagados do servidor. Não foi possível apagar as medições guardadas neste aparelho. Tente novamente.';
 // No Firestore Lite, uma falha de fetch sem resposta HTTP chega como `unknown`.
 const NETWORK_ERROR_CODES = new Set(['unavailable', 'unknown', 'deadline-exceeded', 'auth/network-request-failed']);
 const SESSION_ERROR_CODES = new Set(['unauthenticated', 'auth/user-token-expired', 'auth/invalid-user-token']);
@@ -129,6 +131,12 @@ async function performDeletion(uid: string, shouldReauthenticate: boolean): Prom
   } catch {
     logError('auth.deleteAccount.reminders', new Error('Cancelamento de lembretes não concluído'), { uid });
     return { status: 'failed', message: REMINDERS_FAILURE_MESSAGE, canResume: true };
+  }
+  try {
+    await clearReadingOutbox(uid);
+  } catch {
+    logError('auth.deleteAccount.outbox', new Error('Limpeza da fila local não concluída'), { uid });
+    return { status: 'failed', message: OUTBOX_FAILURE_MESSAGE, canResume: true };
   }
 
   try {

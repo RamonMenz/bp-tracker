@@ -173,7 +173,7 @@ test('salva a média offline no mesmo documento e aguarda os dois ACKs', async (
   expect(result.current.sync).toMatchObject({ pending: 0, synchronized: true, error: null });
 });
 
-test('rejeição real após reconectar derruba a linha local e mostra erro de permissão seguro', async () => {
+test('rejeição real após reconectar derruba a linha local e mostra erro seguro', async () => {
   const { result } = await renderHook(useRegistrationAndHistory);
   const server = offlineWrite();
   await act(async () => { await result.current.form.addReading(formValues); });
@@ -184,7 +184,9 @@ test('rejeição real após reconectar derruba a linha local e mostra erro de pe
     callbacks[0].next({ docs: [] } as unknown as QuerySnapshot);
   });
   expect(result.current.history.readings).toEqual([]);
-  expect(result.current.sync).toMatchObject({ pending: 0, synchronized: false, error: 'Sem permissão para salvar. Faça login novamente.' });
+  // O formulário já tinha sido limpo: a cópia do aparelho fica e a mensagem diz isso.
+  expect(result.current.sync).toMatchObject({ pending: 0, synchronized: false,
+    error: 'Uma medição guardada neste aparelho ainda não foi aceita pelo servidor. O app tentará de novo na próxima abertura.' });
   expect(setDoc).toHaveBeenCalledTimes(1);
 });
 
