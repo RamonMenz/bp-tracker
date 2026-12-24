@@ -12,6 +12,9 @@ acessível ao Node. Como nos outros harness de `tools/`, o Playwright não é de
 no contêiner do Claude Code; em outra máquina, instale-o globalmente e aponte `NODE_PATH` para
 `npm root -g`. `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` escolhe outro navegador.
 
+No GitHub, o job `Web` de `.github/workflows/ci.yml` roda este comando e o de alvos de toque a cada PR,
+com a versão do Playwright fixada no próprio workflow.
+
 ## O que cobre
 
 | Teste | Confere |
