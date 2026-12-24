@@ -952,3 +952,16 @@ Situação em 24/12/2026, 11:30 UTC: #172, #173 e #174 mesclados na `staging`; #
 | Q-058 | **(autor)** Política de privacidade: `src/lib/legal.ts` tem endereço fictício e `public/privacidade.html` é rascunho com campos a preencher; o texto precisa citar a cópia local de D-048 | D-048 |
 | Q-059 | Alarme exato: a permissão está declarada, mas o app não pede ao usuário que a conceda; sem ela, o lembrete é agendado como inexato e pode atrasar. Leitura do código, não medido em aparelho | E-122 |
 | Q-060 | `functions/package.json` pede Node 20, já desativado. Sem efeito hoje, porque as Functions não estão implantadas (plano Spark); trocar antes de qualquer implantação, que exige o Blaze | Revisão de 23/12 |
+
+## Entradas de 24/12/2026 — travamento na abertura e fechamento da fila (atualiza E-143)
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-144 | **Fila mesclada.** Todos os PRs #172 a #177 estão na `staging` (`1610b45`). A seção anterior registrava #175 e #176 como abertos, a situação das 11:30 UTC | `git log --merges origin/staging` |
+| E-145 | **"BP Tracker isn't responding" repetiu-se no emulador.** O aviso apareceu em 2 de 6 execuções, sempre na primeira abertura depois de instalar: em `51505833551`, que falhou, e em `51592450579`, cancelada por uma atualização da branch depois de dois avisos. Das outras quatro, três passaram sem nenhum aviso (`51570689174`, `51573738859` e `51594952876`) e uma falhou pelo travamento do Pixel Launcher. **Causa desconhecida.** *Hipótese, não demonstrada:* lentidão da máquina do GitHub. O teste passou a registrar as threads do app e a carga da máquina quando o aviso aparecer | Actions, execuções citadas; `tools/e2e-android/e2e.mjs` |
+
+### Transições de pendências
+
+| ID | Situação em 24/12/2026 | Fonte |
+|---|---|---|
+| Q-057 | O aviso reapareceu: a investigação está aberta e depende de uma nova ocorrência com o diagnóstico. Conferir também a primeira abertura do próximo APK no aparelho | E-145 |
