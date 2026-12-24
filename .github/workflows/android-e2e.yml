@@ -1,11 +1,12 @@
 name: Android E2E
 
 # APK release num emulador Android, contra os emuladores do Firebase (tools/e2e-android/README.md).
-# Separado do CI porque compila o app inteiro e leva bem mais tempo: só roda nos PRs que mexem no que
-# ele confere. Não usa a EAS nem `secrets.*`.
+# Compila o app inteiro e leva cerca de 17 minutos, então não roda em PR: só na `main`, depois de um
+# release que mexa no que ele confere, ou à mão pela aba Actions. Não usa a EAS nem `secrets.*`.
 on:
   workflow_dispatch: {}
-  pull_request:
+  push:
+    branches: [main]
     paths:
       - .github/workflows/android-e2e.yml
       - tools/e2e-android/**
