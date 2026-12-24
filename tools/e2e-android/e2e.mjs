@@ -15,6 +15,7 @@ const KEYCODE_BACK = '4';
 
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const shell = (...args) => adb('shell', ...args);
+const report = text => process.stdout.write(`${text}\n`);
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 // ---------- Tela ----------
@@ -22,6 +23,9 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const decode = value => value
   .replace(/&#(\d+);/g, (_match, code) => String.fromCodePoint(Number(code)))
   .replaceAll('&quot;', '"').replaceAll('&apos;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
+
+const ANR_DIALOG = /isn't responding$/;
+let anrCount = 0;
 
 /** Elementos visíveis: o que o leitor de tela anunciaria (`name`) e a posição. */
 function readScreen() {
@@ -31,21 +35,32 @@ function readScreen() {
   } catch {
     return []; // tela em animação: a próxima tentativa lê de novo
   }
-  return [...xml.matchAll(/<node [^>]*>/g)].flatMap(([node]) => {
+  const elements = [...xml.matchAll(/<node [^>]*>/g)].flatMap(([node]) => {
     const attribute = name => decode(new RegExp(` ${name}="([^"]*)"`).exec(node)?.[1] ?? '');
     const [left, top, right, bottom] = (attribute('bounds').match(/-?\d+/g) ?? []).map(Number);
     if (!(right > left && bottom > top)) return [];
-    return [{ names: [attribute('content-desc'), attribute('text')].filter(Boolean), x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2) }];
+    return [{ names: [attribute('content-desc'), attribute('text')].filter(Boolean), x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), isField: attribute('class') === 'android.widget.EditText' }];
   });
+
+  // Um aviso de "não está respondendo" cobre a tela até alguém escolher. Esperar é o que uma pessoa
+  // faria; o aviso não é escondido: sai contado no log, com o motivo dado pelo Android.
+  const has = target => elements.find(({ names }) => names.some(name => matches(name, target)));
+  const wait = has(ANR_DIALOG) && has('Wait');
+  if (!wait) return elements;
+  anrCount += 1;
+  report(`# ANR ${anrCount}: ${has(ANR_DIALOG).names.join(' ')}`);
+  shell('input', 'tap', String(wait.x), String(wait.y));
+  return [];
 }
 
 const matches = (name, target) => (typeof target === 'string' ? name === target : target.test(name));
-const find = target => readScreen().find(({ names }) => names.some(name => matches(name, target)));
+const find = (target, isField = false) => readScreen()
+  .find(element => (!isField || element.isField) && element.names.some(name => matches(name, target)));
 
-async function waitFor(target, { timeout = 60_000, scroll = false } = {}) {
+async function waitFor(target, { timeout = 60_000, scroll = false, isField = false } = {}) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
-    const element = find(target);
+    const element = find(target, isField);
     if (element) return element;
     if (scroll) shell('input', 'swipe', '500', '1400', '500', '900', '300');
     await sleep(700);
@@ -61,7 +76,8 @@ async function tap(target, options) {
 }
 
 async function fill(label, value) {
-  await tap(label, { scroll: true });
+  // O rótulo acima do campo tem o mesmo nome, e tocar nele não dá foco.
+  await tap(label, { scroll: true, isField: true });
   shell('input', 'text', value);
   await sleep(300);
 }
@@ -84,6 +100,8 @@ before(async () => {
   // O emulador tem teclado físico: sem o virtual, nada cobre o botão de salvar.
   shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
   setAirplaneMode(false);
+  // Logo depois do boot o Android ainda ocupa a CPU com tarefas próprias.
+  await sleep(20_000);
   adb('install', '-r', APK);
   openApp();
   await tap('Entrar com Google', { timeout: 120_000 });
@@ -102,8 +120,15 @@ afterEach(context => {
   }
 });
 
-after(() => {
+after(async () => {
   writeFileSync(path.join(EVIDENCE, 'logcat.txt'), adb('logcat', '-d', '-t', '4000'));
+  if (anrCount === 0) return;
+  report(shell('dumpsys', 'activity', 'lastanr').split('\n').slice(0, 40).join('\n'));
+  // A imagem google_apis permite root: é onde está o que a thread principal fazia.
+  adb('root');
+  await sleep(3000);
+  adb('wait-for-device');
+  report(shell('for f in /data/anr/anr_*; do echo "== $f"; grep -m1 -A45 \'^"main"\' "$f"; done'));
 });
 
 test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma única vez', async () => {
@@ -133,6 +158,7 @@ test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma �
 });
 
 test('Voltar depois de pular a apresentação não a reabre', async () => {
+  setAirplaneMode(false);
   await tap(/^Ajustes/);
   await tap('Como usar o app', { scroll: true });
   await tap('Pular apresentação');
