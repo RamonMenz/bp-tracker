@@ -12,6 +12,7 @@ const PACKAGE = 'com.ramonmenz.bptracker';
 const APK = process.env.E2E_APK;
 const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-android-evidence';
 const KEYCODE_BACK = '4';
+const KEYCODE_DELETE = '67';
 
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const shell = (...args) => adb('shell', ...args);
@@ -39,7 +40,7 @@ function readScreen() {
     const attribute = name => decode(new RegExp(` ${name}="([^"]*)"`).exec(node)?.[1] ?? '');
     const [left, top, right, bottom] = (attribute('bounds').match(/-?\d+/g) ?? []).map(Number);
     if (!(right > left && bottom > top)) return [];
-    return [{ names: [attribute('content-desc'), attribute('text')].filter(Boolean), x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), isField: attribute('class') === 'android.widget.EditText' }];
+    return [{ names: [attribute('content-desc'), attribute('text')].filter(Boolean), x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), text: attribute('text'), isField: attribute('class') === 'android.widget.EditText', isEnabled: attribute('enabled') !== 'false' }];
   });
 
   // Um aviso de "não está respondendo" cobre a tela até alguém escolher. Esperar é o que uma pessoa
@@ -54,39 +55,78 @@ function readScreen() {
 }
 
 const matches = (name, target) => (typeof target === 'string' ? name === target : target.test(name));
-const find = (target, isField = false) => readScreen()
-  .find(element => (!isField || element.isField) && element.names.some(name => matches(name, target)));
+const pick = (screen, target) => screen.filter(({ names }) => names.some(name => matches(name, target)));
+const shows = target => screen => pick(screen, target).length > 0;
+// Tela vazia é leitura que falhou, não prova de que algo saiu dela.
+const isGone = target => screen => screen.length > 0 && !shows(target)(screen);
+const pressAt = ({ x, y }) => shell('input', 'tap', String(x), String(y));
 
-async function waitFor(target, { timeout = 60_000, scroll = false, isField = false } = {}) {
-  const deadline = Date.now() + timeout;
-  while (Date.now() < deadline) {
-    const element = find(target, isField);
-    if (element) return element;
-    if (scroll) shell('input', 'swipe', '500', '1400', '500', '900', '300');
+/** Lê a tela até `isDone`; `act` roda a cada leitura que ainda não chegou lá. */
+async function until(description, isDone, { timeout = 60_000, act = () => {} } = {}) {
+  const start = Date.now();
+  let screen = [];
+  while (Date.now() - start < timeout) {
+    screen = readScreen();
+    if (isDone(screen)) {
+      report(`# ok (${Math.round((Date.now() - start) / 1000)} s): ${description}`);
+      return screen;
+    }
+    act(screen);
     await sleep(700);
   }
-  const seen = readScreen().flatMap(({ names }) => names).join(' | ');
-  return assert.fail(`não apareceu na tela: ${target}. Visível: ${seen}`);
+  return assert.fail(`tempo esgotado: ${description}. Visível: ${screen.flatMap(({ names }) => names).join(' | ')}`);
 }
 
-async function tap(target, options) {
-  const { x, y } = await waitFor(target, options);
-  shell('input', 'tap', String(x), String(y));
-  await sleep(500);
+const scrollDown = () => shell('input', 'swipe', '500', '1400', '500', '900', '300');
+
+const waitFor = (target, { timeout, scroll = false } = {}) =>
+  until(`aparece ${target}`, shows(target), { timeout, act: () => { if (scroll) scrollDown(); } });
+
+/**
+ * Toca em `target` e só segue quando `isDone` vale. Um aviso do Android pode aparecer entre a leitura
+ * da tela e o toque e ficar com ele; por isso o toque é repetido se nada mudar em 10 s.
+ */
+function tap(target, isDone, { timeout = 90_000 } = {}) {
+  let lastTap = 0;
+  return until(`toque em ${target}`, isDone, {
+    timeout,
+    act: (screen) => {
+      const [element] = pick(screen, target);
+      if (element && Date.now() - lastTap > 10_000) {
+        pressAt(element);
+        lastTap = Date.now();
+      } else if (!element && lastTap === 0) {
+        scrollDown();
+      }
+    },
+  });
 }
 
 async function fill(label, value) {
   // O rótulo acima do campo tem o mesmo nome, e tocar nele não dá foco.
-  await tap(label, { scroll: true, isField: true });
-  shell('input', 'text', value);
-  await sleep(300);
+  const field = screen => pick(screen, label).find(({ isField }) => isField);
+  let lastTry = 0;
+  await until(`preenche ${label}`, screen => field(screen)?.text === value, {
+    act: (screen) => {
+      const element = field(screen);
+      if (!element) return scrollDown();
+      if (Date.now() - lastTry < 10_000) return undefined;
+      pressAt(element);
+      for (let index = 0; index < 3; index += 1) shell('input', 'keyevent', KEYCODE_DELETE);
+      shell('input', 'text', value);
+      lastTry = Date.now();
+      return undefined;
+    },
+  });
+  // Só fecha o teclado; sem ele aberto, Voltar sairia do app.
+  if (/mInputShown=true/.test(shell('dumpsys', 'input_method'))) shell('input', 'keyevent', KEYCODE_BACK);
 }
 
 // ---------- Aparelho ----------
 
 const setAirplaneMode = isOn => shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
 const closeApp = () => shell('am', 'force-stop', PACKAGE);
-const openApp = () => shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`);
+const openApp = () => report(shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`).replace(/^/gm, '# '));
 
 async function serverReadings() {
   const uid = await findUid('android@example.com');
@@ -104,11 +144,11 @@ before(async () => {
   await sleep(20_000);
   adb('install', '-r', APK);
   openApp();
-  await tap('Entrar com Google', { timeout: 120_000 });
-  await tap(/^Autorizo o tratamento/, { scroll: true });
-  await tap('Continuar', { scroll: true });
-  await tap('Pular apresentação');
-  await waitFor('Sistólica', { scroll: true });
+  await tap('Entrar com Google', shows(/^Autorizo o tratamento/), { timeout: 180_000 });
+  // O botão e o texto dentro dele têm o mesmo nome; só o botão informa que está desabilitado.
+  await tap(/^Autorizo o tratamento/, screen => shows('Continuar')(screen) && pick(screen, 'Continuar').every(({ isEnabled }) => isEnabled));
+  await tap('Continuar', shows('Pular apresentação'));
+  await tap('Pular apresentação', screen => isGone('Pular apresentação')(screen) && shows('Registrar medição')(screen));
 });
 
 afterEach(context => {
@@ -122,9 +162,11 @@ afterEach(context => {
 
 after(async () => {
   writeFileSync(path.join(EVIDENCE, 'logcat.txt'), adb('logcat', '-d', '-t', '4000'));
+  // O anexo exige login no GitHub; o essencial também sai no log da execução.
+  report(shell('logcat', '-d', '-s', 'ReactNativeJS:W', 'AndroidRuntime:E').split('\n').slice(-40).join('\n'));
   if (anrCount === 0) return;
   report(shell('dumpsys', 'activity', 'lastanr').split('\n').slice(0, 40).join('\n'));
-  // A imagem google_apis permite root: é onde está o que a thread principal fazia.
+  // A imagem do emulador permite root: é onde está o que a thread principal fazia.
   adb('root');
   await sleep(3000);
   adb('wait-for-device');
@@ -136,16 +178,16 @@ test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma �
   await sleep(3000);
   await fill('Sistólica', '125');
   await fill('Diastólica', '85');
-  await tap('Salvar medição', { scroll: true });
-  await tap('Não, obrigado');
+  await tap('Salvar medição', shows('Não, obrigado'));
+  await tap('Não, obrigado', isGone('Não, obrigado'));
   await waitFor(/Pendente de sincronização/i, { scroll: true });
   assert.equal((await serverReadings()).length, 0, 'nada pode ter chegado ao servidor em modo avião');
 
   closeApp();
   openApp();
   // Sem rede, a sessão só abre depois que a leitura do perfil desiste.
-  await tap(/^Histórico/, { timeout: 120_000 });
-  await waitFor(/125 por 85.*pendente de sincronização/i, { timeout: 90_000 });
+  await tap(/^Histórico/, shows(/^125 por 85.*pendente de sincronização/i), { timeout: 180_000 });
+  assert.equal((await serverReadings()).length, 0, 'a medição reaberta ainda não pode estar no servidor');
 
   setAirplaneMode(false);
   const deadline = Date.now() + 120_000;
@@ -159,11 +201,10 @@ test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma �
 
 test('Voltar depois de pular a apresentação não a reabre', async () => {
   setAirplaneMode(false);
-  await tap(/^Ajustes/);
-  await tap('Como usar o app', { scroll: true });
-  await tap('Pular apresentação');
-  await waitFor(/^Registrar/);
+  await tap(/^Ajustes/, shows('Lembretes'));
+  await tap('Como usar o app', shows('Pular apresentação'));
+  await tap('Pular apresentação', screen => isGone('Pular apresentação')(screen) && shows('Registrar medição')(screen));
   shell('input', 'keyevent', KEYCODE_BACK);
   await sleep(3000);
-  assert.equal(find('Pular apresentação'), undefined, 'as boas-vindas não podem voltar');
+  await until('as boas-vindas não voltam', isGone('Pular apresentação'), { timeout: 10_000 });
 });

@@ -103,7 +103,8 @@ jobs:
           E2E_EVIDENCE: ${{ runner.temp }}/e2e-android
         with:
           api-level: 34
-          target: google_apis
+          # Sem o Pixel Launcher e os serviços do Google, que travavam num emulador recém-criado.
+          target: default
           arch: x86_64
           profile: pixel_6
           cores: 4
