@@ -212,3 +212,57 @@ jobs:
 
       - name: Testar security rules
         run: npm run test:rules
+
+  # App Web real (export do Expo) no Chromium, contra os emuladores de Auth e Firestore, com contas
+  # e medições sintéticas. Ver tools/e2e-web/README.md.
+  web:
+    name: Web (${{ matrix.check.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      # Uma verificação reprovada não esconde o resultado da outra.
+      fail-fast: false
+      matrix:
+        check:
+          - name: fluxos completos
+            script: test:e2e:web
+          - name: alvos de toque
+            script: check:touch-targets
+    env:
+      # O Playwright não é dependência do projeto. A versão fixa é a mesma do ambiente em que os
+      # harness foram escritos; cada versão só abre o próprio Chromium.
+      PLAYWRIGHT_VERSION: 1.63.0
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Cache dos emuladores do Firebase
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Instalar Playwright e Chromium
+        run: |
+          set -euo pipefail
+          npm install --global "playwright@$PLAYWRIGHT_VERSION"
+          playwright install --with-deps chromium
+          echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
+
+      - name: Verificar
+        run: npm run ${{ matrix.check.script }}
