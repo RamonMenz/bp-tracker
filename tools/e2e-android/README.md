@@ -1,0 +1,26 @@
+# E2E do Android
+
+Instala o APK release num **emulador Android** e confere, contra os emuladores de Auth e Firestore, dois
+passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
+
+| Teste | Confere |
+|---|---|
+| A3/A3b | Medição salva em modo avião, app encerrado e reaberto ainda sem rede: continua no Histórico como pendente e sobe uma única vez quando a rede volta |
+| A8 | Voltar do Android depois de pular a apresentação não a reabre |
+
+Roda no GitHub, em `.github/workflows/android-e2e.yml`: em PRs que mexem nessas partes ou pela aba Actions
+(depois que o workflow estiver na `main`). Não usa a EAS nem segredos. Capturas de tela e log, só com dados
+sintéticos, ficam anexados à execução.
+
+## Como funciona
+
+- `metro.config.js` usa a config do produto e troca quatro arquivos: a inicialização do Firebase, que passa a
+  conectar os emuladores, o App Check, que fica desligado, e o login e a reautenticação do Google, simulados.
+- O workflow libera HTTP sem TLS no manifesto gerado, porque os emuladores do Firebase não têm TLS. O
+  manifesto do produto não muda.
+- `e2e.mjs` lê e toca a tela só com `adb`.
+
+## O que não substitui
+
+Um celular real: tela de login do Google, voz, horário das notificações, economia de bateria do fabricante e
+tamanho de fonte continuam no roteiro em aparelho.

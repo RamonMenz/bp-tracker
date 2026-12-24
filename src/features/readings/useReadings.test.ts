@@ -26,11 +26,11 @@ function account(user: typeof alice | null) {
     user, isLoading: false, sessionEpoch, getSessionEpoch: () => sessionEpoch,
   } as ReturnType<typeof useSession>);
 }
-function snapshot(systolic = 120, patch: Record<string, unknown> = {}, pending = false): QuerySnapshot {
+function snapshot(systolic = 120, patch: Record<string, unknown> = {}, pending = false, fromCache = false): QuerySnapshot {
   const data = { systolic, diastolic: 80, pulse: null, note: null, source: 'manual',
     createdAt: new Date('2026-01-01T10:00:00Z'), measuredAt: new Date('2026-01-01T10:00:00Z'), ...patch };
   const localEstimate = new Date('2026-01-01T10:00:01Z');
-  return { docs: [{
+  return { metadata: { fromCache }, docs: [{
     id: 'synthetic-doc',
     data: (options?: SnapshotOptions) => pending
       ? { ...data, createdAt: options?.serverTimestamps === 'estimate' ? localEstimate : null }
@@ -102,15 +102,25 @@ test('aceita o histórico vazio durante a limpeza e ignora snapshots atrasados d
   await act(() => listener.next(snapshot()));
   expect(result.current.readings).toHaveLength(1);
 
-  await act(() => listener.next({ docs: [] } as unknown as QuerySnapshot));
-  expect(result.current).toEqual({ readings: [], isLoading: false, error: null });
+  await act(() => listener.next({ docs: [], metadata: { fromCache: false } } as unknown as QuerySnapshot));
+  expect(result.current).toEqual({ readings: [], isLoading: false, error: null, isServerConfirmed: true });
   expect(listener.unsubscribe).not.toHaveBeenCalled();
 
   account(null);
   await rerender({});
   await act(() => listener.next(snapshot()));
   expect(listener.unsubscribe).toHaveBeenCalledTimes(1);
-  expect(result.current).toEqual({ readings: [], isLoading: false, error: null });
+  expect(result.current).toEqual({ readings: [], isLoading: false, error: null, isServerConfirmed: false });
+});
+test('lista só do aparelho não vale como confirmada; depois do servidor, perder a rede não a invalida', async () => {
+  const { result, rerender } = await renderHook(useReadings);
+  await act(() => callbacks[0].next(snapshot(120, {}, false, true)));
+  expect(result.current).toMatchObject({ isLoading: false, isServerConfirmed: false });
+  await act(() => callbacks[0].next(snapshot()));
+  await act(() => callbacks[0].next(snapshot(120, {}, false, true)));
+  expect(result.current.isServerConfirmed).toBe(true);
+  account(bob); await rerender({});
+  expect(result.current.isServerConfirmed).toBe(false);
 });
 test('documento malformado e erro SDK não enviam mensagem bruta ao logger', async () => {
   const { result } = await renderHook(useReadings);
@@ -173,7 +183,7 @@ test('salva a média offline no mesmo documento e aguarda os dois ACKs', async (
   expect(result.current.sync).toMatchObject({ pending: 0, synchronized: true, error: null });
 });
 
-test('rejeição real após reconectar derruba a linha local e mostra erro de permissão seguro', async () => {
+test('rejeição real após reconectar derruba a linha local e mostra erro seguro', async () => {
   const { result } = await renderHook(useRegistrationAndHistory);
   const server = offlineWrite();
   await act(async () => { await result.current.form.addReading(formValues); });
@@ -181,10 +191,12 @@ test('rejeição real após reconectar derruba a linha local e mostra erro de pe
 
   await act(() => {
     server.reject({ code: 'permission-denied', message: 'SENTINELA-SINTETICA' });
-    callbacks[0].next({ docs: [] } as unknown as QuerySnapshot);
+    callbacks[0].next({ docs: [], metadata: { fromCache: false } } as unknown as QuerySnapshot);
   });
   expect(result.current.history.readings).toEqual([]);
-  expect(result.current.sync).toMatchObject({ pending: 0, synchronized: false, error: 'Sem permissão para salvar. Faça login novamente.' });
+  // O formulário já tinha sido limpo: a cópia do aparelho fica e a mensagem diz isso.
+  expect(result.current.sync).toMatchObject({ pending: 0, synchronized: false,
+    error: 'Uma medição guardada neste aparelho ainda não foi aceita pelo servidor. O app tentará de novo na próxima abertura.' });
   expect(setDoc).toHaveBeenCalledTimes(1);
 });
 

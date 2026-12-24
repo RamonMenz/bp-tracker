@@ -11,7 +11,7 @@ const mockAccept = jest.fn<Promise<boolean>, []>();
 const mockSignOut = jest.fn<Promise<void>, []>();
 
 jest.mock('@/features/auth/useSession', () => ({
-  useSession: () => ({ signOut: mockSignOut, isLoading: false }),
+  useSession: () => ({ user: { uid: 'conta-sintetica' }, signOut: mockSignOut, isLoading: false }),
 }));
 
 jest.mock('@/features/privacy/useAcceptPrivacyConsent', () => ({
