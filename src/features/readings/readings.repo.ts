@@ -156,7 +156,8 @@ export async function updateReading(
 
 export function subscribeReadings(
   uid: string,
-  onReadings: (readings: ReadingListItem[]) => void,
+  /** `isServerConfirmed`: a lista veio do servidor, e não só do que este aparelho tinha guardado. */
+  onReadings: (readings: ReadingListItem[], isServerConfirmed: boolean) => void,
   onError: (error: FirestoreError) => void,
 ): Unsubscribe {
   return onSnapshot(
@@ -173,7 +174,7 @@ export function subscribeReadings(
           logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: document.id });
         }
       }
-      onReadings(readings);
+      onReadings(readings, !snapshot.metadata.fromCache);
     },
     onError,
   );

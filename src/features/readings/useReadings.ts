@@ -12,6 +12,8 @@ export interface UseReadingsResult {
   readings: ReadingListItem[];
   isLoading: boolean;
   error: string | null;
+  /** O servidor já confirmou a lista nesta sessão; perder a rede depois disso não a invalida. */
+  isServerConfirmed: boolean;
 }
 
 const PERMISSION_MESSAGE = 'Sem permissão para ver seu histórico. Faça login novamente.';
@@ -33,20 +35,22 @@ function mapFirestoreError(firestoreError: FirestoreError): string {
 export function useReadings(): UseReadingsResult {
   const { user } = useSession();
   const [state, setState] = useState<UseReadingsResult & { owner: typeof user }>({
-    owner: null, readings: [], isLoading: true, error: null,
+    owner: null, readings: [], isLoading: true, error: null, isServerConfirmed: false,
   });
 
   useEffect(() => {
     // Sincronização do listener externo, inclusive limpeza na troca/logout.
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState({ owner: user, readings: [], isLoading: user !== null, error: null });
+    setState({ owner: user, readings: [], isLoading: user !== null, error: null, isServerConfirmed: false });
     if (user === null) return;
     let active = true;
 
     const unsubscribe = subscribeReadings(
       user.uid,
-      (readings) => {
-        if (active) setState({ owner: user, readings, error: null, isLoading: false });
+      (readings, isServerConfirmed) => {
+        if (!active) return;
+        setState(previous => ({ owner: user, readings, error: null, isLoading: false,
+          isServerConfirmed: previous.isServerConfirmed || isServerConfirmed }));
       },
       (snapshotError) => {
         if (!active) return;
@@ -59,6 +63,6 @@ export function useReadings(): UseReadingsResult {
   }, [user]);
 
   // Também protege o primeiro render da nova conta, antes do cleanup do effect.
-  if (state.owner !== user) return { readings: [], isLoading: user !== null, error: null };
-  return { readings: state.readings, isLoading: state.isLoading, error: state.error };
+  if (state.owner !== user) return { readings: [], isLoading: user !== null, error: null, isServerConfirmed: false };
+  return { readings: state.readings, isLoading: state.isLoading, error: state.error, isServerConfirmed: state.isServerConfirmed };
 }
