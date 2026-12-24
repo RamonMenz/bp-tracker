@@ -1,0 +1,124 @@
+name: Android E2E
+
+# APK release num emulador Android, contra os emuladores do Firebase (tools/e2e-android/README.md).
+# Separado do CI porque compila o app inteiro e leva bem mais tempo: só roda nos PRs que mexem no que
+# ele confere. Não usa a EAS nem `secrets.*`.
+on:
+  workflow_dispatch: {}
+  pull_request:
+    paths:
+      - .github/workflows/android-e2e.yml
+      - tools/e2e-android/**
+      - src/features/readings/**
+      - src/services/firebase/**
+      - src/features/onboarding/**
+      - app.config.ts
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  emulador:
+    name: Emulador Android (offline e botão Voltar)
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      EXPO_NO_TELEMETRY: '1'
+      EXPO_NO_DOTENV: '1'
+      EXPO_OVERRIDE_METRO_CONFIG: ${{ github.workspace }}/tools/e2e-android/metro.config.js
+      EXPO_PUBLIC_FIREBASE_API_KEY: fixture-api-key
+      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: demo-aferi-e2e.invalid
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: demo-aferi-e2e
+      EXPO_PUBLIC_FIREBASE_APP_ID: '1:1234567890:android:0000000000000000'
+      EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '1234567890'
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 1234567890-fixture.apps.googleusercontent.com
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # O emulador do Firestore exige Java 21; o Gradle do app usa o 17, que fica como padrão.
+      - name: Configurar Java 21 e 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: |
+            21
+            17
+
+      - name: Cache dos emuladores do Firebase
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase/emulators
+          key: firebase-emulators-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Cache do Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-e2e-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Prebuild Android (config fictícia, HTTP liberado só neste APK)
+        run: |
+          set -euo pipefail
+          cat > "$RUNNER_TEMP/google-services.json" <<'JSON'
+          {"project_info":{"project_number":"1234567890","project_id":"demo-aferi-e2e","storage_bucket":"demo-aferi-e2e.appspot.com"},"client":[{"client_info":{"mobilesdk_app_id":"1:1234567890:android:0000000000000000","android_client_info":{"package_name":"com.ramonmenz.bptracker"}},"oauth_client":[],"api_key":[{"current_key":"fixture-api-key"}],"services":{"appinvite_service":{"other_platform_oauth_client":[]}}}],"configuration_version":"1"}
+          JSON
+          GOOGLE_SERVICES_JSON="$RUNNER_TEMP/google-services.json" npx expo prebuild --platform android --no-install
+          manifest=android/app/src/main/AndroidManifest.xml
+          grep -q 'android:allowBackup="false"' "$manifest" || { echo "::error::O backup do Android deveria estar desligado"; exit 1; }
+          sed -i 's/<application /<application android:usesCleartextTraffic="true" /' "$manifest"
+          grep -q 'usesCleartextTraffic="true"' "$manifest"
+
+      - name: Compilar o APK release (x86_64)
+        working-directory: android
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=x86_64
+          ls -la app/build/outputs/apk/release
+
+      - name: Permitir aceleração por hardware (KVM)
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Testar no emulador
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          E2E_APK: ${{ github.workspace }}/android/app/build/outputs/apk/release/app-release.apk
+          E2E_EVIDENCE: ${{ runner.temp }}/e2e-android
+        with:
+          api-level: 34
+          # Sem o Pixel Launcher e os serviços do Google, que travavam num emulador recém-criado.
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH" npx firebase emulators:exec --only auth,firestore --project demo-aferi-e2e "node --test tools/e2e-android/e2e.mjs"
+
+      # Só dados sintéticos: a conta e a medição são as do próprio teste.
+      - name: Guardar capturas e log
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-android
+          path: ${{ runner.temp }}/e2e-android
+          retention-days: 7
+          if-no-files-found: ignore
