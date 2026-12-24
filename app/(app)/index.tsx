@@ -3,6 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 
+import { DailyCountCard } from '@/components/bp/DailyCountCard';
 import { LastReadingCard } from '@/components/bp/LastReadingCard';
 import { ReadingForm } from '@/components/bp/ReadingForm';
 import { ReadingSyncFeedback } from '@/components/bp/ReadingSyncFeedback';
@@ -14,6 +15,7 @@ import { Text } from '@/components/ui/Text';
 import type { SessionReading } from '@/domain/session-average';
 import { useSession } from '@/features/auth/useSession';
 import { useReadingSyncStatus } from '@/features/readings/reading-sync-status';
+import { useDailyCount } from '@/features/readings/useDailyCount';
 import { useLastReading } from '@/features/readings/useLastReading';
 import { useReadingForm } from '@/features/readings/useReadingForm';
 import { useSecondMeasurementFlow } from '@/features/readings/useSecondMeasurementFlow';
@@ -30,6 +32,7 @@ export default function RecordScreen() {
   const { sessionEpoch } = useSession();
   const syncStatus = useReadingSyncStatus(sessionEpoch);
   const { lastReading, isLoading: isLastReadingLoading } = useLastReading();
+  const dailyCount = useDailyCount();
   const { autoFocus } = useLocalSearchParams<{ autoFocus?: string }>();
 
   const [showDisclaimer, setShowDisclaimer] = useState(false);
@@ -150,6 +153,7 @@ export default function RecordScreen() {
       ) : null}
 
       <LastReadingCard lastReading={lastReading} isLoading={isLastReadingLoading} />
+      {dailyCount !== null ? <DailyCountCard days={dailyCount} /> : null}
     </Screen>
   );
 }

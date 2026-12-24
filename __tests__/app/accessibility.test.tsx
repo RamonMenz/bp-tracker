@@ -52,7 +52,7 @@ jest.mock('@/features/readings/useLastReading', () => ({
   useLastReading: () => ({ lastReading: mockReading, isLoading: false }),
 }));
 jest.mock('@/features/readings/useReadings', () => ({
-  useReadings: () => ({ readings: [mockReading], isLoading: false, error: null }),
+  useReadings: () => ({ readings: [mockReading], isLoading: false, error: null, isServerConfirmed: true }),
 }));
 jest.mock('@/features/readings/useReadingsTrend', () => ({
   useReadingsTrend: () => ({ trend7d: [], trend30d: [], isLoading: false }),
@@ -112,6 +112,7 @@ it('audita Registrar com aviso, campos opcionais e última medição', async () 
   await fireEvent.press(screen.getByLabelText('Pulso e observação'));
   expect(screen.getByLabelText('Observação')).toBeOnTheScreen();
   expect(screen.getByLabelText(/Última medição: 120 por 80/)).toBeOnTheScreen();
+  expect(screen.getByLabelText(/^Hoje: 0 de 3 medições/)).toBeOnTheScreen();
   expect(auditAccessibility(view)).toEqual([]);
 });
 
