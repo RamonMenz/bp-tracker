@@ -33,6 +33,7 @@ jest.mock('@/features/onboarding/onboarding-seen.storage', () => ({
   markOnboardingSeen: jest.fn(),
 }));
 jest.mock('@/features/reminders/useNotificationRedirect', () => ({ useNotificationRedirect: jest.fn() }));
+jest.mock('@/features/readings/useResumeInterruptedWrites', () => ({ useResumeInterruptedWrites: jest.fn() }));
 jest.mock('@/features/reminders/useForegroundPush', () => ({ useForegroundPush: jest.fn() }));
 jest.mock('@/features/reminders/useReminderSettings', () => ({
   ReminderSettingsProvider: ({ children }: { children: React.ReactNode }) => children,

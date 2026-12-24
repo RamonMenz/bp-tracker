@@ -31,6 +31,8 @@ desse mesmo commit. Use **só a conta de teste** e dados **sintéticos**. Nada a
 | A1 | Voz: **negue** o microfone | Mensagem específica de permissão negada (não "interrompida"); registro manual acessível |
 | A2 | Voz: permita, dite uma frase sintética, ligue o **modo avião**, confirme, e reative a rede **pela barra de notificações** | Sem "Tentativa de voz interrompida"; Histórico com **exatamente um** registro a mais; apague-o |
 | A3 | Registro manual em modo avião | Igual a W1 e W2 |
+| A3b | **Só em APK gerado depois da correção offline.** Em modo avião, salve uma medição manual sintética, remova o app dos recentes e abra-o de novo ainda em modo avião; depois reative a rede | Ainda sem rede, o Histórico mostra a medição com **"Pendente de sincronização"** (pode levar alguns segundos); com a rede, o "pendente" some e há **um** registro a mais, sem duplicar; apague-o |
+| A3c | Em modo avião, salve uma medição sintética e toque em Ajustes → **Sair** | Aviso **"Há medições não enviadas"**; "Continuar no app" não sai. Reative a rede e apague a medição |
 | A4 | Ajustes → Lembretes: salve um horário daqui a 15–30 min, ligue **Notificações** e conceda a permissão; se o sistema pedir, permita **Alarmes e lembretes** | Sem erro na tela |
 | A5 | Remova o app dos recentes (sem "Forçar parada") e espere o horário | Chega "Hora de medir sua pressão"; o **toque abre o formulário** |
 | A6 | Configurações do Android → fonte no máximo; abra Registrar e Ajustes | Textos legíveis, botões alcançáveis rolando, nada cortado de lado |
