@@ -917,3 +917,37 @@ num APK novo. Hashes são os commits de merge na `staging`.
 | ID | Situação em 23/12/2026 | Fonte |
 |---|---|---|
 | Q-055 | Corrigido no código e coberto por teste; falta o Voltar do Android no aparelho (entra no roteiro do próximo APK) | E-134 |
+
+## Entradas de 24/12/2026 — APK novo e fila de tarefas da madrugada (PRs #172 a #176)
+
+Situação ao escrever: os PRs #172 a #176 estão **abertos, sem mesclagem**. Nada desta seção foi testado em aparelho.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-048 | **(autor)** Guardar no celular a medição ainda não confirmada pelo servidor, na área privada do app e sem criptografia própria; a cópia é apagada na confirmação, ao sair ou ao excluir a conta, e o app avisa antes de sair com pendência | O Firebase JS SDK mantém a fila offline só em memória no Android: fechar o app antes de a rede voltar perdia a medição (E-138) |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-137 | **Release e APK novo.** Release `staging` → `main` pelo PR #170 (`a73f78d`) e build EAS concluído em 23/12/2026, 17:19 UTC, build `5970f1f5-853b-40c1-aa93-8afa0b4bd2a6`, com voz no bundle. **Este APK ainda perde medições offline se o app for fechado antes de a rede voltar**: a correção (E-138) é posterior | Actions, execução `51386873717` |
+| E-138 | **Medição offline no Android (PR #172).** Cópia local por medição, reenviada com o mesmo ID ao reabrir o app; `allowBackup` desligado; aviso "Há medições não enviadas" ao sair. No emulador de rules, 4 dos 6 testes offline falham sem a cópia (perda reproduzida) e os 122 da suíte passam com ela; Jest 1.550 aprovados e 3 pulados; e2e da Web 6 de 6. **Limites:** falha de disco deixa sem proteção; sessão expirada mantém a cópia até outra conta entrar; a transferência direta entre celulares de alguns fabricantes pode levar os dados | PR #172; `tests/offline-resume.rules.test.ts`; passos A3b e A3c do roteiro |
+| E-139 | **Testes da Web no CI (PR #173).** Fluxos completos e alvos de toque em dois jobs, cerca de 2 min 30 s cada, verdes no próprio PR. Só impedem a mesclagem se o autor os marcar como obrigatórios | PR #173 |
+| E-140 | **Fluxos sem cobertura (PR #174).** Testes para login nativo, aceite de privacidade, exclusão de medição e repositório de lembretes; Jest 1.558 aprovados e 3 pulados; 6 de 6 defeitos introduzidos de propósito foram detectados. Achado não corrigido: falha ao **carregar** lembretes mostra mensagem que fala em **salvar** | PR #174 |
+| E-141 | **Contagem das medições (PR #175).** Cartão "Suas medições" na tela Registrar, com o dia e os últimos sete dias diante do objetivo de 3 por dia, fixo no código. Jest 1.548 aprovados e 3 pulados; e2e da Web 6 de 6; claro, escuro e zoom de 200% conferidos em captura. Com zoom de 200% a 180 px de largura, o título passa um pouco da borda (componente compartilhado, não alterado) | PR #175 |
+| E-142 | **Integração.** Os PRs #172 a #175 mesclados num worktree local: sem conflito, typecheck sem erro, Jest 1.588 aprovados e 3 pulados | Mesclar as quatro branches sobre `10e378b` |
+| E-143 | **Emulador Android no CI: não concluído (PR #176, rascunho, sobre o #172).** Duas execuções. O APK release compila e instala. Na primeira, o Android avisou que o app não respondia na primeira abertura, **sem causa registrada**; na segunda, com mais CPU e memória, o app abriu, entrou com conta sintética e chegou à autorização, mas o Pixel Launcher do emulador travou dez vezes e o roteiro parou ali. *Hipótese:* o aviso do launcher engoliu um toque. Offline (A3b) e Voltar (A8) **não foram verificados** | Actions, execuções `51505833551` e `51508165388` |
+
+### Transições de pendências
+
+| ID | Situação em 24/12/2026 | Fonte |
+|---|---|---|
+| Q-053 | Release feito e APK gerado; o roteiro em aparelho continua pendente | E-137 |
+
+### Pendências
+
+| ID | Pendência | Origem |
+|---|---|---|
+| Q-056 | **(autor)** Depois de mesclar o #172 e levar à `main`, gerar outro APK e fazer A3b e A3c no aparelho | E-137, E-138 |
+| Q-057 | Emulador Android no CI: tentar imagem sem o Pixel Launcher e conferir o efeito de cada toque, ou fechar o #176. Se o aviso de "não responde" do próprio app reaparecer, investigar a causa | E-143 |
+| Q-058 | **(autor)** Política de privacidade: `src/lib/legal.ts` tem endereço fictício e `public/privacidade.html` é rascunho com campos a preencher; o texto precisa citar a cópia local de D-048 | D-048 |
+| Q-059 | Alarme exato: a permissão está declarada, mas o app não pede ao usuário que a conceda; sem ela, o lembrete é agendado como inexato e pode atrasar. Leitura do código, não medido em aparelho | E-122 |
+| Q-060 | `functions/package.json` pede Node 20, já desativado. Sem efeito hoje, porque as Functions não estão implantadas (plano Spark); trocar antes de qualquer implantação, que exige o Blaze | Revisão de 23/12 |
