@@ -270,6 +270,18 @@ it('cancela lembretes locais do Android antes do Auth, preservando outras notifi
   expect(scheduled).toEqual(new Set(['outra-notificacao']));
 });
 
+it('apaga as medições guardadas só no aparelho antes do Auth e fica recuperável se não conseguir', async () => {
+  const pending = `@aferi/reading-outbox/${UID}/medicao-pendente`;
+  await AsyncStorage.setItem(pending, '{}');
+  jest.mocked(AsyncStorage.removeItem).mockRejectedValueOnce(new Error('SENTINELA'));
+
+  await expect(deleteAccount(UID)).resolves.toMatchObject({ status: 'failed', canResume: true });
+  expect(mockDeleteUser).not.toHaveBeenCalled();
+
+  await expect(deleteAccount(UID)).resolves.toEqual({ status: 'deleted' });
+  await expect(AsyncStorage.getItem(pending)).resolves.toBeNull();
+});
+
 it('mantém a conta recuperável se o Android não confirma o cancelamento local', async () => {
   jest.mocked(Notifications.cancelScheduledNotificationAsync).mockRejectedValueOnce(new Error('Falha sintética'));
 

@@ -9,6 +9,7 @@ import { useAuthRedirect } from '@/features/auth/useAuthRedirect';
 import { SessionProvider, useSession } from '@/features/auth/useSession';
 import { useOnboardingGate } from '@/features/onboarding/useOnboardingGate';
 import { ConsentGateContext, useConsentGate } from '@/features/privacy/useConsentGate';
+import { useResumeInterruptedWrites } from '@/features/readings/useResumeInterruptedWrites';
 import { useForegroundPush } from '@/features/reminders/useForegroundPush';
 import { useNotificationRedirect } from '@/features/reminders/useNotificationRedirect';
 import { ReminderSettingsProvider } from '@/features/reminders/useReminderSettings';
@@ -27,6 +28,7 @@ function RootNavigator() {
   useOnboardingGate(user, isLoading || !consent.hasConsent);
   useNotificationRedirect(consent.hasConsent && !isLoading, user?.uid);
   useForegroundPush();
+  useResumeInterruptedWrites();
 
   if (isLoading) {
     return (

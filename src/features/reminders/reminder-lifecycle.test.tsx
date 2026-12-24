@@ -35,6 +35,10 @@ jest.mock('@/features/auth/loadAccountDeletionRepository', () => ({
     deleteAccountProfile: jest.fn(),
   }),
 }));
+// Coberta em reading-outbox.test.ts; o resetAllMocks abaixo também zeraria o AsyncStorage simulado.
+jest.mock('@/features/readings/reading-outbox', () => ({
+  clearReadingOutbox: async () => undefined, clearReadingOutboxExcept: async () => undefined,
+}));
 jest.mock('./reminders.repo', () => ({
   subscribeReminderSettings: jest.fn(),
   writeReminderSettings: jest.fn(),
