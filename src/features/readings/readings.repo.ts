@@ -3,6 +3,7 @@ import {
   deleteDoc,
   doc,
   getDocFromCache,
+  getDocFromServer,
   getDocs,
   onSnapshot,
   orderBy,
@@ -24,6 +25,7 @@ import type { ReportSourceReading, ReportSourceSnapshot } from '@/lib/report/rep
 import { firestore } from '@/services/firebase';
 import type { Reading, ReadingInput } from '@/types/models';
 
+import { recordInOutbox, takeInterruptedWrites, type OutboxEntry, type OutboxTicket } from './reading-outbox';
 import { parseReading, parseReadingInput } from './reading.schema';
 
 type ReadingWritePayload = ReadingInput & { createdAt: FieldValue };
@@ -47,6 +49,7 @@ export interface ReadingDateRange {
 const PERMISSION_MESSAGE = 'Sem permissão para salvar. Faça login novamente.';
 const NETWORK_MESSAGE = 'Sem conexão com a internet. Verifique sua rede e tente novamente.';
 const GENERIC_MESSAGE = 'Não foi possível salvar sua medição. Tente novamente.';
+const KEPT_MESSAGE = 'Uma medição guardada neste aparelho ainda não foi aceita pelo servidor. O app tentará de novo na próxima abertura.';
 const DELETE_PERMISSION_MESSAGE = 'Sem permissão para excluir. Faça login novamente.';
 const DELETE_GENERIC_MESSAGE = 'Não foi possível excluir a medição. Tente novamente.';
 const READ_PERMISSION_MESSAGE = 'Sem permissão para ler seu histórico. Faça login novamente.';
@@ -92,9 +95,19 @@ function readingWriteError(error: unknown): ReadingWriteError {
   return new ReadingWriteError(GENERIC_MESSAGE);
 }
 
-function waitForLocalWrite(reference: DocumentReference, write: Promise<void>): Promise<ReadingWrite> {
+function waitForLocalWrite(
+  reference: DocumentReference,
+  write: Promise<void>,
+  ticket: OutboxTicket,
+): Promise<ReadingWrite> {
   const readingId = reference.id;
-  const sync = write.catch(error => { throw readingWriteError(error); });
+  let reportedPending = false;
+  const sync = write.then(ticket.confirm, async (error) => {
+    // Recusa antes de a tela dizer "pendente": o usuário vê a falha e a cópia sai. Depois disso o
+    // formulário já foi limpo, então no Android a cópia é o único registro que restou: ela fica.
+    if (!reportedPending) await ticket.discard();
+    throw reportedPending && ticket.isDurable ? new ReadingWriteError(KEPT_MESSAGE) : readingWriteError(error);
+  });
   const acknowledged = sync.then((): ReadingWrite => ({ readingId, status: 'synchronized' }));
 
   // O SDK executa a leitura de cache na mesma fila, após aplicar a mutação local.
@@ -102,7 +115,12 @@ function waitForLocalWrite(reference: DocumentReference, write: Promise<void>): 
   const local = (async (): Promise<ReadingWrite> => {
     try {
       const snapshot = await getDocFromCache(reference);
-      if (snapshot.metadata.hasPendingWrites) return { readingId, status: 'pending', sync };
+      if (snapshot.metadata.hasPendingWrites) {
+        // "Pendente" só é informado com a cópia já no disco (Android).
+        await ticket.stored;
+        reportedPending = true;
+        return { readingId, status: 'pending', sync };
+      }
     } catch {
       // Sem confirmação pelo cache, só o ACK pode indicar sucesso.
     }
@@ -111,21 +129,89 @@ function waitForLocalWrite(reference: DocumentReference, write: Promise<void>): 
   return Promise.race([acknowledged, local]);
 }
 
+function writeNewReading(reference: DocumentReference, input: ReadingInput): Promise<void> {
+  const payload: ReadingWritePayload = { ...input, createdAt: serverTimestamp() };
+  return setDoc(reference, payload);
+}
+
+function writeReadingChanges(reference: DocumentReference, input: ReadingInput): Promise<void> {
+  // Os hooks legados validam source manual; atualizar nunca reclassifica a
+  // origem já armazenada, inclusive na edição e média de sessionReadings.
+  const { source: _source, ...changes } = input;
+  return updateDoc(reference, changes);
+}
+
 export async function addReading(uid: string, input: ReadingInput): Promise<ReadingWrite> {
   try {
     // Validação também na fronteira do repositório. Campos extras são rejeitados,
     // inclusive mídia/transcrição/confiança; createdAt continua exclusivo do servidor.
     const validated = parseReadingInput(input);
-    const payload: ReadingWritePayload = {
-      ...validated,
-      createdAt: serverTimestamp(),
-    };
-
     const reference = doc(collection(firestore, readingsCollectionPath(uid)));
-    return await waitForLocalWrite(reference, setDoc(reference, payload));
+    const write = writeNewReading(reference, validated);
+    const ticket = recordInOutbox(uid, reference.id, { kind: 'create', input: validated });
+    return await waitForLocalWrite(reference, write, ticket);
   } catch (error) {
     throw readingWriteError(error);
   }
+}
+
+async function repeatWrite(reference: DocumentReference, entry: OutboxEntry): Promise<void> {
+  if (entry.kind === 'delete') return deleteDoc(reference);
+  try {
+    await (entry.kind === 'create' ? writeNewReading : writeReadingChanges)(reference, entry.input);
+  } catch (error) {
+    // O app pode ter fechado entre a gravação no servidor e a confirmação. Nesse caso as rules
+    // recusam a repetição (`createdAt` não muda) e a medição já está lá: nada a repetir. E uma
+    // alteração de medição que não existe mais no servidor não tem o que alterar.
+    const exists = (await getDocFromServer(reference)).exists();
+    if (entry.kind === 'create' && exists) {
+      if (entry.amended) await writeReadingChanges(reference, entry.input);
+      return;
+    }
+    if (entry.kind === 'update' && !exists) return;
+    throw error;
+  }
+}
+
+/**
+ * Refaz, com o mesmo id, as escritas que uma execução anterior do app não viu confirmadas. Volta
+ * assim que elas entram na fila do Firestore: a partir daí o Histórico já as mostra como pendentes,
+ * com ou sem rede. Uma recusa não apaga a cópia — ela é tentada de novo na próxima abertura.
+ */
+export async function resumeInterruptedWrites(
+  uid: string,
+  isCurrentSession: () => boolean,
+  onWrite: (write: ReadingWrite) => void,
+): Promise<void> {
+  try {
+    for (const { readingId, entry, confirm } of await takeInterruptedWrites(uid)) {
+      // Outra sessão não pode enviar (nem ter recusada) a escrita desta conta.
+      if (!isCurrentSession()) return;
+      const sync = repeatWrite(doc(firestore, readingDocPath(uid, readingId)), entry).then(confirm, () => {
+        logError('readings.resume', new Error('reading-resume-failed'), { uid });
+        throw new ReadingWriteError(KEPT_MESSAGE);
+      });
+      if (entry.kind === 'delete') {
+        // Não há medição a anunciar como sincronizada; a falha já foi registrada acima.
+        void sync.catch(() => undefined);
+      } else {
+        onWrite({ readingId, status: 'pending', sync });
+      }
+    }
+  } catch {
+    logError('readings.resume', new Error('outbox-read-failed'), { uid });
+  }
+}
+
+/** Para as telas que só avisam depois da resposta do servidor. */
+async function settleWithServer(write: Promise<void>, ticket: OutboxTicket): Promise<void> {
+  try {
+    await write;
+  } catch (error) {
+    await ticket.discard();
+    throw error;
+  }
+  await ticket.confirm();
 }
 
 export async function updateReading(
@@ -136,15 +222,13 @@ export async function updateReading(
 ): Promise<void> {
   try {
     const validated = parseReadingInput(input);
-    // Os hooks legados validam source manual; atualizar nunca reclassifica a
-    // origem já armazenada, inclusive na edição e média de sessionReadings.
-    const { source: _source, ...changes } = validated;
     const reference = doc(firestore, readingDocPath(uid, readingId));
-    const write = updateDoc(reference, changes);
+    const write = writeReadingChanges(reference, validated);
+    const ticket = recordInOutbox(uid, readingId, { kind: 'update', input: validated, isNewEntry: onQueued !== undefined });
     if (onQueued) {
-      onQueued(await waitForLocalWrite(reference, write));
+      onQueued(await waitForLocalWrite(reference, write, ticket));
     } else {
-      await write;
+      await settleWithServer(write, ticket);
     }
   } catch (error) {
     // Erros de validação/SDK são potencialmente clínicos: não encaminhar o objeto bruto.
@@ -181,7 +265,8 @@ export function subscribeReadings(
 
 export async function deleteReading(uid: string, readingId: string): Promise<void> {
   try {
-    await deleteDoc(doc(firestore, readingDocPath(uid, readingId)));
+    const write = deleteDoc(doc(firestore, readingDocPath(uid, readingId)));
+    await settleWithServer(write, recordInOutbox(uid, readingId, { kind: 'delete' }));
   } catch (error) {
     logError('readings.delete', new Error('reading-delete-failed'), { uid });
 

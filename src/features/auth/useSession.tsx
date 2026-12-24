@@ -1,6 +1,7 @@
 import { onIdTokenChanged, signOut as firebaseSignOut, type User } from 'firebase/auth';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { clearReadingOutbox, clearReadingOutboxExcept } from '@/features/readings/reading-outbox';
 import { clearLocalRemindersExcept } from '@/features/reminders/localReminders';
 import { logError } from '@/lib/logger';
 import { auth } from '@/services/firebase';
@@ -60,6 +61,11 @@ function useSessionState(): UseSessionResult {
         setIsLoading(false);
         return;
       }
+      // Sem usuário a cópia fica: uma sessão expirada não pode custar medições de quem vai entrar
+      // de novo. Já a entrada de outra conta apaga o que a anterior tiver deixado.
+      void clearReadingOutboxExcept(nextUser.uid).catch(() => {
+        logError('readings.outbox.session', new Error('Não foi possível limpar a fila da sessão anterior.'));
+      });
       setIsLoading(true);
 
       // Falha ao sincronizar o perfil não deve travar o login — o próximo
@@ -91,6 +97,7 @@ function useSessionState(): UseSessionResult {
 
   async function signOut(): Promise<void> {
     setIsLoading(true);
+    const uid = auth.currentUser?.uid;
     try {
       await firebaseSignOut(auth);
     } catch (error) {
@@ -99,6 +106,14 @@ function useSessionState(): UseSessionResult {
       throw new Error(message);
     } finally {
       setIsLoading(false);
+    }
+
+    if (uid === undefined) return;
+    try {
+      await clearReadingOutbox(uid);
+    } catch {
+      // A sessão já terminou; o que sobrar sai quando outra conta entrar.
+      logError('readings.outbox.signOut', new Error('Não foi possível limpar a fila local ao sair.'), { uid });
     }
   }
 
