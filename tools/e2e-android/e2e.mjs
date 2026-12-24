@@ -27,6 +27,8 @@ const decode = value => value
 
 const ANR_DIALOG = /isn't responding$/;
 let anrCount = 0;
+// O uiautomator só lê a tela depois de 1 s sem mudança.
+let busyReads = 0;
 
 /** Elementos visíveis: o que o leitor de tela anunciaria (`name`) e a posição. */
 function readScreen() {
@@ -34,8 +36,9 @@ function readScreen() {
   try {
     xml = adb('exec-out', 'uiautomator', 'dump', '/dev/tty');
   } catch {
-    return []; // tela em animação: a próxima tentativa lê de novo
+    return []; // a próxima tentativa lê de novo
   }
+  if (/could not get idle state/i.test(xml)) busyReads += 1;
   const elements = [...xml.matchAll(/<node [^>]*>/g)].flatMap(([node]) => {
     const attribute = name => decode(new RegExp(` ${name}="([^"]*)"`).exec(node)?.[1] ?? '');
     const [left, top, right, bottom] = (attribute('bounds').match(/-?\d+/g) ?? []).map(Number);
@@ -65,10 +68,11 @@ const pressAt = ({ x, y }) => shell('input', 'tap', String(x), String(y));
 async function until(description, isDone, { timeout = 60_000, act = () => {} } = {}) {
   const start = Date.now();
   let screen = [];
+  busyReads = 0;
   while (Date.now() - start < timeout) {
     screen = readScreen();
     if (isDone(screen)) {
-      report(`# ok (${Math.round((Date.now() - start) / 1000)} s): ${description}`);
+      report(`# ok (${Math.round((Date.now() - start) / 1000)} s${busyReads ? `, ${busyReads} leituras com a tela em mudança` : ''}): ${description}`);
       return screen;
     }
     act(screen);
@@ -178,7 +182,9 @@ test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma �
   await sleep(3000);
   await fill('Sistólica', '125');
   await fill('Diastólica', '85');
-  await tap('Salvar medição', shows('Não, obrigado'));
+  // A oferta de segunda medição tem uma contagem de 60 s que muda a cada segundo; até ela acabar,
+  // o uiautomator não consegue ler a tela. Este tempo é do teste, não do app.
+  await tap('Salvar medição', shows('Não, obrigado'), { timeout: 180_000 });
   await tap('Não, obrigado', isGone('Não, obrigado'));
   await waitFor(/Pendente de sincronização/i, { scroll: true });
   assert.equal((await serverReadings()).length, 0, 'nada pode ter chegado ao servidor em modo avião');
