@@ -26,6 +26,8 @@ const decode = value => value
   .replaceAll('&quot;', '"').replaceAll('&apos;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 
 const ANR_DIALOG = /isn't responding$/;
+// Threads que explicam uma tela parada: interface, desenho e JavaScript.
+const ANR_THREADS = ['main"', 'RenderThread"', 'mqt_'];
 let anrCount = 0;
 // O uiautomator só lê a tela depois de 1 s sem mudança.
 let busyReads = 0;
@@ -169,12 +171,14 @@ after(async () => {
   // O anexo exige login no GitHub; o essencial também sai no log da execução.
   report(shell('logcat', '-d', '-s', 'ReactNativeJS:W', 'AndroidRuntime:E').split('\n').slice(-40).join('\n'));
   if (anrCount === 0) return;
+  // Motivo de cada aviso e a carga da máquina naquele momento.
+  report(shell('logcat', '-d', '-s', 'ActivityManager:E').split('\n').slice(0, 80).join('\n'));
   report(shell('dumpsys', 'activity', 'lastanr').split('\n').slice(0, 40).join('\n'));
   // A imagem do emulador permite root: é onde está o que a thread principal fazia.
   adb('root');
   await sleep(3000);
   adb('wait-for-device');
-  report(shell('for f in /data/anr/anr_*; do echo "== $f"; grep -m1 -A45 \'^"main"\' "$f"; done'));
+  report(shell(`for f in /data/anr/anr_*; do echo "== $f"; ${ANR_THREADS.map(name => `sed -n '/^"${name}/,/^$/p' "$f" | head -60`).join('; ')}; done`));
 });
 
 test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma única vez', async () => {
