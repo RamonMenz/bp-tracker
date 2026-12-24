@@ -1,5 +1,6 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook } from '@testing-library/react-native';
-import { onIdTokenChanged, type User } from 'firebase/auth';
+import { onIdTokenChanged, signOut, type User } from 'firebase/auth';
 import type { ReactNode } from 'react';
 
 import { auth } from '@/services/firebase';
@@ -87,4 +88,29 @@ test('refresh conserva o epoch, enquanto um login que substitui o User do mesmo 
   await act(async () => { pending.get(alice.uid)!(); await flush(); });
   expect(result.current.sessionEpoch).not.toBe(previous);
   expect(result.current.getSessionEpoch()).toBe(result.current.sessionEpoch);
+});
+
+test('sair apaga a cópia local da conta; falha ao sair e sessão expirada a preservam', async () => {
+  const copy = `@aferi/reading-outbox/${alice.uid}/m1`;
+  await AsyncStorage.setItem(copy, '{}');
+  const { result } = await renderHook(useSession, { wrapper });
+  await act(async () => { authChanged(alice); pending.get(alice.uid)!(); await flush(); });
+
+  jest.mocked(signOut).mockRejectedValueOnce(new Error('falha'));
+  await act(async () => { await expect(result.current.signOut()).rejects.toThrow('Não foi possível sair'); });
+  await act(async () => { authChanged(null); await flush(); });
+  expect(await AsyncStorage.getItem(copy)).toBe('{}');
+
+  await act(async () => { authChanged(alice); pending.get(alice.uid)!(); await flush(); });
+  await act(async () => { await result.current.signOut(); });
+  expect(await AsyncStorage.getItem(copy)).toBeNull();
+});
+
+test('a entrada de outra conta apaga a cópia deixada pela anterior', async () => {
+  await AsyncStorage.setItem(`@aferi/reading-outbox/${alice.uid}/m1`, '{}');
+  await AsyncStorage.setItem(`@aferi/reading-outbox/${bob.uid}/m2`, '{}');
+  await renderHook(useSession, { wrapper });
+  await act(async () => { authChanged(bob); await flush(); });
+  expect((await AsyncStorage.getAllKeys()).filter(key => key.includes('outbox'))).toEqual([`@aferi/reading-outbox/${bob.uid}/m2`]);
+  await AsyncStorage.clear();
 });

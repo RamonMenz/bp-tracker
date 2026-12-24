@@ -96,6 +96,9 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
     'expo-notifications',
   ],
   android: {
+    // Medição é dado sensível de saúde: a cópia local do que ainda não foi enviado
+    // (src/features/readings/reading-outbox.ts) não pode ir para o backup do Google.
+    allowBackup: false,
     // Não pode mudar depois de publicado na Play Store.
     package: 'com.ramonmenz.bptracker',
     permissions: [

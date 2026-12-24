@@ -29,6 +29,7 @@ import {
 } from '@/components/ui/icons';
 import { useDeleteAccount } from '@/features/auth/useDeleteAccount';
 import { useSession } from '@/features/auth/useSession';
+import { useSignOut } from '@/features/auth/useSignOut';
 import { usePrivacyConsent } from '@/features/privacy/usePrivacyConsent';
 import { useReminderSettings } from '@/features/reminders/useReminderSettings';
 import { useThemePreference } from '@/features/theme/useThemePreference';
@@ -112,7 +113,8 @@ function dateToTimeString(date: Date): string {
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { user, sessionEpoch, signOut, isLoading: isSigningOut } = useSession();
+  const { user, sessionEpoch } = useSession();
+  const { requestSignOut, dialog: signOutDialog, isSigningOut, error: signOutError } = useSignOut();
   const { consent } = usePrivacyConsent(user);
   const { settings, updateReminderTimes, toggleNotifications, isSaving, error } = useReminderSettings();
   const { requestDeletion, isDeleting } = useDeleteAccount();
@@ -120,7 +122,6 @@ export default function SettingsScreen() {
   const scheme = useColorScheme();
   const palette = colors[scheme];
 
-  const [signOutError, setSignOutError] = useState<string | null>(null);
   const [slots, setSlots] = useState<ReminderSlot[]>(DEFAULT_SLOTS);
   const [slotsSession, setSlotsSession] = useState<{ epoch: typeof sessionEpoch } | null>(null);
   const [openSlotIndex, setOpenSlotIndex] = useState<number | null>(null);
@@ -146,15 +147,6 @@ export default function SettingsScreen() {
       setShowSaveTimesSuccess(false);
     }
   }, [sessionEpoch, settings, slotsSession]);
-
-  async function handleSignOut(): Promise<void> {
-    setSignOutError(null);
-    try {
-      await signOut();
-    } catch (signOutErr) {
-      setSignOutError(signOutErr instanceof Error ? signOutErr.message : 'Não foi possível sair. Tente novamente.');
-    }
-  }
 
   /**
    * Navegação direta, sem passar por `useOnboardingGate` nem chamar `markOnboardingSeen` — a
@@ -401,7 +393,7 @@ export default function SettingsScreen() {
           </Text>
         ) : null}
 
-        <Button label="Sair" variant="secondary" icon={LogOutIcon} onPress={handleSignOut} loading={isSigningOut} />
+        <Button label="Sair" variant="secondary" icon={LogOutIcon} onPress={() => void requestSignOut()} loading={isSigningOut} />
 
         {signOutError ? (
           <Text variant="caption" accessibilityRole="alert" color={palette.danger}>
@@ -451,6 +443,8 @@ export default function SettingsScreen() {
           <ChevronRightIcon size={18} color={palette.primary} strokeWidth={2.25} />
         </Pressable>
       </Card>
+
+      {signOutDialog ? <ConfirmDialog {...signOutDialog} /> : null}
 
       <ConfirmDialog
         visible={isPrivacyPolicyFailed}
