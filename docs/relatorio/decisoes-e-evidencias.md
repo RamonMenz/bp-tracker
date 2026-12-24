@@ -920,7 +920,7 @@ num APK novo. Hashes são os commits de merge na `staging`.
 
 ## Entradas de 24/12/2026 — APK novo e fila de tarefas da madrugada (PRs #172 a #176)
 
-Situação ao escrever: os PRs #172 a #176 estão **abertos, sem mesclagem**. Nada desta seção foi testado em aparelho.
+Situação em 24/12/2026, 11:30 UTC: #172, #173 e #174 mesclados na `staging`; #175 e #176 abertos. Nada desta seção foi testado em aparelho.
 
 | ID | Decisão | Motivo |
 |---|---|---|
@@ -934,20 +934,21 @@ Situação ao escrever: os PRs #172 a #176 estão **abertos, sem mesclagem**. Na
 | E-140 | **Fluxos sem cobertura (PR #174).** Testes para login nativo, aceite de privacidade, exclusão de medição e repositório de lembretes; Jest 1.558 aprovados e 3 pulados; 6 de 6 defeitos introduzidos de propósito foram detectados. Achado não corrigido: falha ao **carregar** lembretes mostra mensagem que fala em **salvar** | PR #174 |
 | E-141 | **Contagem das medições (PR #175).** Cartão "Suas medições" na tela Registrar, com o dia e os últimos sete dias diante do objetivo de 3 por dia, fixo no código. Jest 1.548 aprovados e 3 pulados; e2e da Web 6 de 6; claro, escuro e zoom de 200% conferidos em captura. Com zoom de 200% a 180 px de largura, o título passa um pouco da borda (componente compartilhado, não alterado) | PR #175 |
 | E-142 | **Integração.** Os PRs #172 a #175 mesclados num worktree local: sem conflito, typecheck sem erro, Jest 1.588 aprovados e 3 pulados | Mesclar as quatro branches sobre `10e378b` |
-| E-143 | **Emulador Android no CI: não concluído (PR #176, rascunho, sobre o #172).** Duas execuções. O APK release compila e instala. Na primeira, o Android avisou que o app não respondia na primeira abertura, **sem causa registrada**; na segunda, com mais CPU e memória, o app abriu, entrou com conta sintética e chegou à autorização, mas o Pixel Launcher do emulador travou dez vezes e o roteiro parou ali. *Hipótese:* o aviso do launcher engoliu um toque. Offline (A3b) e Voltar (A8) **não foram verificados** | Actions, execuções `51505833551` e `51508165388` |
+| E-143 | **Emulador Android no CI (PR #176).** APK release num emulador Android 14 do GitHub, contra emuladores do Firebase e com dados sintéticos: a medição salva em modo avião sobrevive ao fechamento do app e sobe uma única vez (A3b), e o Voltar não reabre as boas-vindas (A8). Passou em duas execuções seguidas. As duas primeiras tentativas falharam: numa, o app não respondeu na primeira abertura, **sem causa registrada**; na outra, o Pixel Launcher do emulador travou, e a imagem foi trocada. O roteiro acusa os três defeitos num app simulado, não num APK com defeito. Login do Google e App Check são simulados; **não substitui o aparelho** | Actions, falhas `51505833551` e `51508165388`, aprovadas `51570689174` e `51573738859`; `tools/e2e-android/README.md` |
 
 ### Transições de pendências
 
 | ID | Situação em 24/12/2026 | Fonte |
 |---|---|---|
 | Q-053 | Release feito e APK gerado; o roteiro em aparelho continua pendente | E-137 |
+| Q-055 | Voltar do Android conferido no emulador; falta o aparelho | E-143 |
 
 ### Pendências
 
 | ID | Pendência | Origem |
 |---|---|---|
-| Q-056 | **(autor)** Depois de mesclar o #172 e levar à `main`, gerar outro APK e fazer A3b e A3c no aparelho | E-137, E-138 |
-| Q-057 | Emulador Android no CI: tentar imagem sem o Pixel Launcher e conferir o efeito de cada toque, ou fechar o #176. Se o aviso de "não responde" do próprio app reaparecer, investigar a causa | E-143 |
+| Q-056 | **(autor)** Com o #172 já mesclado, levar a correção à `main`, gerar outro APK e fazer A3b e A3c no aparelho | E-137, E-138 |
+| Q-057 | Se o aviso de "não responde" do app na abertura, visto uma vez no emulador, reaparecer no CI ou no aparelho, investigar a causa | E-143 |
 | Q-058 | **(autor)** Política de privacidade: `src/lib/legal.ts` tem endereço fictício e `public/privacidade.html` é rascunho com campos a preencher; o texto precisa citar a cópia local de D-048 | D-048 |
 | Q-059 | Alarme exato: a permissão está declarada, mas o app não pede ao usuário que a conceda; sem ela, o lembrete é agendado como inexato e pode atrasar. Leitura do código, não medido em aparelho | E-122 |
 | Q-060 | `functions/package.json` pede Node 20, já desativado. Sem efeito hoje, porque as Functions não estão implantadas (plano Spark); trocar antes de qualquer implantação, que exige o Blaze | Revisão de 23/12 |
