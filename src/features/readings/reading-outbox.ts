@@ -1,0 +1,220 @@
+import { z } from 'zod';
+
+import { logError } from '@/lib/logger';
+import type { ReadingInput } from '@/types/models';
+
+import { readingInputSchema } from './reading.schema';
+import { readingOutboxStorage } from './reading-outbox-storage';
+
+/**
+ * Cópia local das medições que o servidor ainda não confirmou — só no Android.
+ *
+ * No React Native o SDK do Firestore guarda a fila offline apenas em MEMÓRIA (não há IndexedDB):
+ * sem esta cópia, fechar o app antes de a rede voltar perde uma medição já informada como
+ * "Pendente de sincronização". O Firestore continua dono do envio, do cache e do que a tela
+ * mostra; aqui só fica o necessário para refazer a escrita, com o MESMO id, na próxima abertura.
+ *
+ * Uma chave por medição: apagar é uma operação única e um item ilegível não afeta os outros.
+ * Nada daqui vai para log, e falha de armazenamento nunca derruba o registro.
+ */
+export interface ReadingOutboxStorage {
+  getItem: (key: string) => Promise<string | null>;
+  setItem: (key: string, value: string) => Promise<void>;
+  removeItem: (key: string) => Promise<void>;
+  getAllKeys: () => Promise<readonly string[]>;
+}
+
+export type OutboxEntry =
+  /** `amended`: alterada depois de criada; se a criação já chegou ao servidor, falta a alteração. */
+  | { kind: 'create'; amended: boolean; input: ReadingInput }
+  | { kind: 'update'; input: ReadingInput }
+  | { kind: 'delete' };
+
+export type OutboxWrite =
+  | { kind: 'create'; input: ReadingInput }
+  /** `isNewEntry: false` = só atualiza o que já está guardado (a tela ainda espera o servidor). */
+  | { kind: 'update'; input: ReadingInput; isNewEntry: boolean }
+  /** Só substitui o que já está guardado, para uma medição excluída não reaparecer. */
+  | { kind: 'delete' };
+
+export interface OutboxTicket {
+  /** `false` na Web, onde o próprio Firestore persiste a fila. */
+  isDurable: boolean;
+  /** Resolve quando a cópia está no disco. Nunca rejeita. */
+  stored: Promise<void>;
+  /** O servidor confirmou: apaga a cópia, salvo se houver alteração mais nova. Nunca rejeita. */
+  confirm: () => Promise<void>;
+  /** A tela avisou que NÃO salvou: a cópia não pode reaparecer depois. Nunca rejeita. */
+  discard: () => Promise<void>;
+}
+
+export interface InterruptedWrite {
+  readingId: string;
+  entry: OutboxEntry;
+  confirm: () => Promise<void>;
+}
+
+const KEY_PREFIX = '@aferi/reading-outbox/';
+
+const storedInputSchema = z.preprocess((value) => {
+  if (typeof value !== 'object' || value === null || !('measuredAt' in value)) return value;
+  // JSON guarda a data como texto ISO.
+  return { ...value, measuredAt: typeof value.measuredAt === 'string' ? new Date(value.measuredAt) : value.measuredAt };
+}, readingInputSchema);
+
+const entrySchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('create'), amended: z.boolean(), input: storedInputSchema }).strict(),
+  z.object({ kind: z.literal('update'), input: storedInputSchema }).strict(),
+  z.object({ kind: z.literal('delete') }).strict(),
+]);
+
+/**
+ * Última revisão de cada chave escrita NESTE processo. Serve a dois fins: a confirmação de uma
+ * escrita antiga não apaga a alteração mais nova, e a retomada ignora o que ainda está na fila em
+ * memória do Firestore.
+ */
+const revisions = new Map<string, number>();
+let lastRevision = 0;
+let queue: Promise<unknown> = Promise.resolve();
+
+function ownerPrefix(uid: string): string {
+  return `${KEY_PREFIX}${uid}/`;
+}
+
+/** Uma operação por vez: alterar uma cópia é ler e regravar. */
+function enqueue<T>(operation: () => Promise<T>): Promise<T> {
+  const result = queue.then(operation);
+  queue = result.catch(() => undefined);
+  return result;
+}
+
+function enqueueSafely(scope: string, uid: string, operation: () => Promise<void>): Promise<void> {
+  // O erro do armazenamento pode carregar conteúdo: registra-se só que falhou.
+  return enqueue(operation).catch(() => logError(scope, new Error('outbox-storage-failed'), { uid }));
+}
+
+async function readEntry(storage: ReadingOutboxStorage, uid: string, key: string): Promise<OutboxEntry | null> {
+  const stored = await storage.getItem(key);
+  if (stored === null) return null;
+  try {
+    return entrySchema.parse(JSON.parse(stored));
+  } catch {
+    // Mantida no disco: a causa pode ser passageira (relógio do aparelho atrasado, por exemplo).
+    logError('readings.outbox.parse', new Error('outbox-parse-failed'), { uid });
+    return null;
+  }
+}
+
+function mergeEntry(previous: OutboxEntry | null, write: OutboxWrite): OutboxEntry | null {
+  if (write.kind === 'create') return { kind: 'create', amended: false, input: write.input };
+  if (write.kind === 'delete') return previous === null ? null : { kind: 'delete' };
+  if (previous?.kind === 'delete') return previous;
+  if (previous?.kind === 'create') {
+    // A alteração nunca reclassifica a origem da medição (mesma regra de updateReading).
+    return { kind: 'create', amended: true, input: { ...write.input, source: previous.input.source } };
+  }
+  return previous !== null || write.isNewEntry ? { kind: 'update', input: write.input } : null;
+}
+
+function claim(key: string): number {
+  revisions.set(key, ++lastRevision);
+  return lastRevision;
+}
+
+function confirmRevision(storage: ReadingOutboxStorage, uid: string, key: string, revision: number): Promise<void> {
+  return enqueueSafely('readings.outbox.confirm', uid, async () => {
+    if (revisions.get(key) === revision) {
+      await storage.removeItem(key);
+      revisions.delete(key);
+      return;
+    }
+    // Há alteração mais nova em trânsito. Se a criação já foi aceita, resta só a alteração.
+    const current = await readEntry(storage, uid, key);
+    if (current?.kind === 'create') {
+      await storage.setItem(key, JSON.stringify({ kind: 'update', input: current.input }));
+    }
+  });
+}
+
+/** Chamar junto da escrita no Firestore, no mesmo passo síncrono, para manter a mesma ordem. */
+export function recordInOutbox(uid: string, readingId: string, write: OutboxWrite): OutboxTicket {
+  const storage = readingOutboxStorage;
+  if (storage === null) {
+    const done = Promise.resolve();
+    return { isDurable: false, stored: done, confirm: () => done, discard: () => done };
+  }
+
+  const key = `${ownerPrefix(uid)}${readingId}`;
+  const revision = claim(key);
+  return {
+    isDurable: true,
+    stored: enqueueSafely('readings.outbox.store', uid, async () => {
+      const entry = mergeEntry(await readEntry(storage, uid, key), write);
+      if (entry !== null) await storage.setItem(key, JSON.stringify(entry));
+    }),
+    confirm: () => confirmRevision(storage, uid, key, revision),
+    discard: () => enqueueSafely('readings.outbox.discard', uid, async () => {
+      if (revisions.get(key) !== revision) return;
+      // Recusar a alteração não descarta a criação que ainda aguarda o servidor.
+      if (write.kind === 'update' && (await readEntry(storage, uid, key))?.kind === 'create') return;
+      await storage.removeItem(key);
+      revisions.delete(key);
+    }),
+  };
+}
+
+/** Escritas de uma execução anterior do app. Cada uma é entregue uma única vez por processo. */
+export async function takeInterruptedWrites(uid: string): Promise<InterruptedWrite[]> {
+  const storage = readingOutboxStorage;
+  if (storage === null) return [];
+  return enqueue(async () => {
+    const prefix = ownerPrefix(uid);
+    const interrupted: InterruptedWrite[] = [];
+    for (const key of await storage.getAllKeys()) {
+      if (!key.startsWith(prefix) || revisions.has(key)) continue;
+      const entry = await readEntry(storage, uid, key);
+      if (entry === null) continue;
+      const revision = claim(key);
+      interrupted.push({
+        readingId: key.slice(prefix.length),
+        entry,
+        confirm: () => confirmRevision(storage, uid, key, revision),
+      });
+    }
+    return interrupted;
+  });
+}
+
+/** Há medição guardada só neste aparelho? Falha de leitura responde `false` e é registrada. */
+export async function hasUnsyncedReadings(uid: string): Promise<boolean> {
+  const storage = readingOutboxStorage;
+  if (storage === null) return false;
+  try {
+    return await enqueue(async () => (await storage.getAllKeys()).some((key) => key.startsWith(ownerPrefix(uid))));
+  } catch {
+    logError('readings.outbox.check', new Error('outbox-storage-failed'), { uid });
+    return false;
+  }
+}
+
+async function removeMatching(shouldRemove: (key: string) => boolean): Promise<void> {
+  const storage = readingOutboxStorage;
+  if (storage === null) return;
+  await enqueue(async () => {
+    for (const key of await storage.getAllKeys()) {
+      if (!key.startsWith(KEY_PREFIX) || !shouldRemove(key)) continue;
+      await storage.removeItem(key);
+      revisions.delete(key);
+    }
+  });
+}
+
+/** Sair e excluir a conta apagam a cópia local. Rejeita em falha: quem chama decide o que dizer. */
+export function clearReadingOutbox(uid: string): Promise<void> {
+  return removeMatching((key) => key.startsWith(ownerPrefix(uid)));
+}
+
+/** Outra conta entrou neste aparelho: nada da anterior pode ficar guardado. */
+export function clearReadingOutboxExcept(uid: string): Promise<void> {
+  return removeMatching((key) => !key.startsWith(ownerPrefix(uid)));
+}
