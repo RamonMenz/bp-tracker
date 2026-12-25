@@ -19,12 +19,15 @@
  * `logError` (chaves de PII e de dado de medição são removidas lá), e este adapter nunca
  * identifica o usuário: não há `Sentry.setUser` em ponto nenhum, mesma paridade do lado nativo.
  */
-import * as Sentry from '@sentry/browser';
 import type { ErrorEvent } from '@sentry/browser';
 import Constants from 'expo-constants';
 
 import { logError, type CrashReporter } from '@/lib/logger';
 import { toError } from '@/lib/toError';
+
+import { loadSentry } from './loadSentry';
+
+type SentrySdk = typeof import('@sentry/browser');
 
 const extra = Constants.expoConfig?.extra as { sentry?: { dsn?: string } } | undefined;
 
@@ -77,41 +80,51 @@ function stripSensitiveFields(event: ErrorEvent): ErrorEvent {
 }
 
 /**
- * Memoiza o SDK já inicializado — mesmo desenho de `crashReporter.native.ts`.
+ * Memoiza o SDK já inicializado — mesmo desenho de `crashReporter.native.ts`. Guarda a promessa, e
+ * não o SDK: dois erros seguidos esperam o mesmo download e o mesmo `init`.
  *
- * `initAttempted` é uma bandeira à parte de `cached` porque os dois desfechos precisam ser
- * lembrados: inicializou (devolve o SDK em toda chamada seguinte, sem um segundo `Sentry.init`) e
- * NÃO dá para inicializar (vira no-op silencioso, com o aviso registrado uma vez só, em vez de um
- * `logError` por erro reportado). É o mesmo padrão de `initAppCheck()` quando a site key falta.
- *
- * A inicialização é PREGUIÇOSA de propósito: no topo do módulo, `Sentry.init()` rodaria só por
- * alguém importar este arquivo — inclusive em teste, e inclusive em `__DEV__`, onde `logError` nem
- * chega a consultar o coletor.
+ * O SDK é baixado só no primeiro erro: ele é cerca de 1/5 do código da Web, e quase nenhuma
+ * abertura do app tem erro para relatar. Pelo mesmo motivo a inicialização não fica no topo do
+ * módulo, onde rodaria só por alguém importar este arquivo.
  */
-let cached: typeof Sentry | null = null;
-let initAttempted = false;
+let client: Promise<SentrySdk | null> | null = null;
 
-function getSentryClient(): typeof Sentry | null {
-  if (initAttempted) {
-    return cached;
+function getSentryClient(): Promise<SentrySdk | null> {
+  if (client !== null) {
+    return client;
   }
-
-  // Marcado ANTES do `logError` abaixo, e não depois: em produção `logError` entrega justamente a
-  // este reporter, que chamaria `getSentryClient()` de novo. Com a bandeira já de pé, essa segunda
-  // entrada devolve `null` na primeira linha em vez de recursar.
-  initAttempted = true;
 
   const dsn = extra?.sentry?.dsn;
 
   if (dsn === undefined || dsn === '') {
+    // Marcado ANTES do `logError`, e não depois: em produção `logError` entrega justamente a este
+    // reporter, que chamaria `getSentryClient()` de novo — com a promessa já guardada, essa segunda
+    // entrada sai na primeira linha em vez de recursar.
+    client = Promise.resolve(null);
     // Sem DSN não há para onde mandar: não inicializa e segue sem coletor, do mesmo jeito que o
     // App Check segue sem atestação quando a site key falta. Derrubar o app por causa disso — ou
     // repetir o aviso a cada erro reportado — seria pior que o ponto cego.
     logError('crashReporter.web.init', new Error('Sentry DSN ausente'));
-    return null;
+    return client;
   }
 
-  Sentry.init({
+  client = loadSentry().then(
+    (sentry) => {
+      initSentry(sentry, dsn);
+      return sentry;
+    },
+    () => {
+      // Sem rede não dá para baixar o SDK (nem daria para enviar o erro): o próximo erro tenta de novo.
+      client = null;
+      return null;
+    },
+  );
+
+  return client;
+}
+
+function initSentry(sentry: SentrySdk, dsn: string): void {
+  sentry.init({
     dsn,
     // Nada de IP, cookie ou header capturado automaticamente pelo SDK.
     sendDefaultPii: false,
@@ -128,32 +141,34 @@ function getSentryClient(): typeof Sentry | null {
     beforeBreadcrumb: () => null,
     beforeSend: stripSensitiveFields,
   });
-
-  cached = Sentry;
-
-  return cached;
 }
 
 export const crashReporter: CrashReporter = {
   recordError(scope, error, context) {
-    try {
-      const sentry = getSentryClient();
-
-      if (sentry === null) {
-        return;
-      }
-
-      // `scope` como TAG: é o que agrupa e filtra os erros no painel por origem ("readings.add",
-      // "appCheck.init") em vez de por mensagem, que varia demais — mesmo papel do `jsErrorName`
-      // no lado nativo. O `context` vai como `extra` sem passar por sanitização de novo: quem
-      // chamou já passou por `logError`, que é o dono dessa regra (CLAUDE.md §4.5).
-      sentry.captureException(toError(error), { tags: { scope }, extra: context });
-    } catch {
-      // Engolir aqui é deliberado, e este é o único ponto do app onde isso se justifica apesar do
-      // CLAUDE.md §4.5 ("todo catch faz algo"): as duas saídas normais estão fechadas — chamar
-      // `logError` recursaria de volta para este mesmo reporter, e `console` é proibido fora de
-      // `logger.ts`. Quem chamou `logError` já estava tratando uma falha; falhar ao REPORTAR essa
-      // falha não pode derrubar o app do usuário por cima disso.
-    }
+    void report(scope, error, context);
   },
 };
+
+async function report(scope: string, error: unknown, context: Record<string, unknown>): Promise<void> {
+  try {
+    // Antes da espera: o stack de um valor que não é `Error` nasce aqui.
+    const reported = toError(error);
+    const sentry = await getSentryClient();
+
+    if (sentry === null) {
+      return;
+    }
+
+    // `scope` como TAG: é o que agrupa e filtra os erros no painel por origem ("readings.add",
+    // "appCheck.init") em vez de por mensagem, que varia demais — mesmo papel do `jsErrorName`
+    // no lado nativo. O `context` vai como `extra` sem passar por sanitização de novo: quem
+    // chamou já passou por `logError`, que é o dono dessa regra (CLAUDE.md §4.5).
+    sentry.captureException(reported, { tags: { scope }, extra: context });
+  } catch {
+    // Engolir aqui é deliberado, e este é o único ponto do app onde isso se justifica apesar do
+    // CLAUDE.md §4.5 ("todo catch faz algo"): as duas saídas normais estão fechadas — chamar
+    // `logError` recursaria de volta para este mesmo reporter, e `console` é proibido fora de
+    // `logger.ts`. Quem chamou `logError` já estava tratando uma falha; falhar ao REPORTAR essa
+    // falha não pode derrubar o app do usuário por cima disso.
+  }
+}

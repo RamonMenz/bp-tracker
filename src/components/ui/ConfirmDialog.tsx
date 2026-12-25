@@ -51,6 +51,7 @@ export function ConfirmDialog({
   return (
     <Modal
       visible={visible}
+      aria-label={title}
       transparent
       animationType="fade"
       // Botão físico "voltar" do Android: sem isto o diálogo vira uma armadilha na única
@@ -70,7 +71,7 @@ export function ConfirmDialog({
           {/* Com zoom ou fonte ampliada o conteúdo passa da altura da tela: sem rolagem, os botões
               ficariam fora de alcance (CLAUDE.md §4.7). */}
           <ScrollView contentContainerStyle={{ gap: 8 }}>
-            <Text variant="sectionHeader">{title}</Text>
+            <Text variant="sectionHeader" accessibilityRole="header">{title}</Text>
             <Text variant="body">{message}</Text>
 
             {/* Empilhado e em largura cheia, não lado a lado: com o texto ampliado (o app nunca

@@ -96,6 +96,8 @@ export function ConsentScreen({
         accessibilityRole="checkbox"
         accessibilityLabel={CONSENT_AUTHORIZATION_TEXT}
         accessibilityState={{ checked: isAuthorized, disabled: isSaving }}
+        // O react-native-web ignora accessibilityState: sem o aria-*, a Web não anuncia o estado.
+        aria-checked={isAuthorized}
         disabled={isSaving}
         onPress={() => setIsAuthorized((current) => !current)}
         className="min-h-[56px] flex-row items-center gap-3 rounded-2xl border-2 px-4 py-4"

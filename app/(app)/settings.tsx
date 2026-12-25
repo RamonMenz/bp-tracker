@@ -57,6 +57,7 @@ interface ReminderSlot {
 }
 
 const SAVE_TIMES_SUCCESS_MESSAGE = 'Horários salvos.';
+const REMINDERS_OFF_MESSAGE = 'Horários salvos, mas os lembretes estão desligados. Ligue “Notificações” para receber os avisos.';
 /** Some sozinho depois de um tempo — confirmação é feedback de passagem, não um estado que fica
  *  preso na tela até a próxima ação do usuário. */
 const SAVE_TIMES_SUCCESS_TIMEOUT_MS = 4000;
@@ -192,15 +193,15 @@ export default function SettingsScreen() {
     );
   }
 
-  async function handleSaveTimes(): Promise<void> {
-    const reminderTimes = slots
-      .filter((slot) => slot.enabled)
-      .map((slot) => slot.time)
-      .sort();
+  const enabledTimes = slots
+    .filter((slot) => slot.enabled)
+    .map((slot) => slot.time)
+    .sort();
 
+  async function handleSaveTimes(): Promise<void> {
     setShowSaveTimesSuccess(false);
 
-    const success = await updateReminderTimes(reminderTimes);
+    const success = await updateReminderTimes(enabledTimes);
 
     if (success) {
       setShowSaveTimesSuccess(true);
@@ -227,16 +228,18 @@ export default function SettingsScreen() {
               <View className="flex-1">
                 <Text variant="body">Notificações</Text>
                 <Text variant="caption">
-                  {settings?.reminderTimes.length === 0
-                    ? 'Salve os horários em que deseja receber um aviso.'
-                    : 'Avisos diários neste aparelho nos horários salvos. Se você medir até 2 horas antes, o aviso seguinte não toca.'}
+                  {settings === null
+                    ? 'Carregando suas preferências. Sem internet, elas aparecem quando a conexão voltar.'
+                    : settings.notificationsEnabled
+                      ? 'Avisos diários neste aparelho nos horários salvos. Se você medir até 2 horas antes, o aviso seguinte não toca.'
+                      : 'Desligadas. Ligue para receber um aviso por dia em cada horário ativo abaixo.'}
                 </Text>
               </View>
               <Toggle
                 accessibilityLabel="Ativar notificações de lembrete"
                 value={settings?.notificationsEnabled ?? false}
                 disabled={isReminderFormDisabled}
-                onChange={(enabled) => void toggleNotifications(enabled)}
+                onChange={(enabled) => void toggleNotifications(enabled, enabledTimes)}
               />
             </View>
 
@@ -294,15 +297,17 @@ export default function SettingsScreen() {
 
             {isAwaitingServer ? (
               <Text variant="caption" accessibilityLiveRegion="polite">
-                Sem resposta do servidor. A mudança será salva quando a internet voltar. Se você fechar o app antes, ela
-                se perde.
+                Sem resposta do servidor. A mudança já vale neste aparelho e será enviada quando a internet voltar.
               </Text>
             ) : null}
 
             {error ? (
               <InlineFeedback tone="danger" message={error} />
             ) : showSaveTimesSuccess ? (
-              <InlineFeedback tone="success" message={SAVE_TIMES_SUCCESS_MESSAGE} />
+              <InlineFeedback
+                tone="success"
+                message={settings?.notificationsEnabled ? SAVE_TIMES_SUCCESS_MESSAGE : REMINDERS_OFF_MESSAGE}
+              />
             ) : null}
 
             {settings?.notificationsEnabled ? (
@@ -348,7 +353,7 @@ export default function SettingsScreen() {
 
         {/* radiogroup + radio é a semântica correta para "escolha uma entre três": o leitor de
             tela anuncia "opção 2 de 3, marcada", em vez de tratar cada botão como isolado. */}
-        <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
+        <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup" accessibilityLabel="Tema do app">
           {THEME_OPTIONS.map((option) => {
             const isActive = themePreference === option.value;
             const OptionIcon = option.icon;
@@ -359,6 +364,8 @@ export default function SettingsScreen() {
                 accessibilityRole="radio"
                 accessibilityLabel={option.label}
                 accessibilityState={{ checked: isActive, selected: isActive }}
+                // O react-native-web ignora accessibilityState: sem o aria-*, a Web não anuncia o estado.
+                aria-checked={isActive}
                 onPress={() => setThemePreference(option.value)}
                 className="min-h-[48px] min-w-[48px] shrink grow items-center justify-center gap-1.5 rounded-2xl border px-2 py-3"
                 style={{

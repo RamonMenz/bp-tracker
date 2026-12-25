@@ -24,7 +24,7 @@ import { useReadings } from '@/features/readings/useReadings';
 import { useReadingsTrend } from '@/features/readings/useReadingsTrend';
 import { useToday } from '@/features/readings/useToday';
 import { useReportPdf } from '@/features/report/useReportPdf';
-import { dayKey, dayLabel } from '@/lib/datetime';
+import { dayKey, dayLabel, formatDayAndTime } from '@/lib/datetime';
 import { focusWithoutScrolling } from '@/lib/focus';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
@@ -129,6 +129,8 @@ export default function HistoryScreen() {
 
   /** id da medição aguardando confirmação — null enquanto não há diálogo aberto. */
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
+  /** Qual medição será excluída. Fica como está ao fechar: o diálogo ainda aparece enquanto some. */
+  const [deleteMessage, setDeleteMessage] = useState('');
   const [isExportDialogOpen, setIsExportDialogOpen] = useState(false);
   const [isReportDialogOpen, setIsReportDialogOpen] = useState(false);
   /** Erro do relatório que chega com o diálogo fechado — no Android, a folha de compartilhamento
@@ -170,6 +172,12 @@ export default function HistoryScreen() {
     // diálogo — qualquer efeito nosso rodaria tarde demais.
     focusWithoutScrolling(deleteFocusAnchorRef.current);
 
+    const reading = readings.find((candidate) => candidate.id === readingId);
+    setDeleteMessage(
+      reading
+        ? `${reading.systolic} por ${reading.diastolic} mmHg, ${formatDayAndTime(reading.measuredAt)}. Essa ação não pode ser desfeita.`
+        : 'Essa ação não pode ser desfeita.',
+    );
     setPendingDeleteId(readingId);
   }
 
@@ -307,7 +315,7 @@ export default function HistoryScreen() {
       <ConfirmDialog
         visible={pendingDeleteId !== null}
         title="Excluir medição?"
-        message="Essa ação não pode ser desfeita."
+        message={deleteMessage}
         confirmLabel="Excluir"
         isDestructive
         onConfirm={handleConfirmDelete}

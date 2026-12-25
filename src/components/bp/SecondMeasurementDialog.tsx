@@ -64,6 +64,7 @@ export function SecondMeasurementDialog({
   return (
     <Modal
       visible={visible}
+      aria-label="Segunda medição"
       transparent
       animationType="fade"
       // Botão físico "voltar" do Android: sem isto o pop-up vira uma armadilha na única plataforma
@@ -76,7 +77,7 @@ export function SecondMeasurementDialog({
               ficariam fora de alcance (CLAUDE.md §4.7). */}
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 16 }}>
             <View className="gap-1">
-              <Text variant="sectionHeader">Segunda medição</Text>
+              <Text variant="sectionHeader" accessibilityRole="header">Segunda medição</Text>
               <Text variant="caption">
                 Digite os valores da nova leitura. A observação e o horário continuam sendo os da primeira
                 medição.

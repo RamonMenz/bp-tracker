@@ -3,6 +3,7 @@ import { deleteUser } from 'firebase/auth';
 
 import { clearReadingOutbox } from '@/features/readings/reading-outbox';
 import { syncLocalReminders } from '@/features/reminders/localReminders';
+import { clearStoredReminderSettings } from '@/features/reminders/reminder-settings.storage';
 import { logError } from '@/lib/logger';
 import { auth } from '@/services/firebase';
 
@@ -134,6 +135,7 @@ async function performDeletion(uid: string, shouldReauthenticate: boolean): Prom
   }
   try {
     await clearReadingOutbox(uid);
+    await clearStoredReminderSettings();
   } catch {
     logError('auth.deleteAccount.outbox', new Error('Limpeza da fila local não concluída'), { uid });
     return { status: 'failed', message: OUTBOX_FAILURE_MESSAGE, canResume: true };

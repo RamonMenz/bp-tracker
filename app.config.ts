@@ -128,6 +128,8 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
     output: 'single',
     favicon: './assets/favicon.png',
     bundler: 'metro',
+    // Idioma declarado na página: escolhe a voz do leitor de tela e evita a oferta de tradução.
+    lang: 'pt-BR',
   },
   extra: {
     ...config.extra,

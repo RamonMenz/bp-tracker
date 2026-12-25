@@ -129,12 +129,12 @@ it('mostra o selo só enquanto a linha está pendente e mantém uma única medi�
   useReadings.mockReturnValue({ readings: [{ ...READING, hasPendingWrites: true }], isLoading: false, error: null });
   const { rerender } = await render(<HistoryScreen />);
   expect(screen.getByText(/Pendente de sincronização/)).toBeOnTheScreen();
-  expect(screen.getAllByLabelText('Excluir medição')).toHaveLength(1);
+  expect(screen.getAllByLabelText(/^Excluir medição de/)).toHaveLength(1);
 
   useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null });
   await rerender(<HistoryScreen />);
   expect(screen.queryByText(/Pendente de sincronização/)).toBeNull();
-  expect(screen.getAllByLabelText('Excluir medição')).toHaveLength(1);
+  expect(screen.getAllByLabelText(/^Excluir medição de/)).toHaveLength(1);
 });
 
 /**
@@ -143,7 +143,7 @@ it('mostra o selo só enquanto a linha está pendente e mantém uma única medi�
  * aparecia e o array de botões, que carregava o onPress real, era descartado em silêncio.
  * Hoje quem confirma é o ConfirmDialog (sobre o Modal), que renderiza nas duas plataformas.
  *
- * `getByLabelText('Excluir medição')` resolve para o botão PERSISTENTE de ReadingRow — o botão
+ * `getByLabelText(/^Excluir medição de/)` resolve para o botão PERSISTENTE de ReadingRow — o botão
  * revelado pelo swipe tem o mesmo rótulo, mas fica escondido da árvore de acessibilidade de
  * propósito (só um dos dois pode ser alcançável, senão o rótulo vira ambíguo). A cobertura dos
  * dois caminhos (botão persistente e a accessibilityAction "delete") mora em ReadingRow.test.tsx,
@@ -153,11 +153,12 @@ describe('HistoryScreen — exclusão de medição', () => {
   it('exclui a medição ao confirmar no diálogo aberto pela linha do histórico', async () => {
     await render(<HistoryScreen />);
 
-    fireEvent.press(screen.getByLabelText('Excluir medição'));
+    fireEvent.press(screen.getByLabelText(/^Excluir medição de/));
 
     // O diálogo precisa existir de fato — é exatamente o que faltava na web.
     expect(await screen.findByText('Excluir medição?')).toBeTruthy();
-    expect(screen.getByText('Essa ação não pode ser desfeita.')).toBeTruthy();
+    // E dizer qual medição será apagada: com a lista atrás do fundo escuro, não dá para conferir.
+    expect(screen.getByText(new RegExp(`^${READING.systolic} por ${READING.diastolic} mmHg, .+ Essa ação não pode ser desfeita\\.$`))).toBeTruthy();
 
     // Abrir o diálogo não pode, sozinho, apagar nada.
     expect(deleteReadingMock).not.toHaveBeenCalled();
@@ -171,7 +172,7 @@ describe('HistoryScreen — exclusão de medição', () => {
   it('não exclui nada ao cancelar a confirmação', async () => {
     await render(<HistoryScreen />);
 
-    fireEvent.press(screen.getByLabelText('Excluir medição'));
+    fireEvent.press(screen.getByLabelText(/^Excluir medição de/));
     // Confirma que o diálogo abriu de fato — sem isto o teste passaria mesmo se o "Cancelar"
     // nunca tivesse chegado a existir.
     expect(await screen.findByText('Excluir medição?')).toBeTruthy();
@@ -193,7 +194,7 @@ describe('HistoryScreen — edição de medição', () => {
   it('abre a tela de edição da medição tocada, com o id dela na rota', async () => {
     await render(<HistoryScreen />);
 
-    fireEvent.press(screen.getByLabelText(/128 por 82/));
+    fireEvent.press(screen.getByLabelText(/^128 por 82/));
 
     expect(mockPush).toHaveBeenCalledTimes(1);
     expect(mockPush).toHaveBeenCalledWith('/(app)/edit-reading/reading-1');
@@ -202,7 +203,7 @@ describe('HistoryScreen — edição de medição', () => {
   it('tocar na linha não abre o diálogo de exclusão', async () => {
     await render(<HistoryScreen />);
 
-    fireEvent.press(screen.getByLabelText(/128 por 82/));
+    fireEvent.press(screen.getByLabelText(/^128 por 82/));
 
     expect(screen.queryByText('Excluir medição?')).toBeNull();
     expect(deleteReadingMock).not.toHaveBeenCalled();
@@ -211,7 +212,7 @@ describe('HistoryScreen — edição de medição', () => {
   it('tocar em excluir não navega para a edição', async () => {
     await render(<HistoryScreen />);
 
-    fireEvent.press(screen.getByLabelText('Excluir medição'));
+    fireEvent.press(screen.getByLabelText(/^Excluir medição de/));
 
     expect(await screen.findByText('Excluir medição?')).toBeTruthy();
     expect(mockPush).not.toHaveBeenCalled();
@@ -230,7 +231,7 @@ describe('HistoryScreen — progresso da exclusão', () => {
     await render(<HistoryScreen />);
 
     expect(screen.getAllByLabelText('Excluindo medição')).toHaveLength(1);
-    const [deletingButton, otherButton] = screen.getAllByLabelText('Excluir medição');
+    const [deletingButton, otherButton] = screen.getAllByLabelText(/^Excluir medição de/);
     await fireEvent.press(deletingButton);
     expect(screen.queryByText('Excluir medição?')).toBeNull();
 

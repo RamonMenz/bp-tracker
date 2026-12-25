@@ -1098,3 +1098,49 @@ PR #186 mesclado na `main` (`f715f34`) e publicado na Web. Percurso no Chromium 
 | E-170 | **Valores encobertos ou cortados com letras grandes:** no Histórico, o selo de classificação cobria a pressão; na média da segunda medição, o último dígito era cortado. O selo agora desce quando não cabe ao lado, e o número grande quebra depois da barra. Corrigidos também: títulos de cartão cortados com reticências, conteúdo da exportação CSV cortado à esquerda e legenda do gráfico vazando | Mesmo teste (selo); inspeção visual no Chromium (demais) |
 
 **Limite:** o zoom do navegador aproxima, mas não reproduz, a fonte grande do Android nem o teclado aberto sobre os diálogos; falta conferir em aparelho (item W7 do roteiro).
+
+## Entradas de 25/12/2026 — leitor de tela
+
+PRs #187 (`staging`) e #188 (`main`, `e64e8c7`) mesclados. Leitura da árvore de acessibilidade do Chromium, na branch `fix/leitor-de-tela`.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-171 | **Na Web, o leitor de tela não sabia o que estava marcado:** tema do app, período do gráfico, "Pulso e observação" aberto ou fechado e a caixa do consentimento. O react-native-web ignora `accessibilityState`; agora o estado vai também em `aria-*`. O período do gráfico passou de botões a opções exclusivas, como os demais seletores | `npm run test:e2e:web`, teste "Leitor de tela…" (não cobre o consentimento) |
+| E-172 | **Títulos e diálogos:** nenhum título de Registrar, Histórico e Ajustes era anunciado como título, e os diálogos não tinham nome na Web. Corrigido; os títulos valem também para o Android | Mesmo teste |
+| E-173 | **Excluir medição:** todos os botões tinham o mesmo nome, e a confirmação não dizia qual medição seria apagada. Agora os dois dizem o valor e a hora, para todos os usuários | Mesmo teste e `history.test.tsx` |
+| E-174 | **Contraste:** nenhum texto abaixo de 4,5:1 em Registrar, Histórico, exportação CSV, Ajustes e entrada, nos temas claro e escuro. Mede só texto, não ícones nem bordas | Medição avulsa no Chromium, com controle positivo |
+| E-175 | **PDF do Android:** em 87 posições da tabela na página, o cabeçalho nunca ficou sem linha abaixo. Aproximação no Chromium; não valida o motor do Android | Medição avulsa sobre `buildReportHtml`, com controle positivo |
+
+**Limite:** nenhum leitor de tela real foi usado (TalkBack, NVDA ou VoiceOver); falta conferir com o TalkBack em aparelho.
+
+## Entradas de 25/12/2026 — abertura da Web
+
+Emulador na `main` (`e64e8c7`, release #188): 9 de 9 (execução 51837276983). Medições abaixo na branch `fix/leitor-de-tela`, com o export do produto servido em Brotli, rede de 1,6 Mbps e 150 ms e CPU 4× mais lenta, até a tela de entrada.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-176 | **Primeira abertura da Web: de 7,5 s para 5,8 s** (mediana de 4); com o cache do navegador, de cerca de 1,5 s para 1,2 s. O código inicial caiu de 5,8 MB para 4,3 MB (de 1,16 MB para 0,89 MB em Brotli) | Medição avulsa no Chromium sobre `npx expo export -p web` |
+| E-177 | **De onde veio a redução:** o Sentry (1,2 MB) passa a ser baixado só no primeiro erro, e as mensagens do Zod em idiomas não usados (270 kB) saem do pacote, também no Android. Num export com endereço fictício, o primeiro erro baixou o SDK e tentou enviar o evento, já sem a mensagem. As regras de privacidade não mudaram | `crashReporter.web*.test.ts`, `metro.config.js` |
+| E-178 | **A página se declarava em inglês**, o que pode dar voz inglesa ao leitor de tela e oferta de tradução. Agora é `pt-BR`. A espera pelo código, antes em branco, mostra "Carregando o BP Tracker…" nos temas claro e escuro | `npm run test:e2e:web`, teste "Leitor de tela…" (idioma); inspeção visual (espera) |
+
+**Limites:** rede e CPU simuladas, não um celular. Se faltar rede no primeiro erro, o Sentry não é baixado e esse erro não é relatado; antes ele também não seria enviado sem rede.
+
+## Entradas de 25/12/2026 — ativar e mudar lembretes
+
+Branch `fix/lembretes-sem-rede`, a partir da `fix/leitor-de-tela`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-054 | Sem resposta do servidor em 4 segundos, a mudança nos lembretes passa a valer no aparelho e fica guardada nele até ser enviada. Se o servidor a recusar, voltam as preferências que ele tem. Substitui o limite registrado em E-159. Escolha do assistente, a confirmar pelo autor | Lembrete é local; depender da internet para mudá-lo contraria o objetivo do app |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-179 | **Ativar os lembretes falhava em silêncio ou com erro.** "Salvar horários" dizia "Horários salvos." mesmo com os lembretes desligados; ligar "Notificações" sem salvar antes dava erro, embora três horários aparecessem ativos; e um horário mudado sem salvar era ignorado. Agora ligar usa os horários da tela, e salvar com os lembretes desligados avisa que nada vai tocar | `__tests__/app/(app)/settings.test.tsx` |
+| E-180 | **Abrir o app Android sem internet:** o cache do Firestore fica só em memória, então Ajustes mostrava "desligado" e 08:00/14:00/20:00 no lugar das preferências reais, e medir não dispensava o aviso seguinte. As preferências passam a ter uma cópia no aparelho, só da conta aberta e apagada na exclusão da conta | `reminder-lifecycle.test.tsx`, bloco "sem internet" |
+| E-181 | **Mudar lembretes sem internet** vale no aparelho, sobrevive a fechar o app e é reenviado ao abrir | Mesmo bloco; `tools/e2e-android/e2e.mjs`, teste "sem rede, mudar os horários…" (emulador ainda não executado nesta entrada) |
+
+**Limites:** nada foi testado em aparelho. Se a mesma conta mudar os lembretes em outro celular enquanto este tem uma mudança por enviar, vale a que chegar por último ao servidor.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-182 | **E-179 e E-181 confirmadas no emulador Android 14:** 10 de 10 testes no commit `ad7270a`. Ligar os lembretes sem salvar horários antes agendou os três da tela; em modo avião, retirar as 20:00 mudou a agenda, a mudança voltou depois de forçar a parada do app e chegou ao servidor quando a rede voltou | Execução 51841218097 de `android-e2e.yml` |

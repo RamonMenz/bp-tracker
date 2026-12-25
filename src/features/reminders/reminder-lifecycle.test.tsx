@@ -83,6 +83,11 @@ beforeEach(() => {
   jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: jest.fn() });
   stored = new Map();
   listeners = new Map();
+  // O resetAllMocks acima também zera o AsyncStorage simulado.
+  const files = new Map<string, string>();
+  jest.mocked(AsyncStorage.getItem).mockImplementation(async (key) => files.get(key) ?? null);
+  jest.mocked(AsyncStorage.setItem).mockImplementation(async (key, value) => { files.set(key, value); });
+  jest.mocked(AsyncStorage.removeItem).mockImplementation(async (key) => { files.delete(key); });
   jest.mocked(onIdTokenChanged).mockImplementation((_auth, next) => {
     authChanged = (user) => {
       Object.defineProperty(auth, 'currentUser', { configurable: true, value: user });
@@ -149,7 +154,7 @@ it('só agenda horários salvos com notificações ativas e pede permissão sem 
   expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
 
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValueOnce(undetermined);
-  await act(async () => { await result.current.toggleNotifications(true); });
+  await act(async () => { await result.current.toggleNotifications(true, ['09:30']); });
   await waitFor(() => expect(stored.has('reminder-09:30')).toBe(true));
   expect(Notifications.requestPermissionsAsync).toHaveBeenCalledTimes(1);
   expect(Notifications.setNotificationChannelAsync).toHaveBeenCalledWith(
@@ -163,35 +168,107 @@ it('só agenda horários salvos com notificações ativas e pede permissão sem 
   await waitFor(() => expect([...stored.keys()]).toEqual(['reminder-16:45']));
 
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(undetermined);
-  await act(async () => { await result.current.toggleNotifications(false); });
+  await act(async () => { await result.current.toggleNotifications(false, ['16:45']); });
   await waitFor(() => expect(stored.size).toBe(0));
 });
 
-it('sem resposta do servidor, avisa que a mudança ainda não vale, e some ao confirmar', async () => {
-  const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
-  await openSession(ALICE);
-  await act(() => setReminderSettings(ALICE.uid, ['08:00'], false));
-  let confirm!: () => void;
-  jest.mocked(writeReminderSettings).mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve; }));
-  jest.useFakeTimers();
-  try {
-    let saved!: Promise<boolean>;
-    await act(() => { saved = result.current.updateReminderTimes(['09:00']); });
-    await act(() => jest.advanceTimersByTime(3999));
-    expect(result.current).toMatchObject({ isSaving: true, isAwaitingServer: false });
-    await act(() => jest.advanceTimersByTime(1));
-    expect(result.current.isAwaitingServer).toBe(true);
-
-    await act(async () => { confirm(); await saved; });
-    expect(result.current).toMatchObject({ isSaving: false, isAwaitingServer: false, error: null });
-
-    // Salvo antes do prazo: o aviso não pode aparecer depois.
-    await act(async () => { await result.current.updateReminderTimes(['10:00']); });
-    await act(() => jest.advanceTimersByTime(10_000));
-    expect(result.current.isAwaitingServer).toBe(false);
-  } finally {
-    jest.useRealTimers();
+describe('sem internet', () => {
+  /** O app fechado e aberto de novo, sem que o servidor responda. */
+  async function reopen(current: { unmount: () => Promise<void> }) {
+    await current.unmount();
+    listeners.clear();
+    const next = await renderHook(useTestSession, { wrapper: Wrapper });
+    await openSession(ALICE);
+    return next;
   }
+
+  it('a mudança passa a valer no aparelho, sobrevive a fechar o app e é reenviada', async () => {
+    const first = await renderHook(useTestSession, { wrapper: Wrapper });
+    await openSession(ALICE);
+    await act(() => setReminderSettings(ALICE.uid, ['08:00']));
+    await waitFor(() => expect([...stored.keys()]).toEqual(['reminder-08:00']));
+    jest.mocked(writeReminderSettings).mockImplementation(() => new Promise(() => undefined));
+
+    jest.useFakeTimers();
+    try {
+      let saved!: Promise<boolean>;
+      await act(() => { saved = first.result.current.updateReminderTimes(['09:00']); });
+      await act(() => jest.advanceTimersByTime(3999));
+      expect(first.result.current).toMatchObject({ isSaving: true, isAwaitingServer: false });
+      expect([...stored.keys()]).toEqual(['reminder-08:00']);
+      await act(async () => { jest.advanceTimersByTime(1); expect(await saved).toBe(true); });
+      expect(first.result.current).toMatchObject({ isSaving: false, isAwaitingServer: true, error: null });
+
+      // A segunda mudança já sabe que não há resposta: não espera de novo.
+      await act(() => { saved = first.result.current.updateReminderTimes(['10:00']); });
+      await act(async () => { jest.advanceTimersByTime(1); expect(await saved).toBe(true); });
+    } finally {
+      jest.useRealTimers();
+    }
+    await waitFor(() => expect([...stored.keys()]).toEqual(['reminder-10:00']));
+
+    let confirm!: () => void;
+    jest.mocked(writeReminderSettings).mockClear()
+      .mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve; }));
+    const { result } = await reopen(first);
+    expect(result.current).toMatchObject({ settings: { reminderTimes: ['10:00'] }, isAwaitingServer: true });
+    expect(writeReminderSettings).toHaveBeenCalledWith(ALICE.uid, { reminderTimes: ['10:00'], notificationsEnabled: true });
+
+    // O valor antigo do servidor chega antes da confirmação e não desfaz a mudança.
+    await act(() => setReminderSettings(ALICE.uid, ['08:00']));
+    expect(result.current.settings?.reminderTimes).toEqual(['10:00']);
+    await act(async () => confirm());
+    await waitFor(() => expect(result.current.isAwaitingServer).toBe(false));
+    expect([...stored.keys()]).toEqual(['reminder-10:00']);
+  });
+
+  it('abrir sem rede mostra as preferências reais, e medir ainda dispensa o próximo aviso', async () => {
+    const first = await renderHook(useTestSession, { wrapper: Wrapper });
+    await openSession(ALICE);
+    const soon = new Date(Date.now() + 60 * 60_000);
+    const time = `${String(soon.getHours()).padStart(2, '0')}:${String(soon.getMinutes()).padStart(2, '0')}`;
+    await act(() => setReminderSettings(ALICE.uid, [time]));
+    await waitFor(() => expect(stored.size).toBe(1));
+
+    const { result } = await reopen(first);
+    expect(result.current).toMatchObject({
+      settings: { reminderTimes: [time], notificationsEnabled: true }, isAwaitingServer: false,
+    });
+    await act(() => result.current.reportMeasurements([new Date()]));
+    await waitFor(() => expect(stored.size).toBe(6));
+  });
+
+  it('se o servidor recusar depois, volta ao que ele tem e avisa', async () => {
+    const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
+    await openSession(ALICE);
+    await act(() => setReminderSettings(ALICE.uid, ['08:00']));
+    let reject!: (error: Error) => void;
+    jest.mocked(writeReminderSettings).mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
+
+    jest.useFakeTimers();
+    try {
+      let saved!: Promise<boolean>;
+      await act(() => { saved = result.current.updateReminderTimes(['09:00']); });
+      await act(async () => { jest.advanceTimersByTime(4000); await saved; });
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(result.current.settings?.reminderTimes).toEqual(['09:00']);
+    await act(async () => reject(new Error('Sem permissão para salvar. Faça login novamente.')));
+    await waitFor(() => expect(result.current.settings?.reminderTimes).toEqual(['08:00']));
+    expect(result.current).toMatchObject({ isAwaitingServer: false, error: expect.stringMatching(/Sem permissão/) });
+    await waitFor(() => expect([...stored.keys()]).toEqual(['reminder-08:00']));
+  });
+
+  it('as preferências guardadas de uma conta não valem para outra', async () => {
+    const first = await renderHook(useTestSession, { wrapper: Wrapper });
+    await openSession(ALICE);
+    await act(() => setReminderSettings(ALICE.uid, ['08:00']));
+    await first.unmount();
+    const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
+    await openSession(BOB);
+    expect(result.current.settings).toBeNull();
+  });
 });
 
 it('mantém a preferência desligada quando a permissão é negada', async () => {
@@ -201,7 +278,7 @@ it('mantém a preferência desligada quando a permissão é negada', async () =>
 
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(undetermined);
   jest.mocked(Notifications.requestPermissionsAsync).mockResolvedValue(undetermined);
-  await act(async () => { expect(await result.current.toggleNotifications(true)).toBe(false); });
+  await act(async () => { expect(await result.current.toggleNotifications(true, ['08:00'])).toBe(false); });
 
   expect(writeReminderSettings).not.toHaveBeenCalled();
   expect(result.current.error).toMatch(/Permita as notificações/);
@@ -358,7 +435,6 @@ describe('medição pouco antes do horário', () => {
   });
 
   it('avisar de novo: agenda o segundo aviso, lembra a escolha e o dispensa ao medir', async () => {
-    jest.mocked(AsyncStorage.setItem).mockResolvedValue(undefined);
     const result = await openWithReminders();
     await act(() => result.current.toggleFollowUp(true));
     await waitFor(() => expect(stored.has('reminder-14:00-again')).toBe(true));
@@ -375,7 +451,7 @@ describe('medição pouco antes do horário', () => {
   });
 
   it('avisar de novo volta ligado na próxima abertura e avisa quando não consegue guardar', async () => {
-    jest.mocked(AsyncStorage.getItem).mockResolvedValue('true');
+    await AsyncStorage.setItem('bp-tracker:reminder-follow-up', 'true');
     const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
     await openSession(ALICE);
     await act(() => setReminderSettings(ALICE.uid, ['08:00']));

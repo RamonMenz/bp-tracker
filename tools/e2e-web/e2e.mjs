@@ -104,7 +104,7 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
         `${fields.systolic.integerValue}/${fields.diastolic.integerValue}/${fields.source.stringValue}`);
       assert.deepEqual(saved.sort(), ['118/76/manual', '124/79/manual']);
 
-      await button(page, 'Excluir medição').first().click();
+      await page.getByRole('button', { name: /^Excluir medição de/ }).first().click();
       await button(page, 'Excluir').click();
       await waitUntil(async () => (await listDocuments(readings)).length === 1, 'exclusão da medição no servidor');
     }));
@@ -180,7 +180,7 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       await page.getByRole('button', { name: /^119 por 76.*pendente de sincronização/ }).waitFor();
 
       for (const left of [2, 1]) {
-        await button(page, 'Excluir medição').first().click();
+        await page.getByRole('button', { name: /^Excluir medição de/ }).first().click();
         await button(page, 'Excluir').click();
         await waitUntil(async () => (await rows(page).count()) === left, `${left} medições na lista`);
       }
@@ -242,6 +242,35 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       const badge = await row.getByText('Estágio 2', { exact: true }).boundingBox();
       assert.ok(badge.x >= value.x + value.width || badge.y >= value.y + value.height, 'selo sobre o valor');
     }, { viewport: { width: 206, height: 440 } }));
+
+  test('Leitor de tela: títulos, estados e nomes chegam à árvore de acessibilidade', () =>
+    withSignedInPage('leitor', async ({ page }) => {
+      const role = (name, options) => page.getByRole(name, options).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+      // O idioma da página escolhe a voz do leitor de tela.
+      assert.equal(await page.locator('html').getAttribute('lang'), 'pt-BR');
+      await role('heading', { name: 'Registrar medição' });
+      await role('button', { name: 'Pulso e observação', expanded: false });
+      await button(page, 'Pulso e observação').click();
+      await role('button', { name: 'Pulso e observação', expanded: true });
+      await page.getByLabel('Sistólica', { exact: true }).fill('118');
+      await page.getByLabel('Diastólica', { exact: true }).fill('76');
+      await button(page, 'Salvar medição').click();
+      await button(page, 'Não, obrigado').click();
+
+      await openTab(page, 'Histórico');
+      await role('heading', { name: 'Tendência' });
+      await role('radio', { name: /30 dias/, checked: false });
+      await page.getByRole('radio', { name: /30 dias/ }).click();
+      await role('radio', { name: /30 dias/, checked: true });
+      await page.getByRole('button', { name: /^Excluir medição de 118 por 76, às / }).click();
+      await role('dialog', { name: 'Excluir medição?' });
+      await visible(page, /^118 por 76 mmHg, Hoje às /);
+      await button(page, 'Cancelar').click();
+
+      await openTab(page, 'Ajustes');
+      await role('radio', { name: 'Automático', checked: true });
+      await role('radio', { name: 'Escuro', checked: false });
+    }));
 
   test('Endereço que não existe mostra uma página em português, com saída para o início', () =>
     withSignedInPage('endereco-errado', async ({ page }) => {
