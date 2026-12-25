@@ -331,7 +331,8 @@ test('a permissão de alarmes aberta por Ajustes torna os avisos exatos', async 
 test('apagar a medição devolve o aviso, que chega na hora e abre o formulário', async () => {
   await tap(/^Histórico/, shows('Excluir medição'));
   await tap('Excluir medição', shows('Excluir'));
-  await tap('Excluir', isGone(/^125 por 85/));
+  // A janela de confirmação cobre a lista: sem ela fechada, a medição só está escondida.
+  await tap('Excluir', screen => isGone('Cancelar')(screen) && isGone(/^125 por 85/)(screen));
   await waitForReminders('o aviso das 14:00 de hoje voltou', EVERY_DAY, { timing: 'exato' });
 
   // Fora da tela Registrar, para provar que é o toque no aviso que leva a ela.
