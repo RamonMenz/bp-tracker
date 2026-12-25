@@ -11,6 +11,8 @@ import { findUid, getDocument, listDocuments } from '../e2e-web/harness.mjs';
 const PACKAGE = 'com.ramonmenz.bptracker';
 const APK = process.env.E2E_APK;
 const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-android-evidence';
+// O travamento conhecido aparece em cerca de 1 a cada 100 aberturas: para procurá-lo, peça centenas.
+const OPENINGS = Number(process.env.E2E_OPENINGS || 12);
 const KEYCODE_HOME = '3';
 const KEYCODE_BACK = '4';
 const KEYCODE_DELETE = '67';
@@ -136,19 +138,23 @@ async function fill(label, value) {
 }
 
 /**
- * As threads do app num registro de ANR: a principal inteira, as outras resumidas. Quando a máquina
- * virtual não responde, o Android grava só as pilhas nativas, e a principal deixa de se chamar "main":
- * nos dois formatos ela é a que tem o número do processo.
+ * Pilhas de todas as threads do app travado, com a principal primeiro. Lidas por fora do processo
+ * (debuggerd): nos travamentos vistos a máquina virtual não responde, e o registro de ANR do Android
+ * sai sem pilha nenhuma. Exige root, e só vale enquanto o app ainda está travado.
  */
-function appThreads(dump) {
-  const section = dump.split(/^(?=----- pid \d+ at )/m).find(text => text.includes(`Cmd line: ${PACKAGE}\n`));
-  if (!section) return `sem o processo do app; registrados: ${(dump.match(/^Cmd line: .*/gm) ?? []).join(', ')}`;
-  const pid = /^----- pid (\d+)/.exec(section)[1];
-  const threads = section.split(/\n\s*\n/).filter(text => /^\s*"/.test(text));
+async function reportStuckApp() {
+  if (hasStuckReport) return;
+  hasStuckReport = true;
+  const pid = shell('pidof', PACKAGE).trim();
+  if (!pid) return report('# travado: o processo do app não existe mais');
+  await becomeRoot();
+  const threads = adb('shell', `debuggerd -b ${pid} 2>&1 || true`).split(/\n(?="[^\n]*sysTid=)/);
   const isMain = text => new RegExp(`sysTid=${pid}\\b`).test(text);
-  return [...threads.filter(isMain), ...threads.filter(text => !isMain(text))]
-    .map(text => text.trim().split('\n').slice(0, isMain(text) ? 80 : 14).join('\n')).join('\n\n');
+  report(`== threads de ${pid}, ${threads.length} trechos`);
+  return report([...threads.filter(isMain), ...threads.filter(text => !isMain(text))]
+    .map(text => text.trim().split('\n').slice(0, isMain(text) ? 120 : 45).join('\n')).join('\n\n'));
 }
+let hasStuckReport = false;
 
 // ---------- Aparelho ----------
 
@@ -279,12 +285,7 @@ after(async () => {
   // Motivo de cada aviso e a carga da máquina naquele momento.
   report(shell('logcat', '-d', '-s', 'ActivityManager:E').split('\n').slice(0, 80).join('\n'));
   report(shell('dumpsys', 'activity', 'lastanr').split('\n').slice(0, 40).join('\n'));
-  // Só o root lê o que a thread principal fazia.
-  await becomeRoot();
-  // O primeiro aviso é o que mostra a causa; os seguintes, se ela continua a mesma.
-  for (const file of shell('ls', '/data/anr').split('\n').filter(name => name.startsWith('anr_')).slice(0, 2)) {
-    report(`== ${file}\n${appThreads(shell('cat', `/data/anr/${file}`))}`);
-  }
+  await reportStuckApp();
 });
 
 test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma única vez', async () => {
@@ -318,10 +319,15 @@ test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma �
 test('reabrir sem rede, várias vezes seguidas, não trava o app', async () => {
   setAirplaneMode(true);
   await sleep(3000);
-  for (let opening = 1; opening <= 12; opening += 1) {
+  for (let opening = 1; opening <= OPENINGS; opening += 1) {
     closeApp();
     openApp();
-    await until(`abertura ${opening} sem rede`, shows('Registrar medição'));
+    try {
+      await until(`abertura ${opening} sem rede`, shows('Registrar medição'));
+    } catch (error) {
+      await reportStuckApp();
+      throw error;
+    }
   }
   assert.equal(anrCount, 0, 'nenhum aviso de "não está respondendo"');
   setAirplaneMode(false);

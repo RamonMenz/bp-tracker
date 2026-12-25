@@ -4,7 +4,11 @@ name: Android E2E
 # Compila o app inteiro e leva mais de 20 minutos, então não roda em PR: só na `main`, depois de um
 # release que mexa no que ele confere, ou à mão pela aba Actions. Não usa a EAS nem `secrets.*`.
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      aberturas:
+        description: Só procurar o travamento, com este número de aberturas sem rede (vazio = todos os testes)
+        required: false
   push:
     branches: [main]
     paths:
@@ -122,6 +126,7 @@ jobs:
         env:
           E2E_APK: ${{ runner.temp }}/apk/app-release.apk
           E2E_EVIDENCE: ${{ runner.temp }}/e2e-android
+          E2E_OPENINGS: ${{ inputs.aberturas }}
         with:
           api-level: 34
           # Sem o Pixel Launcher e os serviços do Google, que travavam num emulador recém-criado.
@@ -132,7 +137,7 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH" npx firebase emulators:exec --only auth,firestore --project demo-aferi-e2e "node --test tools/e2e-android/e2e.mjs"
+          script: JAVA_HOME="$JAVA_HOME_21_X64" PATH="$JAVA_HOME_21_X64/bin:$PATH" npx firebase emulators:exec --only auth,firestore --project demo-aferi-e2e "node --test ${{ inputs.aberturas && '--test-name-pattern=nica.vez --test-name-pattern=reabrir' || '' }} tools/e2e-android/e2e.mjs"
 
       # Só dados sintéticos: a conta e a medição são as do próprio teste.
       - name: Guardar capturas e log
