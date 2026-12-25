@@ -29,7 +29,7 @@ test('update preserva source existente por omissão, createdAt e detalhes da ses
   const input = { ...INPUT, sessionReadings: [
     { systolic: 120, diastolic: 80, pulse: 70 }, { systolic: 130, diastolic: 90, pulse: 80 },
   ] as ReadingInput['sessionReadings'] };
-  await updateReading('alice', 'reading-1', input);
+  await updateReading('alice', 'reading-1', input, jest.fn());
   const { source: _source, ...changes } = input;
   expect(mockUpdate).toHaveBeenCalledWith('users/alice/readings/reading-1', changes);
   expect(mockUpdate.mock.calls[0][1]).not.toHaveProperty('source');
@@ -46,7 +46,7 @@ test('permission-denied antes da aceitação local não é tratado como escrita 
 });
 test('erro bruto de SDK na atualização não chega ao logger', async () => {
   mockUpdate.mockRejectedValue(new Error('SENTINELA-CLINICA'));
-  await expect(updateReading('alice', 'reading-1', INPUT)).rejects.toThrow('Não foi possível salvar');
+  await expect(updateReading('alice', 'reading-1', INPUT, jest.fn())).rejects.toThrow('Não foi possível salvar');
   expect(logError).toHaveBeenCalledWith('readings.update', new Error('reading-update-failed'), { uid: 'alice' });
 });
 

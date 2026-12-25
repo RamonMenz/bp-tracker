@@ -109,6 +109,61 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       await waitUntil(async () => (await listDocuments(readings)).length === 1, 'exclusão da medição no servidor');
     }));
 
+  test('Corrigir uma medição não leva os valores da que foi aberta antes', () =>
+    withSignedInPage('edicao', async ({ page, uid }) => {
+      const systolic = page.getByLabel('Sistólica', { exact: true }).filter({ visible: true });
+      await saveReading(page, 118, 76);
+      await saveReading(page, 124, 79);
+      await openTab(page, 'Histórico');
+
+      await page.getByRole('button', { name: /^118 por 76/ }).click();
+      await systolic.fill('140');
+      await button(page, 'Cancelar').click();
+      // Cancelar volta ao Histórico e descarta o que foi digitado, na mesma medição e na outra.
+      await page.getByRole('button', { name: /^118 por 76/ }).click();
+      await waitUntil(async () => (await systolic.inputValue()) === '118', 'a mesma medição, sem o rascunho');
+      await button(page, 'Cancelar').click();
+      await page.getByRole('button', { name: /^124 por 79/ }).click();
+      await waitUntil(async () => (await systolic.inputValue()) === '124', 'os valores da outra medição');
+      await systolic.fill('125');
+      await button(page, 'Salvar alterações').click();
+      await page.getByRole('button', { name: /^125 por 79/ }).waitFor();
+
+      await waitUntil(async () => {
+        const saved = (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => `${fields.systolic.integerValue}/${fields.diastolic.integerValue}`);
+        return saved.sort().join() === '118/76,125/79';
+      }, 'só a medição corrigida muda no servidor');
+    }));
+
+  test('Sem rede, corrigir volta ao Histórico e dá para excluir mais de uma medição', () =>
+    withSignedInPage('offline-edicao', async ({ context, page, uid }) => {
+      const readings = `users/${uid}/readings`;
+      await saveReading(page, 118, 76);
+      await saveReading(page, 124, 79);
+      await saveReading(page, 131, 84);
+      await waitUntil(async () => (await listDocuments(readings)).length === 3, 'três medições no servidor');
+      await openTab(page, 'Histórico');
+
+      await context.setOffline(true);
+      await page.getByRole('button', { name: /^118 por 76/ }).click();
+      await page.getByLabel('Sistólica', { exact: true }).filter({ visible: true }).fill('119');
+      await button(page, 'Salvar alterações').click();
+      await page.getByRole('button', { name: /^119 por 76.*pendente de sincronização/ }).waitFor();
+
+      for (const left of [2, 1]) {
+        await button(page, 'Excluir medição').first().click();
+        await button(page, 'Excluir').click();
+        await waitUntil(async () => (await rows(page).count()) === left, `${left} medições na lista`);
+      }
+      assert.equal((await listDocuments(readings)).length, 3, 'offline, nada chega ao servidor');
+      const remaining = await rows(page).first().getAttribute('aria-label');
+
+      await context.setOffline(false);
+      await waitUntil(async () => (await listDocuments(readings)).length === 1, 'exclusões no servidor');
+      const [{ fields }] = await listDocuments(readings);
+      assert.ok(remaining.startsWith(`${fields.systolic.integerValue} por ${fields.diastolic.integerValue}`));
+    }));
+
   test('W3: fotografia sem números mostra só a mensagem de nada lido', () =>
     withSignedInPage('foto', async ({ page, uid }) => {
       await fakeCamera(page);

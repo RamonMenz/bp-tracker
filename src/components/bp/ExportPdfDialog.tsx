@@ -86,8 +86,11 @@ export function ExportPdfDialog({
   const palette = colors[scheme];
 
   const [shortcut, setShortcut] = useState<Shortcut>('last30');
-  const [customStart, setCustomStart] = useState(() => new Date());
-  const [customEnd, setCustomEnd] = useState(() => new Date());
+  // Sem escolha, "hoje" é o dia em que o pop-up está aberto: ele fica montado, fechado, por dias.
+  const [chosenStart, setCustomStart] = useState<Date | null>(null);
+  const [chosenEnd, setCustomEnd] = useState<Date | null>(null);
+  const customStart = chosenStart ?? new Date();
+  const customEnd = chosenEnd ?? new Date();
   const [isStartPickerOpen, setIsStartPickerOpen] = useState(false);
   const [isEndPickerOpen, setIsEndPickerOpen] = useState(false);
 

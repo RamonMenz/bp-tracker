@@ -7,7 +7,7 @@ import { DateTimeField } from '@/components/ui/DateTimeField';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Text } from '@/components/ui/Text';
 import { CalendarDaysIcon } from '@/components/ui/icons';
-import { formatShortDate } from '@/lib/datetime';
+import { endOfDay, formatShortDate, startOfDay } from '@/lib/datetime';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
@@ -44,14 +44,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const INVALID_CUSTOM_RANGE_MESSAGE = 'A data de fim deve ser igual ou posterior à de início.';
 
-/** Fim do dia local — sem isto, um "fim" de mode="date" (sempre meia-noite) excluiria quase toda
- *  a leitura do próprio dia final do range personalizado do filtro `<=` de getAllReadings. */
-function endOfDay(date: Date): Date {
-  const end = new Date(date);
-  end.setHours(23, 59, 59, 999);
-  return end;
-}
-
 /**
  * Pop-up de escolha do período a exportar, no molde de `ConfirmDialog` — Card dentro de um Modal
  * transparente, mesmo scrim, mesmo `onRequestClose` para o botão físico "voltar" do Android.
@@ -65,13 +57,16 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
   const palette = colors[scheme];
 
   const [shortcut, setShortcut] = useState<Shortcut>('all');
-  const [customStart, setCustomStart] = useState(() => new Date());
-  const [customEnd, setCustomEnd] = useState(() => new Date());
+  // Sem escolha, "hoje" é o dia em que o pop-up está aberto: ele fica montado, fechado, por dias.
+  const [chosenStart, setCustomStart] = useState<Date | null>(null);
+  const [chosenEnd, setCustomEnd] = useState<Date | null>(null);
+  const customStart = chosenStart ?? new Date();
+  const customEnd = chosenEnd ?? new Date();
   const [isStartPickerOpen, setIsStartPickerOpen] = useState(false);
   const [isEndPickerOpen, setIsEndPickerOpen] = useState(false);
 
   const isCustom = shortcut === 'custom';
-  const isCustomRangeInverted = isCustom && customEnd.getTime() < customStart.getTime();
+  const isCustomRangeInverted = isCustom && endOfDay(customEnd) < startOfDay(customStart);
   const canExport = !isCustomRangeInverted;
 
   function computeRange(): { start: Date; end: Date } | undefined {
@@ -80,7 +75,8 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
     }
 
     if (shortcut === 'custom') {
-      return { start: customStart, end: endOfDay(customEnd) };
+      // O seletor do Android devolve o dia com a hora atual; o período é de dias inteiros.
+      return { start: startOfDay(customStart), end: endOfDay(customEnd) };
     }
 
     const days = shortcut === 'last7' ? 7 : 30;

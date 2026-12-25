@@ -1,4 +1,5 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { useState } from 'react';
 import { Platform } from 'react-native';
 
 /**
@@ -35,9 +36,8 @@ export interface DateTimeFieldProps {
  * renderiza `null` e só imprime um `console.warn` (CLAUDE.md §3.3 — diferença de plataforma por
  * extensão de arquivo, não por `if (Platform.OS)` espalhado pelas telas).
  *
- * Nota sobre `mode="datetime"`: o diálogo do Android só conhece `date` e `time`, e cai no de data
- * quando recebe `datetime`. É o comportamento que já existia antes deste componente; mudá-lo
- * (encadear os dois diálogos) é outra tarefa.
+ * O Android só tem diálogos de data ou de hora, e abre o de data quando recebe `datetime`. Por isso os
+ * dois são encadeados: o dia escolhido espera a hora, e cancelar qualquer um deles não muda nada.
  */
 export function DateTimeField({
   value,
@@ -48,7 +48,17 @@ export function DateTimeField({
   minuteInterval,
   accessibilityLabel,
 }: DateTimeFieldProps) {
+  const [chosenDay, setChosenDay] = useState<Date | null>(null);
+  const isChained = Platform.OS === 'android' && mode === 'datetime';
+
   function handleValueChange(_event: unknown, date: Date): void {
+    if (isChained && chosenDay === null) {
+      const day = new Date(date);
+      day.setHours(value.getHours(), value.getMinutes(), 0, 0);
+      setChosenDay(day);
+      return;
+    }
+
     onChange(date);
 
     // Único ponto onde iOS e Android divergem, e não dá para separar por extensão de arquivo (o
@@ -61,10 +71,13 @@ export function DateTimeField({
     }
   }
 
+  const step = isChained ? (chosenDay === null ? 'date' : 'time') : mode;
+
   return (
     <DateTimePicker
-      value={value}
-      mode={mode}
+      key={step}
+      value={chosenDay ?? value}
+      mode={step}
       maximumDate={maximumDate}
       minuteInterval={minuteInterval}
       accessibilityLabel={accessibilityLabel}

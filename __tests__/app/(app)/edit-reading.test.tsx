@@ -8,12 +8,15 @@ import type { ReadingListItem } from '@/features/readings/useReadings';
 // index.test.tsx e history.test.tsx.
 import EditReadingScreen from '../../../app/(app)/edit-reading/[id]';
 
-const mockBack = jest.fn();
+const mockNavigate = jest.fn();
+let mockId = 'reading-1';
+let mockIsFocused = true;
 const mockUpdateReading = jest.fn<Promise<boolean>, [string, unknown]>();
 
 jest.mock('expo-router', () => ({
-  useLocalSearchParams: () => ({ id: 'reading-1' }),
-  useRouter: () => ({ back: mockBack, push: jest.fn() }),
+  useLocalSearchParams: () => ({ id: mockId }),
+  useIsFocused: () => mockIsFocused,
+  useRouter: () => ({ navigate: mockNavigate }),
 }));
 
 jest.mock('@/features/readings/useReadings', () => ({
@@ -50,6 +53,8 @@ const READING: ReadingListItem = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockId = 'reading-1';
+  mockIsFocused = true;
 
   mockUpdateReading.mockResolvedValue(true);
   useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null });
@@ -83,7 +88,7 @@ describe('EditReadingScreen — formulário pré-preenchido', () => {
  * conhecido, preferível a testes que passam por acaso.
  */
 describe('EditReadingScreen — salvar a correção', () => {
-  it('atualiza a medição do id da rota com os novos valores e volta para a tela anterior', async () => {
+  it('atualiza a medição do id da rota com os novos valores e volta para o Histórico', async () => {
     await render(<EditReadingScreen />);
 
     await act(async () => {
@@ -101,7 +106,7 @@ describe('EditReadingScreen — salvar a correção', () => {
       expect.objectContaining({ systolic: '120', diastolic: '80', note: 'Antes do café.' }),
     );
 
-    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith('/(app)/history');
   });
 
   it('não navega de volta quando a gravação falha — o usuário não pode perder o que digitou', async () => {
@@ -118,7 +123,7 @@ describe('EditReadingScreen — salvar a correção', () => {
     });
 
     expect(mockUpdateReading).toHaveBeenCalledTimes(1);
-    expect(mockBack).not.toHaveBeenCalled();
+    expect(mockNavigate).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Sistólica').props.value).toBe('120');
   });
 
@@ -129,8 +134,38 @@ describe('EditReadingScreen — salvar a correção', () => {
       fireEvent.press(screen.getByRole('button', { name: 'Cancelar' }));
     });
 
-    expect(mockBack).toHaveBeenCalledTimes(1);
+    expect(mockNavigate).toHaveBeenCalledWith('/(app)/history');
     expect(mockUpdateReading).not.toHaveBeenCalled();
+  });
+});
+
+/** A rota é uma aba oculta: a tela continua montada depois de sair dela. */
+describe('EditReadingScreen — aberta de novo sem ser desmontada', () => {
+  const OTHER = { ...READING, id: 'reading-2', systolic: 118, diastolic: 76, note: null };
+
+  it('mostra a medição aberta agora, e não a anterior', async () => {
+    useReadings.mockReturnValue({ readings: [READING, OTHER], isLoading: false, error: null });
+    const view = await render(<EditReadingScreen />);
+    mockId = 'reading-2';
+    await view.rerender(<EditReadingScreen />);
+
+    expect(screen.getByLabelText('Sistólica').props.value).toBe('118');
+    await act(async () => {
+      fireEvent.press(screen.getByRole('button', { name: 'Salvar alterações' }));
+    });
+    expect(mockUpdateReading).toHaveBeenCalledWith('reading-2', expect.objectContaining({ systolic: '118', diastolic: '76' }));
+  });
+
+  it('não traz de volta o que foi digitado e cancelado', async () => {
+    const view = await render(<EditReadingScreen />);
+    await act(async () => {
+      fireEvent.changeText(screen.getByLabelText('Sistólica'), '120');
+    });
+    mockIsFocused = false;
+    await view.rerender(<EditReadingScreen />);
+    mockIsFocused = true;
+    await view.rerender(<EditReadingScreen />);
+    expect(screen.getByLabelText('Sistólica').props.value).toBe('210');
   });
 });
 

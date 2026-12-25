@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, disableNetwork, doc, enableNetwork, getDocs, onSnapshot, setDoc, updateDoc, type Firestore } from 'firebase/firestore';
+import { collection, disableNetwork, doc, enableNetwork, getDocs, onSnapshot, setDoc, updateDoc, waitForPendingWrites, type Firestore } from 'firebase/firestore';
 
 import type { ReadingInput } from '@/types/models';
 
@@ -167,6 +167,31 @@ test('recusa mantém a cópia para a próxima abertura; com a conta em exclusão
   await expect(write.status === 'pending' ? write.sync : undefined).rejects.toThrow('ainda não foi aceita pelo servidor');
   expect(await serverReadings()).toEqual([]);
   expect(mockDisk.size).toBe(1);
+});
+
+test('corrigida ou excluída sem rede depois de sincronizada, a mudança sobrevive ao fechamento', async () => {
+  await openApp({ online: true });
+  const [edited, deleted] = [await repo.addReading(ALICE, INPUT), await repo.addReading(ALICE, INPUT)];
+  await synchronize([edited, deleted]);
+  // Como na tela: o Histórico aberto é o que mantém as medições na memória do SDK.
+  const stopHistory = await new Promise<() => void>((resolve) => {
+    const unsubscribe = repo.subscribeReadings(ALICE, (readings, isServerConfirmed) => {
+      if (isServerConfirmed && readings.length === 2) resolve(unsubscribe);
+    }, () => undefined);
+  });
+
+  await disableNetwork(phone);
+  const queued = jest.fn();
+  await repo.updateReading(ALICE, edited.readingId, { ...INPUT, systolic: 131 }, queued);
+  expect(queued).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending' }));
+  void repo.deleteReading(ALICE, deleted.readingId);
+  await new Promise((resolve) => setTimeout(resolve, 50));
+  stopHistory();
+
+  await openApp({ online: true });
+  await synchronize(await resume());
+  await waitForPendingWrites(phone);
+  expect(await serverReadings()).toEqual([{ id: edited.readingId, systolic: 131 }]);
 });
 
 test('excluída sem rede antes de sincronizar, a medição não reaparece', async () => {

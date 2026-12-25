@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { ReadingListItem } from '@/features/readings/useReadings';
 
@@ -119,7 +119,7 @@ beforeEach(() => {
   useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null });
   useReadingsTrend.mockReturnValue({ trend7d: [], trend30d: [], isLoading: false, error: null });
   useExportCsv.mockReturnValue({ exportCsv: jest.fn(), isExporting: false, error: null });
-  useDeleteReading.mockReturnValue({ deleteReading: deleteReadingMock, isDeleting: false, error: null });
+  useDeleteReading.mockReturnValue({ deleteReading: deleteReadingMock, deletingIds: new Set(), error: null });
   prepareReportMock.mockResolvedValue(true);
   saveReportMock.mockReturnValue(true);
   reportPdfAvailable(true);
@@ -223,25 +223,22 @@ describe('HistoryScreen — edição de medição', () => {
  * linha está em exclusão, ou o indicador acende na lista toda, ou não acende em lugar nenhum.
  */
 describe('HistoryScreen — progresso da exclusão', () => {
-  it('mostra o indicador só na linha em exclusão e trava um novo pedido enquanto ela está em voo', async () => {
-    // Nunca resolve nesta suíte: é o que mantém a exclusão "em voo" pelo tempo da asserção — sem
-    // isso o `await` de handleConfirmDelete seguiria adiante já no próximo microtask.
-    deleteReadingMock.mockReturnValue(new Promise<boolean>(() => {}));
-    useDeleteReading.mockReturnValue({ deleteReading: deleteReadingMock, isDeleting: true, error: null });
-
+  it('mostra o indicador e trava um novo pedido só na linha em exclusão', async () => {
+    const other = { ...READING, id: 'reading-2', systolic: 118, measuredAt: new Date(2026, 7, 13, 7, 0, 0) };
+    useReadings.mockReturnValue({ readings: [READING, other], isLoading: false, error: null });
+    useDeleteReading.mockReturnValue({ deleteReading: deleteReadingMock, deletingIds: new Set(['reading-1']), error: null });
     await render(<HistoryScreen />);
 
-    fireEvent.press(screen.getByLabelText('Excluir medição'));
-    expect(await screen.findByText('Excluir medição?')).toBeTruthy();
-
-    fireEvent.press(screen.getByRole('button', { name: 'Excluir' }));
-
-    expect(await screen.findByLabelText('Excluindo medição')).toBeTruthy();
-
-    // Trava de duplo toque: pedir a exclusão de novo enquanto a primeira está em voo não pode
-    // reabrir o diálogo de confirmação.
-    fireEvent.press(screen.getByLabelText('Excluir medição'));
+    expect(screen.getAllByLabelText('Excluindo medição')).toHaveLength(1);
+    const [deletingButton, otherButton] = screen.getAllByLabelText('Excluir medição');
+    await fireEvent.press(deletingButton);
     expect(screen.queryByText('Excluir medição?')).toBeNull();
+
+    // Sem rede, a primeira exclusão pode esperar muito: a outra linha não pode ficar presa a ela.
+    await fireEvent.press(otherButton);
+    expect(await screen.findByText('Excluir medição?')).toBeTruthy();
+    await fireEvent.press(screen.getByRole('button', { name: 'Excluir' }));
+    expect(deleteReadingMock).toHaveBeenCalledWith('reading-2');
   });
 });
 
@@ -254,7 +251,7 @@ describe('HistoryScreen — progresso da exclusão', () => {
 describe('HistoryScreen — feedback ancorado fora da lista', () => {
   it('exibe o erro de exclusão', async () => {
     const message = 'Não foi possível excluir a medição. Tente novamente.';
-    useDeleteReading.mockReturnValue({ deleteReading: deleteReadingMock, isDeleting: false, error: message });
+    useDeleteReading.mockReturnValue({ deleteReading: deleteReadingMock, deletingIds: new Set(), error: message });
 
     await render(<HistoryScreen />);
 
@@ -386,4 +383,18 @@ describe('HistoryScreen — relatório PDF', () => {
 
     expect(screen.getByText(message)).toBeTruthy();
   });
+});
+
+it('à meia-noite, "Hoje" vira "Ontem" sem precisar de outra medição', async () => {
+  jest.useFakeTimers({ now: new Date(2026, 7, 13, 23, 59) });
+  try {
+    useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null });
+    await render(<HistoryScreen />);
+    expect(screen.getByText('Hoje')).toBeTruthy();
+    await act(() => jest.advanceTimersByTime(60_000));
+    expect(screen.getByText('Ontem')).toBeTruthy();
+    expect(screen.queryByText('Hoje')).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });

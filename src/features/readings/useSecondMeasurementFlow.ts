@@ -98,7 +98,7 @@ export interface UseSecondMeasurementFlowResult {
  * habilitar/desabilitar botão.
  */
 export function useSecondMeasurementFlow(): UseSecondMeasurementFlowResult {
-  const update = useUpdateReading(true);
+  const update = useUpdateReading();
 
   const [state, setState] = useState<SecondMeasurementState>('idle');
   const [secondsRemaining, setSecondsRemaining] = useState(0);

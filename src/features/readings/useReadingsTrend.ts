@@ -1,8 +1,10 @@
 import { useMemo } from 'react';
 
+import { endOfDay, startOfDay } from '@/lib/datetime';
 import type { Reading } from '@/types/models';
 
 import { useReadings } from './useReadings';
+import { useToday } from './useToday';
 
 export type TrendWindow = 7 | 30;
 
@@ -26,12 +28,6 @@ function shortLabel(date: Date): string {
   const day = String(date.getDate()).padStart(2, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
   return `${day}/${month}`;
-}
-
-function startOfDay(date: Date): Date {
-  const start = new Date(date);
-  start.setHours(0, 0, 0, 0);
-  return start;
 }
 
 function average(values: number[]): number {
@@ -98,8 +94,10 @@ export interface UseReadingsTrendResult {
 export function useReadingsTrend(): UseReadingsTrendResult {
   const { readings, isLoading, error } = useReadings();
 
-  const trend7d = useMemo(() => computeDailyTrend(readings, 7), [readings]);
-  const trend30d = useMemo(() => computeDailyTrend(readings, 30), [readings]);
+  const today = useToday();
+
+  const trend7d = useMemo(() => computeDailyTrend(readings, 7, endOfDay(today)), [readings, today]);
+  const trend30d = useMemo(() => computeDailyTrend(readings, 30, endOfDay(today)), [readings, today]);
 
   return { trend7d, trend30d, isLoading, error };
 }

@@ -44,7 +44,7 @@ export function useSignOut(): UseSignOutResult {
         visible: true,
         title: 'Há medições não enviadas',
         message:
-          'Uma ou mais medições estão guardadas só neste aparelho. Se você sair agora, elas serão apagadas dele e podem se perder. Para mantê-las, conecte-se à internet e espere a sincronização antes de sair.',
+          'Uma ou mais medições, correções ou exclusões estão guardadas só neste aparelho. Se você sair agora, elas podem se perder. Para mantê-las, conecte-se à internet e espere a sincronização antes de sair.',
         confirmLabel: 'Sair mesmo assim',
         cancelLabel: 'Continuar no app',
         isDestructive: true,
