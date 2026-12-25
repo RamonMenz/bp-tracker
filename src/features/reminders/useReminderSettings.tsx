@@ -8,6 +8,7 @@ import { planReminders } from '@/lib/reminder-plan';
 
 import { readFollowUpPreference, writeFollowUpPreference } from './follow-up-preference.storage';
 import { dismissAnsweredReminders, requestLocalReminderPermission, syncLocalReminders } from './localReminders';
+import { readStoredReminderSettings, storeReminderSettings } from './reminder-settings.storage';
 import {
   mapReminderSubscribeError,
   subscribeReminderSettings,
@@ -18,20 +19,21 @@ import {
 interface UseReminderSettingsResult {
   settings: ReminderSettings | null;
   updateReminderTimes: (reminderTimes: string[]) => Promise<boolean>;
-  toggleNotifications: (enabled: boolean) => Promise<boolean>;
+  /** Ao ligar, salva junto os horários que estão na tela: são eles que a pessoa espera receber. */
+  toggleNotifications: (enabled: boolean, reminderTimes: string[]) => Promise<boolean>;
   /** Um segundo aviso, neste aparelho, para quem não mediu depois do primeiro. */
   hasFollowUp: boolean;
   toggleFollowUp: (enabled: boolean) => Promise<void>;
   /** Medições da conta aberta; a mais recente pode dispensar o próximo aviso. */
   reportMeasurements: (measuredAt: readonly Date[]) => void;
   isSaving: boolean;
-  /** O servidor demora a responder, em geral por falta de rede: a mudança ainda não vale. */
+  /** O servidor não respondeu, em geral por falta de rede: a mudança já vale neste aparelho e falta enviar. */
   isAwaitingServer: boolean;
   error: string | null;
 }
 
 const ReminderSettingsContext = createContext<UseReminderSettingsResult | null>(null);
-/** Com rede, salvar leva menos que isto; o aviso não deve piscar num salvamento normal. */
+/** Com rede, salvar leva menos que isto. Passado o prazo, a mudança vale no aparelho sem esperar o servidor. */
 const SLOW_SAVE_MS = 4000;
 const GENERIC_MESSAGE = 'Não foi possível salvar suas preferências. Tente novamente.';
 
@@ -42,13 +44,51 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
   const [syncError, setSyncError] = useState<{ epoch: object; message: string | null }>();
   const [saveError, setSaveError] = useState<{ epoch: object; message: string | null }>();
   const [savingEpoch, setSavingEpoch] = useState<object | null>(null);
-  const [slowEpoch, setSlowEpoch] = useState<object | null>(null);
+  const [unsentEpoch, setUnsentEpoch] = useState<object | null>(null);
   const pendingSave = useRef<object | null>(null);
+  /** Mudança a caminho do servidor. Enquanto existe, o que vem de lá não a desfaz. */
+  const unsent = useRef<ReminderSettings | null>(null);
+  /** O que o servidor tem, para voltar a isso se ele recusar a mudança. */
+  const confirmed = useRef<ReminderSettings | null>(null);
   const measurements = useRef<{ epoch: object | null; dates: readonly Date[] }>({ epoch: null, dates: [] });
   const [hasFollowUp, setHasFollowUp] = useState(false);
   const followUp = useRef(false);
   const resync = useRef<() => void>(() => undefined);
+  const apply = useRef<(next: ReminderSettings) => void>(() => undefined);
   const settings = snapshot?.epoch === sessionEpoch ? snapshot.settings : null;
+
+  const reportSaveError = useCallback((epoch: object, error: unknown) => {
+    if (getSessionEpoch() !== epoch) return;
+    setSaveError({ epoch, message: error instanceof Error ? error.message : GENERIC_MESSAGE });
+  }, [getSessionEpoch]);
+
+  /** Valor que o servidor já tem: vale na tela, na agenda e na cópia do aparelho. */
+  const accept = useCallback((owner: string, next: ReminderSettings) => {
+    // O perfil some durante a exclusão da conta: isso não é uma preferência a guardar.
+    if (isAccountDeletionInProgress(owner)) return;
+    confirmed.current = next;
+    apply.current(next);
+    void storeReminderSettings(owner, next, false);
+  }, []);
+
+  /** Guarda a mudança no aparelho e a envia. Sem rede, só termina quando a conexão voltar. */
+  const send = useCallback(async (owner: string, epoch: object, next: ReminderSettings) => {
+    unsent.current = next;
+    try {
+      await Promise.all([writeReminderSettings(owner, next), storeReminderSettings(owner, next, true)]);
+      if (unsent.current !== next || getSessionEpoch() !== epoch) return;
+      unsent.current = null;
+      setUnsentEpoch(null);
+      accept(owner, next);
+    } catch (error) {
+      // Uma mudança mais nova já tomou o lugar desta.
+      if (unsent.current !== next || getSessionEpoch() !== epoch) return;
+      unsent.current = null;
+      setUnsentEpoch(null);
+      if (confirmed.current) accept(owner, confirmed.current);
+      throw error;
+    }
+  }, [accept, getSessionEpoch]);
 
   useEffect(() => {
     if (Platform.OS === 'web' || uid === undefined || !sessionEpoch) return;
@@ -82,18 +122,38 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
       );
     }
 
-    const unsubscribe = subscribeReminderSettings(
-      uid,
-      (next) => {
-        if (!isCurrent()) return;
-        lastSnapshot = next;
-        setSnapshot({ epoch: sessionEpoch, settings: next });
-        sync(next);
-      },
-      (error) => {
-        if (isCurrent()) setSyncError({ epoch: sessionEpoch, message: mapReminderSubscribeError(error) });
-      },
-    );
+    apply.current = (next) => {
+      if (!isCurrent()) return;
+      lastSnapshot = next;
+      setSnapshot({ epoch: sessionEpoch, settings: next });
+      sync(next);
+    };
+
+    let unsubscribe = () => undefined as void;
+    void readStoredReminderSettings(uid).then((stored) => {
+      if (!isCurrent()) return;
+      if (stored) {
+        apply.current(stored.settings);
+        if (stored.isPending) {
+          setUnsentEpoch(sessionEpoch);
+          send(uid, sessionEpoch, stored.settings).catch((error: unknown) => reportSaveError(sessionEpoch, error));
+        } else {
+          confirmed.current = stored.settings;
+        }
+      }
+      // Só depois do reenvio: assim o valor antigo do servidor não passa na frente da mudança.
+      unsubscribe = subscribeReminderSettings(
+        uid,
+        (next) => {
+          if (!isCurrent()) return;
+          if (unsent.current === null) accept(uid, next);
+          else confirmed.current = next;
+        },
+        (error) => {
+          if (isCurrent()) setSyncError({ epoch: sessionEpoch, message: mapReminderSubscribeError(error) });
+        },
+      );
+    });
     resync.current = () => {
       if (lastSnapshot) sync(lastSnapshot);
     };
@@ -104,10 +164,13 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
     return () => {
       isActive = false;
       resync.current = () => undefined;
+      apply.current = () => undefined;
+      unsent.current = null;
+      confirmed.current = null;
       unsubscribe();
       appState.remove();
     };
-  }, [uid, sessionEpoch, getSessionEpoch]);
+  }, [uid, sessionEpoch, getSessionEpoch, accept, send, reportSaveError]);
 
   const applyFollowUp = useCallback((isEnabled: boolean) => {
     followUp.current = isEnabled;
@@ -149,29 +212,35 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
     pendingSave.current = sessionEpoch;
     setSaveError({ epoch: sessionEpoch, message: null });
     setSavingEpoch(sessionEpoch);
-    let slowSave: ReturnType<typeof setTimeout> | undefined;
+    let deadline: ReturnType<typeof setTimeout> | undefined;
 
     try {
       if (shouldRequestPermission) {
         await requestLocalReminderPermission();
         if (getSessionEpoch() !== sessionEpoch) return false;
       }
-      slowSave = setTimeout(() => {
-        if (pendingSave.current === sessionEpoch) setSlowEpoch(sessionEpoch);
-      }, SLOW_SAVE_MS);
-      await writeReminderSettings(uid, next);
-      return getSessionEpoch() === sessionEpoch;
-    } catch (error) {
-      if (getSessionEpoch() === sessionEpoch) {
-        setSaveError({ epoch: sessionEpoch, message: error instanceof Error ? error.message : GENERIC_MESSAGE });
+      // Já se sabe que o servidor não responde: não vale esperar de novo.
+      const patience = unsent.current === null ? SLOW_SAVE_MS : 0;
+      const sending = send(uid, sessionEpoch, next);
+      const hasAnswer = await Promise.race([
+        sending.then(() => true),
+        new Promise<false>((resolve) => { deadline = setTimeout(() => resolve(false), patience); }),
+      ]);
+      if (getSessionEpoch() !== sessionEpoch) return false;
+      if (!hasAnswer) {
+        apply.current(next);
+        setUnsentEpoch(sessionEpoch);
+        sending.catch((error: unknown) => reportSaveError(sessionEpoch, error));
       }
+      return true;
+    } catch (error) {
+      reportSaveError(sessionEpoch, error);
       return false;
     } finally {
-      clearTimeout(slowSave);
+      clearTimeout(deadline);
       if (pendingSave.current === sessionEpoch) {
         pendingSave.current = null;
         setSavingEpoch(null);
-        setSlowEpoch(null);
       }
     }
   }
@@ -181,13 +250,14 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
     return persist({ ...settings, reminderTimes });
   }
 
-  async function toggleNotifications(enabled: boolean): Promise<boolean> {
+  async function toggleNotifications(enabled: boolean, reminderTimes: string[]): Promise<boolean> {
     if (settings === null || sessionEpoch === null) return false;
-    if (enabled && settings.reminderTimes.length === 0) {
-      setSaveError({ epoch: sessionEpoch, message: 'Salve pelo menos um horário antes de ativar os lembretes.' });
+    if (!enabled) return persist({ ...settings, notificationsEnabled: false });
+    if (reminderTimes.length === 0) {
+      setSaveError({ epoch: sessionEpoch, message: 'Ative pelo menos um horário antes de ligar os lembretes.' });
       return false;
     }
-    return persist({ ...settings, notificationsEnabled: enabled }, enabled);
+    return persist({ reminderTimes, notificationsEnabled: true }, true);
   }
 
   const error = (saveError?.epoch === sessionEpoch ? saveError.message : null)
@@ -202,7 +272,7 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
       toggleFollowUp,
       reportMeasurements,
       isSaving: savingEpoch !== null && savingEpoch === sessionEpoch,
-      isAwaitingServer: slowEpoch !== null && slowEpoch === sessionEpoch,
+      isAwaitingServer: unsentEpoch !== null && unsentEpoch === sessionEpoch,
       error,
     }}>
       {children}
