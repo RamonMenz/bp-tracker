@@ -1,5 +1,6 @@
 import * as Haptics from 'expo-haptics';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { AppState } from 'react-native';
 
 import { classifyBloodPressure, type BpCategory } from '@/domain/bp-classification';
 import type { Reading } from '@/types/models';
@@ -47,9 +48,9 @@ export interface UseReadingFormResult {
   /**
    * Cria ou atualiza, conforme o modo. `success` = gravou; é o gancho para a tela navegar depois.
    * `readingId` só é preenchido em modo CRIAÇÃO com sucesso; é `null` em modo edição ou em
-   * qualquer falha.
+   * qualquer falha. `measuredAt` é o horário gravado, que pode ser mais novo que o da tela.
    */
-  submit: () => Promise<{ success: boolean; readingId: string | null }>;
+  submit: () => Promise<{ success: boolean; readingId: string | null; measuredAt: Date }>;
   isSaving: boolean;
   submitError: string | null;
 }
@@ -112,7 +113,24 @@ export function useReadingForm(initialReading?: EditableReading): UseReadingForm
   const [diastolic, setDiastolic] = useState(() => numberToField(initialReading?.diastolic));
   const [pulse, setPulse] = useState(() => numberToField(initialReading?.pulse));
   const [note, setNote] = useState(() => initialReading?.note ?? '');
-  const [measuredAt, setMeasuredAt] = useState(() => initialReading?.measuredAt ?? new Date());
+  // Sem escolha manual, a medição é de "agora", e agora é quando ela é salva: a tela fica montada com o
+  // app em segundo plano, e o horário em que abriu pode ser o da medição anterior, horas antes.
+  const [chosenAt, setChosenAt] = useState<Date | null>(() => initialReading?.measuredAt ?? null);
+  const [shownNow, setShownNow] = useState(() => new Date());
+  const measuredAt = chosenAt ?? shownNow;
+
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setShownNow(new Date());
+    });
+    return () => subscription.remove();
+  }, []);
+
+  function handleSystolicChange(value: string): void {
+    // Também cobre o app que ficou aberto na tela, sem sair do primeiro plano.
+    if (systolic === '' && value !== '') setShownNow(new Date());
+    setSystolic(value);
+  }
 
   // As regras dos três campos numéricos moram em reading-field-errors.ts — as MESMAS que o pop-up
   // da segunda medição usa, para "sistólica maior que a diastólica" não existir em duas cópias.
@@ -134,15 +152,16 @@ export function useReadingForm(initialReading?: EditableReading): UseReadingForm
   // já visível no campo, do que deixar o submit falhar e mostrar o erro genérico do repositório.
   const canSubmit = isPairValid && fieldErrors.pulse === null && fieldErrors.note === null;
 
-  async function submit(): Promise<{ success: boolean; readingId: string | null }> {
-    const values = { systolic, diastolic, pulse, note, measuredAt };
+  async function submit(): Promise<{ success: boolean; readingId: string | null; measuredAt: Date }> {
+    const savedAt = chosenAt ?? new Date();
+    const values = { systolic, diastolic, pulse, note, measuredAt: savedAt };
 
     if (initialReading !== undefined) {
       // Se sistólica/diastólica/pulso mudaram, o valor deixou de ser a média daquelas leituras e
       // vira correção manual — as leituras da sessão saem (null); observação/horário preservam.
       const sessionReadings = hasSameBpValues(initialReading, values) ? initialReading.sessionReadings : null;
       const success = await update.updateReading(initialReading.id, { ...values, sessionReadings });
-      return { success, readingId: null };
+      return { success, readingId: null, measuredAt: savedAt };
     }
 
     const result = await add.addReading(values);
@@ -160,10 +179,11 @@ export function useReadingForm(initialReading?: EditableReading): UseReadingForm
       setDiastolic('');
       setPulse('');
       setNote('');
-      setMeasuredAt(new Date());
+      setChosenAt(null);
+      setShownNow(new Date());
     }
 
-    return { success, readingId: success ? result : null };
+    return { success, readingId: success ? result : null, measuredAt: savedAt };
   }
 
   return {
@@ -172,11 +192,11 @@ export function useReadingForm(initialReading?: EditableReading): UseReadingForm
     pulse,
     note,
     measuredAt,
-    setSystolic,
+    setSystolic: handleSystolicChange,
     setDiastolic,
     setPulse,
     setNote,
-    setMeasuredAt,
+    setMeasuredAt: setChosenAt,
     fieldErrors,
     previewCategory,
     canSubmit,

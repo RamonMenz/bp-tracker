@@ -60,10 +60,10 @@ export default function RecordScreen() {
 
   /**
    * O retrato dos campos TEM que ser tirado antes do await: no modo criação, `useReadingForm`
-   * limpa TODOS os campos assim que o submit dá certo — ler `form.systolic` (ou `form.note`,
-   * `form.measuredAt`) depois do await pegaria valores já zerados. `readingId`, por outro lado,
-   * só existe DEPOIS do submit (é o id devolvido pelo Firestore) — por isso o objeto completo só
-   * é montado ao final, quando já se sabe que deu certo.
+   * limpa TODOS os campos assim que o submit dá certo — ler `form.systolic` (ou `form.note`) depois
+   * do await pegaria valores já zerados. `readingId` e `measuredAt`, por outro lado, só existem
+   * DEPOIS do submit (o id do Firestore e o instante gravado) — por isso o objeto completo só é
+   * montado ao final, quando já se sabe que deu certo.
    */
   async function handleSubmit(): Promise<void> {
     const snapshot: SessionReading = {
@@ -72,9 +72,8 @@ export default function RecordScreen() {
       pulse: form.pulse === '' ? null : Number(form.pulse),
     };
     const note = form.note === '' ? null : form.note;
-    const measuredAt = form.measuredAt;
 
-    const { success, readingId } = await form.submit();
+    const { success, readingId, measuredAt } = await form.submit();
 
     if (success && readingId !== null) {
       flow.handleReadingSaved({ ...snapshot, id: readingId, note, measuredAt });

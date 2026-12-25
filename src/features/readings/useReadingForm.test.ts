@@ -1,4 +1,5 @@
 import { act, renderHook } from '@testing-library/react-native';
+import { AppState } from 'react-native';
 
 import type { Reading } from '@/types/models';
 
@@ -401,5 +402,77 @@ describe('useReadingForm — modo criação continua intacto', () => {
 
     expect(success).toBe(false);
     expect(readingId).toBeNull();
+  });
+});
+
+describe('useReadingForm — horário da medição', () => {
+  const MORNING = new Date(2026, 11, 25, 8, 0);
+  const AFTERNOON = new Date(2026, 11, 25, 14, 0);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    mockAddReading.mockResolvedValue('reading-1');
+    jest.useFakeTimers({ now: MORNING });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    jest.restoreAllMocks();
+  });
+
+  async function fillAndSubmit(form: { current: ReturnType<typeof useReadingForm> }) {
+    await act(async () => {
+      form.current.setSystolic('120');
+      form.current.setDiastolic('80');
+    });
+    let saved: Awaited<ReturnType<typeof form.current.submit>> | undefined;
+    await act(async () => { saved = await form.current.submit(); });
+    return saved;
+  }
+
+  it('grava a hora em que a pessoa salva, não a em que a tela abriu', async () => {
+    const { result } = await renderHook(() => useReadingForm());
+    jest.setSystemTime(AFTERNOON);
+
+    const saved = await fillAndSubmit(result);
+    expect(mockAddReading).toHaveBeenCalledWith(expect.objectContaining({ measuredAt: AFTERNOON }));
+    // A segunda medição atualiza o mesmo documento com este horário.
+    expect(saved?.measuredAt).toEqual(AFTERNOON);
+  });
+
+  it('a medição seguinte não herda o horário da anterior', async () => {
+    const { result } = await renderHook(() => useReadingForm());
+    await fillAndSubmit(result);
+    jest.setSystemTime(AFTERNOON);
+    await fillAndSubmit(result);
+    expect(mockAddReading).toHaveBeenLastCalledWith(expect.objectContaining({ measuredAt: AFTERNOON }));
+  });
+
+  it('mostra a hora atual ao começar a digitar e ao voltar para o app', async () => {
+    const listeners: ((state: 'active') => void)[] = [];
+    jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
+      listeners.push(listener);
+      return { remove: jest.fn() };
+    });
+    const { result } = await renderHook(() => useReadingForm());
+    expect(result.current.measuredAt).toEqual(MORNING);
+
+    jest.setSystemTime(AFTERNOON);
+    await act(async () => { listeners.forEach((listener) => listener('active')); });
+    expect(result.current.measuredAt).toEqual(AFTERNOON);
+
+    const later = new Date(2026, 11, 25, 15, 0);
+    jest.setSystemTime(later);
+    await act(async () => { result.current.setSystolic('1'); });
+    expect(result.current.measuredAt).toEqual(later);
+  });
+
+  it('respeita o horário escolhido à mão, só para aquela medição', async () => {
+    const { result } = await renderHook(() => useReadingForm());
+    const chosen = new Date(2026, 11, 25, 7, 15);
+    await act(async () => { result.current.setMeasuredAt(chosen); });
+    jest.setSystemTime(AFTERNOON);
+    await fillAndSubmit(result);
+    expect(mockAddReading).toHaveBeenLastCalledWith(expect.objectContaining({ measuredAt: chosen }));
+    expect(result.current.measuredAt).toEqual(AFTERNOON);
   });
 });
