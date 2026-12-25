@@ -295,26 +295,31 @@ test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma �
 
 test('a hora de uma medição pode ser corrigida, não só o dia', async () => {
   const SWITCH_TO_TEXT = /text input mode/i;
-  await tap(/^125 por 85/, shows('Editar medição'));
+  const opened = await tap(/^125 por 85/, shows('Editar medição'));
+  const label = pick(opened, /^Horário da medição/)[0].names.find(name => name.startsWith('Horário'));
+  // Só o minuto muda: a medição continua a menos de duas horas do lembrete das 14:00, e os
+  // testes seguintes contam com isso. A rodada pode ter atravessado a hora cheia; aí o 00 já é o atual.
+  const [, hour, currentMinute] = /(\d\d):(\d\d)/.exec(label);
+  const newMinute = currentMinute === '00' ? '01' : '00';
+  const corrected = `${hour}:${newMinute}`;
   await tap(/^Horário da medição/, shows(/^OK$/i));
   // O calendário vem primeiro; confirmar o dia abre o relógio.
   await tap(/^OK$/i, shows(SWITCH_TO_TEXT));
   const minute = screen => screen.filter(({ isField }) => isField)[1];
   await tap(SWITCH_TO_TEXT, screen => minute(screen) !== undefined);
-  // 12:00 ainda fica a duas horas do lembrete das 14:00, e os testes seguintes contam com isso.
-  await until('minuto trocado para 00', screen => minute(screen)?.text === '00', {
+  await until(`minuto trocado de ${currentMinute} para ${newMinute}`, screen => minute(screen)?.text === newMinute, {
     act: (screen) => {
       const field = minute(screen);
       if (!field) return;
       pressAt(field);
       for (let index = 0; index < 2; index += 1) shell('input', 'keyevent', KEYCODE_DELETE);
-      shell('input', 'text', '00');
+      shell('input', 'text', newMinute);
     },
   });
-  await tap(/^OK$/i, shows(/^Horário da medição: .*12:00/));
-  await tap('Salvar alterações', shows(/^125 por 85.*medido às 12:00(?!.*pendente)/));
+  await tap(/^OK$/i, shows(new RegExp(`^Horário da medição: .*${corrected}`)));
+  await tap('Salvar alterações', shows(new RegExp(`^125 por 85.*medido às ${corrected}(?!.*pendente)`)));
   const [reading] = await serverReadings();
-  assert.equal(new Date(reading.fields.measuredAt.timestampValue).getUTCMinutes(), 0, 'a hora corrigida deve chegar ao servidor');
+  assert.equal(new Date(reading.fields.measuredAt.timestampValue).getUTCMinutes(), Number(newMinute), 'a hora corrigida deve chegar ao servidor');
 });
 
 test('Voltar depois de pular a apresentação não a reabre', async () => {
@@ -374,7 +379,8 @@ test('apagar a medição devolve o aviso, que chega na hora e abre o formulário
   await advanceClockTo(14);
   await sleep(15_000);
   shell('cmd', 'statusbar', 'expand-notifications');
-  await tap('Hora de medir sua pressão', shows('Registrar medição'));
+  // O formulário, e não o título: a tela pode estar rolada desde os testes anteriores.
+  await tap('Hora de medir sua pressão', screen => pick(screen, 'Sistólica').some(({ isField }) => isField));
 });
 
 test('medir com o app aberto pelo ícone tira o lembrete da barra', async () => {
