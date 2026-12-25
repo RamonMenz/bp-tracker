@@ -1182,3 +1182,7 @@ Branch `fix/travamento-ao-abrir`, a partir da `fix/lembrete-abre-formulario`.
 **Correção:** `android:gwpAsanMode="never"` no manifesto (`tools/with-gwp-asan-off.js`), conferido no prebuild. O verificador só serve para achar erros de memória em código nativo; o app não perde função. Exige APK novo.
 
 **Limites:** visto só no emulador x86_64. Celulares usam outro processador (arm64), e não se sabe se a falha ocorre neles. O defeito de origem está entre o GWP-ASan, o Hermes e o Crashlytics, e não foi corrigido lá.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-190 | **Correção de E-189 sem travamento em 613 aberturas sem rede** no commit `a442830`: 300 e 301 em duas buscas e 12 na bateria completa, que passou com 12 de 12. Se a chance por abertura fosse a de 1% vista antes, passar em todas teria probabilidade abaixo de 1% | Execuções 51852626144, 51852628081 e 51852624011 de `android-e2e.yml` |
