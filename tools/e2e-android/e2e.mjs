@@ -142,11 +142,20 @@ const openApp = () => report(shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainA
  * horas à frente da medição, sem mexer no relógio. O sinal de Etc/GMT é invertido: Etc/GMT-5 é UTC+5.
  */
 function moveToNoon() {
+  // Sem isto, o Android volta ao fuso da rede ao sair do modo avião.
+  shell('settings', 'put', 'global', 'auto_time_zone', '0');
   offsetHours = 12 - new Date().getUTCHours();
   shell('cmd', 'alarm', 'set-timezone', offsetHours === 0 ? 'Etc/GMT' : `Etc/GMT${offsetHours > 0 ? '-' : '+'}${Math.abs(offsetHours)}`);
-  assert.equal(shell('date', '+%H').trim(), '12', 'o fuso do aparelho deveria ter mudado');
+  assertTimezone();
 }
 let offsetHours = 0;
+
+function assertTimezone() {
+  const sign = offsetHours < 0 ? '-' : '+';
+  const expected = `${sign}${String(Math.abs(offsetHours)).padStart(2, '0')}00`;
+  assert.equal(shell('date', '+%z').trim(), expected, 'o fuso do aparelho deveria ser o do teste');
+}
+
 const HOUR = 60 * 60 * 1000;
 const DAY = 24 * HOUR;
 
@@ -303,6 +312,7 @@ const withFollowUp = alarms => alarms.map(alarm => alarm.replace(':00', ':30'));
 const ALLOW = /^Allow$/i;
 
 test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', async () => {
+  assertTimezone();
   openApp(); // o teste anterior sai do app com Voltar
   await tap(/^Ajustes/, shows('Lembretes'));
   await tap('Salvar horários', shows(/^Avisos diários neste aparelho/));
@@ -350,10 +360,10 @@ test('medir com o app aberto pelo ícone tira o lembrete da barra', async () => 
   await waitForTray('o aviso das 20:00 está na barra', () => isInTray('reminder-20:00'));
 
   openApp();
-  // A tela ficou montada desde as 14:00; o horário mostrado acompanha a volta ao app.
-  await waitFor(/^Horário da medição: .*20:0\d/, { scroll: true });
   await fill('Sistólica', '118');
   await fill('Diastólica', '76');
+  // A tela ficou montada desde as 14:00; o horário mostrado precisa ser o de agora.
+  await waitFor(/^Horário da medição: .*20:0\d/, { scroll: true });
   assert.ok(isInTray('reminder-20:00'), 'abrir o app sem medir não pode tirar o aviso');
   // Sem ler a tela depois do toque: a contagem da segunda medição a mantém em mudança.
   await tap('Salvar medição', () => !isInTray('reminder-20:00'));
