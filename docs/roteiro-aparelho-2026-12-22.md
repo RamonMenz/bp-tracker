@@ -36,6 +36,7 @@ desse mesmo commit. Use **só a conta de teste** e dados **sintéticos**. Nada a
 | A4 | Ajustes → Lembretes: salve um horário daqui a 15–30 min, ligue **Notificações** e conceda a permissão; toque em **Permitir avisos na hora certa** e permita o BP Tracker. Antes, apague as medições das últimas 2 horas: quem acabou de medir não recebe o aviso seguinte | Sem erro na tela; o botão abre a lista de alarmes do Android |
 | A5 | Remova o app dos recentes (sem "Forçar parada") e espere o horário | Chega "Hora de medir sua pressão"; o **toque abre o formulário** |
 | A5b | Agende outro horário para daqui a 15–30 min, salve uma medição sintética e espere | O aviso **não** chega. Apague a medição |
+| A5c | Em Ajustes, ligue **Avisar de novo** e agende um horário para daqui a 15 min, sem medição nas últimas 2 horas. Não registre nada | Dois avisos: no horário e 30 minutos depois. Desligue no fim |
 | A6 | Configurações do Android → fonte no máximo; abra Registrar e Ajustes | Textos legíveis, botões alcançáveis rolando, nada cortado de lado |
 | A7 | Olhe as telas principais com a fonte normal | Tudo um pouco **mais espaçoso** que no APK anterior (cerca de 14%, X8) e igual à Web; nada sobreposto |
 | A8 | Em Ajustes, toque em **Como usar o app**, depois em **Pular apresentação** e então no **Voltar** do Android | Volta para fora do app ou para a tela anterior, **sem** reabrir as boas-vindas (Y4) |

@@ -173,7 +173,8 @@ async function waitForReminders(description, expected, { timing } = {}) {
     }
     await sleep(1000);
   } while (Date.now() < deadline);
-  report(shell('dumpsys', 'alarm').split('\n').filter(line => line.includes(PACKAGE)).slice(0, 30).join('\n'));
+  const dump = shell('dumpsys', 'alarm').split('\n');
+  report(dump.filter((_line, index) => dump.slice(Math.max(0, index - 2), index + 1).some(line => line.includes(PACKAGE))).slice(0, 60).join('\n'));
   return assert.fail(`${description}: agendados ${JSON.stringify([...alarms])}`);
 }
 
@@ -266,17 +267,23 @@ test('Voltar depois de pular a apresentação não a reabre', async () => {
 // Horários padrão do app; a medição do primeiro teste foi feita pouco antes das 14:00.
 const EVERY_DAY = ['0 14:00', '0 20:00', '1 08:00'];
 const WITHOUT_NEXT = ['0 20:00', '1 08:00', '1 14:00', '2 14:00', '3 14:00', '4 14:00', '5 14:00', '6 14:00'];
+const withFollowUp = alarms => alarms.map(alarm => alarm.replace(':00', ':30'));
 
 test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', async () => {
+  openApp(); // o teste anterior sai do app com Voltar
   await tap(/^Ajustes/, shows('Lembretes'));
   await tap('Salvar horários', shows(/^Avisos diários neste aparelho/));
   await tap('Ativar notificações de lembrete', shows('Allow'));
-  await tap('Allow', shows('Permitir avisos na hora certa'));
+  await tap('Allow', isGone('Allow'));
   await waitForReminders('o aviso das 14:00 de hoje não está agendado', WITHOUT_NEXT, { timing: 'pode atrasar' });
+
+  await tap('Ativar o segundo aviso', () => scheduledReminders().has('0 20:30'));
+  await waitForReminders('o segundo aviso das 14:00 também não', [...WITHOUT_NEXT, ...withFollowUp(WITHOUT_NEXT)]);
+  await tap('Ativar o segundo aviso', () => !scheduledReminders().has('0 20:30'));
 });
 
 test('a permissão de alarmes aberta por Ajustes torna os avisos exatos', async () => {
-  await tap('Permitir avisos na hora certa', shows('BP Tracker'));
+  await tap('Permitir avisos na hora certa', shows('Alarms & reminders'));
   await tap('BP Tracker', shows(/^Allow setting alarms and reminders/));
   await tap(/^Allow setting alarms and reminders/, () => /allow/.test(shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM')));
   openApp();
