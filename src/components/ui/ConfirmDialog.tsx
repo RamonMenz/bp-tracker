@@ -1,4 +1,4 @@
-import { Modal, View } from 'react-native';
+import { Modal, ScrollView, View } from 'react-native';
 
 import { Button } from './Button';
 import { Card } from './Card';
@@ -64,25 +64,30 @@ export function ConfirmDialog({
           accessibilityViewIsModal
           accessibilityRole="alert"
           elevation="flat"
-          className="w-full max-w-[420px] gap-2"
+          className="w-full max-w-[420px]"
+          style={{ maxHeight: '92%' }}
         >
-          <Text variant="sectionHeader">{title}</Text>
-          <Text variant="body">{message}</Text>
+          {/* Com zoom ou fonte ampliada o conteúdo passa da altura da tela: sem rolagem, os botões
+              ficariam fora de alcance (CLAUDE.md §4.7). */}
+          <ScrollView contentContainerStyle={{ gap: 8 }}>
+            <Text variant="sectionHeader">{title}</Text>
+            <Text variant="body">{message}</Text>
 
-          {/* Empilhado e em largura cheia, não lado a lado: com o texto ampliado (o app nunca
-              desativa allowFontScaling — §4.7) rótulos como "Excluir definitivamente" não cabem
-              em meia linha. Cancelar vem PRIMEIRO por segurança: o trap de foco do
-              react-native-web foca o primeiro descendente focável ao abrir, então a ação neutra
-              é a que recebe o foco inicial — e a ordem de leitura bate com a ordem visual. */}
-          <View className="mt-2 gap-3">
-            {onCancel ? <Button label={cancelLabel} variant="secondary" onPress={onCancel} /> : null}
-            <Button
-              label={confirmLabel}
-              variant={isDestructive ? 'destructive' : 'primary'}
-              onPress={onConfirm}
-              loading={isBusy}
-            />
-          </View>
+            {/* Empilhado e em largura cheia, não lado a lado: com o texto ampliado (o app nunca
+                desativa allowFontScaling — §4.7) rótulos como "Excluir definitivamente" não cabem
+                em meia linha. Cancelar vem PRIMEIRO por segurança: o trap de foco do
+                react-native-web foca o primeiro descendente focável ao abrir, então a ação neutra
+                é a que recebe o foco inicial — e a ordem de leitura bate com a ordem visual. */}
+            <View className="mt-2 gap-3">
+              {onCancel ? <Button label={cancelLabel} variant="secondary" onPress={onCancel} /> : null}
+              <Button
+                label={confirmLabel}
+                variant={isDestructive ? 'destructive' : 'primary'}
+                onPress={onConfirm}
+                loading={isBusy}
+              />
+            </View>
+          </ScrollView>
         </Card>
       </View>
     </Modal>

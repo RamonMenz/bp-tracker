@@ -1087,3 +1087,14 @@ Percurso no Chromium com 400 medições sintéticas, a 320, 412 e 1280 px, nos t
 | E-166 | **Gráfico de 30 dias no celular:** as datas do eixo se sobrepunham, cortadas ("2.2.2.3."). Agora aparecem só as que cabem, sempre com a mais recente, considerando a fonte do sistema | `src/components/bp/TrendChart.test.tsx` |
 | E-167 | **Linha do Histórico com pulso:** a 412 px, "bpm" quebrava de linha; a 320 px, o selo de classificação cobria o valor. O pulso passou para a linha do horário | Inspeção visual no Chromium |
 | E-168 | **PDF da Web:** o cabeçalho da tabela podia ficar sozinho no pé da página. Agora o título, o cabeçalho e o primeiro registro ficam juntos. **Limite:** o PDF do Android é gerado por outro caminho e não foi conferido neste ponto | `src/features/report/render-report-pdf.test.ts` |
+
+## Entradas de 25/12/2026 — letras grandes
+
+PR #186 mesclado na `main` (`f715f34`) e publicado na Web. Percurso no Chromium com zoom de 200% (206×440 px CSS), na branch `fix/uso-real-web`.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-169 | **Com letras grandes, não dava para salvar a segunda medição.** O convite, o formulário e o resumo dela não rolavam, e os botões ficavam fora da tela. Agora rolam, assim como o diálogo de confirmação | `npm run test:e2e:web`, teste "Com zoom de 200%…" |
+| E-170 | **Valores encobertos ou cortados com letras grandes:** no Histórico, o selo de classificação cobria a pressão; na média da segunda medição, o último dígito era cortado. O selo agora desce quando não cabe ao lado, e o número grande quebra depois da barra. Corrigidos também: títulos de cartão cortados com reticências, conteúdo da exportação CSV cortado à esquerda e legenda do gráfico vazando | Mesmo teste (selo); inspeção visual no Chromium (demais) |
+
+**Limite:** o zoom do navegador aproxima, mas não reproduz, a fonte grande do Android nem o teclado aberto sobre os diálogos; falta conferir em aparelho (item W7 do roteiro).

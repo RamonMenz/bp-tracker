@@ -183,7 +183,7 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
         </View>
       )}
 
-      <View className="flex-row gap-5">
+      <View className="flex-row flex-wrap gap-x-5">
         <LegendItem color={palette.primary} label="Sistólica" />
         <LegendItem color={palette.muted} label="Diastólica" />
       </View>

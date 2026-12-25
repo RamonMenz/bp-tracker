@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, View } from 'react-native';
+import { Modal, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -52,43 +52,48 @@ export function SecondMeasurementSummaryDialog({ visible, average, feedback, onD
       onRequestClose={onDismiss}
     >
       <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: BACKDROP_COLOR }}>
-        <Card accessibilityViewIsModal elevation="flat" className="w-full max-w-[420px] gap-3">
-          <SectionHeader title="Média das duas medições" icon={ActivityIcon} />
+        <Card accessibilityViewIsModal elevation="flat" className="w-full max-w-[420px]" style={{ maxHeight: '92%' }}>
+          {/* Com zoom ou fonte ampliada o conteúdo passa da altura da tela: sem rolagem, os botões
+              ficariam fora de alcance (CLAUDE.md §4.7). */}
+          <ScrollView contentContainerStyle={{ gap: 12 }}>
+            <SectionHeader title="Média das duas medições" icon={ActivityIcon} />
 
-          {/* Mesmo desenho do valor grande de LastReadingCard: o número da média não pode aparecer num
-              terceiro formato só por estar em outro card. */}
-          <View
-            accessible
-            accessibilityLabel={`Média das duas medições: ${average.systolic} por ${average.diastolic} milímetros de mercúrio${pulsePhrase}, ${CATEGORY_LABEL[category].toLowerCase()}`}
-            className="gap-2.5"
-          >
-            <View className="flex-row items-end justify-between gap-3">
-              <View className="flex-row items-baseline gap-1.5">
-                <Text variant="metric">
-                  {average.systolic}/{average.diastolic}
-                </Text>
-                <Text variant="caption">mmHg</Text>
+            {/* Mesmo desenho do valor grande de LastReadingCard: o número da média não pode aparecer num
+                terceiro formato só por estar em outro card. */}
+            <View
+              accessible
+              accessibilityLabel={`Média das duas medições: ${average.systolic} por ${average.diastolic} milímetros de mercúrio${pulsePhrase}, ${CATEGORY_LABEL[category].toLowerCase()}`}
+              className="gap-2.5"
+            >
+              <View className="flex-row flex-wrap items-end justify-between gap-3">
+                <View className="max-w-full flex-row flex-wrap items-baseline gap-x-1.5">
+                  {/* O espaço invisível deixa o número quebrar depois da barra, em vez de sair cortado. */}
+                <Text variant="metric" className="max-w-full">
+                    {average.systolic}/{'\u200B'}{average.diastolic}
+                  </Text>
+                  <Text variant="caption">mmHg</Text>
+                </View>
+
+                {average.pulse !== null ? (
+                  <View className="items-end">
+                    <Text variant="sectionHeader" style={{ fontVariant: ['tabular-nums'] }}>
+                      {average.pulse}
+                    </Text>
+                    <Text variant="caption">bpm</Text>
+                  </View>
+                ) : null}
               </View>
 
-              {average.pulse !== null ? (
-                <View className="items-end">
-                  <Text variant="sectionHeader" style={{ fontVariant: ['tabular-nums'] }}>
-                    {average.pulse}
-                  </Text>
-                  <Text variant="caption">bpm</Text>
-                </View>
-              ) : null}
+              <BpCategoryBadge category={category} />
             </View>
 
-            <BpCategoryBadge category={category} />
-          </View>
+            {/* A média fica no documento da primeira medição e as duas leituras individuais ficam
+                preservadas em `sessionReadings` (ver useSecondMeasurementFlow.submitSecondMeasurement)
+                — o texto precisa dizer que nada se perdeu. */}
+            {feedback ?? <Text variant="caption">A média foi salva no seu histórico, junto com as duas medições.</Text>}
 
-          {/* A média fica no documento da primeira medição e as duas leituras individuais ficam
-              preservadas em `sessionReadings` (ver useSecondMeasurementFlow.submitSecondMeasurement)
-              — o texto precisa dizer que nada se perdeu. */}
-          {feedback ?? <Text variant="caption">A média foi salva no seu histórico, junto com as duas medições.</Text>}
-
-          <Button label="Concluir" onPress={onDismiss} />
+            <Button label="Concluir" onPress={onDismiss} />
+          </ScrollView>
         </Card>
       </View>
     </Modal>
