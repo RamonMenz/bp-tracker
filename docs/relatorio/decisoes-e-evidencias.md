@@ -997,3 +997,34 @@ Tudo desta seção, menos E-146, está na branch `feat/lembretes-inteligentes`. 
 | Q-061 | **(autor)** Conferir no Histórico se há medições com horário anterior ao real e corrigi-las pela edição | E-148 |
 | Q-062 | **(autor)** Confirmar ou mudar D-049 e D-050 | D-049, D-050 |
 | Q-063 | Fazer no próximo APK os passos A4 a A5d, incluindo ligar e desligar os lembretes tocando no centro do interruptor | E-147, E-149 |
+
+## Entradas de 25/12/2026 — edição, exclusão sem rede e virada do dia
+
+PR #181 levou os lembretes e a hora da medição à `staging` (`0a2220e`), e o #182, à `main` (`92e8223`), com o emulador Android em 6 de 6 (`51801047852`). O resto desta seção está na branch `fix/virada-do-dia`. Nada foi testado em aparelho, e só foram usados dados sintéticos.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-051 | Corrigir uma medição não espera mais o servidor: volta ao Histórico, onde ela aparece pendente. No Android, a exclusão também fica guardada no aparelho até ser confirmada (amplia D-048), e o aviso ao sair passa a citar correções e exclusões. Escolha do assistente | Sem rede, a edição ficava presa na tela, e a exclusão se perdia ao fechar o app |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-151 | **Defeito grave: editar podia gravar os valores de outra medição.** A rota de edição é uma aba oculta e continua montada: o formulário da primeira medição aberta servia às seguintes. Na Web, com o app da `main`, uma medição 124/79 aberta depois de outra (118/76) mostrou os valores da primeira, e ao salvar virou 125/76; horário e observação vão junto. **Medições editadas depois de outra, sem recarregar ou reabrir o app, podem estar com valores trocados, e o app não guarda os originais.** No Android a troca não foi reproduzida, mas o código é o mesmo. Agora cada abertura começa do zero; salvar e cancelar voltam ao Histórico, e não a Registrar. Limite: o Voltar do Android ainda leva a Registrar | `tools/e2e-web/e2e.mjs`; `__tests__/app/(app)/edit-reading.test.tsx` |
+| E-152 | **Defeito: correção e exclusão sem rede.** "Salvar alterações" esperava o servidor; uma exclusão pendente fazia o app ignorar as outras; no Android, a exclusão de uma medição já sincronizada se perdia ao fechar o app, e ela reaparecia (reproduzido com o SDK real no emulador do Firestore). Testes das rules: 123 aprovados, sem mudança nas rules | `tests/offline-resume.rules.test.ts`; `tools/e2e-web/e2e.mjs` |
+| E-153 | **Defeito: hora da medição no Android.** O seletor pedia só o dia; não dava para corrigir a hora pelo celular. Agora pede o dia e depois a hora | `src/components/ui/DateTimeField.native.test.tsx` |
+| E-154 | **Defeito: CSV com período personalizado.** O primeiro dia começava na hora atual, não à meia-noite: exportar só o dia de hoje omitia o que foi medido antes. **CSVs personalizados já exportados podem estar incompletos.** "Tudo" e o PDF não têm o problema | `src/components/bp/ExportCsvDialog.test.tsx` |
+| E-155 | **Virada do dia.** "Hoje", as tendências de 7 e 30 dias, a contagem diária e as datas iniciais da exportação ficavam no dia em que a tela abriu; agora mudam à meia-noite e ao voltar para o app. Jest 1.632 aprovados e 3 pulados; e2e da Web 9 de 9 | `src/features/readings/useToday.test.ts` |
+| E-156 | **Emulador Android 14, 7 de 7** (`836e3d7`), com um teste novo: corrigir a hora de uma medição e vê-la no servidor. A execução anterior falhou em 2 de 7, atribuídos ao teste: ele exigia 12:00 numa rodada que atravessou as 13:00 e procurava um título que a rolagem tinha tirado da tela. **Limite:** E-151 e E-152 não têm teste no emulador Android | Actions, `51805442607`; falha `51801945913` |
+
+### Transições de pendências
+
+| ID | Situação em 25/12/2026 | Fonte |
+|---|---|---|
+| Q-061 | Corrigir horários só depois desta correção publicada, ou recarregando o app antes de cada edição; no Android atual, a hora não pode ser corrigida | E-151, E-153 |
+
+### Pendências
+
+| ID | Pendência | Origem |
+|---|---|---|
+| Q-064 | **(autor)** Conferir as medições que foram editadas depois de outra na mesma abertura do app | E-151 |
+| Q-065 | **(autor)** Exportar de novo os CSVs de período personalizado que ainda forem usados | E-154 |
+| Q-066 | Fazer no próximo APK os passos A3d e A10 | E-151, E-152, E-153 |

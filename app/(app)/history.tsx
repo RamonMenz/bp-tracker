@@ -22,6 +22,7 @@ import { useDeleteReading } from '@/features/readings/useDeleteReading';
 import type { ReadingListItem } from '@/features/readings/useReadings';
 import { useReadings } from '@/features/readings/useReadings';
 import { useReadingsTrend } from '@/features/readings/useReadingsTrend';
+import { useToday } from '@/features/readings/useToday';
 import { useReportPdf } from '@/features/report/useReportPdf';
 import { dayKey, dayLabel } from '@/lib/datetime';
 import { focusWithoutScrolling } from '@/lib/focus';
@@ -63,7 +64,7 @@ function positionInGroup(index: number, groupSize: number): ReadingRowPosition {
 }
 
 /** Assume readings já ordenado por measuredAt desc (vem assim de useReadings). */
-function buildListItems(readings: ReadingListItem[]): { items: ListItem[]; stickyHeaderIndices: number[] } {
+function buildListItems(readings: ReadingListItem[], today: Date): { items: ListItem[]; stickyHeaderIndices: number[] } {
   const items: ListItem[] = [];
   const stickyHeaderIndices: number[] = [];
 
@@ -82,7 +83,7 @@ function buildListItems(readings: ReadingListItem[]): { items: ListItem[]; stick
     items.push({
       type: 'header',
       key: `header-${key}`,
-      label: dayLabel(group[0].measuredAt),
+      label: dayLabel(group[0].measuredAt, today),
       averageSystolic: average(group.map((reading) => reading.systolic)),
       averageDiastolic: average(group.map((reading) => reading.diastolic)),
     });
@@ -102,10 +103,11 @@ function buildListItems(readings: ReadingListItem[]): { items: ListItem[]; stick
 
 export default function HistoryScreen() {
   const { readings, isLoading, error } = useReadings();
+  const today = useToday();
   const { sessionEpoch } = useSession();
   const { error: syncError } = useReadingSyncStatus(sessionEpoch);
   const { trend7d, trend30d, isLoading: isTrendLoading } = useReadingsTrend();
-  const { deleteReading, isDeleting, error: deleteError } = useDeleteReading();
+  const { deleteReading, deletingIds, error: deleteError } = useDeleteReading();
   const { exportCsv, isExporting, error: exportError } = useExportCsv();
   const {
     isAvailable: isReportPdfAvailable,
@@ -123,7 +125,7 @@ export default function HistoryScreen() {
   const scheme = useColorScheme();
   const palette = colors[scheme];
 
-  const { items, stickyHeaderIndices } = useMemo(() => buildListItems(readings), [readings]);
+  const { items, stickyHeaderIndices } = useMemo(() => buildListItems(readings, today), [readings, today]);
 
   /** id da medição aguardando confirmação — null enquanto não há diálogo aberto. */
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
@@ -132,9 +134,6 @@ export default function HistoryScreen() {
   /** Erro do relatório que chega com o diálogo fechado — no Android, a folha de compartilhamento
    *  só falha depois de "Salvar ou compartilhar" já ter fechado o diálogo. Derivado no render. */
   const pendingReportError = isReportDialogOpen ? null : reportError;
-  /** id da medição sendo excluída agora — é o que diz a QUAL linha o indicador de progresso
-   *  pertence, já que useDeleteReading é um hook só, compartilhado pela lista inteira. */
-  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   /** Ponto de pouso do foco enquanto o diálogo de exclusão está aberto — ver
    *  `handleRequestDelete`. Fica FORA da FlashList de propósito (é irmão dela, não filho). */
@@ -145,9 +144,9 @@ export default function HistoryScreen() {
   }
 
   function handleRequestDelete(readingId: string): void {
-    // Trava de duplo toque: com uma exclusão já em voo, useDeleteReading não tem como rastrear
-    // duas ao mesmo tempo (é um único par isDeleting/error para a tela toda).
-    if (deletingId !== null) {
+    // Trava de duplo toque, só para a mesma medição: sem rede, a exclusão espera o servidor, e as
+    // outras linhas precisam continuar respondendo.
+    if (deletingIds.has(readingId)) {
       return;
     }
 
@@ -174,18 +173,13 @@ export default function HistoryScreen() {
     setPendingDeleteId(readingId);
   }
 
-  async function handleConfirmDelete(): Promise<void> {
+  function handleConfirmDelete(): void {
     if (pendingDeleteId === null) {
       return;
     }
 
-    const readingId = pendingDeleteId;
     setPendingDeleteId(null);
-    setDeletingId(readingId);
-
-    await deleteReading(readingId);
-
-    setDeletingId(null);
+    void deleteReading(pendingDeleteId);
   }
 
   if (isLoading) {
@@ -288,7 +282,7 @@ export default function HistoryScreen() {
               reading={item.reading}
               hasPendingWrites={item.reading.hasPendingWrites}
               position={item.position}
-              isDeleting={isDeleting && deletingId === item.reading.id}
+              isDeleting={deletingIds.has(item.reading.id)}
               onRequestDelete={handleRequestDelete}
               onRequestEdit={handleRequestEdit}
             />
@@ -316,7 +310,7 @@ export default function HistoryScreen() {
         message="Essa ação não pode ser desfeita."
         confirmLabel="Excluir"
         isDestructive
-        onConfirm={() => void handleConfirmDelete()}
+        onConfirm={handleConfirmDelete}
         onCancel={() => setPendingDeleteId(null)}
       />
 

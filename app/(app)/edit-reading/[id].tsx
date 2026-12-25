@@ -1,4 +1,4 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 
 import { ReadingForm } from '@/components/bp/ReadingForm';
@@ -28,9 +28,9 @@ function EditReadingFormCard({ reading }: { reading: EditableReading }) {
     const { success } = await form.submit();
 
     if (success) {
-      // Volta para a tela de origem (o histórico): a lista já reflete a correção pelo onSnapshot,
-      // sem precisar de nenhum aviso de "salvo com sucesso" por cima dela.
-      router.back();
+      // A lista já reflete a correção pelo onSnapshot, sem precisar de nenhum aviso de "salvo com
+      // sucesso" por cima dela. `back()` não serve: entre abas, ele leva sempre a Registrar.
+      router.navigate('/(app)/history');
     }
   }
 
@@ -45,7 +45,7 @@ function EditReadingFormCard({ reading }: { reading: EditableReading }) {
 
       {/* Esta rota é empilhada sobre as abas, que não desenham header (ver (app)/_layout.tsx) —
           sem este botão, na web não sobraria caminho de volta sem salvar. */}
-      <Button label="Cancelar" variant="secondary" onPress={() => router.back()} disabled={form.isSaving} />
+      <Button label="Cancelar" variant="secondary" onPress={() => router.navigate('/(app)/history')} disabled={form.isSaving} />
     </>
   );
 }
@@ -56,6 +56,7 @@ export default function EditReadingScreen() {
   const scheme = useColorScheme();
   const palette = colors[scheme];
   const router = useRouter();
+  const isFocused = useIsFocused();
 
   // A medição vem do mesmo listener que alimenta o histórico: já está em cache (funciona offline),
   // é a mesma fonte de verdade da lista de onde o usuário veio, e não custa uma leitura extra.
@@ -77,7 +78,7 @@ export default function EditReadingScreen() {
           <Text variant="body" accessibilityRole="alert" color={palette.danger} className="text-center">
             {error ?? NOT_FOUND_MESSAGE}
           </Text>
-          <Button label="Voltar" variant="secondary" className="self-stretch" onPress={() => router.back()} />
+          <Button label="Voltar" variant="secondary" className="self-stretch" onPress={() => router.navigate('/(app)/history')} />
         </Card>
       </Screen>
     );
@@ -88,7 +89,9 @@ export default function EditReadingScreen() {
       <Text variant="title">Editar medição</Text>
 
       <View className="gap-4">
-        <EditReadingFormCard reading={reading} />
+        {/* Esta rota é uma aba oculta: continua montada depois de sair, e o mesmo formulário serviria
+            à próxima medição aberta, gravando nela os valores da anterior. Cada abertura começa do zero. */}
+        {isFocused ? <EditReadingFormCard key={reading.id} reading={reading} /> : null}
       </View>
     </Screen>
   );

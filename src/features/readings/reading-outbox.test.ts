@@ -59,7 +59,7 @@ test('confirmação do servidor apaga a cópia, inclusive quando chega antes do 
 
 test('média gravada por cima preserva a origem e sobrevive à confirmação da criação', async () => {
   const create = outbox.recordInOutbox('alice', 'm1', { kind: 'create', input: INPUT });
-  const update = outbox.recordInOutbox('alice', 'm1', { kind: 'update', input: AVERAGE, isNewEntry: true });
+  const update = outbox.recordInOutbox('alice', 'm1', { kind: 'update', input: AVERAGE });
   await update.stored;
   restartApp();
   expect(await interrupted()).toEqual([
@@ -69,7 +69,7 @@ test('média gravada por cima preserva a origem e sobrevive à confirmação da 
   // Mesma sequência, com a criação aceita antes de fechar: resta só a alteração.
   mockDisk.clear();
   const accepted = outbox.recordInOutbox('alice', 'm2', { kind: 'create', input: INPUT });
-  const pending = outbox.recordInOutbox('alice', 'm2', { kind: 'update', input: AVERAGE, isNewEntry: true });
+  const pending = outbox.recordInOutbox('alice', 'm2', { kind: 'update', input: AVERAGE });
   await pending.stored;
   await accepted.confirm();
   expect([...mockDisk.values()].map(value => JSON.parse(value).kind)).toEqual(['update']);
@@ -78,20 +78,21 @@ test('média gravada por cima preserva a origem e sobrevive à confirmação da 
   await create.confirm();
 });
 
-test('edição que ainda espera o servidor não cria cópia nova; exclusão substitui a que existe', async () => {
-  await outbox.recordInOutbox('alice', 'm1', { kind: 'update', input: INPUT, isNewEntry: false }).stored;
+test('exclusão é guardada, haja ou não algo pendente, e vence uma alteração atrasada', async () => {
   await outbox.recordInOutbox('alice', 'm1', { kind: 'delete' }).stored;
-  expect(mockDisk.size).toBe(0);
-
   await outbox.recordInOutbox('alice', 'm2', { kind: 'create', input: INPUT }).stored;
   await outbox.recordInOutbox('alice', 'm2', { kind: 'delete' }).stored;
+  await outbox.recordInOutbox('alice', 'm2', { kind: 'update', input: AVERAGE }).stored;
   restartApp();
-  expect(await interrupted()).toEqual([{ readingId: 'm2', entry: { kind: 'delete' } }]);
+  expect(await interrupted()).toEqual([
+    { readingId: 'm1', entry: { kind: 'delete' } },
+    { readingId: 'm2', entry: { kind: 'delete' } },
+  ]);
 });
 
 test('descartar uma alteração recusada não perde a criação que ainda aguarda', async () => {
   await outbox.recordInOutbox('alice', 'm1', { kind: 'create', input: INPUT }).stored;
-  await outbox.recordInOutbox('alice', 'm1', { kind: 'update', input: AVERAGE, isNewEntry: true }).discard();
+  await outbox.recordInOutbox('alice', 'm1', { kind: 'update', input: AVERAGE }).discard();
   expect(mockDisk.size).toBe(1);
   await outbox.recordInOutbox('alice', 'm2', { kind: 'create', input: INPUT }).discard();
   expect(mockDisk.size).toBe(1);

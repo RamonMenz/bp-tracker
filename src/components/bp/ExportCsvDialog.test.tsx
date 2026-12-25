@@ -110,6 +110,29 @@ describe('ExportCsvDialog — período personalizado', () => {
     });
   });
 
+  it('sem mexer nas datas, exporta o dia de hoje inteiro, mesmo aberto dias depois de montado', async () => {
+    const view = await renderDialog({ visible: false });
+    jest.setSystemTime(new Date(2026, 7, 24, 15, 0, 0));
+    await view.rerender(
+      <ExportCsvDialog visible isExporting={false} error={null} onExport={onExport} onCancel={onCancel} />,
+    );
+    await fireEvent.press(screen.getByRole('radio', { name: 'Personalizado' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Exportar' }));
+
+    expect(onExport).toHaveBeenCalledWith({
+      start: new Date(2026, 7, 24),
+      end: new Date(2026, 7, 24, 23, 59, 59, 999),
+    });
+  });
+
+  it('compara dias, não horas: terminar hoje à meia-noite não é antes de começar hoje', async () => {
+    await renderDialog();
+    await fireEvent.press(screen.getByRole('radio', { name: 'Personalizado' }));
+    await fireEvent.press(screen.getByLabelText(/Fim do período/));
+    await fireEvent.changeText(screen.getByLabelText('Fim do período'), '2026-08-21');
+    expect(screen.queryByText('A data de fim deve ser igual ou posterior à de início.')).toBeNull();
+  });
+
   it('bloqueia e explica quando a data de fim é anterior à de início', async () => {
     await renderDialog();
 

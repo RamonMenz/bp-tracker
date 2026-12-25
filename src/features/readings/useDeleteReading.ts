@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { useSession } from '@/features/auth/useSession';
 
@@ -6,7 +6,8 @@ import { deleteReading as persistDelete } from './readings.repo';
 
 export interface UseDeleteReadingResult {
   deleteReading: (readingId: string) => Promise<boolean>;
-  isDeleting: boolean;
+  /** Exclusões que o servidor ainda não confirmou; sem rede, podem ser várias. */
+  deletingIds: ReadonlySet<string>;
   error: string | null;
 }
 
@@ -15,7 +16,8 @@ const GENERIC_MESSAGE = 'Não foi possível excluir a medição. Tente novamente
 
 export function useDeleteReading(): UseDeleteReadingResult {
   const { user } = useSession();
-  const [isDeleting, setIsDeleting] = useState(false);
+  const [deletingIds, setDeletingIds] = useState<ReadonlySet<string>>(new Set());
+  const inFlight = useRef(new Set<string>());
   const [error, setError] = useState<string | null>(null);
 
   async function deleteReading(readingId: string): Promise<boolean> {
@@ -24,8 +26,11 @@ export function useDeleteReading(): UseDeleteReadingResult {
       return false;
     }
 
+    if (inFlight.current.has(readingId)) return false;
+
     setError(null);
-    setIsDeleting(true);
+    inFlight.current.add(readingId);
+    setDeletingIds(new Set(inFlight.current));
 
     try {
       await persistDelete(user.uid, readingId);
@@ -34,9 +39,10 @@ export function useDeleteReading(): UseDeleteReadingResult {
       setError(deleteError instanceof Error ? deleteError.message : GENERIC_MESSAGE);
       return false;
     } finally {
-      setIsDeleting(false);
+      inFlight.current.delete(readingId);
+      setDeletingIds(new Set(inFlight.current));
     }
   }
 
-  return { deleteReading, isDeleting, error };
+  return { deleteReading, deletingIds, error };
 }

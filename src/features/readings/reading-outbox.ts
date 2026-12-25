@@ -32,9 +32,8 @@ export type OutboxEntry =
 
 export type OutboxWrite =
   | { kind: 'create'; input: ReadingInput }
-  /** `isNewEntry: false` = só atualiza o que já está guardado (a tela ainda espera o servidor). */
-  | { kind: 'update'; input: ReadingInput; isNewEntry: boolean }
-  /** Só substitui o que já está guardado, para uma medição excluída não reaparecer. */
+  | { kind: 'update'; input: ReadingInput }
+  /** A linha some do Histórico na hora: sem a cópia, reapareceria se o app fechasse sem rede. */
   | { kind: 'delete' };
 
 export interface OutboxTicket {
@@ -105,15 +104,15 @@ async function readEntry(storage: ReadingOutboxStorage, uid: string, key: string
   }
 }
 
-function mergeEntry(previous: OutboxEntry | null, write: OutboxWrite): OutboxEntry | null {
+function mergeEntry(previous: OutboxEntry | null, write: OutboxWrite): OutboxEntry {
   if (write.kind === 'create') return { kind: 'create', amended: false, input: write.input };
-  if (write.kind === 'delete') return previous === null ? null : { kind: 'delete' };
+  if (write.kind === 'delete') return { kind: 'delete' };
   if (previous?.kind === 'delete') return previous;
   if (previous?.kind === 'create') {
     // A alteração nunca reclassifica a origem da medição (mesma regra de updateReading).
     return { kind: 'create', amended: true, input: { ...write.input, source: previous.input.source } };
   }
-  return previous !== null || write.isNewEntry ? { kind: 'update', input: write.input } : null;
+  return { kind: 'update', input: write.input };
 }
 
 function claim(key: string): number {
@@ -150,7 +149,7 @@ export function recordInOutbox(uid: string, readingId: string, write: OutboxWrit
     isDurable: true,
     stored: enqueueSafely('readings.outbox.store', uid, async () => {
       const entry = mergeEntry(await readEntry(storage, uid, key), write);
-      if (entry !== null) await storage.setItem(key, JSON.stringify(entry));
+      await storage.setItem(key, JSON.stringify(entry));
     }),
     confirm: () => confirmRevision(storage, uid, key, revision),
     discard: () => enqueueSafely('readings.outbox.discard', uid, async () => {

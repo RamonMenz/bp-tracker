@@ -58,6 +58,7 @@ describe('useUpdateReading', () => {
       'user-1',
       'reading-1',
       expect.objectContaining({ systolic: 120, diastolic: 80 }),
+      expect.any(Function),
     );
   });
 
