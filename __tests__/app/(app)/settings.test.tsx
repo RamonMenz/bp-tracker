@@ -228,6 +228,25 @@ describe('SettingsScreen — alvo de toque dos switches', () => {
   });
 });
 
+describe('SettingsScreen — avisar de novo', () => {
+  const settings = { notificationsEnabled: true, reminderTimes: ['08:00'] };
+  const toggleFollowUp = jest.fn();
+
+  it('só aparece com os lembretes ligados', async () => {
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    expect(screen.queryByRole('switch', { name: 'Ativar o segundo aviso' })).toBeNull();
+  });
+
+  it('reflete e troca a escolha', async () => {
+    useReminderSettings.mockReturnValue({ settings, hasFollowUp: true, toggleFollowUp, isSaving: false, error: null });
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    const toggle = screen.getByRole('switch', { name: 'Ativar o segundo aviso' });
+    expect(toggle.props.accessibilityState?.checked).toBe(true);
+    fireEvent.press(toggle);
+    expect(toggleFollowUp).toHaveBeenCalledWith(false);
+  });
+});
+
 describe('SettingsScreen — avisos na hora certa', () => {
   const name = 'Permitir avisos na hora certa';
 

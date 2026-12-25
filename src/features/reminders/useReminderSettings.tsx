@@ -4,8 +4,9 @@ import { AppState, Platform } from 'react-native';
 import { isAccountDeletionInProgress } from '@/features/auth/deleteAccount';
 import { useSession } from '@/features/auth/useSession';
 import { logError } from '@/lib/logger';
-import { findCoveredReminder } from '@/lib/reminder-coverage';
+import { planReminders } from '@/lib/reminder-plan';
 
+import { readFollowUpPreference, writeFollowUpPreference } from './follow-up-preference.storage';
 import { requestLocalReminderPermission, syncLocalReminders } from './localReminders';
 import {
   mapReminderSubscribeError,
@@ -18,6 +19,9 @@ interface UseReminderSettingsResult {
   settings: ReminderSettings | null;
   updateReminderTimes: (reminderTimes: string[]) => Promise<boolean>;
   toggleNotifications: (enabled: boolean) => Promise<boolean>;
+  /** Um segundo aviso, neste aparelho, para quem não mediu depois do primeiro. */
+  hasFollowUp: boolean;
+  toggleFollowUp: (enabled: boolean) => Promise<void>;
   /** Medições da conta aberta; a mais recente pode dispensar o próximo aviso. */
   reportMeasurements: (measuredAt: readonly Date[]) => void;
   isSaving: boolean;
@@ -36,6 +40,8 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
   const [savingEpoch, setSavingEpoch] = useState<object | null>(null);
   const pendingSave = useRef<object | null>(null);
   const measurements = useRef<{ epoch: object | null; dates: readonly Date[] }>({ epoch: null, dates: [] });
+  const [hasFollowUp, setHasFollowUp] = useState(false);
+  const followUp = useRef(false);
   const resync = useRef<() => void>(() => undefined);
   const settings = snapshot?.epoch === sessionEpoch ? snapshot.settings : null;
 
@@ -50,14 +56,14 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
 
     function sync(next: ReminderSettings, force = false): void {
       if (!isCurrent() || uid === undefined || !sessionEpoch || isAccountDeletionInProgress(uid)) return;
-      const times = next.notificationsEnabled ? [...new Set(next.reminderTimes)].sort() : [];
+      const times = next.notificationsEnabled ? next.reminderTimes : [];
       const dates = measurements.current.epoch === sessionEpoch ? measurements.current.dates : [];
-      const covered = findCoveredReminder(times, dates, new Date());
-      const key = [...times, covered?.date.toISOString()].join(',');
+      const alarms = planReminders(times, dates, new Date(), { hasFollowUp: followUp.current });
+      const key = alarms.map((alarm) => alarm.key).join(',');
       if (!force && key === pendingSchedule) return;
       pendingSchedule = key;
       const version = ++syncVersion;
-      void syncLocalReminders(uid, times, covered).then(
+      void syncLocalReminders(uid, alarms).then(
         () => {
           if (isCurrent() && version === syncVersion) setSyncError({ epoch: sessionEpoch, message: null });
         },
@@ -97,6 +103,32 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
       appState.remove();
     };
   }, [uid, sessionEpoch, getSessionEpoch]);
+
+  const applyFollowUp = useCallback((isEnabled: boolean) => {
+    followUp.current = isEnabled;
+    setHasFollowUp(isEnabled);
+    resync.current();
+  }, []);
+
+  useEffect(() => {
+    if (Platform.OS === 'web') return;
+    let isActive = true;
+    void readFollowUpPreference().then((isEnabled) => {
+      if (isActive && isEnabled) applyFollowUp(true);
+    });
+    return () => { isActive = false; };
+  }, [applyFollowUp]);
+
+  async function toggleFollowUp(enabled: boolean): Promise<void> {
+    if (sessionEpoch === null) return;
+    setSaveError({ epoch: sessionEpoch, message: null });
+    try {
+      await writeFollowUpPreference(enabled);
+      applyFollowUp(enabled);
+    } catch (error) {
+      setSaveError({ epoch: sessionEpoch, message: error instanceof Error ? error.message : GENERIC_MESSAGE });
+    }
+  }
 
   const reportMeasurements = useCallback((dates: readonly Date[]) => {
     measurements.current = { epoch: sessionEpoch, dates };
@@ -152,6 +184,8 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
       settings,
       updateReminderTimes,
       toggleNotifications,
+      hasFollowUp,
+      toggleFollowUp,
       reportMeasurements,
       isSaving: savingEpoch !== null && savingEpoch === sessionEpoch,
       error,

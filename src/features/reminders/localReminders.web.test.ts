@@ -7,7 +7,7 @@ import { clearLocalRemindersExcept, syncLocalReminders } from './localReminders.
  */
 describe('syncLocalReminders (web)', () => {
   it('resolve sem lançar para uma lista de horários não vazia', async () => {
-    await expect(syncLocalReminders('user-1', ['08:00', '14:00', '20:00'])).resolves.toBeUndefined();
+    await expect(syncLocalReminders('user-1', [{ key: '08:00', isFollowUp: false, hour: 8, minute: 0 }])).resolves.toBeUndefined();
   });
 
   it('resolve sem lançar para lista vazia', async () => {

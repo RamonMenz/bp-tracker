@@ -1,6 +1,7 @@
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import * as Notifications from 'expo-notifications';
 import { deleteUser, onIdTokenChanged, signOut, type User } from 'firebase/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
@@ -324,6 +325,37 @@ describe('medição pouco antes do horário', () => {
     await openSession(BOB);
     await act(() => setReminderSettings(BOB.uid, ['14:00']));
     await waitFor(() => expect([...stored.keys()]).toEqual(['reminder-14:00']));
+  });
+
+  it('avisar de novo: agenda o segundo aviso, lembra a escolha e o dispensa ao medir', async () => {
+    jest.mocked(AsyncStorage.setItem).mockResolvedValue(undefined);
+    const result = await openWithReminders();
+    await act(() => result.current.toggleFollowUp(true));
+    await waitFor(() => expect(stored.has('reminder-14:00-again')).toBe(true));
+    expect(AsyncStorage.setItem).toHaveBeenCalledWith('bp-tracker:reminder-follow-up', 'true');
+    expect(stored.get('reminder-14:00-again')?.content.title).toBe('Lembrete: medir sua pressão');
+    expect(stored.size).toBe(6);
+
+    await act(() => result.current.reportMeasurements([NOW]));
+    await waitFor(() => expect(stored.has('reminder-14:00-again')).toBe(false));
+    expect(stored.has('reminder-20:00-again')).toBe(true);
+
+    await act(() => result.current.toggleFollowUp(false));
+    await waitFor(() => expect([...stored.keys()].filter((key) => key.includes('again'))).toEqual([]));
+  });
+
+  it('avisar de novo volta ligado na próxima abertura e avisa quando não consegue guardar', async () => {
+    jest.mocked(AsyncStorage.getItem).mockResolvedValue('true');
+    const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
+    await openSession(ALICE);
+    await act(() => setReminderSettings(ALICE.uid, ['08:00']));
+    await waitFor(() => expect([...stored.keys()]).toEqual(['reminder-08:00', 'reminder-08:00-again']));
+    expect(result.current.hasFollowUp).toBe(true);
+
+    jest.mocked(AsyncStorage.setItem).mockRejectedValueOnce(new Error('disk'));
+    await act(() => result.current.toggleFollowUp(false));
+    expect(result.current.error).toBe('Não foi possível guardar sua escolha. Tente novamente.');
+    expect(result.current.hasFollowUp).toBe(true);
   });
 
   it('não refaz a agenda a cada medição que não muda os avisos', async () => {

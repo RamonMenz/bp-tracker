@@ -37,6 +37,7 @@ import { useThemePreference } from '@/features/theme/useThemePreference';
 import type { ThemePreference } from '@/features/theme/theme-preference.storage';
 import { formatShortDate } from '@/lib/datetime';
 import { PRIVACY_POLICY_URL } from '@/lib/legal';
+import { FOLLOW_UP_MINUTES } from '@/lib/reminder-plan';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
@@ -117,7 +118,9 @@ export default function SettingsScreen() {
   const { user, sessionEpoch } = useSession();
   const { requestSignOut, dialog: signOutDialog, isSigningOut, error: signOutError } = useSignOut();
   const { consent } = usePrivacyConsent(user);
-  const { settings, updateReminderTimes, toggleNotifications, isSaving, error } = useReminderSettings();
+  const {
+    settings, updateReminderTimes, toggleNotifications, hasFollowUp, toggleFollowUp, isSaving, error,
+  } = useReminderSettings();
   const { requestDeletion, isDeleting } = useDeleteAccount();
   const { preference: themePreference, setPreference: setThemePreference } = useThemePreference();
   const scheme = useColorScheme();
@@ -320,6 +323,34 @@ export default function SettingsScreen() {
               <InlineFeedback tone="danger" message={error} />
             ) : showSaveTimesSuccess ? (
               <InlineFeedback tone="success" message={SAVE_TIMES_SUCCESS_MESSAGE} />
+            ) : null}
+
+            {settings?.notificationsEnabled ? (
+              <View className="flex-row items-center justify-between gap-3">
+                <View className="flex-1">
+                  <Text variant="body">Avisar de novo</Text>
+                  <Text variant="caption">
+                    Se você não registrar em {FOLLOW_UP_MINUTES} minutos, toca mais um aviso.
+                  </Text>
+                </View>
+                <Pressable
+                  accessibilityRole="switch"
+                  accessibilityLabel="Ativar o segundo aviso"
+                  accessibilityHint={`Toca mais um aviso se você não registrar em ${FOLLOW_UP_MINUTES} minutos`}
+                  accessibilityState={{ checked: hasFollowUp }}
+                  onPress={() => void toggleFollowUp(!hasFollowUp)}
+                  className="h-12 w-12 items-center justify-center"
+                >
+                  <Switch
+                    value={hasFollowUp}
+                    trackColor={switchTrackColor}
+                    thumbColor={hasFollowUp ? palette.switchThumbOn : palette.switchThumbOff}
+                    ios_backgroundColor={palette.controlBorder}
+                    pointerEvents="none"
+                    importantForAccessibility="no-hide-descendants"
+                  />
+                </Pressable>
+              </View>
             ) : null}
 
             {hasExactAlarmSettings && settings?.notificationsEnabled ? (
