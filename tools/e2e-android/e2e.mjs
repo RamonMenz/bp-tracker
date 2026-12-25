@@ -11,6 +11,7 @@ import { findUid, listDocuments } from '../e2e-web/harness.mjs';
 const PACKAGE = 'com.ramonmenz.bptracker';
 const APK = process.env.E2E_APK;
 const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-android-evidence';
+const KEYCODE_HOME = '3';
 const KEYCODE_BACK = '4';
 const KEYCODE_DELETE = '67';
 
@@ -134,6 +135,48 @@ const setAirplaneMode = isOn => shell('cmd', 'connectivity', 'airplane-mode', is
 const closeApp = () => shell('am', 'force-stop', PACKAGE);
 const openApp = () => report(shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`).replace(/^/gm, '# '));
 
+/**
+ * Põe o aparelho num fuso em que é meio-dia e alguma coisa: o lembrete das 14:00 fica sempre de 1 a 2
+ * horas à frente da medição, sem mexer no relógio. O sinal de Etc/GMT é invertido: Etc/GMT-5 é UTC+5.
+ */
+function moveToNoon() {
+  offsetHours = 12 - new Date().getUTCHours();
+  shell('cmd', 'alarm', 'set-timezone', offsetHours === 0 ? 'Etc/GMT' : `Etc/GMT${offsetHours > 0 ? '-' : '+'}${Math.abs(offsetHours)}`);
+  assert.equal(shell('date', '+%H').trim(), '12', 'o fuso do aparelho deveria ter mudado');
+}
+let offsetHours = 0;
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
+
+/** Avisos do app gravados no Android: dia (0 = hoje), horário local e se o sistema pode atrasá-los. */
+function scheduledReminders() {
+  const today = Math.floor((Date.now() + offsetHours * HOUR) / DAY);
+  const alarms = new Map();
+  for (const block of shell('dumpsys', 'alarm').split(/(?=Alarm\{)/)) {
+    const when = new RegExp(`^Alarm\\{[^}]* origWhen (\\d+) [^}]*${PACKAGE}\\}`).exec(block)?.[1];
+    if (when === undefined || !/^.*\n\s*tag=.*expo\.modules\.notifications/.test(block)) continue;
+    const local = Number(when) + offsetHours * HOUR;
+    const time = new Date(local).toISOString().slice(11, 16);
+    alarms.set(`${Math.floor(local / DAY) - today} ${time}`, /\bwindow=0\b/.test(block) ? 'exato' : 'pode atrasar');
+  }
+  return alarms;
+}
+
+async function waitForReminders(description, expected, { timing } = {}) {
+  const deadline = Date.now() + 30_000;
+  let alarms;
+  do {
+    alarms = scheduledReminders();
+    const isExpected = [...alarms.keys()].sort().join() === [...expected].sort().join();
+    if (isExpected && (!timing || [...alarms.values()].every(value => value === timing))) {
+      return report(`# ok: ${description} (${[...new Set(alarms.values())].join(', ')})`);
+    }
+    await sleep(1000);
+  } while (Date.now() < deadline);
+  report(shell('dumpsys', 'alarm').split('\n').filter(line => line.includes(PACKAGE)).slice(0, 30).join('\n'));
+  return assert.fail(`${description}: agendados ${JSON.stringify([...alarms])}`);
+}
+
 async function serverReadings() {
   const uid = await findUid('android@example.com');
   assert.ok(uid, 'a conta sintética deve existir no emulador de Auth');
@@ -146,6 +189,7 @@ before(async () => {
   // O emulador tem teclado físico: sem o virtual, nada cobre o botão de salvar.
   shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
   setAirplaneMode(false);
+  moveToNoon();
   // Logo depois do boot o Android ainda ocupa a CPU com tarefas próprias.
   await sleep(20_000);
   adb('install', '-r', APK);
@@ -217,4 +261,43 @@ test('Voltar depois de pular a apresentação não a reabre', async () => {
   shell('input', 'keyevent', KEYCODE_BACK);
   await sleep(3000);
   await until('as boas-vindas não voltam', isGone('Pular apresentação'), { timeout: 10_000 });
+});
+
+// Horários padrão do app; a medição do primeiro teste foi feita pouco antes das 14:00.
+const EVERY_DAY = ['0 14:00', '0 20:00', '1 08:00'];
+const WITHOUT_NEXT = ['0 20:00', '1 08:00', '1 14:00', '2 14:00', '3 14:00', '4 14:00', '5 14:00', '6 14:00'];
+
+test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', async () => {
+  await tap(/^Ajustes/, shows('Lembretes'));
+  await tap('Salvar horários', shows(/^Avisos diários neste aparelho/));
+  await tap('Ativar notificações de lembrete', shows('Allow'));
+  await tap('Allow', shows('Permitir avisos na hora certa'));
+  await waitForReminders('o aviso das 14:00 de hoje não está agendado', WITHOUT_NEXT, { timing: 'pode atrasar' });
+});
+
+test('a permissão de alarmes aberta por Ajustes torna os avisos exatos', async () => {
+  await tap('Permitir avisos na hora certa', shows('BP Tracker'));
+  await tap('BP Tracker', shows(/^Allow setting alarms and reminders/));
+  await tap(/^Allow setting alarms and reminders/, () => /allow/.test(shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM')));
+  openApp();
+  await waitForReminders('os avisos são exatos', WITHOUT_NEXT, { timing: 'exato' });
+});
+
+test('apagar a medição devolve o aviso, que chega na hora e abre o formulário', async () => {
+  await tap(/^Histórico/, shows('Excluir medição'));
+  await tap('Excluir medição', shows('Excluir'));
+  await tap('Excluir', isGone(/^125 por 85/));
+  await waitForReminders('o aviso das 14:00 de hoje voltou', EVERY_DAY, { timing: 'exato' });
+
+  // Fora da tela Registrar, para provar que é o toque no aviso que leva a ela.
+  shell('input', 'keyevent', KEYCODE_HOME);
+  adb('root');
+  await sleep(3000);
+  adb('wait-for-device');
+  shell('settings', 'put', 'global', 'auto_time', '0');
+  const today = Math.floor((Date.now() + offsetHours * HOUR) / DAY) * DAY - offsetHours * HOUR;
+  shell('date', `@${(today + 14 * HOUR) / 1000 - 10}`);
+  await sleep(15_000);
+  shell('cmd', 'statusbar', 'expand-notifications');
+  await tap('Hora de medir sua pressão', shows('Registrar medição'));
 });

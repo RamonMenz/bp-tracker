@@ -1,11 +1,12 @@
 # E2E do Android
 
-Instala o APK release num **emulador Android** e confere, contra os emuladores de Auth e Firestore, dois
+Instala o APK release num **emulador Android** e confere, contra os emuladores de Auth e Firestore,
 passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
 
 | Teste | Confere |
 |---|---|
 | A3/A3b | Medição salva em modo avião, app encerrado e reaberto ainda sem rede: continua no Histórico como pendente e sobe uma única vez quando a rede volta |
+| A4/A5 | Lembretes: o aviso seguinte a uma medição não toca e volta se ela for apagada; a permissão de alarmes torna os avisos exatos; o aviso chega no horário e abre o formulário |
 | A8 | Voltar do Android depois de pular a apresentação não a reabre |
 
 Roda no GitHub, em `.github/workflows/android-e2e.yml`: na `main`, depois de um release que mexa nessas
