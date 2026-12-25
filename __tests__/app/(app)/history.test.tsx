@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
 
 import type { ReadingListItem } from '@/features/readings/useReadings';
 
@@ -386,4 +386,18 @@ describe('HistoryScreen — relatório PDF', () => {
 
     expect(screen.getByText(message)).toBeTruthy();
   });
+});
+
+it('à meia-noite, "Hoje" vira "Ontem" sem precisar de outra medição', async () => {
+  jest.useFakeTimers({ now: new Date(2026, 7, 13, 23, 59) });
+  try {
+    useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null });
+    await render(<HistoryScreen />);
+    expect(screen.getByText('Hoje')).toBeTruthy();
+    await act(() => jest.advanceTimersByTime(60_000));
+    expect(screen.getByText('Ontem')).toBeTruthy();
+    expect(screen.queryByText('Hoje')).toBeNull();
+  } finally {
+    jest.useRealTimers();
+  }
 });

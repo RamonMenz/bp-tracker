@@ -22,6 +22,7 @@ import { useDeleteReading } from '@/features/readings/useDeleteReading';
 import type { ReadingListItem } from '@/features/readings/useReadings';
 import { useReadings } from '@/features/readings/useReadings';
 import { useReadingsTrend } from '@/features/readings/useReadingsTrend';
+import { useToday } from '@/features/readings/useToday';
 import { useReportPdf } from '@/features/report/useReportPdf';
 import { dayKey, dayLabel } from '@/lib/datetime';
 import { focusWithoutScrolling } from '@/lib/focus';
@@ -63,7 +64,7 @@ function positionInGroup(index: number, groupSize: number): ReadingRowPosition {
 }
 
 /** Assume readings já ordenado por measuredAt desc (vem assim de useReadings). */
-function buildListItems(readings: ReadingListItem[]): { items: ListItem[]; stickyHeaderIndices: number[] } {
+function buildListItems(readings: ReadingListItem[], today: Date): { items: ListItem[]; stickyHeaderIndices: number[] } {
   const items: ListItem[] = [];
   const stickyHeaderIndices: number[] = [];
 
@@ -82,7 +83,7 @@ function buildListItems(readings: ReadingListItem[]): { items: ListItem[]; stick
     items.push({
       type: 'header',
       key: `header-${key}`,
-      label: dayLabel(group[0].measuredAt),
+      label: dayLabel(group[0].measuredAt, today),
       averageSystolic: average(group.map((reading) => reading.systolic)),
       averageDiastolic: average(group.map((reading) => reading.diastolic)),
     });
@@ -102,6 +103,7 @@ function buildListItems(readings: ReadingListItem[]): { items: ListItem[]; stick
 
 export default function HistoryScreen() {
   const { readings, isLoading, error } = useReadings();
+  const today = useToday();
   const { sessionEpoch } = useSession();
   const { error: syncError } = useReadingSyncStatus(sessionEpoch);
   const { trend7d, trend30d, isLoading: isTrendLoading } = useReadingsTrend();
@@ -123,7 +125,7 @@ export default function HistoryScreen() {
   const scheme = useColorScheme();
   const palette = colors[scheme];
 
-  const { items, stickyHeaderIndices } = useMemo(() => buildListItems(readings), [readings]);
+  const { items, stickyHeaderIndices } = useMemo(() => buildListItems(readings, today), [readings, today]);
 
   /** id da medição aguardando confirmação — null enquanto não há diálogo aberto. */
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);
