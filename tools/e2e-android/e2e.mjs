@@ -293,6 +293,30 @@ test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma �
   await waitFor(/^125 por 85(?!.*pendente)/i);
 });
 
+test('a hora de uma medição pode ser corrigida, não só o dia', async () => {
+  const SWITCH_TO_TEXT = /text input mode/i;
+  await tap(/^125 por 85/, shows('Editar medição'));
+  await tap(/^Horário da medição/, shows(/^OK$/i));
+  // O calendário vem primeiro; confirmar o dia abre o relógio.
+  await tap(/^OK$/i, shows(SWITCH_TO_TEXT));
+  const minute = screen => screen.filter(({ isField }) => isField)[1];
+  await tap(SWITCH_TO_TEXT, screen => minute(screen) !== undefined);
+  // 12:00 ainda fica a duas horas do lembrete das 14:00, e os testes seguintes contam com isso.
+  await until('minuto trocado para 00', screen => minute(screen)?.text === '00', {
+    act: (screen) => {
+      const field = minute(screen);
+      if (!field) return;
+      pressAt(field);
+      for (let index = 0; index < 2; index += 1) shell('input', 'keyevent', KEYCODE_DELETE);
+      shell('input', 'text', '00');
+    },
+  });
+  await tap(/^OK$/i, shows(/^Horário da medição: .*12:00/));
+  await tap('Salvar alterações', shows(/^125 por 85.*medido às 12:00(?!.*pendente)/));
+  const [reading] = await serverReadings();
+  assert.equal(new Date(reading.fields.measuredAt.timestampValue).getUTCMinutes(), 0, 'a hora corrigida deve chegar ao servidor');
+});
+
 test('Voltar depois de pular a apresentação não a reabre', async () => {
   setAirplaneMode(false);
   await tap(/^Ajustes/, shows('Lembretes'));
