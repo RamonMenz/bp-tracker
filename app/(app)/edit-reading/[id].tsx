@@ -10,6 +10,7 @@ import { TriangleAlertIcon } from '@/components/ui/icons';
 import { useReadingForm, type EditableReading } from '@/features/readings/useReadingForm';
 import { useReadings } from '@/features/readings/useReadings';
 import { useReturnToHistory } from '@/features/readings/useReturnToHistory';
+import { formatShortDateTime } from '@/lib/datetime';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
@@ -42,6 +43,10 @@ function EditReadingFormCard({ reading, onDone }: { reading: EditableReading; on
         submitLabel="Salvar alterações"
         onSubmit={() => void handleSave()}
       />
+      {/* Hora do servidor na criação, que a edição não muda: ajuda a achar uma medição com horário errado. */}
+      <Text variant="caption" className="text-center">
+        Enviada em {formatShortDateTime(reading.createdAt)}
+      </Text>
 
       {/* Esta rota é empilhada sobre as abas, que não desenham header (ver (app)/_layout.tsx) —
           sem este botão, na web não sobraria caminho de volta sem salvar. */}
