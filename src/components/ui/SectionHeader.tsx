@@ -11,16 +11,13 @@ export interface SectionHeaderProps extends ViewProps {
   icon: LucideIcon;
   /** Renderizado à direita do título — botão de ação ou seletor da seção. */
   trailing?: React.ReactNode;
-  /**
-   * Padrão 1, como nos títulos curtos (Ajustes, LastReadingCard etc.). Alguns títulos são uma
-   * frase que não cabe numa linha — truncar com reticências corta informação por causa do
-   * tamanho de fonte, o que o CLAUDE.md §4.7 proíbe (allowFontScaling nunca é desativado).
-   */
-  titleNumberOfLines?: number;
 }
 
 /**
  * Cabeçalho de card: ícone em pastilha + título, com espaço opcional para uma ação à direita.
+ *
+ * O título quebra em quantas linhas precisar: cortá-lo com reticências perderia informação para quem
+ * usa letras grandes (CLAUDE.md §4.7).
  *
  * O ícone é decorativo (`accessibilityElementsHidden`) — quem o descrevesse repetiria o título
  * logo ao lado, e leitor de tela lendo "ícone de coração, Última medição" é ruído, não ajuda.
@@ -30,7 +27,6 @@ export function SectionHeader({
   icon: Icon,
   trailing,
   className,
-  titleNumberOfLines = 1,
   ...props
 }: SectionHeaderProps) {
   const scheme = useColorScheme();
@@ -49,7 +45,7 @@ export function SectionHeader({
         >
           <Icon size={18} color={palette.primary} strokeWidth={2.25} />
         </View>
-        <Text variant="sectionHeader" className="flex-1" numberOfLines={titleNumberOfLines}>
+        <Text variant="sectionHeader" className="min-w-0 flex-1">
           {title}
         </Text>
       </View>

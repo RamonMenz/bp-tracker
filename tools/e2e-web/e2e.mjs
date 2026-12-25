@@ -193,6 +193,64 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       assert.ok(remaining.startsWith(`${fields.systolic.integerValue} por ${fields.diastolic.integerValue}`));
     }));
 
+  test('Sair com medição não enviada avisa antes, e ela sobe quando a mesma conta volta', () =>
+    withSignedInPage('sair-pendente', async ({ context, page, uid }) => {
+      const signOut = () => page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true }).click();
+      await context.setOffline(true);
+      await saveReading(page, 122, 78);
+      await openTab(page, 'Ajustes');
+      await signOut();
+      await visible(page, 'Há medições não enviadas');
+      await button(page, 'Continuar no app').click();
+      await signOut();
+      await button(page, 'Sair mesmo assim').click();
+      await button(page, 'Entrar com Google').waitFor();
+
+      await context.setOffline(false);
+      await page.reload();
+      await button(page, 'Entrar com Google').click();
+      await button(page, 'Salvar medição').waitFor();
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição enviada ao voltar');
+
+      // Tudo enviado: sai direto, sem aviso.
+      await openTab(page, 'Ajustes');
+      await signOut();
+      await button(page, 'Entrar com Google').waitFor();
+    }));
+
+  test('Com zoom de 200%, os diálogos rolam e a segunda medição pode ser salva', () =>
+    withSignedInPage('zoom', async ({ page, uid }) => {
+      await page.getByLabel('Sistólica', { exact: true }).fill('150');
+      await page.getByLabel('Diastólica', { exact: true }).fill('95');
+      await button(page, 'Salvar medição').click();
+      // Um botão fora da tela, sem rolagem que o alcance, faz o clique falhar.
+      await button(page, 'Medir novamente').click();
+      const dialog = page.getByRole('dialog');
+      await dialog.getByLabel('Sistólica', { exact: true }).fill('140');
+      await dialog.getByLabel('Diastólica', { exact: true }).fill('91');
+      await button(page, 'Salvar segunda medição').click();
+      await button(page, 'Concluir').click();
+      await waitUntil(async () => {
+        const [saved] = await listDocuments(`users/${uid}/readings`);
+        return saved?.fields.systolic.integerValue === '145';
+      }, 'média das duas medições salva');
+
+      // O selo da categoria não cobre o valor da pressão.
+      await openTab(page, 'Histórico');
+      const row = rows(page).first();
+      const value = await row.getByText('145/93', { exact: true }).boundingBox();
+      const badge = await row.getByText('Estágio 2', { exact: true }).boundingBox();
+      assert.ok(badge.x >= value.x + value.width || badge.y >= value.y + value.height, 'selo sobre o valor');
+    }, { viewport: { width: 206, height: 440 } }));
+
+  test('Endereço que não existe mostra uma página em português, com saída para o início', () =>
+    withSignedInPage('endereco-errado', async ({ page }) => {
+      await page.goto(new URL('/nao-existe', page.url()).href);
+      await visible(page, 'Página não encontrada');
+      await button(page, 'Ir para o início').click();
+      await button(page, 'Salvar medição').waitFor();
+    }));
+
   test('W3: fotografia sem números mostra só a mensagem de nada lido', () =>
     withSignedInPage('foto', async ({ page, uid }) => {
       await fakeCamera(page);

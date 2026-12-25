@@ -24,7 +24,7 @@ describe('LastReadingCard', () => {
   it('mostra o par sistólica/diastólica da medição mais recente', async () => {
     const { getByText } = await render(<LastReadingCard lastReading={makeReading()} isLoading={false} />);
 
-    expect(getByText('128/82')).toBeTruthy();
+    expect(getByText('128/\u200B82')).toBeTruthy();
     expect(getByText('70')).toBeTruthy();
   });
 

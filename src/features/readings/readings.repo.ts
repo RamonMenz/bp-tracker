@@ -11,6 +11,7 @@ import {
   serverTimestamp,
   setDoc,
   updateDoc,
+  waitForPendingWrites,
   where,
   type FieldValue,
   type DocumentReference,
@@ -25,7 +26,9 @@ import type { ReportSourceReading, ReportSourceSnapshot } from '@/lib/report/rep
 import { firestore } from '@/services/firebase';
 import type { Reading, ReadingInput } from '@/types/models';
 
-import { recordInOutbox, takeInterruptedWrites, type OutboxEntry, type OutboxTicket } from './reading-outbox';
+import {
+  hasUnsyncedReadings, isOutboxEnabled, recordInOutbox, takeInterruptedWrites, type OutboxEntry, type OutboxTicket,
+} from './reading-outbox';
 import { parseReading, parseReadingInput } from './reading.schema';
 
 type ReadingWritePayload = ReadingInput & { createdAt: FieldValue };
@@ -378,5 +381,37 @@ export async function getReadingsForReport(uid: string, range: ReportReadingsRan
     }
 
     throw new ReadingsQueryError('generic');
+  }
+}
+
+/** Quanto esperar a confirmação do que está a caminho antes de tratar como não enviado. */
+const PENDING_WRITES_WAIT_MS = 1500;
+
+/**
+ * O que acontece, ao sair, com o que o servidor ainda não confirmou: no Android a cópia local é
+ * apagada; na Web a fila fica no navegador e só sobe quando a mesma conta entra de novo nele.
+ */
+export type UnsentOnSignOut = 'none' | 'lost' | 'kept';
+
+export async function checkUnsentOnSignOut(uid: string): Promise<UnsentOnSignOut> {
+  if (isOutboxEnabled) {
+    return (await hasUnsyncedReadings(uid)) ? 'lost' : 'none';
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    // Resolve na hora quando não há nada na fila, mesmo sem rede.
+    return await Promise.race([
+      waitForPendingWrites(firestore).then((): UnsentOnSignOut => 'none'),
+      new Promise<UnsentOnSignOut>((resolve) => {
+        timer = setTimeout(() => resolve('kept'), PENDING_WRITES_WAIT_MS);
+      }),
+    ]);
+  } catch {
+    // Não saber não pode impedir a saída, e na Web nada se perde com ela.
+    logError('readings.pending-check', new Error('pending-check-failed'), { uid });
+    return 'none';
+  } finally {
+    clearTimeout(timer);
   }
 }

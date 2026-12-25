@@ -1,4 +1,4 @@
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
 import { ClockIcon, TrashIcon } from '@/components/ui/icons';
@@ -39,6 +39,9 @@ const POSITION_CLASSNAME: Record<ReadingRowPosition, string> = {
 /** Recuo lateral do grupo, para a linha alinhar com o padding horizontal do resto da tela. */
 const GROUP_HORIZONTAL_MARGIN = 16;
 
+/** Cabe "200/130" na fonte padrão do sistema. */
+const VALUE_MIN_WIDTH = 90;
+
 export function ReadingRow({
   id,
   reading,
@@ -50,6 +53,7 @@ export function ReadingRow({
 }: ReadingRowProps) {
   const scheme = useColorScheme();
   const palette = colors[scheme];
+  const { fontScale } = useWindowDimensions();
   const category = classifyBloodPressure(reading.systolic, reading.diastolic);
   const categoryPalette = categoryColors[scheme][category];
 
@@ -113,20 +117,22 @@ export function ReadingRow({
               handleDeletePress();
             }
           }}
-          className="min-h-[48px] flex-1 flex-row items-center justify-between gap-3"
+          className="min-h-[48px] flex-1 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1"
         >
-          <View className="flex-1 gap-1">
-            <View className="flex-row items-baseline gap-1.5">
+          {/* Largura mínima do valor: sem espaço ao lado dele, o selo desce em vez de cobri-lo. */}
+          <View className="flex-1 gap-1" style={{ minWidth: VALUE_MIN_WIDTH * fontScale }}>
+            <View className="flex-row flex-wrap items-baseline gap-x-1.5">
               <Text variant="sectionHeader" style={{ fontVariant: ['tabular-nums'] }}>
                 {reading.systolic}/{reading.diastolic}
               </Text>
               <Text variant="caption">mmHg</Text>
-              {reading.pulse !== null ? <Text variant="caption">· {reading.pulse} bpm</Text> : null}
             </View>
 
-            <View className="flex-row items-center gap-1.5">
+            {/* O pulso vai na linha do horário: ao lado de "mmHg", o selo da categoria o espremia. */}
+            <View className="flex-row flex-wrap items-center gap-x-1.5">
               <ClockIcon size={13} color={palette.muted} strokeWidth={2} />
               <Text variant="caption">{formatTime(reading.measuredAt)}</Text>
+              {reading.pulse !== null ? <Text variant="caption">· {reading.pulse} bpm</Text> : null}
               {hasPendingWrites ? <Text variant="caption">· Pendente de sincronização</Text> : null}
             </View>
 

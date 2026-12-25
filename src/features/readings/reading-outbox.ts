@@ -184,6 +184,9 @@ export async function takeInterruptedWrites(uid: string): Promise<InterruptedWri
   });
 }
 
+/** `false` na Web, onde a fila persistida é a do próprio Firestore. */
+export const isOutboxEnabled = readingOutboxStorage !== null;
+
 /** Há medição guardada só neste aparelho? Falha de leitura responde `false` e é registrada. */
 export async function hasUnsyncedReadings(uid: string): Promise<boolean> {
   const storage = readingOutboxStorage;

@@ -1,5 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { Modal, TextInput, View } from 'react-native';
+import { Modal, ScrollView, TextInput, View } from 'react-native';
 
 import { BpNumberInput } from '@/components/bp/BpNumberInput';
 import { Button } from '@/components/ui/Button';
@@ -71,69 +71,73 @@ export function SecondMeasurementDialog({
       onRequestClose={onCancel}
     >
       <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: BACKDROP_COLOR }}>
-        <Card accessibilityViewIsModal elevation="flat" className="w-full max-w-[420px] gap-4">
-          <View className="gap-1">
-            <Text variant="sectionHeader">Segunda medição</Text>
-            <Text variant="caption">
-              Digite os valores da nova leitura. A observação e o horário continuam sendo os da primeira
-              medição.
-            </Text>
-          </View>
+        <Card accessibilityViewIsModal elevation="flat" className="w-full max-w-[420px]" style={{ maxHeight: '92%' }}>
+          {/* Com zoom ou fonte ampliada o conteúdo passa da altura da tela: sem rolagem, os botões
+              ficariam fora de alcance (CLAUDE.md §4.7). */}
+          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 16 }}>
+            <View className="gap-1">
+              <Text variant="sectionHeader">Segunda medição</Text>
+              <Text variant="caption">
+                Digite os valores da nova leitura. A observação e o horário continuam sendo os da primeira
+                medição.
+              </Text>
+            </View>
 
-          <View className="flex-row flex-wrap items-start gap-3">
-            <BpNumberInput
-              label="Sistólica"
-              unit="mmHg"
-              value={systolic}
-              onChangeText={setSystolic}
-              maxLength={3}
-              errorMessage={fieldErrors.systolic ?? undefined}
-              onDigitsComplete={() => diastolicRef.current?.focus()}
-            />
-            <BpNumberInput
-              ref={diastolicRef}
-              label="Diastólica"
-              unit="mmHg"
-              value={diastolic}
-              onChangeText={setDiastolic}
-              maxLength={3}
-              errorMessage={fieldErrors.diastolic ?? undefined}
-              onDigitsComplete={() => pulseRef.current?.focus()}
-            />
-          </View>
+            <View className="flex-row flex-wrap items-start gap-3">
+              <BpNumberInput
+                label="Sistólica"
+                unit="mmHg"
+                value={systolic}
+                onChangeText={setSystolic}
+                maxLength={3}
+                errorMessage={fieldErrors.systolic ?? undefined}
+                onDigitsComplete={() => diastolicRef.current?.focus()}
+              />
+              <BpNumberInput
+                ref={diastolicRef}
+                label="Diastólica"
+                unit="mmHg"
+                value={diastolic}
+                onChangeText={setDiastolic}
+                maxLength={3}
+                errorMessage={fieldErrors.diastolic ?? undefined}
+                onDigitsComplete={() => pulseRef.current?.focus()}
+              />
+            </View>
 
-          {/* Pulso sozinho na linha, com a largura de um campo: alinhado à coluna da sistólica,
-              para o par de cima continuar sendo o que puxa o olho. */}
-          <View className="flex-row items-start gap-3">
-            <BpNumberInput
-              ref={pulseRef}
-              label="Pulso"
-              unit="bpm"
-              value={pulse}
-              onChangeText={setPulse}
-              maxLength={3}
-              errorMessage={fieldErrors.pulse ?? undefined}
-              returnKeyType="done"
-            />
-            {/* Coluna vazia só para o pulso não esticar pela largura toda — o BpNumberInput é
-                flex-1 e, sozinho, ficaria com o dobro da caixa dos campos de cima. */}
-            <View className="flex-1" />
-          </View>
+            {/* Pulso sozinho na linha, com a largura de um campo: alinhado à coluna da sistólica,
+                para o par de cima continuar sendo o que puxa o olho. */}
+            <View className="flex-row items-start gap-3">
+              <BpNumberInput
+                ref={pulseRef}
+                label="Pulso"
+                unit="bpm"
+                value={pulse}
+                onChangeText={setPulse}
+                maxLength={3}
+                errorMessage={fieldErrors.pulse ?? undefined}
+                returnKeyType="done"
+              />
+              {/* Coluna vazia só para o pulso não esticar pela largura toda — o BpNumberInput é
+                  flex-1 e, sozinho, ficaria com o dobro da caixa dos campos de cima. */}
+              <View className="flex-1" />
+            </View>
 
-          {error ? <InlineFeedback tone="danger" message={error} /> : null}
-          {feedback}
+            {error ? <InlineFeedback tone="danger" message={error} /> : null}
+            {feedback}
 
-          {/* Empilhado e em largura cheia, mesmo motivo de ConfirmDialog: com o texto ampliado
-              (o app nunca desativa allowFontScaling — §4.7) os rótulos não cabem em meia linha. */}
-          <View className="gap-3">
-            <Button
-              label="Salvar segunda medição"
-              onPress={() => onSubmit(values)}
-              loading={isSaving}
-              disabled={!canSubmit}
-            />
-            <Button label="Cancelar" variant="ghost" onPress={onCancel} disabled={isSaving} />
-          </View>
+            {/* Empilhado e em largura cheia, mesmo motivo de ConfirmDialog: com o texto ampliado
+                (o app nunca desativa allowFontScaling — §4.7) os rótulos não cabem em meia linha. */}
+            <View className="gap-3">
+              <Button
+                label="Salvar segunda medição"
+                onPress={() => onSubmit(values)}
+                loading={isSaving}
+                disabled={!canSubmit}
+              />
+              <Button label="Cancelar" variant="ghost" onPress={onCancel} disabled={isSaving} />
+            </View>
+          </ScrollView>
         </Card>
       </View>
     </Modal>

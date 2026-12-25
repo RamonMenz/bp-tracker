@@ -18,6 +18,7 @@ const toggleNotificationsMock = jest.fn<Promise<boolean>, [boolean]>();
 const updateReminderTimesMock = jest.fn<Promise<boolean>, [string[]]>();
 const mockPush = jest.fn();
 
+jest.mock('@/features/readings/readings.repo', () => ({ checkUnsentOnSignOut: jest.fn().mockResolvedValue('none') }));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),
 }));

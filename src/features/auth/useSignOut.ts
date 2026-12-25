@@ -1,10 +1,14 @@
 import { useState } from 'react';
 
 import type { ConfirmDialogProps } from '@/components/ui/ConfirmDialog';
-import { hasUnsyncedReadings } from '@/features/readings/reading-outbox';
+import { checkUnsentOnSignOut, type UnsentOnSignOut } from '@/features/readings/readings.repo';
 
 import { useSession } from './useSession';
 
+const UNSENT_MESSAGE: Record<Exclude<UnsentOnSignOut, 'none'>, string> = {
+  lost: 'Uma ou mais medições, correções ou exclusões estão guardadas só neste aparelho. Se você sair agora, elas podem se perder. Para mantê-las, conecte-se à internet e espere a sincronização antes de sair.',
+  kept: 'Uma ou mais medições, correções ou exclusões ainda não chegaram ao servidor. Se você sair agora, elas ficam guardadas neste navegador e só serão enviadas quando você entrar nele de novo com esta conta. Se os dados do navegador forem apagados antes disso, elas se perdem.',
+};
 const GENERIC_MESSAGE = 'Não foi possível sair. Tente novamente.';
 
 export interface UseSignOutResult {
@@ -15,14 +19,15 @@ export interface UseSignOutResult {
   error: string | null;
 }
 
-/** Sair apaga deste aparelho o que ainda não foi enviado: nesse caso, pergunta antes. */
+/** Sair com algo ainda não enviado pode perdê-lo (Android) ou adiá-lo (Web): nesse caso, pergunta antes. */
 export function useSignOut(): UseSignOutResult {
   const { user, signOut, isLoading } = useSession();
-  const [isConfirming, setIsConfirming] = useState(false);
+  const [unsent, setUnsent] = useState<UnsentOnSignOut>('none');
+  const [isChecking, setIsChecking] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function performSignOut(): Promise<void> {
-    setIsConfirming(false);
+    setUnsent('none');
     try {
       await signOut();
     } catch (signOutError) {
@@ -32,26 +37,30 @@ export function useSignOut(): UseSignOutResult {
 
   async function requestSignOut(): Promise<void> {
     setError(null);
-    if (user !== null && (await hasUnsyncedReadings(user.uid))) {
-      setIsConfirming(true);
-      return;
+    if (user !== null) {
+      setIsChecking(true);
+      const found = await checkUnsentOnSignOut(user.uid);
+      setIsChecking(false);
+      if (found !== 'none') {
+        setUnsent(found);
+        return;
+      }
     }
     await performSignOut();
   }
 
-  const dialog: ConfirmDialogProps | null = isConfirming
+  const dialog: ConfirmDialogProps | null = unsent !== 'none'
     ? {
         visible: true,
         title: 'Há medições não enviadas',
-        message:
-          'Uma ou mais medições, correções ou exclusões estão guardadas só neste aparelho. Se você sair agora, elas podem se perder. Para mantê-las, conecte-se à internet e espere a sincronização antes de sair.',
+        message: UNSENT_MESSAGE[unsent],
         confirmLabel: 'Sair mesmo assim',
         cancelLabel: 'Continuar no app',
-        isDestructive: true,
+        isDestructive: unsent === 'lost',
         onConfirm: () => void performSignOut(),
-        onCancel: () => setIsConfirming(false),
+        onCancel: () => setUnsent('none'),
       }
     : null;
 
-  return { requestSignOut, dialog, isSigningOut: isLoading, error };
+  return { requestSignOut, dialog, isSigningOut: isLoading || isChecking, error };
 }
