@@ -178,6 +178,27 @@ async function waitForReminders(description, expected, { timing } = {}) {
   return assert.fail(`${description}: agendados ${JSON.stringify([...alarms])}`);
 }
 
+/** Põe o relógio do aparelho 10 s antes da hora cheia de hoje. Exige `adb root`. */
+function advanceClockTo(hour) {
+  const today = Math.floor((Date.now() + offsetHours * HOUR) / DAY) * DAY - offsetHours * HOUR;
+  shell('date', `@${(today + hour * HOUR) / 1000 - 10}`);
+}
+
+const isInTray = identifier =>
+  new RegExp(`NotificationRecord\\(.*pkg=${PACKAGE} .*tag=${identifier} `).test(shell('dumpsys', 'notification', '--noredact'));
+
+async function waitForTray(description, isDone) {
+  const deadline = Date.now() + 60_000;
+  while (!isDone()) {
+    if (Date.now() > deadline) {
+      report(shell('dumpsys', 'notification', '--noredact').split('\n').filter(line => line.includes(PACKAGE)).slice(0, 20).join('\n'));
+      assert.fail(`tempo esgotado: ${description}`);
+    }
+    await sleep(1000);
+  }
+  report(`# ok: ${description}`);
+}
+
 async function serverReadings() {
   const uid = await findUid('android@example.com');
   assert.ok(uid, 'a conta sintética deve existir no emulador de Auth');
@@ -302,9 +323,24 @@ test('apagar a medição devolve o aviso, que chega na hora e abre o formulário
   await sleep(3000);
   adb('wait-for-device');
   shell('settings', 'put', 'global', 'auto_time', '0');
-  const today = Math.floor((Date.now() + offsetHours * HOUR) / DAY) * DAY - offsetHours * HOUR;
-  shell('date', `@${(today + 14 * HOUR) / 1000 - 10}`);
+  advanceClockTo(14);
   await sleep(15_000);
   shell('cmd', 'statusbar', 'expand-notifications');
   await tap('Hora de medir sua pressão', shows('Registrar medição'));
+});
+
+test('medir com o app aberto pelo ícone tira o lembrete da barra', async () => {
+  shell('cmd', 'statusbar', 'collapse');
+  shell('input', 'keyevent', KEYCODE_HOME);
+  advanceClockTo(20);
+  await waitForTray('o aviso das 20:00 está na barra', () => isInTray('reminder-20:00'));
+
+  openApp();
+  // A tela ficou montada desde as 14:00; o horário mostrado acompanha a volta ao app.
+  await waitFor(/^Horário da medição: .*20:0\d/, { scroll: true });
+  await fill('Sistólica', '118');
+  await fill('Diastólica', '76');
+  assert.ok(isInTray('reminder-20:00'), 'abrir o app sem medir não pode tirar o aviso');
+  // Sem ler a tela depois do toque: a contagem da segunda medição a mantém em mudança.
+  await tap('Salvar medição', () => !isInTray('reminder-20:00'));
 });
