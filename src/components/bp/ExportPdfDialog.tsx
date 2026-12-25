@@ -105,7 +105,7 @@ export function ExportPdfDialog({
   }
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
+    <Modal visible={visible} aria-label="Relatório PDF" transparent animationType="fade" onRequestClose={onCancel}>
       <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}>
         <Card
           accessibilityViewIsModal
@@ -127,7 +127,7 @@ export function ExportPdfDialog({
               />
             ) : (
               <>
-                <Text variant="sectionHeader">Período do relatório</Text>
+                <Text variant="sectionHeader" accessibilityRole="header">Período do relatório</Text>
 
                 <Text variant="body">
                   {deliveryMode === 'share'
@@ -135,7 +135,7 @@ export function ExportPdfDialog({
                     : 'O PDF é preparado neste aparelho, com as medições do período escolhido. Você revisa a prévia antes de salvar.'}
                 </Text>
 
-                <View className="gap-2" accessibilityRole="radiogroup">
+                <View className="gap-2" accessibilityRole="radiogroup" accessibilityLabel="Período">
                   {SHORTCUT_ROWS.map((row) => (
                     <View key={row.map((option) => option.value).join('-')} className="flex-row flex-wrap gap-2">
                       {row.map((option) => {

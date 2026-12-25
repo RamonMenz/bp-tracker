@@ -105,6 +105,8 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
         accessibilityRole="button"
         accessibilityLabel="Pulso e observação"
         accessibilityState={{ expanded: areOptionalFieldsOpen }}
+        // O react-native-web ignora accessibilityState: sem o aria-*, a Web não anuncia o estado.
+        aria-expanded={areOptionalFieldsOpen}
         onPress={() => setAreOptionalFieldsOpen((open) => !open)}
         className="min-h-[48px] flex-row items-center justify-between gap-2 rounded-2xl border border-light-controlBorder px-4 dark:border-dark-controlBorder"
       >

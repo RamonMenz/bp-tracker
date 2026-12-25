@@ -45,7 +45,7 @@ export function SectionHeader({
         >
           <Icon size={18} color={palette.primary} strokeWidth={2.25} />
         </View>
-        <Text variant="sectionHeader" className="min-w-0 flex-1">
+        <Text variant="sectionHeader" accessibilityRole="header" className="min-w-0 flex-1">
           {title}
         </Text>
       </View>

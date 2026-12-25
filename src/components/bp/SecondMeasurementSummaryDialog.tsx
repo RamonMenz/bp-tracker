@@ -45,6 +45,7 @@ export function SecondMeasurementSummaryDialog({ visible, average, feedback, onD
   return (
     <Modal
       visible={visible}
+      aria-label="Média das duas medições"
       transparent
       animationType="fade"
       // Botão físico "voltar" do Android: sem isto o pop-up vira uma armadilha na única plataforma

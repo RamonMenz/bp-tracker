@@ -95,15 +95,21 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
 
       {/* Segmentado em linha própria, e não ao lado do título: os 48dp de alvo mínimo
           (CLAUDE.md §4.7) não cabem na régua do cabeçalho sem espremer o texto. */}
-      <View className="flex-row gap-1 rounded-2xl bg-light-bg p-1 dark:bg-dark-bg">
+      <View
+        accessibilityRole="radiogroup"
+        accessibilityLabel="Período do gráfico"
+        className="flex-row gap-1 rounded-2xl bg-light-bg p-1 dark:bg-dark-bg"
+      >
         {WINDOW_OPTIONS.map((option) => {
           const isSelected = option.value === window;
 
           return (
             <Pressable
               key={option.value}
-              accessibilityRole="button"
-              accessibilityState={{ selected: isSelected }}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: isSelected }}
+              // O react-native-web ignora accessibilityState: sem o aria-*, a Web não anuncia o estado.
+              aria-checked={isSelected}
               accessibilityLabel={`Ver tendência dos últimos ${option.label}`}
               onPress={() => setWindow(option.value)}
               className={[

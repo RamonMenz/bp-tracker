@@ -75,6 +75,8 @@ export function Button({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: isDisabled, busy: loading }}
+      // O react-native-web ignora accessibilityState: sem o aria-*, a Web não anuncia o estado.
+      aria-busy={loading}
       disabled={isDisabled}
       onPressIn={(event) => {
         setIsPressed(true);

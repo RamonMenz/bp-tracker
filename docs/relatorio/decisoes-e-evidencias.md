@@ -1098,3 +1098,17 @@ PR #186 mesclado na `main` (`f715f34`) e publicado na Web. Percurso no Chromium 
 | E-170 | **Valores encobertos ou cortados com letras grandes:** no Histórico, o selo de classificação cobria a pressão; na média da segunda medição, o último dígito era cortado. O selo agora desce quando não cabe ao lado, e o número grande quebra depois da barra. Corrigidos também: títulos de cartão cortados com reticências, conteúdo da exportação CSV cortado à esquerda e legenda do gráfico vazando | Mesmo teste (selo); inspeção visual no Chromium (demais) |
 
 **Limite:** o zoom do navegador aproxima, mas não reproduz, a fonte grande do Android nem o teclado aberto sobre os diálogos; falta conferir em aparelho (item W7 do roteiro).
+
+## Entradas de 25/12/2026 — leitor de tela
+
+PRs #187 (`staging`) e #188 (`main`, `e64e8c7`) mesclados. Leitura da árvore de acessibilidade do Chromium, na branch `fix/leitor-de-tela`.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-171 | **Na Web, o leitor de tela não sabia o que estava marcado:** tema do app, período do gráfico, "Pulso e observação" aberto ou fechado e a caixa do consentimento. O react-native-web ignora `accessibilityState`; agora o estado vai também em `aria-*`. O período do gráfico passou de botões a opções exclusivas, como os demais seletores | `npm run test:e2e:web`, teste "Leitor de tela…" (não cobre o consentimento) |
+| E-172 | **Títulos e diálogos:** nenhum título de Registrar, Histórico e Ajustes era anunciado como título, e os diálogos não tinham nome na Web. Corrigido; os títulos valem também para o Android | Mesmo teste |
+| E-173 | **Excluir medição:** todos os botões tinham o mesmo nome, e a confirmação não dizia qual medição seria apagada. Agora os dois dizem o valor e a hora, para todos os usuários | Mesmo teste e `history.test.tsx` |
+| E-174 | **Contraste:** nenhum texto abaixo de 4,5:1 em Registrar, Histórico, exportação CSV, Ajustes e entrada, nos temas claro e escuro. Mede só texto, não ícones nem bordas | Medição avulsa no Chromium, com controle positivo |
+| E-175 | **PDF do Android:** em 87 posições da tabela na página, o cabeçalho nunca ficou sem linha abaixo. Aproximação no Chromium; não valida o motor do Android | Medição avulsa sobre `buildReportHtml`, com controle positivo |
+
+**Limite:** nenhum leitor de tela real foi usado (TalkBack, NVDA ou VoiceOver); falta conferir com o TalkBack em aparelho.

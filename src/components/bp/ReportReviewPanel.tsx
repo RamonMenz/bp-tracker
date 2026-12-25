@@ -54,7 +54,7 @@ export function ReportReviewPanel({
 
   return (
     <View className="gap-4">
-      <Text variant="sectionHeader">Revisar relatório</Text>
+      <Text variant="sectionHeader" accessibilityRole="header">Revisar relatório</Text>
 
       <View className="gap-1">
         <Text variant="body">{review.requestedPeriod}</Text>

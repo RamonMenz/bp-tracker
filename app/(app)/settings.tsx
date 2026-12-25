@@ -348,7 +348,7 @@ export default function SettingsScreen() {
 
         {/* radiogroup + radio é a semântica correta para "escolha uma entre três": o leitor de
             tela anuncia "opção 2 de 3, marcada", em vez de tratar cada botão como isolado. */}
-        <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup">
+        <View className="flex-row flex-wrap gap-2" accessibilityRole="radiogroup" accessibilityLabel="Tema do app">
           {THEME_OPTIONS.map((option) => {
             const isActive = themePreference === option.value;
             const OptionIcon = option.icon;
@@ -359,6 +359,8 @@ export default function SettingsScreen() {
                 accessibilityRole="radio"
                 accessibilityLabel={option.label}
                 accessibilityState={{ checked: isActive, selected: isActive }}
+                // O react-native-web ignora accessibilityState: sem o aria-*, a Web não anuncia o estado.
+                aria-checked={isActive}
                 onPress={() => setThemePreference(option.value)}
                 className="min-h-[48px] min-w-[48px] shrink grow items-center justify-center gap-1.5 rounded-2xl border px-2 py-3"
                 style={{
