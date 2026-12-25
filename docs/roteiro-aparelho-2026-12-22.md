@@ -33,6 +33,7 @@ desse mesmo commit. Use **só a conta de teste** e dados **sintéticos**. Nada a
 | A3 | Registro manual em modo avião | Igual a W1 e W2 |
 | A3b | **Só em APK gerado depois da correção offline.** Em modo avião, salve uma medição manual sintética, remova o app dos recentes e abra-o de novo ainda em modo avião; depois reative a rede | Ainda sem rede, o Histórico mostra a medição com **"Pendente de sincronização"** (pode levar alguns segundos); com a rede, o "pendente" some e há **um** registro a mais, sem duplicar; apague-o |
 | A3c | Em modo avião, salve uma medição sintética e toque em Ajustes → **Sair** | Aviso **"Há medições não enviadas"**; "Continuar no app" não sai. Reative a rede e apague a medição |
+| A3d | **Só em APK com E-152.** Com duas medições sintéticas sincronizadas, ligue o modo avião, corrija uma, exclua a outra, remova o app dos recentes, reative a rede e abra-o | A correção volta logo ao Histórico como pendente; depois de reabrir, ela continua lá e a excluída **não** reaparece. Apague a que sobrou |
 | A4 | Ajustes → Lembretes: salve um horário daqui a 15–30 min, ligue **Notificações** e conceda a permissão; toque em **Permitir avisos na hora certa** e permita o BP Tracker. Antes, apague as medições das últimas 2 horas: quem acabou de medir não recebe o aviso seguinte | Sem erro na tela; o botão abre a lista de alarmes do Android |
 | A5 | Remova o app dos recentes (sem "Forçar parada") e espere o horário | Chega "Hora de medir sua pressão"; o **toque abre o formulário** |
 | A5b | Agende outro horário para daqui a 15–30 min, salve uma medição sintética e espere | O aviso **não** chega. Apague a medição |
@@ -42,6 +43,7 @@ desse mesmo commit. Use **só a conta de teste** e dados **sintéticos**. Nada a
 | A7 | Olhe as telas principais com a fonte normal | Tudo um pouco **mais espaçoso** que no APK anterior (cerca de 14%, X8) e igual à Web; nada sobreposto |
 | A8 | Em Ajustes, toque em **Como usar o app**, depois em **Pular apresentação** e então no **Voltar** do Android | Volta para fora do app ou para a tela anterior, **sem** reabrir as boas-vindas (Y4) |
 | A9 | Histórico: toque numa linha sem observação; exportar CSV com a fonte no máximo | A linha responde ao toque; o diálogo do CSV rola e o "Cancelar" fica alcançável (Y5) |
+| A10 | **Só em APK com E-151.** Com duas medições sintéticas, abra uma no Histórico, mude a sistólica e toque em **Cancelar**; abra a outra e mude **Horário da medição** | A segunda abre com os **próprios** valores; o Android pede o dia e depois a hora; salvar volta ao Histórico com a hora nova. Apague as duas |
 
 ## 2b. Voz Web no computador (Chrome), se tiver o PC à mão
 
