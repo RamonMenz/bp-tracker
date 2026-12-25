@@ -47,6 +47,34 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       assert.equal(page.url(), 'about:blank');
     }));
 
+  test('Pelo teclado, o foco só passa pela tela aberta', () =>
+    withSignedInPage('teclado', async ({ page }) => {
+      await openTab(page, 'Histórico');
+      await button(page, 'Registrar agora').waitFor();
+      await openTab(page, 'Ajustes');
+      await button(page, 'Como usar o app').waitFor();
+      // Do começo da página: sem isto, o Tab seguiria a partir da aba clicada.
+      await page.evaluate(() => {
+        const start = document.createElement('span');
+        start.tabIndex = -1;
+        document.body.prepend(start);
+        start.focus();
+      });
+
+      const focused = [];
+      for (let step = 0; step < 40; step += 1) {
+        await page.keyboard.press('Tab');
+        const name = await page.evaluate(() => {
+          const element = document.activeElement;
+          return element === document.body ? null : element.getAttribute('aria-label') ?? element.textContent;
+        });
+        if (name === null) break;
+        focused.push(name);
+      }
+      assert.equal(focused[0], 'Claro', `ordem do foco: ${focused.join(' > ')}`);
+      assert.deepEqual(focused.slice(-3), ['Registrar', 'Histórico', 'Ajustes']);
+    }));
+
   test('W1/W2: medição salva offline fica pendente e sincroniza sem duplicar', () =>
     withSignedInPage('offline', async ({ context, page, uid }) => {
       const readings = `users/${uid}/readings`;
