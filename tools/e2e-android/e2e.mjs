@@ -14,6 +14,7 @@ const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-android-evidence';
 const KEYCODE_HOME = '3';
 const KEYCODE_BACK = '4';
 const KEYCODE_DELETE = '67';
+const KEYCODE_MOVE_END = '123';
 
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const shell = (...args) => adb('shell', ...args);
@@ -119,6 +120,8 @@ async function fill(label, value) {
       if (!element) return scrollDown();
       if (Date.now() - lastTry < 10_000) return undefined;
       pressAt(element);
+      // Num campo preenchido, o toque põe o cursor no meio do número.
+      shell('input', 'keyevent', KEYCODE_MOVE_END);
       for (let index = 0; index < 3; index += 1) shell('input', 'keyevent', KEYCODE_DELETE);
       shell('input', 'text', value);
       lastTry = Date.now();
