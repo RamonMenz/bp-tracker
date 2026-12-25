@@ -135,6 +135,35 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       }, 'só a medição corrigida muda no servidor');
     }));
 
+  test('Com o campo de data aberto, o primeiro clique em Salvar ou Exportar vale', () =>
+    withSignedInPage('data-aberta', async ({ page, uid }) => {
+      // Clique com duração, como o de uma pessoa: o campo perde o foco e some antes de o botão soltar.
+      const press = locator => locator.click({ delay: 80 });
+      await page.getByLabel('Sistólica', { exact: true }).fill('118');
+      await page.getByLabel('Diastólica', { exact: true }).fill('76');
+      await page.getByRole('button', { name: /^Horário da medição/ }).click();
+      const yesterday = await page.evaluate(() => {
+        const date = new Date();
+        date.setDate(date.getDate() - 1);
+        const pad = value => String(value).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+      });
+      await page.locator('input[type="datetime-local"]').fill(`${yesterday}T08:15`);
+      await press(button(page, 'Salvar medição'));
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição salva no primeiro clique');
+      const [saved] = await listDocuments(`users/${uid}/readings`);
+      assert.equal(saved.fields.measuredAt.timestampValue, new Date(`${yesterday}T08:15:00-03:00`).toISOString().replace('.000', ''));
+      await button(page, 'Não, obrigado').click();
+
+      await openTab(page, 'Histórico');
+      await button(page, 'Exportar CSV').click();
+      await page.getByRole('radio', { name: 'Personalizado' }).click();
+      await page.getByRole('button', { name: /^Início do período/ }).click();
+      await page.locator('input[type="date"]').fill(yesterday);
+      const [download] = await Promise.all([page.waitForEvent('download'), press(button(page, 'Exportar'))]);
+      assert.match(download.suggestedFilename(), /\.csv$/);
+    }));
+
   test('Sem rede, corrigir volta ao Histórico e dá para excluir mais de uma medição', () =>
     withSignedInPage('offline-edicao', async ({ context, page, uid }) => {
       const readings = `users/${uid}/readings`;

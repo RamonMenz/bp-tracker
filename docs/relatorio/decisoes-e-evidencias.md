@@ -1050,3 +1050,11 @@ PR #183 levou a correção da edição à `staging` (`3b9ba48`), e o #184, à `m
 |---|---|---|
 | Q-057 | Reapareceu uma vez, sem relação encontrada com a mudança em teste. Aguarda nova ocorrência com o diagnóstico corrigido | E-160 |
 | Q-061, Q-064 | A correção da edição está na `main`. Procurar no Histórico medições com o mesmo dia e hora; com D-052 publicado, comparar `data`/`hora` com `enviada_em` no CSV | E-157 |
+
+## Entradas de 25/12/2026 — primeiro clique perdido na Web com o campo de data aberto
+
+Branch `fix/fluxos-web`. Encontrado ao percorrer o app Web no Chromium com os emuladores.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-161 | **Com o campo de data aberto, o primeiro clique ou toque em "Salvar medição" se perdia, sem aviso, e nada era salvo.** O campo sumia ao perder o foco e o botão subia 64 px no meio do clique. O segundo clique salvava. A exportação CSV, o relatório PDF e a revisão de fotografia/voz usavam a mesma disposição, mas a perda só foi medida em Registrar. O campo agora cobre o botão que o abriu, sem deslocar a tela. Só a Web era afetada: no Android a data abre em janela própria. **Limite:** com o calendário do navegador aberto e a data preenchida por automação, Enter restaurou a data anterior; não se sabe se acontece com uma pessoa digitando | `npm run test:e2e:web`, teste "Com o campo de data aberto…" |
