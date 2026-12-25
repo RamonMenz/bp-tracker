@@ -1,4 +1,4 @@
-import { useIsFocused, useLocalSearchParams, useRouter } from 'expo-router';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 
 import { ReadingForm } from '@/components/bp/ReadingForm';
@@ -9,6 +9,7 @@ import { Text } from '@/components/ui/Text';
 import { TriangleAlertIcon } from '@/components/ui/icons';
 import { useReadingForm, type EditableReading } from '@/features/readings/useReadingForm';
 import { useReadings } from '@/features/readings/useReadings';
+import { useReturnToHistory } from '@/features/readings/useReturnToHistory';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
@@ -20,17 +21,16 @@ const NOT_FOUND_MESSAGE = 'Essa medição não está mais disponível. Ela pode 
  * garante os campos pré-preenchidos — se ele nascesse junto com a tela, nasceria vazio e assim
  * ficaria quando o histórico terminasse de carregar.
  */
-function EditReadingFormCard({ reading }: { reading: EditableReading }) {
+function EditReadingFormCard({ reading, onDone }: { reading: EditableReading; onDone: () => void }) {
   const form = useReadingForm(reading);
-  const router = useRouter();
 
   async function handleSave(): Promise<void> {
     const { success } = await form.submit();
 
     if (success) {
       // A lista já reflete a correção pelo onSnapshot, sem precisar de nenhum aviso de "salvo com
-      // sucesso" por cima dela. `back()` não serve: entre abas, ele leva sempre a Registrar.
-      router.navigate('/(app)/history');
+      // sucesso" por cima dela.
+      onDone();
     }
   }
 
@@ -45,7 +45,7 @@ function EditReadingFormCard({ reading }: { reading: EditableReading }) {
 
       {/* Esta rota é empilhada sobre as abas, que não desenham header (ver (app)/_layout.tsx) —
           sem este botão, na web não sobraria caminho de volta sem salvar. */}
-      <Button label="Cancelar" variant="secondary" onPress={() => router.navigate('/(app)/history')} disabled={form.isSaving} />
+      <Button label="Cancelar" variant="secondary" onPress={onDone} disabled={form.isSaving} />
     </>
   );
 }
@@ -55,7 +55,7 @@ export default function EditReadingScreen() {
   const { readings, isLoading, error } = useReadings();
   const scheme = useColorScheme();
   const palette = colors[scheme];
-  const router = useRouter();
+  const returnToHistory = useReturnToHistory();
   const isFocused = useIsFocused();
 
   // A medição vem do mesmo listener que alimenta o histórico: já está em cache (funciona offline),
@@ -78,7 +78,7 @@ export default function EditReadingScreen() {
           <Text variant="body" accessibilityRole="alert" color={palette.danger} className="text-center">
             {error ?? NOT_FOUND_MESSAGE}
           </Text>
-          <Button label="Voltar" variant="secondary" className="self-stretch" onPress={() => router.navigate('/(app)/history')} />
+          <Button label="Voltar" variant="secondary" className="self-stretch" onPress={returnToHistory} />
         </Card>
       </Screen>
     );
@@ -91,7 +91,7 @@ export default function EditReadingScreen() {
       <View className="gap-4">
         {/* Esta rota é uma aba oculta: continua montada depois de sair, e o mesmo formulário serviria
             à próxima medição aberta, gravando nela os valores da anterior. Cada abertura começa do zero. */}
-        {isFocused ? <EditReadingFormCard key={reading.id} reading={reading} /> : null}
+        {isFocused ? <EditReadingFormCard key={reading.id} reading={reading} onDone={returnToHistory} /> : null}
       </View>
     </Screen>
   );

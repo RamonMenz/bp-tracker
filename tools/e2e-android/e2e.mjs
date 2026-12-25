@@ -322,6 +322,17 @@ test('a hora de uma medição pode ser corrigida, não só o dia', async () => {
   assert.equal(new Date(reading.fields.measuredAt.timestampValue).getUTCMinutes(), Number(newMinute), 'a hora corrigida deve chegar ao servidor');
 });
 
+test('Voltar na edição leva ao Histórico e descarta o que foi digitado', async () => {
+  await tap(/^125 por 85/, shows('Editar medição'));
+  await fill('Sistólica', '140');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await waitFor(/^125 por 85.*medido às/);
+  const systolic = screen => pick(screen, 'Sistólica').find(({ isField }) => isField)?.text;
+  await tap(/^125 por 85/, screen => shows('Editar medição')(screen) && systolic(screen) === '125');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await waitFor(/^125 por 85.*medido às/);
+});
+
 test('Voltar depois de pular a apresentação não a reabre', async () => {
   setAirplaneMode(false);
   await tap(/^Ajustes/, shows('Lembretes'));
