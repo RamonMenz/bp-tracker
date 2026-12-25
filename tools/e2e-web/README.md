@@ -25,6 +25,8 @@ com a versão do Playwright fixada no próprio workflow.
 | — | Com o campo de data aberto, o primeiro clique em Salvar medição e em Exportar vale, com a data escolhida |
 | — | Sem rede, corrigir uma medição volta ao Histórico e dá para excluir mais de uma; tudo sobe quando a rede volta |
 | W1/W2 | Salvar offline mostra "Pendente de sincronização"; com a rede de volta, um registro a mais no servidor, sem duplicar, inclusive após recarregar |
+| — | Sair com medição não enviada avisa antes; ela sobe quando a mesma conta entra de novo no navegador |
+| — | Endereço que não existe: página em português, com saída para o início |
 | W3 | Fotografia sem números (câmera simulada, quadro escuro): só a mensagem de nada lido, sem revisão nem escrita |
 | W4 | Aviso fixo de que a Web não tem lembretes, sem controles de lembrete |
 | W6 | Primeira abertura da fotografia sem rede: mensagem calma; com a rede de volta, abre |

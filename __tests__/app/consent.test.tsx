@@ -10,6 +10,7 @@ import ConsentRoute from '../../app/consent';
 const mockAccept = jest.fn<Promise<boolean>, []>();
 const mockSignOut = jest.fn<Promise<void>, []>();
 
+jest.mock('@/features/readings/readings.repo', () => ({ checkUnsentOnSignOut: jest.fn().mockResolvedValue('none') }));
 jest.mock('@/features/auth/useSession', () => ({
   useSession: () => ({ user: { uid: 'conta-sintetica' }, signOut: mockSignOut, isLoading: false }),
 }));

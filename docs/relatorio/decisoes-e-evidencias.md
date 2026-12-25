@@ -1058,3 +1058,21 @@ Branch `fix/fluxos-web`. Encontrado ao percorrer o app Web no Chromium com os em
 | ID | Evidência | Como reproduzir |
 |---|---|---|
 | E-161 | **Com o campo de data aberto, o primeiro clique ou toque em "Salvar medição" se perdia, sem aviso, e nada era salvo.** O campo sumia ao perder o foco e o botão subia 64 px no meio do clique. O segundo clique salvava. A exportação CSV, o relatório PDF e a revisão de fotografia/voz usavam a mesma disposição, mas a perda só foi medida em Registrar. O campo agora cobre o botão que o abriu, sem deslocar a tela. Só a Web era afetada: no Android a data abre em janela própria. **Limite:** com o calendário do navegador aberto e a data preenchida por automação, Enter restaurou a data anterior; não se sabe se acontece com uma pessoa digitando | `npm run test:e2e:web`, teste "Com o campo de data aberto…" |
+
+## Entradas de 25/12/2026 — uso do app Web em situações de risco
+
+PR #185 mesclado na `staging` (`317bcdb`). O resto desta seção está na branch `fix/uso-real-web`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-053 | Na Web, sair com algo ainda não confirmado pelo servidor também avisa antes, dizendo que fica guardado no navegador e só sobe quando a mesma conta entrar de novo nele. Escolha do assistente | O app saía sem avisar, e a medição não aparecia em outro aparelho |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-162 | **Percurso no Chromium com emuladores, sem defeito encontrado:** trocar de conta não mostra dados nem rascunho da anterior; clique duplo em Salvar cria uma só medição; a segunda medição sem rede vira uma média e sobe uma vez; duas abas ficam em sincronia, e sair em uma sai na outra; abrir ou recarregar o Histórico pelo endereço funciona | Percurso manual por roteiro temporário, não versionado |
+| E-163 | **Sair com medição pendente na Web não a perde:** ela sobe quando a mesma conta volta, inclusive depois de recarregar, e não aparece para outra conta. **Limite de privacidade:** os dados ficam no armazenamento do navegador depois de sair, sem aviso na tela de login; em computador compartilhado, é preciso apagar os dados do site | `npm run test:e2e:web`, teste "Sair com medição não enviada…" |
+| E-164 | Endereço inexistente mostrava uma página de depuração em inglês; agora há uma em português, com saída para o início | `npm run test:e2e:web`, teste "Endereço que não existe…" |
+
+| ID | Pendência | Fonte |
+|---|---|---|
+| Q-067 | Apagar do navegador a cópia local das medições ao sair, quando tudo já tiver sido enviado? | E-163 |

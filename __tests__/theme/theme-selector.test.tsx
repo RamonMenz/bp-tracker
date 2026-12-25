@@ -7,6 +7,7 @@ import { ThemePreferenceProvider } from '@/features/theme/useThemePreference';
 
 import SettingsScreen from '../../app/(app)/settings';
 
+jest.mock('@/features/readings/readings.repo', () => ({ checkUnsentOnSignOut: jest.fn().mockResolvedValue('none') }));
 jest.mock('@/features/auth/useSession', () => ({ useSession: jest.fn() }));
 jest.mock('@/features/reminders/useReminderSettings', () => ({ useReminderSettings: jest.fn() }));
 jest.mock('@/features/auth/useDeleteAccount', () => ({ useDeleteAccount: jest.fn() }));
