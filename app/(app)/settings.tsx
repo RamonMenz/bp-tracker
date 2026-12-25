@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, Switch, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -11,6 +11,7 @@ import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Screen } from '@/components/ui/Screen';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
+import { Toggle } from '@/components/ui/Toggle';
 import {
   BellIcon,
   CheckIcon,
@@ -208,7 +209,6 @@ export default function SettingsScreen() {
 
   const areRemindersUnavailable = Platform.OS === 'web';
   const isReminderFormDisabled = settings === null || isSaving;
-  const switchTrackColor = { false: palette.controlBorder, true: palette.primary };
 
   return (
     <Screen>
@@ -232,28 +232,12 @@ export default function SettingsScreen() {
                     : 'Avisos diários neste aparelho nos horários salvos. Se você medir até 2 horas antes, o aviso seguinte não toca.'}
                 </Text>
               </View>
-              {/* O Switch nativo mede ~34×20dp (Android) / ~51×31dp (iOS) — abaixo do alvo de toque
-                  mínimo de 48×48dp do CLAUDE.md §4.7. Este Pressable é quem recebe o toque e a
-                  semântica de acessibilidade; o Switch por dentro só desenha o estado visual (ver
-                  pointerEvents/importantForAccessibility abaixo). */}
-              <Pressable
-                accessibilityRole="switch"
+              <Toggle
                 accessibilityLabel="Ativar notificações de lembrete"
-                accessibilityState={{ disabled: isReminderFormDisabled, checked: settings?.notificationsEnabled ?? false }}
+                value={settings?.notificationsEnabled ?? false}
                 disabled={isReminderFormDisabled}
-                onPress={() => void toggleNotifications(!(settings?.notificationsEnabled ?? false))}
-                className="h-12 w-12 items-center justify-center"
-              >
-                <Switch
-                  value={settings?.notificationsEnabled ?? false}
-                  disabled={isReminderFormDisabled}
-                  trackColor={switchTrackColor}
-                  thumbColor={settings?.notificationsEnabled ? palette.switchThumbOn : palette.switchThumbOff}
-                  ios_backgroundColor={palette.controlBorder}
-                  pointerEvents="none"
-                  importantForAccessibility="no-hide-descendants"
-                />
-              </Pressable>
+                onChange={(enabled) => void toggleNotifications(enabled)}
+              />
             </View>
 
             <View className="gap-2">
@@ -280,23 +264,12 @@ export default function SettingsScreen() {
                     <ChevronRightIcon size={16} color={palette.muted} strokeWidth={2} />
                   </Pressable>
 
-                  <Pressable
-                    accessibilityRole="switch"
+                  <Toggle
                     accessibilityLabel={`Ativar horário ${index + 1}`}
-                    accessibilityState={{ disabled: isReminderFormDisabled, checked: slot.enabled }}
+                    value={slot.enabled}
                     disabled={isReminderFormDisabled}
-                    onPress={() => handleToggleSlot(index, !slot.enabled)}
-                    className="h-12 w-12 items-center justify-center"
-                  >
-                    <Switch
-                      value={slot.enabled}
-                      trackColor={switchTrackColor}
-                      thumbColor={slot.enabled ? palette.switchThumbOn : palette.switchThumbOff}
-                      ios_backgroundColor={palette.controlBorder}
-                      pointerEvents="none"
-                      importantForAccessibility="no-hide-descendants"
-                    />
-                  </Pressable>
+                    onChange={(enabled) => handleToggleSlot(index, enabled)}
+                  />
                 </View>
               ))}
             </View>
@@ -333,23 +306,12 @@ export default function SettingsScreen() {
                     Se você não registrar em {FOLLOW_UP_MINUTES} minutos, toca mais um aviso.
                   </Text>
                 </View>
-                <Pressable
-                  accessibilityRole="switch"
+                <Toggle
                   accessibilityLabel="Ativar o segundo aviso"
                   accessibilityHint={`Toca mais um aviso se você não registrar em ${FOLLOW_UP_MINUTES} minutos`}
-                  accessibilityState={{ checked: hasFollowUp }}
-                  onPress={() => void toggleFollowUp(!hasFollowUp)}
-                  className="h-12 w-12 items-center justify-center"
-                >
-                  <Switch
-                    value={hasFollowUp}
-                    trackColor={switchTrackColor}
-                    thumbColor={hasFollowUp ? palette.switchThumbOn : palette.switchThumbOff}
-                    ios_backgroundColor={palette.controlBorder}
-                    pointerEvents="none"
-                    importantForAccessibility="no-hide-descendants"
-                  />
-                </Pressable>
+                  value={hasFollowUp}
+                  onChange={(enabled) => void toggleFollowUp(enabled)}
+                />
               </View>
             ) : null}
 

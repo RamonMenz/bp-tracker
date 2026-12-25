@@ -180,8 +180,17 @@ async function waitForReminders(description, expected, { timing } = {}) {
   return assert.fail(`${description}: agendados ${JSON.stringify([...alarms])}`);
 }
 
-/** Põe o relógio do aparelho 10 s antes da hora cheia de hoje. Exige `adb root`. */
-function advanceClockTo(hour) {
+/** A imagem do emulador permite root; o adb reinicia ao mudar. */
+async function becomeRoot() {
+  adb('root');
+  await sleep(3000);
+  adb('wait-for-device');
+}
+
+/** Põe o relógio do aparelho 10 s antes da hora cheia de hoje. */
+async function advanceClockTo(hour) {
+  await becomeRoot();
+  shell('settings', 'put', 'global', 'auto_time', '0');
   const today = Math.floor((Date.now() + offsetHours * HOUR) / DAY) * DAY - offsetHours * HOUR;
   shell('date', `@${(today + hour * HOUR) / 1000 - 10}`);
 }
@@ -242,10 +251,8 @@ after(async () => {
   // Motivo de cada aviso e a carga da máquina naquele momento.
   report(shell('logcat', '-d', '-s', 'ActivityManager:E').split('\n').slice(0, 80).join('\n'));
   report(shell('dumpsys', 'activity', 'lastanr').split('\n').slice(0, 40).join('\n'));
-  // A imagem do emulador permite root: é onde está o que a thread principal fazia.
-  adb('root');
-  await sleep(3000);
-  adb('wait-for-device');
+  // Só o root lê o que a thread principal fazia.
+  await becomeRoot();
   report(shell(`for f in /data/anr/anr_*; do echo "== $f"; ${ANR_THREADS.map(name => `sed -n '/^"${name}/,/^$/p' "$f" | head -60`).join('; ')}; done`));
 });
 
@@ -299,7 +306,7 @@ test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', asyn
   const permission = () => /POST_NOTIFICATIONS: granted=\w+/.exec(shell('dumpsys', 'package', PACKAGE))?.[0] ?? 'POST_NOTIFICATIONS ausente';
   report(`# antes de ligar: ${permission()}`);
   // Com a permissão já dada, o Android não pergunta: insistir no toque desligaria os lembretes.
-  const isOn = shows('Ativar o segundo aviso');
+  const isOn = current => pick(current, 'Ativar notificações de lembrete').some(({ isChecked }) => isChecked);
   const screen = await tap('Ativar notificações de lembrete', current => shows('Allow')(current) || isOn(current));
   if (shows('Allow')(screen)) await tap('Allow', isOn);
   report(`# depois de ligar: ${permission()}`);
@@ -326,11 +333,7 @@ test('apagar a medição devolve o aviso, que chega na hora e abre o formulário
 
   // Fora da tela Registrar, para provar que é o toque no aviso que leva a ela.
   shell('input', 'keyevent', KEYCODE_HOME);
-  adb('root');
-  await sleep(3000);
-  adb('wait-for-device');
-  shell('settings', 'put', 'global', 'auto_time', '0');
-  advanceClockTo(14);
+  await advanceClockTo(14);
   await sleep(15_000);
   shell('cmd', 'statusbar', 'expand-notifications');
   await tap('Hora de medir sua pressão', shows('Registrar medição'));
@@ -339,7 +342,7 @@ test('apagar a medição devolve o aviso, que chega na hora e abre o formulário
 test('medir com o app aberto pelo ícone tira o lembrete da barra', async () => {
   shell('cmd', 'statusbar', 'collapse');
   shell('input', 'keyevent', KEYCODE_HOME);
-  advanceClockTo(20);
+  await advanceClockTo(20);
   await waitForTray('o aviso das 20:00 está na barra', () => isInTray('reminder-20:00'));
 
   openApp();
