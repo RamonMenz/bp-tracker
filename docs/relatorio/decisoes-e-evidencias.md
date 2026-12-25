@@ -1160,3 +1160,12 @@ Branch `fix/registro-rapido`, a partir da `staging`.
 | E-185 | **Teclado:** Enter na Diastólica perdia o foco, e na segunda medição uma sistólica de dois dígitos não avançava. Enter agora leva de campo em campo até Salvar, que exige outro Enter. No Android, a segunda medição ganha a tecla "próximo", e "concluído" continua só recolhendo o teclado | E2e da Web, "Só com o teclado…" |
 
 **Limites:** uma média feita antes desta correção guarda as duas leituras em `sessionReadings`, mas não o horário da segunda. Por isso o app não consegue apontar quais juntaram medições distantes.
+
+## Entradas de 25/12/2026 — toque no lembrete
+
+Branch `fix/lembrete-abre-formulario`, a partir da `fix/registro-rapido`.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-186 | **Só o primeiro lembrete tocado abria com o cursor na Sistólica.** Com o app ainda aberto, os seguintes mostravam o formulário sem o teclado: o parâmetro da rota continuava o mesmo, e nada mudava. O parâmetro agora é retirado depois de usado | `__tests__/app/navigation.test.tsx`, "toque no lembrete", com o roteador real; e2e do Android, "o lembrete seguinte…" (emulador ainda não executado nesta entrada) |
+| E-187 | **Lembrete tocado com as boas-vindas abertas** montava uma segunda tela Registrar. Agora o que está por cima é fechado antes | Mesmo teste com o roteador real |

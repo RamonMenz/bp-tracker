@@ -8,6 +8,7 @@ passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
 | A3/A3b | Medição salva em modo avião, app encerrado e reaberto ainda sem rede: continua no Histórico como pendente e sobe uma única vez quando a rede volta |
 | — | Sem rede, mudar os horários vale na hora, sobrevive a forçar a parada do app e sobe quando a rede volta |
 | — | O convite da segunda medição, sem resposta, some com o tempo: a medição seguinte é um registro novo |
+| — | Tocar no lembrete abre o formulário com o teclado, no primeiro do dia e nos seguintes |
 | A4/A5 | Lembretes: o aviso seguinte a uma medição não toca e volta se ela for apagada; o segundo aviso segue a mesma regra; a permissão de alarmes torna os avisos exatos; o aviso chega no horário e abre o formulário; medir com o app aberto pelo ícone o tira da barra |
 | Q-057 | Reabrir o app 12 vezes seguidas sem rede não o trava |
 | — | A hora de uma medição salva pode ser corrigida pelo celular, e a correção chega ao servidor |

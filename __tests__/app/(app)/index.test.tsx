@@ -12,6 +12,7 @@ let mockIsFocused = true;
 jest.mock('expo-router', () => ({
   useIsFocused: () => mockIsFocused,
   useLocalSearchParams: () => ({}),
+  useRouter: () => ({ setParams: jest.fn() }),
 }));
 
 // Jest não aplica a guarda do Metro. Use a entrada vazia do bundle padrão neste teste do manual.

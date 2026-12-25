@@ -1,6 +1,10 @@
 import { act, fireEvent, renderRouter, screen, waitFor } from 'expo-router/testing-library';
 import { Stack, Tabs, router } from 'expo-router';
-import { Text, View } from 'react-native';
+import * as Notifications from 'expo-notifications';
+import { useRef } from 'react';
+import { Text, TextInput, View } from 'react-native';
+
+import { useFocusFromReminder } from '@/features/reminders/useFocusFromReminder';
 
 // Roteador REAL com as rotas e os gates reais de navegação; só sessão, aceite, armazenamento e o
 // conteúdo das telas são simulados. Cobre o que os testes de cada gate, com o router mockado, não
@@ -32,7 +36,10 @@ jest.mock('@/features/onboarding/onboarding-seen.storage', () => ({
   hasSeenOnboarding: () => mockHasSeenOnboarding(),
   markOnboardingSeen: jest.fn(),
 }));
-jest.mock('@/features/reminders/useNotificationRedirect', () => ({ useNotificationRedirect: jest.fn() }));
+jest.mock('expo-notifications', () => ({
+  useLastNotificationResponse: jest.fn(),
+  clearLastNotificationResponse: jest.fn(),
+}));
 jest.mock('@/features/readings/useResumeInterruptedWrites', () => ({ useResumeInterruptedWrites: jest.fn() }));
 jest.mock('@/features/reminders/useForegroundPush', () => ({ useForegroundPush: jest.fn() }));
 jest.mock('@/features/reminders/useReminderSettings', () => ({
@@ -159,5 +166,69 @@ describe('navegação de entrada não duplica a tela Registrar', () => {
     expect(mounted('tela-registrar')).toHaveLength(1);
     expect(mounted('tela-consentimento')).toHaveLength(0);
     expect(router.canGoBack()).toBe(false);
+  });
+});
+
+describe('toque no lembrete', () => {
+  const focus = jest.fn();
+  let isFieldFocused = false;
+
+  /** O foco pelo hook real; o campo é falso para contar os pedidos. */
+  function RecordStub() {
+    const field = useRef({
+      focus: () => { focus(); isFieldFocused = true; },
+      blur: () => { isFieldFocused = false; },
+      isFocused: () => isFieldFocused,
+    } as unknown as TextInput);
+    useFocusFromReminder(field);
+    return <Text>tela-registrar</Text>;
+  }
+
+  async function tapReminder(): Promise<void> {
+    jest.mocked(Notifications.useLastNotificationResponse).mockReturnValue({
+      notification: { request: { content: { data: { deeplink: 'bptracker://record', reminderOwner: 'user-1' } } } },
+    } as unknown as Notifications.NotificationResponse);
+    // Qualquer parâmetro redesenha a raiz, como o toque real faria.
+    await act(async () => router.setParams({ toque: String(Math.random()) }));
+    jest.mocked(Notifications.useLastNotificationResponse).mockReturnValue(null);
+    await settle();
+    await settle();
+  }
+
+  beforeEach(async () => {
+    jest.mocked(Notifications.useLastNotificationResponse).mockReturnValue(null);
+    focus.mockClear();
+    isFieldFocused = false;
+    mockHasSeenOnboarding.mockResolvedValue(true);
+    await renderRouter({ ...ROUTES, '(app)/index': RecordStub });
+    await settle();
+  });
+
+  it('põe o cursor na Sistólica em todos os lembretes do dia, não só no primeiro', async () => {
+    await tapReminder();
+    expect(focus).toHaveBeenCalledTimes(1);
+    await tapReminder();
+    expect(focus).toHaveBeenCalledTimes(2);
+
+    await act(async () => router.navigate('/(app)/settings'));
+    await settle();
+    await tapReminder();
+    expect(focus).toHaveBeenCalledTimes(3);
+
+    // Voltar pela aba não é um lembrete.
+    await act(async () => router.navigate('/(app)/settings'));
+    await act(async () => router.navigate('/(app)'));
+    await settle();
+    expect(focus).toHaveBeenCalledTimes(3);
+  });
+
+  it('com as boas-vindas abertas por Ajustes, volta à única tela Registrar', async () => {
+    await act(async () => router.navigate('/(app)/settings'));
+    await act(async () => router.push('/onboarding'));
+    await settle();
+    await tapReminder();
+    expect(focus).toHaveBeenCalledTimes(1);
+    expect(mounted('tela-registrar')).toHaveLength(1);
+    expect(mounted('Pular')).toHaveLength(0);
   });
 });

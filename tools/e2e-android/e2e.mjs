@@ -111,6 +111,8 @@ function tap(target, isDone, { timeout = 90_000 } = {}) {
   });
 }
 
+const isKeyboardOpen = () => /mInputShown=true/.test(shell('dumpsys', 'input_method'));
+
 async function fill(label, value) {
   // O rótulo acima do campo tem o mesmo nome, e tocar nele não dá foco.
   const field = screen => pick(screen, label).find(({ isField }) => isField);
@@ -130,7 +132,7 @@ async function fill(label, value) {
     },
   });
   // Só fecha o teclado; sem ele aberto, Voltar sairia do app.
-  if (/mInputShown=true/.test(shell('dumpsys', 'input_method'))) shell('input', 'keyevent', KEYCODE_BACK);
+  if (isKeyboardOpen()) shell('input', 'keyevent', KEYCODE_BACK);
 }
 
 /**
@@ -445,6 +447,14 @@ test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app 
   await waitForReminders('os três horários voltaram', WITHOUT_NEXT);
 });
 
+/** Toca no aviso que está na barra: o formulário abre já com o teclado. */
+async function openReminder() {
+  shell('cmd', 'statusbar', 'expand-notifications');
+  // O formulário, e não o título: a tela pode estar rolada desde os testes anteriores.
+  await tap('Hora de medir sua pressão', screen => pick(screen, 'Sistólica').some(({ isField }) => isField));
+  await until('o teclado abre na Sistólica', isKeyboardOpen);
+}
+
 test('apagar a medição devolve o aviso, que chega na hora e abre o formulário', async () => {
   await tap(/^Histórico/, shows(/^Excluir medição de/));
   await tap(/^Excluir medição de/, shows('Excluir'));
@@ -456,9 +466,7 @@ test('apagar a medição devolve o aviso, que chega na hora e abre o formulário
   shell('input', 'keyevent', KEYCODE_HOME);
   await advanceClockTo(14);
   await sleep(15_000);
-  shell('cmd', 'statusbar', 'expand-notifications');
-  // O formulário, e não o título: a tela pode estar rolada desde os testes anteriores.
-  await tap('Hora de medir sua pressão', screen => pick(screen, 'Sistólica').some(({ isField }) => isField));
+  await openReminder();
 });
 
 test('medir com o app aberto pelo ícone tira o lembrete da barra', async () => {
@@ -493,4 +501,12 @@ test('o convite esquecido não junta a medição seguinte à anterior', async ()
   await tap('Não, obrigado', isGone('Não, obrigado'));
   // Juntada à anterior, apareceria a média das duas.
   await tap(/^Histórico/, shows(/^142 por 91/));
+});
+
+test('o lembrete seguinte, com o app ainda aberto, também abre com o teclado', async () => {
+  shell('input', 'keyevent', KEYCODE_HOME);
+  await advanceClockTo(24 + 8);
+  await waitForTray('o aviso das 08:00 do dia seguinte está na barra', () => isInTray('reminder-08:00'));
+  assert.equal(isKeyboardOpen(), false, 'fora do app, o teclado está fechado');
+  await openReminder();
 });
