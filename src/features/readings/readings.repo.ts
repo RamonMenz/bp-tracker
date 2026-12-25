@@ -203,7 +203,7 @@ export async function resumeInterruptedWrites(
   }
 }
 
-/** Para as telas que só avisam depois da resposta do servidor. */
+/** Para a exclusão, que só avisa depois da resposta do servidor. */
 async function settleWithServer(write: Promise<void>, ticket: OutboxTicket): Promise<void> {
   try {
     await write;
@@ -218,18 +218,14 @@ export async function updateReading(
   uid: string,
   readingId: string,
   input: ReadingInput,
-  onQueued?: (write: ReadingWrite) => void,
+  onQueued: (write: ReadingWrite) => void,
 ): Promise<void> {
   try {
     const validated = parseReadingInput(input);
     const reference = doc(firestore, readingDocPath(uid, readingId));
     const write = writeReadingChanges(reference, validated);
-    const ticket = recordInOutbox(uid, readingId, { kind: 'update', input: validated, isNewEntry: onQueued !== undefined });
-    if (onQueued) {
-      onQueued(await waitForLocalWrite(reference, write, ticket));
-    } else {
-      await settleWithServer(write, ticket);
-    }
+    const ticket = recordInOutbox(uid, readingId, { kind: 'update', input: validated });
+    onQueued(await waitForLocalWrite(reference, write, ticket));
   } catch (error) {
     // Erros de validação/SDK são potencialmente clínicos: não encaminhar o objeto bruto.
     logError('readings.update', new Error('reading-update-failed'), { uid });

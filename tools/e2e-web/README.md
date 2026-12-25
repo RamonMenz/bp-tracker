@@ -21,6 +21,8 @@ com a versão do Playwright fixada no próprio workflow.
 |---|---|
 | Boas-vindas | Depois de "Pular", uma só tela Registrar (também reabrindo por Ajustes); Voltar não as reabre |
 | Teclado | O Tab passa só pelos controles da tela aberta, não pelos das outras abas |
+| — | Corrigir uma medição não leva os valores da que foi aberta antes; Cancelar descarta o rascunho |
+| — | Sem rede, corrigir uma medição volta ao Histórico e dá para excluir mais de uma; tudo sobe quando a rede volta |
 | W1/W2 | Salvar offline mostra "Pendente de sincronização"; com a rede de volta, um registro a mais no servidor, sem duplicar, inclusive após recarregar |
 | W3 | Fotografia sem números (câmera simulada, quadro escuro): só a mensagem de nada lido, sem revisão nem escrita |
 | W4 | Aviso fixo de que a Web não tem lembretes, sem controles de lembrete |

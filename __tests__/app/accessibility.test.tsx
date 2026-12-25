@@ -64,7 +64,7 @@ jest.mock('@/features/readings/useReadingForm', () => ({
   }),
 }));
 jest.mock('@/features/readings/useUpdateReading', () => ({ useUpdateReading: () => ({ updateReading: jest.fn() }) }));
-jest.mock('@/features/readings/useDeleteReading', () => ({ useDeleteReading: () => ({ isDeleting: false }) }));
+jest.mock('@/features/readings/useDeleteReading', () => ({ useDeleteReading: () => ({ deletingIds: new Set() }) }));
 jest.mock('@/features/export/useExportCsv', () => ({ useExportCsv: () => ({ isExporting: false }) }));
 jest.mock('@/features/report/useReportPdf', () => ({ useReportPdf: jest.fn() }));
 

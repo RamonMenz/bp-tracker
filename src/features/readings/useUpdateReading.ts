@@ -19,7 +19,7 @@ const INVALID_MESSAGE = 'Confira os valores da medição.';
 const NOT_SIGNED_IN_MESSAGE = 'Sessão expirada. Faça login novamente.';
 const GENERIC_MESSAGE = 'Não foi possível salvar sua medição. Tente novamente.';
 
-export function useUpdateReading(completeLocally = false): UseUpdateReadingResult {
+export function useUpdateReading(): UseUpdateReadingResult {
   const { user, sessionEpoch, getSessionEpoch } = useSession();
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -60,11 +60,9 @@ export function useUpdateReading(completeLocally = false): UseUpdateReadingResul
         return false;
       }
 
-      if (completeLocally && sessionEpoch) {
-        await persistUpdate(user.uid, readingId, input, write => trackReadingSync(sessionEpoch, write));
-      } else {
-        await persistUpdate(user.uid, readingId, input);
-      }
+      await persistUpdate(user.uid, readingId, input, (write) => {
+        if (sessionEpoch) trackReadingSync(sessionEpoch, write);
+      });
       return !sessionEpoch || getSessionEpoch() === sessionEpoch;
     } catch (persistError) {
       setError(persistError instanceof Error ? persistError.message : GENERIC_MESSAGE);
