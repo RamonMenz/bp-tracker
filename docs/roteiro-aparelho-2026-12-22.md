@@ -37,6 +37,7 @@ desse mesmo commit. Use **só a conta de teste** e dados **sintéticos**. Nada a
 | A5 | Remova o app dos recentes (sem "Forçar parada") e espere o horário | Chega "Hora de medir sua pressão"; o **toque abre o formulário** |
 | A5b | Agende outro horário para daqui a 15–30 min, salve uma medição sintética e espere | O aviso **não** chega. Apague a medição |
 | A5c | Em Ajustes, ligue **Avisar de novo** e agende um horário para daqui a 15 min, sem medição nas últimas 2 horas. Não registre nada | Dois avisos: no horário e 30 minutos depois. Desligue no fim |
+| A5d | Com um lembrete na barra de notificações, abra o app **pelo ícone** e salve uma medição sintética | O lembrete sai da barra e a medição fica com a hora em que foi salva. Apague a medição |
 | A6 | Configurações do Android → fonte no máximo; abra Registrar e Ajustes | Textos legíveis, botões alcançáveis rolando, nada cortado de lado |
 | A7 | Olhe as telas principais com a fonte normal | Tudo um pouco **mais espaçoso** que no APK anterior (cerca de 14%, X8) e igual à Web; nada sobreposto |
 | A8 | Em Ajustes, toque em **Como usar o app**, depois em **Pular apresentação** e então no **Voltar** do Android | Volta para fora do app ou para a tela anterior, **sem** reabrir as boas-vindas (Y4) |

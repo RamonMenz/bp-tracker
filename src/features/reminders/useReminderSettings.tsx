@@ -7,7 +7,7 @@ import { logError } from '@/lib/logger';
 import { planReminders } from '@/lib/reminder-plan';
 
 import { readFollowUpPreference, writeFollowUpPreference } from './follow-up-preference.storage';
-import { requestLocalReminderPermission, syncLocalReminders } from './localReminders';
+import { dismissAnsweredReminders, requestLocalReminderPermission, syncLocalReminders } from './localReminders';
 import {
   mapReminderSubscribeError,
   subscribeReminderSettings,
@@ -133,6 +133,9 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
   const reportMeasurements = useCallback((dates: readonly Date[]) => {
     measurements.current = { epoch: sessionEpoch, dates };
     resync.current();
+    if (dates.length > 0) {
+      void dismissAnsweredReminders(new Date(Math.max(...dates.map((date) => date.getTime()))));
+    }
   }, [sessionEpoch]);
 
   async function persist(next: ReminderSettings, shouldRequestPermission = false): Promise<boolean> {

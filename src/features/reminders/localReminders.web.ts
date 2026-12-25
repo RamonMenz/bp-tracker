@@ -4,5 +4,6 @@ import type { PlannedAlarm } from '@/lib/reminder-plan';
 export async function clearLocalRemindersExcept(_uid: string | null): Promise<void> {}
 export async function requestLocalReminderPermission(): Promise<void> {}
 export async function syncLocalReminders(_uid: string, _alarms: readonly PlannedAlarm[]): Promise<void> {}
+export async function dismissAnsweredReminders(_lastMeasuredAt: Date): Promise<void> {}
 export const hasExactAlarmSettings = false;
 export async function openExactAlarmSettings(): Promise<void> {}

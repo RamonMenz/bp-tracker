@@ -17,9 +17,11 @@ jest.mock('expo-notifications', () => ({
   AndroidImportance: { DEFAULT: 3, NONE: 0 },
   SchedulableTriggerInputTypes: { DAILY: 'daily', WEEKLY: 'weekly' },
   cancelScheduledNotificationAsync: jest.fn(),
+  dismissNotificationAsync: jest.fn(),
   getAllScheduledNotificationsAsync: jest.fn(),
   getDevicePushTokenAsync: jest.fn(),
   getPermissionsAsync: jest.fn(),
+  getPresentedNotificationsAsync: jest.fn(),
   requestPermissionsAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(),
   setNotificationChannelAsync: jest.fn(),
@@ -101,6 +103,7 @@ beforeEach(() => {
   jest.mocked(deleteUser).mockImplementation(async () => authChanged(null));
   jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(granted);
   jest.mocked(Notifications.requestPermissionsAsync).mockResolvedValue(granted);
+  jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue([]);
   jest.mocked(Notifications.setNotificationChannelAsync).mockResolvedValue(null);
   jest.mocked(Notifications.getAllScheduledNotificationsAsync).mockImplementation(async () => [...stored.values()]);
   jest.mocked(Notifications.cancelScheduledNotificationAsync).mockImplementation(async (identifier) => {
@@ -356,6 +359,36 @@ describe('medição pouco antes do horário', () => {
     await act(() => result.current.toggleFollowUp(false));
     expect(result.current.error).toBe('Não foi possível guardar sua escolha. Tente novamente.');
     expect(result.current.hasFollowUp).toBe(true);
+  });
+
+  it('medir tira da barra só os lembretes que já tinham aparecido', async () => {
+    const shown = (identifier: string, date: number) =>
+      ({ date, request: { identifier } }) as Notifications.Notification;
+    jest.mocked(Notifications.getPresentedNotificationsAsync).mockResolvedValue([
+      shown('reminder-08:00', NOW.getTime() - 60_000),
+      shown('reminder-08:00-again', NOW.getTime()),
+      shown('reminder-14:00', NOW.getTime() + 1),
+      shown('outro-aviso', NOW.getTime() - 60_000),
+    ]);
+    const result = await openWithReminders();
+
+    await act(() => result.current.reportMeasurements([]));
+    expect(Notifications.dismissNotificationAsync).not.toHaveBeenCalled();
+
+    // Em qualquer ordem, vale a medição mais recente.
+    await act(() => result.current.reportMeasurements([new Date(NOW.getTime() - 3_600_000), NOW]));
+    await waitFor(() => expect(Notifications.dismissNotificationAsync).toHaveBeenCalledTimes(2));
+    expect(jest.mocked(Notifications.dismissNotificationAsync).mock.calls.flat()).toEqual([
+      'reminder-08:00', 'reminder-08:00-again',
+    ]);
+  });
+
+  it('falha ao limpar a barra não vira erro de lembrete na tela', async () => {
+    jest.mocked(Notifications.getPresentedNotificationsAsync).mockRejectedValue(new Error('indisponível'));
+    const result = await openWithReminders();
+    await act(() => result.current.reportMeasurements([NOW]));
+    await waitFor(() => expect(Notifications.getPresentedNotificationsAsync).toHaveBeenCalled());
+    expect(result.current.error).toBeNull();
   });
 
   it('não refaz a agenda a cada medição que não muda os avisos', async () => {

@@ -85,6 +85,24 @@ export async function openExactAlarmSettings(): Promise<void> {
   }
 }
 
+/**
+ * Tira da barra de notificações os lembretes que a última medição já respondeu. Quem abre o app pelo
+ * ícone, e não pelo aviso, continuaria vendo "Hora de medir" depois de medir.
+ */
+export async function dismissAnsweredReminders(lastMeasuredAt: Date): Promise<void> {
+  try {
+    const presented = await Notifications.getPresentedNotificationsAsync();
+    const answered = presented.filter(
+      ({ date, request }) =>
+        request.identifier.startsWith(REMINDER_IDENTIFIER_PREFIX) && date <= lastMeasuredAt.getTime(),
+    );
+    await Promise.all(answered.map(({ request }) => Notifications.dismissNotificationAsync(request.identifier)));
+  } catch (error) {
+    // O aviso que sobra na barra sai com um toque; a medição já está salva.
+    logError('reminders.dismiss', error);
+  }
+}
+
 const REMINDER_CONTENT = { title: 'Hora de medir sua pressão', body: 'Toque para registrar agora.' };
 const FOLLOW_UP_CONTENT = { title: 'Lembrete: medir sua pressão', body: 'Se ainda não mediu, toque para registrar agora.' };
 
