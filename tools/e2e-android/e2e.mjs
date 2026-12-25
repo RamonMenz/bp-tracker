@@ -46,7 +46,7 @@ function readScreen() {
     const attribute = name => decode(new RegExp(` ${name}="([^"]*)"`).exec(node)?.[1] ?? '');
     const [left, top, right, bottom] = (attribute('bounds').match(/-?\d+/g) ?? []).map(Number);
     if (!(right > left && bottom > top)) return [];
-    return [{ names: [attribute('content-desc'), attribute('text')].filter(Boolean), x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), text: attribute('text'), isField: attribute('class') === 'android.widget.EditText', isEnabled: attribute('enabled') !== 'false' }];
+    return [{ names: [attribute('content-desc'), attribute('text')].filter(Boolean), x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), text: attribute('text'), isField: attribute('class') === 'android.widget.EditText', isEnabled: attribute('enabled') !== 'false', isChecked: attribute('checked') === 'true' }];
   });
 
   // Um aviso de "não está respondendo" cobre a tela até alguém escolher. Esperar é o que uma pessoa
@@ -81,7 +81,9 @@ async function until(description, isDone, { timeout = 60_000, act = () => {} } =
     act(screen);
     await sleep(700);
   }
-  return assert.fail(`tempo esgotado: ${description}. Visível: ${screen.flatMap(({ names }) => names).join(' | ')}`);
+  const seen = screen.flatMap(({ names, isEnabled, isChecked }) =>
+    names.map(name => `${name}${isEnabled ? '' : ' [desabilitado]'}${isChecked ? ' [ligado]' : ''}`));
+  return assert.fail(`tempo esgotado: ${description}. Visível: ${seen.join(' | ')}`);
 }
 
 const scrollDown = () => shell('input', 'swipe', '500', '1400', '500', '900', '300');
@@ -294,8 +296,13 @@ test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', asyn
   openApp(); // o teste anterior sai do app com Voltar
   await tap(/^Ajustes/, shows('Lembretes'));
   await tap('Salvar horários', shows(/^Avisos diários neste aparelho/));
-  await tap('Ativar notificações de lembrete', shows('Allow'));
-  await tap('Allow', isGone('Allow'));
+  const permission = () => /POST_NOTIFICATIONS: granted=\w+/.exec(shell('dumpsys', 'package', PACKAGE))?.[0] ?? 'POST_NOTIFICATIONS ausente';
+  report(`# antes de ligar: ${permission()}`);
+  // Com a permissão já dada, o Android não pergunta: insistir no toque desligaria os lembretes.
+  const isOn = shows('Ativar o segundo aviso');
+  const screen = await tap('Ativar notificações de lembrete', current => shows('Allow')(current) || isOn(current));
+  if (shows('Allow')(screen)) await tap('Allow', isOn);
+  report(`# depois de ligar: ${permission()}`);
   await waitForReminders('o aviso das 14:00 de hoje não está agendado', WITHOUT_NEXT, { timing: 'pode atrasar' });
 
   await tap('Ativar o segundo aviso', () => scheduledReminders().has('0 20:30'));
