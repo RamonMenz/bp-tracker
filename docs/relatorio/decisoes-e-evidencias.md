@@ -1112,3 +1112,15 @@ PRs #187 (`staging`) e #188 (`main`, `e64e8c7`) mesclados. Leitura da árvore de
 | E-175 | **PDF do Android:** em 87 posições da tabela na página, o cabeçalho nunca ficou sem linha abaixo. Aproximação no Chromium; não valida o motor do Android | Medição avulsa sobre `buildReportHtml`, com controle positivo |
 
 **Limite:** nenhum leitor de tela real foi usado (TalkBack, NVDA ou VoiceOver); falta conferir com o TalkBack em aparelho.
+
+## Entradas de 25/12/2026 — abertura da Web
+
+Emulador na `main` (`e64e8c7`, release #188): 9 de 9 (execução 51837276983). Medições abaixo na branch `fix/leitor-de-tela`, com o export do produto servido em Brotli, rede de 1,6 Mbps e 150 ms e CPU 4× mais lenta, até a tela de entrada.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-176 | **Primeira abertura da Web: de 7,5 s para 5,8 s** (mediana de 4); com o cache do navegador, de cerca de 1,5 s para 1,2 s. O código inicial caiu de 5,8 MB para 4,3 MB (de 1,16 MB para 0,89 MB em Brotli) | Medição avulsa no Chromium sobre `npx expo export -p web` |
+| E-177 | **De onde veio a redução:** o Sentry (1,2 MB) passa a ser baixado só no primeiro erro, e as mensagens do Zod em idiomas não usados (270 kB) saem do pacote, também no Android. Num export com endereço fictício, o primeiro erro baixou o SDK e tentou enviar o evento, já sem a mensagem. As regras de privacidade não mudaram | `crashReporter.web*.test.ts`, `metro.config.js` |
+| E-178 | **A página se declarava em inglês**, o que pode dar voz inglesa ao leitor de tela e oferta de tradução. Agora é `pt-BR`. A espera pelo código, antes em branco, mostra "Carregando o BP Tracker…" nos temas claro e escuro | `npm run test:e2e:web`, teste "Leitor de tela…" (idioma); inspeção visual (espera) |
+
+**Limites:** rede e CPU simuladas, não um celular. Se faltar rede no primeiro erro, o Sentry não é baixado e esse erro não é relatado; antes ele também não seria enviado sem rede.

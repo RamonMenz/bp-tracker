@@ -246,6 +246,8 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
   test('Leitor de tela: títulos, estados e nomes chegam à árvore de acessibilidade', () =>
     withSignedInPage('leitor', async ({ page }) => {
       const role = (name, options) => page.getByRole(name, options).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
+      // O idioma da página escolhe a voz do leitor de tela.
+      assert.equal(await page.locator('html').getAttribute('lang'), 'pt-BR');
       await role('heading', { name: 'Registrar medição' });
       await role('button', { name: 'Pulso e observação', expanded: false });
       await button(page, 'Pulso e observação').click();
