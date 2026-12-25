@@ -121,8 +121,10 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
                         accessibilityRole="radio"
                         accessibilityLabel={option.label}
                         accessibilityState={{ checked: isSelected, selected: isSelected }}
+                        // O react-native-web ignora accessibilityState (mesmo ajuste do diálogo de PDF).
+                        aria-checked={isSelected}
                         onPress={() => setShortcut(option.value)}
-                        className="min-h-[48px] min-w-[48px] flex-1 items-center justify-center rounded-2xl border px-2"
+                        className="min-h-[48px] min-w-[48px] max-w-full grow items-center justify-center rounded-2xl border px-2"
                         style={{
                           backgroundColor: isSelected ? palette.primaryTint : palette.bg,
                           borderColor: isSelected ? palette.primary : palette.controlBorder,
@@ -130,6 +132,7 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
                       >
                         <Text
                           variant="body"
+                          className="max-w-full text-center"
                           color={isSelected ? palette.primary : palette.muted}
                           style={{ fontWeight: isSelected ? '700' : '500' }}
                         >

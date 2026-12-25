@@ -37,7 +37,7 @@ export function DailyCountCard({ days }: DailyCountCardProps) {
 
   return (
     <Card className="gap-3">
-      <SectionHeader title="Suas medições" icon={CalendarDaysIcon} titleNumberOfLines={2} />
+      <SectionHeader title="Suas medições" icon={CalendarDaysIcon} />
 
       <View
         accessible

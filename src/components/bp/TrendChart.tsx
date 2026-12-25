@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, View } from 'react-native';
+import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 // react-native-gifted-charts, não victory-native: para uma linha dupla simples (sistólica +
 // diastólica) ela pede só SVG + gradiente (ambos padrão em projeto Expo, via expo-linear-gradient
 // + react-native-svg). victory-native (XL) exige @shopify/react-native-skia como peer — um runtime
@@ -31,7 +31,10 @@ const CHART_HEIGHT = 170;
 const Y_AXIS_LABEL_WIDTH = 38;
 
 /** Folga nas pontas da série, para o primeiro e o último ponto não colarem nos eixos. */
-const EDGE_SPACING = 16;
+const EDGE_SPACING = 20;
+
+/** Espaço que um rótulo "25/12" precisa no eixo X, com folga, na fonte padrão do sistema. */
+const X_LABEL_WIDTH = 36;
 
 const SECTION_COUNT = 4;
 
@@ -65,6 +68,7 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
   const [plotWidth, setPlotWidth] = useState(0);
   const scheme = useColorScheme();
   const palette = colors[scheme];
+  const { fontScale } = useWindowDimensions();
 
   const points = window === 7 ? trend7d : trend30d;
   const accessibilityLabel = `Tendência de pressão dos últimos ${window} dias`;
@@ -78,6 +82,12 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
     points.length > 1
       ? Math.max(1, (plotWidth - Y_AXIS_LABEL_WIDTH - EDGE_SPACING * 2) / (points.length - 1))
       : 0;
+
+  // Só cabem todos os dias em tela larga. Pula rótulos em passo fixo, a partir do dia mais recente,
+  // que assim aparece sempre; o gráfico daria a cada um a largura de um ponto, cortando "25/12" em "2.".
+  const xLabelWidth = X_LABEL_WIDTH * fontScale;
+  const xLabelStep = pointSpacing > 0 ? Math.ceil(xLabelWidth / pointSpacing) : 1;
+  const xLabelFor = (index: number) => ((points.length - 1 - index) % xLabelStep === 0 ? points[index].label : '');
 
   return (
     <Card className="gap-3">
@@ -138,7 +148,7 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
         >
           {plotWidth > 0 ? (
             <LineChart
-              data={points.map((point) => ({ value: point.averageSystolic, label: point.label }))}
+              data={points.map((point, index) => ({ value: point.averageSystolic, label: xLabelFor(index) }))}
               data2={points.map((point) => ({ value: point.averageDiastolic }))}
               spacing={pointSpacing}
               yAxisOffset={yAxisOffset}
@@ -158,7 +168,11 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
               xAxisColor={palette.border}
               yAxisColor={palette.border}
               yAxisTextStyle={{ color: palette.muted, fontSize: 12 }}
-              xAxisLabelTextStyle={{ color: palette.muted, fontSize: 12 }}
+              xAxisLabelTextStyle={{
+                color: palette.muted, fontSize: 12,
+                // `maxWidth` também: na Web, o Text se limita por padrão à largura do pai (a de um ponto).
+                width: xLabelWidth, maxWidth: xLabelWidth, marginLeft: (pointSpacing - xLabelWidth) / 2,
+              }}
               height={CHART_HEIGHT}
               initialSpacing={EDGE_SPACING}
               endSpacing={EDGE_SPACING}
@@ -169,7 +183,7 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
         </View>
       )}
 
-      <View className="flex-row gap-5">
+      <View className="flex-row flex-wrap gap-x-5">
         <LegendItem color={palette.primary} label="Sistólica" />
         <LegendItem color={palette.muted} label="Diastólica" />
       </View>

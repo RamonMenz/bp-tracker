@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Modal, View } from 'react-native';
+import { Modal, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -56,27 +56,31 @@ export function SecondMeasurementOfferDialog({
       onRequestClose={onDecline}
     >
       <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: BACKDROP_COLOR }}>
-        <Card accessibilityViewIsModal elevation="flat" className="w-full max-w-[420px] gap-3">
-          {/* Texto puro, sem ícone e sem numberOfLines — mesmo padrão do "Segunda medição" (título
-              de SecondMeasurementDialog) e do title de ConfirmDialog. Aqui a pergunta inteira
-              quebra em quantas linhas precisar, inclusive com a fonte ampliada pelo usuário (§4.7). */}
-          <Text variant="sectionHeader">Quer confirmar com uma segunda medição?</Text>
+        <Card accessibilityViewIsModal elevation="flat" className="w-full max-w-[420px]" style={{ maxHeight: '92%' }}>
+          {/* Com zoom ou fonte ampliada o conteúdo passa da altura da tela: sem rolagem, os botões
+              ficariam fora de alcance (CLAUDE.md §4.7). */}
+          <ScrollView contentContainerStyle={{ gap: 12 }}>
+            {/* Texto puro, sem ícone e sem numberOfLines — mesmo padrão do "Segunda medição" (título
+                de SecondMeasurementDialog) e do title de ConfirmDialog. Aqui a pergunta inteira
+                quebra em quantas linhas precisar, inclusive com a fonte ampliada pelo usuário (§4.7). */}
+            <Text variant="sectionHeader">Quer confirmar com uma segunda medição?</Text>
 
-          <Text variant="body">
-            O protocolo clínico sugere medir de novo em cerca de 1 minuto, para reduzir a variação da
-            primeira leitura.
-          </Text>
+            <Text variant="body">
+              O protocolo clínico sugere medir de novo em cerca de 1 minuto, para reduzir a variação da
+              primeira leitura.
+            </Text>
 
-          <Text variant="caption">{countdownLabel(secondsRemaining)}</Text>
-          {feedback}
+            <Text variant="caption">{countdownLabel(secondsRemaining)}</Text>
+            {feedback}
 
-          {/* Empilhado e em largura cheia, mesmo motivo dos outros dois diálogos: com o texto
-              ampliado (o app nunca desativa allowFontScaling — §4.7) os rótulos não cabem em
-              meia linha. */}
-          <View className="gap-2">
-            <Button label="Medir novamente" variant="secondary" onPress={onAccept} />
-            <Button label="Não, obrigado" variant="ghost" onPress={onDecline} />
-          </View>
+            {/* Empilhado e em largura cheia, mesmo motivo dos outros dois diálogos: com o texto
+                ampliado (o app nunca desativa allowFontScaling — §4.7) os rótulos não cabem em
+                meia linha. */}
+            <View className="gap-2">
+              <Button label="Medir novamente" variant="secondary" onPress={onAccept} />
+              <Button label="Não, obrigado" variant="ghost" onPress={onDecline} />
+            </View>
+          </ScrollView>
         </Card>
       </View>
     </Modal>

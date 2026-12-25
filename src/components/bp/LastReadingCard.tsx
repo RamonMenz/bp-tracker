@@ -29,7 +29,7 @@ export function LastReadingCard({ lastReading, isLoading }: LastReadingCardProps
 
   return (
     <Card className="gap-3">
-      <SectionHeader title="Última medição" icon={HeartPulseIcon} titleNumberOfLines={2} />
+      <SectionHeader title="Última medição" icon={HeartPulseIcon} />
 
       {isLoading ? (
         <View className="h-16 items-center justify-center">
@@ -64,8 +64,9 @@ function LastReadingContent({ reading, mutedColor }: LastReadingContentProps) {
     >
       <View className="flex-row flex-wrap items-end justify-between gap-3">
         <View className="max-w-full flex-row flex-wrap items-baseline gap-1.5">
-          <Text variant="metric">
-            {reading.systolic}/{reading.diastolic}
+          {/* O espaço invisível deixa o número quebrar depois da barra, em vez de sair cortado. */}
+          <Text variant="metric" className="max-w-full">
+            {reading.systolic}/{'\u200B'}{reading.diastolic}
           </Text>
           <Text variant="caption">mmHg</Text>
         </View>

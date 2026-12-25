@@ -147,7 +147,7 @@ describe('SecondMeasurementCard — estado summary', () => {
     await renderCard({ state: 'summary', average: AVERAGE, secondsRemaining: 0 });
 
     expect(screen.getByText('Média das duas medições')).toBeTruthy();
-    expect(screen.getByText('125/85')).toBeTruthy();
+    expect(screen.getByText('125/\u200B85')).toBeTruthy();
     expect(screen.getByText('75')).toBeTruthy();
   });
 

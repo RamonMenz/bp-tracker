@@ -1058,3 +1058,43 @@ Branch `fix/fluxos-web`. Encontrado ao percorrer o app Web no Chromium com os em
 | ID | Evidência | Como reproduzir |
 |---|---|---|
 | E-161 | **Com o campo de data aberto, o primeiro clique ou toque em "Salvar medição" se perdia, sem aviso, e nada era salvo.** O campo sumia ao perder o foco e o botão subia 64 px no meio do clique. O segundo clique salvava. A exportação CSV, o relatório PDF e a revisão de fotografia/voz usavam a mesma disposição, mas a perda só foi medida em Registrar. O campo agora cobre o botão que o abriu, sem deslocar a tela. Só a Web era afetada: no Android a data abre em janela própria. **Limite:** com o calendário do navegador aberto e a data preenchida por automação, Enter restaurou a data anterior; não se sabe se acontece com uma pessoa digitando | `npm run test:e2e:web`, teste "Com o campo de data aberto…" |
+
+## Entradas de 25/12/2026 — uso do app Web em situações de risco
+
+PR #185 mesclado na `staging` (`317bcdb`). O resto desta seção está na branch `fix/uso-real-web`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-053 | Na Web, sair com algo ainda não confirmado pelo servidor também avisa antes, dizendo que fica guardado no navegador e só sobe quando a mesma conta entrar de novo nele. Escolha do assistente | O app saía sem avisar, e a medição não aparecia em outro aparelho |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-162 | **Percurso no Chromium com emuladores, sem defeito encontrado:** trocar de conta não mostra dados nem rascunho da anterior; clique duplo em Salvar cria uma só medição; a segunda medição sem rede vira uma média e sobe uma vez; duas abas ficam em sincronia, e sair em uma sai na outra; abrir ou recarregar o Histórico pelo endereço funciona | Percurso manual por roteiro temporário, não versionado |
+| E-163 | **Sair com medição pendente na Web não a perde:** ela sobe quando a mesma conta volta, inclusive depois de recarregar, e não aparece para outra conta. **Limite de privacidade:** os dados ficam no armazenamento do navegador depois de sair, sem aviso na tela de login; em computador compartilhado, é preciso apagar os dados do site | `npm run test:e2e:web`, teste "Sair com medição não enviada…" |
+| E-164 | Endereço inexistente mostrava uma página de depuração em inglês; agora há uma em português, com saída para o início | `npm run test:e2e:web`, teste "Endereço que não existe…" |
+
+| ID | Pendência | Fonte |
+|---|---|---|
+| Q-067 | Apagar do navegador a cópia local das medições ao sair, quando tudo já tiver sido enviado? | E-163 |
+
+## Entradas de 25/12/2026 — Histórico com centenas de medições
+
+Percurso no Chromium com 400 medições sintéticas, a 320, 412 e 1280 px, nos temas claro e escuro. Branch `fix/uso-real-web`.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-165 | **Volume:** com os dados já no servidor, o Histórico abriu em 1,2 a 2,5 s com 150, 400 e 1.200 medições. O CSV trouxe as 400 linhas, e o PDF (16 páginas) ficou pronto em cerca de 1 s. **Limite:** quando centenas de medições foram criadas pelo emulador com o app aberto, o Histórico ficou carregando sem terminar até recarregar a página; causa não investigada, por não ser um uso real | Percurso por roteiro temporário, não versionado |
+| E-166 | **Gráfico de 30 dias no celular:** as datas do eixo se sobrepunham, cortadas ("2.2.2.3."). Agora aparecem só as que cabem, sempre com a mais recente, considerando a fonte do sistema | `src/components/bp/TrendChart.test.tsx` |
+| E-167 | **Linha do Histórico com pulso:** a 412 px, "bpm" quebrava de linha; a 320 px, o selo de classificação cobria o valor. O pulso passou para a linha do horário | Inspeção visual no Chromium |
+| E-168 | **PDF da Web:** o cabeçalho da tabela podia ficar sozinho no pé da página. Agora o título, o cabeçalho e o primeiro registro ficam juntos. **Limite:** o PDF do Android é gerado por outro caminho e não foi conferido neste ponto | `src/features/report/render-report-pdf.test.ts` |
+
+## Entradas de 25/12/2026 — letras grandes
+
+PR #186 mesclado na `main` (`f715f34`) e publicado na Web. Percurso no Chromium com zoom de 200% (206×440 px CSS), na branch `fix/uso-real-web`.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-169 | **Com letras grandes, não dava para salvar a segunda medição.** O convite, o formulário e o resumo dela não rolavam, e os botões ficavam fora da tela. Agora rolam, assim como o diálogo de confirmação | `npm run test:e2e:web`, teste "Com zoom de 200%…" |
+| E-170 | **Valores encobertos ou cortados com letras grandes:** no Histórico, o selo de classificação cobria a pressão; na média da segunda medição, o último dígito era cortado. O selo agora desce quando não cabe ao lado, e o número grande quebra depois da barra. Corrigidos também: títulos de cartão cortados com reticências, conteúdo da exportação CSV cortado à esquerda e legenda do gráfico vazando | Mesmo teste (selo); inspeção visual no Chromium (demais) |
+
+**Limite:** o zoom do navegador aproxima, mas não reproduz, a fonte grande do Android nem o teclado aberto sobre os diálogos; falta conferir em aparelho (item W7 do roteiro).
