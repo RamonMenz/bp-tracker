@@ -1076,3 +1076,14 @@ PR #185 mesclado na `staging` (`317bcdb`). O resto desta seção está na branch
 | ID | Pendência | Fonte |
 |---|---|---|
 | Q-067 | Apagar do navegador a cópia local das medições ao sair, quando tudo já tiver sido enviado? | E-163 |
+
+## Entradas de 25/12/2026 — Histórico com centenas de medições
+
+Percurso no Chromium com 400 medições sintéticas, a 320, 412 e 1280 px, nos temas claro e escuro. Branch `fix/uso-real-web`.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-165 | **Volume:** com os dados já no servidor, o Histórico abriu em 1,2 a 2,5 s com 150, 400 e 1.200 medições. O CSV trouxe as 400 linhas, e o PDF (16 páginas) ficou pronto em cerca de 1 s. **Limite:** quando centenas de medições foram criadas pelo emulador com o app aberto, o Histórico ficou carregando sem terminar até recarregar a página; causa não investigada, por não ser um uso real | Percurso por roteiro temporário, não versionado |
+| E-166 | **Gráfico de 30 dias no celular:** as datas do eixo se sobrepunham, cortadas ("2.2.2.3."). Agora aparecem só as que cabem, sempre com a mais recente, considerando a fonte do sistema | `src/components/bp/TrendChart.test.tsx` |
+| E-167 | **Linha do Histórico com pulso:** a 412 px, "bpm" quebrava de linha; a 320 px, o selo de classificação cobria o valor. O pulso passou para a linha do horário | Inspeção visual no Chromium |
+| E-168 | **PDF da Web:** o cabeçalho da tabela podia ficar sozinho no pé da página. Agora o título, o cabeçalho e o primeiro registro ficam juntos. **Limite:** o PDF do Android é gerado por outro caminho e não foi conferido neste ponto | `src/features/report/render-report-pdf.test.ts` |

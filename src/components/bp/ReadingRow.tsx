@@ -116,17 +116,18 @@ export function ReadingRow({
           className="min-h-[48px] flex-1 flex-row items-center justify-between gap-3"
         >
           <View className="flex-1 gap-1">
-            <View className="flex-row items-baseline gap-1.5">
+            <View className="flex-row flex-wrap items-baseline gap-x-1.5">
               <Text variant="sectionHeader" style={{ fontVariant: ['tabular-nums'] }}>
                 {reading.systolic}/{reading.diastolic}
               </Text>
               <Text variant="caption">mmHg</Text>
-              {reading.pulse !== null ? <Text variant="caption">· {reading.pulse} bpm</Text> : null}
             </View>
 
-            <View className="flex-row items-center gap-1.5">
+            {/* O pulso vai na linha do horário: ao lado de "mmHg", o selo da categoria o espremia. */}
+            <View className="flex-row flex-wrap items-center gap-x-1.5">
               <ClockIcon size={13} color={palette.muted} strokeWidth={2} />
               <Text variant="caption">{formatTime(reading.measuredAt)}</Text>
+              {reading.pulse !== null ? <Text variant="caption">· {reading.pulse} bpm</Text> : null}
               {hasPendingWrites ? <Text variant="caption">· Pendente de sincronização</Text> : null}
             </View>
 
