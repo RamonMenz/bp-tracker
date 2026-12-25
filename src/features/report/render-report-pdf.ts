@@ -154,9 +154,10 @@ export function renderReportPdf(source: ReportModel, { jsPDF, autoTable }: PdfLi
     y += gapAfterMm;
   }
 
-  function section(title: string): void {
-    // Não deixa um título órfão no pé da página.
-    if (y + lineHeight(SECTION_PT) + lineHeight(BODY_PT) * 2 > bottomLimit) {
+  /** `nextHeightMm`: altura do que vem logo abaixo e precisa ficar na mesma página do título. */
+  function section(title: string, nextHeightMm = lineHeight(BODY_PT) * 2): void {
+    // Não deixa um título órfão no pé da página (2 + 1 mm são os respiros em volta dele).
+    if (y + 3 + lineHeight(SECTION_PT) + nextHeightMm > bottomLimit) {
       doc.addPage();
       y = MARGIN_MM;
     }
@@ -345,12 +346,15 @@ export function renderReportPdf(source: ReportModel, { jsPDF, autoTable }: PdfLi
   drawChart(model.chart);
 
   // 4. Tabela completa, em ordem cronológica, cabeçalho repetido em cada página.
-  section('Registros');
+  const tableBody = buildTableBody(model.table.rows);
+  // O cabeçalho (2 linhas) não pode ficar sozinho no pé da página: reserva também o 1º registro.
+  const firstRowLines = tableBody.length > 0 ? tableBody[0][5].split('\n').length : 0;
+  section('Registros', lineHeight(TABLE_PT) * (2 + firstRowLines) + 4 * CELL_PADDING_MM);
   let tableEnd = { page: doc.getNumberOfPages(), y };
 
   autoTable(doc, {
     head: [[...model.table.columns]],
-    body: buildTableBody(model.table.rows),
+    body: tableBody,
     startY: y,
     margin: { top: MARGIN_MM, right: MARGIN_MM, bottom: MARGIN_MM + FOOTER_HEIGHT_MM, left: MARGIN_MM },
     theme: 'grid',

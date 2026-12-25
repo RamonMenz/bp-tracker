@@ -354,6 +354,28 @@ describeWithPoppler('renderReportPdf — gráfico de tendência e continuidade (
     rasterize(path, 2, 'grafico-extenso-p2');
   });
 
+  it('o cabeçalho da tabela nunca fica sozinho no pé da página', async () => {
+    const start = new Date('2026-07-01T11:00:00.000Z').getTime();
+
+    // A primeira linha cresce até cruzar o fim da página, logo abaixo de dois painéis de gráfico.
+    for (const noteLines of [0, 2, 4, 6, 9]) {
+      const readings = Array.from({ length: 134 }, (_, day) =>
+        reading({
+          measuredAt: new Date(start + day * 86_400_000),
+          note: day === 0 && noteLines > 0 ? Array.from({ length: noteLines }, (__, line) => `linha ${line}`).join('\n') : null,
+        }),
+      );
+      const { path } = await renderToFile(`cabecalho-${noteLines}`, model(readings));
+
+      for (const page of [1, 2]) {
+        const text = pdfText(path, page);
+        const hasTableHeader = /Sessão e observação/.test(text);
+        const hasRow = /^\s*\d{2}\/\d{2}\/\d{4}\s+\d{2}:\d{2}\s+\d+/m.test(text);
+        expect({ noteLines, page, hasRow }).toEqual({ noteLines, page, hasRow: hasTableHeader });
+      }
+    }
+  });
+
   it('observação muito longa: quebra de linha, marcas de continuidade e nenhum trecho perdido', async () => {
     const note = Array.from({ length: 60 }, (_, index) => `L${String(index + 1).padStart(2, '0')}`).join('\n');
     const readings = [
