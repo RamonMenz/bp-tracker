@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Linking, Platform, Pressable, Switch, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -11,6 +11,7 @@ import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Screen } from '@/components/ui/Screen';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
+import { Toggle } from '@/components/ui/Toggle';
 import {
   BellIcon,
   CheckIcon,
@@ -31,11 +32,13 @@ import { useDeleteAccount } from '@/features/auth/useDeleteAccount';
 import { useSession } from '@/features/auth/useSession';
 import { useSignOut } from '@/features/auth/useSignOut';
 import { usePrivacyConsent } from '@/features/privacy/usePrivacyConsent';
+import { hasExactAlarmSettings, openExactAlarmSettings } from '@/features/reminders/localReminders';
 import { useReminderSettings } from '@/features/reminders/useReminderSettings';
 import { useThemePreference } from '@/features/theme/useThemePreference';
 import type { ThemePreference } from '@/features/theme/theme-preference.storage';
 import { formatShortDate } from '@/lib/datetime';
 import { PRIVACY_POLICY_URL } from '@/lib/legal';
+import { FOLLOW_UP_MINUTES } from '@/lib/reminder-plan';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
@@ -116,7 +119,9 @@ export default function SettingsScreen() {
   const { user, sessionEpoch } = useSession();
   const { requestSignOut, dialog: signOutDialog, isSigningOut, error: signOutError } = useSignOut();
   const { consent } = usePrivacyConsent(user);
-  const { settings, updateReminderTimes, toggleNotifications, isSaving, error } = useReminderSettings();
+  const {
+    settings, updateReminderTimes, toggleNotifications, hasFollowUp, toggleFollowUp, isSaving, error,
+  } = useReminderSettings();
   const { requestDeletion, isDeleting } = useDeleteAccount();
   const { preference: themePreference, setPreference: setThemePreference } = useThemePreference();
   const scheme = useColorScheme();
@@ -126,6 +131,7 @@ export default function SettingsScreen() {
   const [slotsSession, setSlotsSession] = useState<{ epoch: typeof sessionEpoch } | null>(null);
   const [openSlotIndex, setOpenSlotIndex] = useState<number | null>(null);
   const [isPrivacyPolicyFailed, setIsPrivacyPolicyFailed] = useState(false);
+  const [alarmSettingsError, setAlarmSettingsError] = useState<string | null>(null);
   const [showSaveTimesSuccess, setShowSaveTimesSuccess] = useState(false);
 
   useEffect(() => {
@@ -167,6 +173,15 @@ export default function SettingsScreen() {
     }
   }
 
+  async function handleOpenAlarmSettings(): Promise<void> {
+    setAlarmSettingsError(null);
+    try {
+      await openExactAlarmSettings();
+    } catch (error) {
+      setAlarmSettingsError(error instanceof Error ? error.message : null);
+    }
+  }
+
   function handleToggleSlot(index: number, enabled: boolean): void {
     setSlots((current) => current.map((slot, slotIndex) => (slotIndex === index ? { ...slot, enabled } : slot)));
   }
@@ -194,7 +209,6 @@ export default function SettingsScreen() {
 
   const areRemindersUnavailable = Platform.OS === 'web';
   const isReminderFormDisabled = settings === null || isSaving;
-  const switchTrackColor = { false: palette.controlBorder, true: palette.primary };
 
   return (
     <Screen>
@@ -215,31 +229,15 @@ export default function SettingsScreen() {
                 <Text variant="caption">
                   {settings?.reminderTimes.length === 0
                     ? 'Salve os horários em que deseja receber um aviso.'
-                    : 'Avisos diários neste aparelho nos horários salvos.'}
+                    : 'Avisos diários neste aparelho nos horários salvos. Se você medir até 2 horas antes, o aviso seguinte não toca.'}
                 </Text>
               </View>
-              {/* O Switch nativo mede ~34×20dp (Android) / ~51×31dp (iOS) — abaixo do alvo de toque
-                  mínimo de 48×48dp do CLAUDE.md §4.7. Este Pressable é quem recebe o toque e a
-                  semântica de acessibilidade; o Switch por dentro só desenha o estado visual (ver
-                  pointerEvents/importantForAccessibility abaixo). */}
-              <Pressable
-                accessibilityRole="switch"
+              <Toggle
                 accessibilityLabel="Ativar notificações de lembrete"
-                accessibilityState={{ disabled: isReminderFormDisabled, checked: settings?.notificationsEnabled ?? false }}
+                value={settings?.notificationsEnabled ?? false}
                 disabled={isReminderFormDisabled}
-                onPress={() => void toggleNotifications(!(settings?.notificationsEnabled ?? false))}
-                className="h-12 w-12 items-center justify-center"
-              >
-                <Switch
-                  value={settings?.notificationsEnabled ?? false}
-                  disabled={isReminderFormDisabled}
-                  trackColor={switchTrackColor}
-                  thumbColor={settings?.notificationsEnabled ? palette.switchThumbOn : palette.switchThumbOff}
-                  ios_backgroundColor={palette.controlBorder}
-                  pointerEvents="none"
-                  importantForAccessibility="no-hide-descendants"
-                />
-              </Pressable>
+                onChange={(enabled) => void toggleNotifications(enabled)}
+              />
             </View>
 
             <View className="gap-2">
@@ -266,23 +264,12 @@ export default function SettingsScreen() {
                     <ChevronRightIcon size={16} color={palette.muted} strokeWidth={2} />
                   </Pressable>
 
-                  <Pressable
-                    accessibilityRole="switch"
+                  <Toggle
                     accessibilityLabel={`Ativar horário ${index + 1}`}
-                    accessibilityState={{ disabled: isReminderFormDisabled, checked: slot.enabled }}
+                    value={slot.enabled}
                     disabled={isReminderFormDisabled}
-                    onPress={() => handleToggleSlot(index, !slot.enabled)}
-                    className="h-12 w-12 items-center justify-center"
-                  >
-                    <Switch
-                      value={slot.enabled}
-                      trackColor={switchTrackColor}
-                      thumbColor={slot.enabled ? palette.switchThumbOn : palette.switchThumbOff}
-                      ios_backgroundColor={palette.controlBorder}
-                      pointerEvents="none"
-                      importantForAccessibility="no-hide-descendants"
-                    />
-                  </Pressable>
+                    onChange={(enabled) => handleToggleSlot(index, enabled)}
+                  />
                 </View>
               ))}
             </View>
@@ -309,6 +296,39 @@ export default function SettingsScreen() {
               <InlineFeedback tone="danger" message={error} />
             ) : showSaveTimesSuccess ? (
               <InlineFeedback tone="success" message={SAVE_TIMES_SUCCESS_MESSAGE} />
+            ) : null}
+
+            {settings?.notificationsEnabled ? (
+              <View className="flex-row items-center justify-between gap-3">
+                <View className="flex-1">
+                  <Text variant="body">Avisar de novo</Text>
+                  <Text variant="caption">
+                    Se você não registrar em {FOLLOW_UP_MINUTES} minutos, toca mais um aviso.
+                  </Text>
+                </View>
+                <Toggle
+                  accessibilityLabel="Ativar o segundo aviso"
+                  accessibilityHint={`Toca mais um aviso se você não registrar em ${FOLLOW_UP_MINUTES} minutos`}
+                  value={hasFollowUp}
+                  onChange={(enabled) => void toggleFollowUp(enabled)}
+                />
+              </View>
+            ) : null}
+
+            {hasExactAlarmSettings && settings?.notificationsEnabled ? (
+              <View className="gap-2">
+                <Text variant="caption">
+                  Para economizar bateria, o Android pode atrasar os avisos. Para recebê-los na hora certa, permita
+                  “Alarmes e lembretes” para o BP Tracker.
+                </Text>
+                <Button
+                  label="Permitir avisos na hora certa"
+                  variant="secondary"
+                  icon={ClockIcon}
+                  onPress={() => void handleOpenAlarmSettings()}
+                />
+                {alarmSettingsError ? <InlineFeedback tone="danger" message={alarmSettingsError} /> : null}
+              </View>
             ) : null}
           </>
         )}

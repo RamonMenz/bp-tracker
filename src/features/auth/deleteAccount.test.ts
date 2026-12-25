@@ -312,7 +312,7 @@ it('cancela também o lembrete cujo agendamento local já estava em andamento', 
       };
     })
   ));
-  const scheduling = syncLocalReminders(UID, ['09:00']);
+  const scheduling = syncLocalReminders(UID, [{ key: '09:00', isFollowUp: false, hour: 9, minute: 0 }]);
   await waitFor(() => expect(finishScheduling).toBeDefined());
 
   const deletion = deleteAccount(UID);

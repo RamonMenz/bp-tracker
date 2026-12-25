@@ -1,9 +1,17 @@
 import { Tabs } from 'expo-router';
+import { Platform, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ClipboardListIcon, HeartPulseIcon, SettingsIcon } from '@/components/ui/icons';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
+
+/**
+ * Na Web a aba inativa só fica atrás da ativa, e o Tab do teclado passaria pelos controles dela, invisíveis,
+ * antes de chegar aos da tela aberta. `visibility` os tira do foco; `display: none` também tiraria, mas
+ * perderia a posição da rolagem do Histórico. A propriedade é só do CSS, por isso não está em ViewStyle.
+ */
+const HIDDEN_ON_WEB = Platform.OS === 'web' ? ({ visibility: 'hidden' } as ViewStyle) : undefined;
 
 /**
  * Altura da barra sem contar a área segura. 68dp ainda cortava a base do rótulo (medido: caixa do
@@ -27,7 +35,7 @@ export default function AppLayout() {
 
   return (
     <Tabs
-      screenOptions={{
+      screenOptions={({ navigation }) => ({
         // Sem header do navegador: cada tela desenha o próprio título dentro do conteúdo, o que
         // evita a barra dupla (header + título) e dá a leitura de app nativo pedida no redesign.
         headerShown: false,
@@ -45,8 +53,8 @@ export default function AppLayout() {
           fontWeight: '600',
           lineHeight: TAB_BAR_LABEL_LINE_HEIGHT,
         },
-        sceneStyle: { backgroundColor: palette.bg },
-      }}
+        sceneStyle: [{ backgroundColor: palette.bg }, navigation.isFocused() ? undefined : HIDDEN_ON_WEB],
+      })}
     >
       <Tabs.Screen
         name="index"

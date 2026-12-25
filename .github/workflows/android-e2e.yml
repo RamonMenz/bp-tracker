@@ -1,7 +1,7 @@
 name: Android E2E
 
 # APK release num emulador Android, contra os emuladores do Firebase (tools/e2e-android/README.md).
-# Compila o app inteiro e leva cerca de 17 minutos, então não roda em PR: só na `main`, depois de um
+# Compila o app inteiro e leva mais de 20 minutos, então não roda em PR: só na `main`, depois de um
 # release que mexa no que ele confere, ou à mão pela aba Actions. Não usa a EAS nem `secrets.*`.
 on:
   workflow_dispatch: {}
@@ -13,6 +13,7 @@ on:
       - src/features/readings/**
       - src/services/firebase/**
       - src/features/onboarding/**
+      - src/features/reminders/**
       - app.config.ts
 
 permissions:
@@ -24,7 +25,7 @@ concurrency:
 
 jobs:
   emulador:
-    name: Emulador Android (offline e botão Voltar)
+    name: Emulador Android (offline, lembretes e botão Voltar)
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
@@ -73,7 +74,16 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
+      # A compilação leva 13 minutos e só depende do que entra no app: mudar o teste não a repete.
+      - name: Cache do APK
+        id: apk
+        uses: actions/cache/restore@v4
+        with:
+          path: ${{ runner.temp }}/apk
+          key: apk-e2e-${{ hashFiles('package-lock.json', 'package.json', 'app.config.ts', '*.config.js', 'tsconfig.json', 'global.css', 'app/**', 'src/**', 'assets/**', 'public/**', 'native-modules/**', 'tools/**/*.js', 'tools/*.cjs', 'tools/e2e-android/*.ts', '.github/workflows/android-e2e.yml') }}
+
       - name: Prebuild Android (config fictícia, HTTP liberado só neste APK)
+        if: steps.apk.outputs.cache-hit != 'true'
         run: |
           set -euo pipefail
           cat > "$RUNNER_TEMP/google-services.json" <<'JSON'
@@ -86,10 +96,20 @@ jobs:
           grep -q 'usesCleartextTraffic="true"' "$manifest"
 
       - name: Compilar o APK release (x86_64)
+        if: steps.apk.outputs.cache-hit != 'true'
         working-directory: android
         run: |
           ./gradlew :app:assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=x86_64
-          ls -la app/build/outputs/apk/release
+          mkdir -p "$RUNNER_TEMP/apk"
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/apk/"
+
+      # Antes do teste: o cache automático só é gravado quando o job inteiro passa.
+      - name: Guardar o APK no cache
+        if: steps.apk.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: ${{ runner.temp }}/apk
+          key: ${{ steps.apk.outputs.cache-primary-key }}
 
       - name: Permitir aceleração por hardware (KVM)
         run: |
@@ -100,7 +120,7 @@ jobs:
       - name: Testar no emulador
         uses: reactivecircus/android-emulator-runner@v2
         env:
-          E2E_APK: ${{ github.workspace }}/android/app/build/outputs/apk/release/app-release.apk
+          E2E_APK: ${{ runner.temp }}/apk/app-release.apk
           E2E_EVIDENCE: ${{ runner.temp }}/e2e-android
         with:
           api-level: 34

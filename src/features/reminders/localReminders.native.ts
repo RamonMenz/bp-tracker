@@ -1,13 +1,21 @@
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
+
+import { logError } from '@/lib/logger';
+import type { PlannedAlarm } from '@/lib/reminder-plan';
 
 const REMINDER_IDENTIFIER_PREFIX = 'reminder-';
 const ANDROID_CHANNEL_ID = 'reminders';
 export const RECORD_DEEPLINK = 'bptracker://record';
 
-const VALID_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const PERMISSION_DENIED_MESSAGE = 'Permita as notificações de lembrete nas configurações do aparelho.';
 const GENERIC_MESSAGE = 'Não foi possível atualizar os lembretes neste aparelho.';
+const ALARM_SETTINGS_ACTION = 'android.settings.REQUEST_SCHEDULE_EXACT_ALARM';
+const FIRST_ANDROID_WITH_ALARM_PERMISSION = 31;
+
+/** Sem essa permissão, o Android 12+ pode atrasar os avisos para economizar bateria. */
+export const hasExactAlarmSettings =
+  Platform.OS === 'android' && Number(Platform.Version) >= FIRST_ANDROID_WITH_ALARM_PERMISSION;
 
 let scheduleQueue = Promise.resolve();
 
@@ -63,10 +71,43 @@ export async function requestLocalReminderPermission(): Promise<void> {
   }
 }
 
-export function syncLocalReminders(uid: string, times: readonly string[]): Promise<void> {
-  const reminders = new Map(
-    times.filter((time) => VALID_TIME.test(time)).map((time) => [`${REMINDER_IDENTIFIER_PREFIX}${time}`, time]),
-  );
+export async function openExactAlarmSettings(): Promise<void> {
+  try {
+    await Linking.sendIntent(ALARM_SETTINGS_ACTION);
+  } catch {
+    // Nem todo fabricante expõe a lista de alarmes; a tela do app leva à mesma permissão.
+    try {
+      await Linking.openSettings();
+    } catch (error) {
+      logError('reminders.alarm-settings', error);
+      throw new Error('Não foi possível abrir as configurações do aparelho.');
+    }
+  }
+}
+
+/**
+ * Tira da barra de notificações os lembretes que a última medição já respondeu. Quem abre o app pelo
+ * ícone, e não pelo aviso, continuaria vendo "Hora de medir" depois de medir.
+ */
+export async function dismissAnsweredReminders(lastMeasuredAt: Date): Promise<void> {
+  try {
+    const presented = await Notifications.getPresentedNotificationsAsync();
+    const answered = presented.filter(
+      ({ date, request }) =>
+        request.identifier.startsWith(REMINDER_IDENTIFIER_PREFIX) && date <= lastMeasuredAt.getTime(),
+    );
+    await Promise.all(answered.map(({ request }) => Notifications.dismissNotificationAsync(request.identifier)));
+  } catch (error) {
+    // O aviso que sobra na barra sai com um toque; a medição já está salva.
+    logError('reminders.dismiss', error);
+  }
+}
+
+const REMINDER_CONTENT = { title: 'Hora de medir sua pressão', body: 'Toque para registrar agora.' };
+const FOLLOW_UP_CONTENT = { title: 'Lembrete: medir sua pressão', body: 'Se ainda não mediu, toque para registrar agora.' };
+
+export function syncLocalReminders(uid: string, alarms: readonly PlannedAlarm[]): Promise<void> {
+  const reminders = new Map(alarms.map((alarm) => [`${REMINDER_IDENTIFIER_PREFIX}${alarm.key}`, alarm]));
 
   return queueScheduleChange(async () => {
     try {
@@ -82,23 +123,19 @@ export function syncLocalReminders(uid: string, times: readonly string[]): Promi
         throw new Error(PERMISSION_DENIED_MESSAGE);
       }
 
-      // Cada gatilho DAILY repete no horário local do aparelho. O identificador estável
+      // Os gatilhos repetem no horário local do aparelho. O identificador estável
       // permite restaurar a agenda na abertura do app sem duplicar notificações.
-      for (const [identifier, time] of reminders) {
-        const [hour, minute] = time.split(':').map(Number);
+      for (const [identifier, { isFollowUp, hour, minute, weekday }] of reminders) {
+        const schedule = { hour, minute, channelId: ANDROID_CHANNEL_ID };
         await Notifications.scheduleNotificationAsync({
           identifier,
           content: {
-            title: 'Hora de medir sua pressão',
-            body: 'Toque para registrar agora.',
+            ...(isFollowUp ? FOLLOW_UP_CONTENT : REMINDER_CONTENT),
             data: { deeplink: RECORD_DEEPLINK, reminderOwner: uid },
           },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DAILY,
-            hour,
-            minute,
-            channelId: ANDROID_CHANNEL_ID,
-          },
+          trigger: weekday === undefined
+            ? { type: Notifications.SchedulableTriggerInputTypes.DAILY, ...schedule }
+            : { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday, ...schedule },
         });
       }
     } catch (error) {

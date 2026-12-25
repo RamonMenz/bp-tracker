@@ -30,6 +30,12 @@ jest.mock('@/features/reminders/useReminderSettings', () => ({
   useReminderSettings: jest.fn(),
 }));
 
+const mockOpenExactAlarmSettings = jest.fn();
+jest.mock('@/features/reminders/localReminders', () => ({
+  hasExactAlarmSettings: true,
+  openExactAlarmSettings: () => mockOpenExactAlarmSettings(),
+}));
+
 jest.mock('@/features/auth/deleteAccount', () => ({
   deleteAccount: jest.fn(),
   watchPendingAccountDeletion: jest.fn(),
@@ -219,6 +225,54 @@ describe('SettingsScreen — alvo de toque dos switches', () => {
     fireEvent.press(toggle);
 
     expect(toggleNotificationsMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('SettingsScreen — avisar de novo', () => {
+  const settings = { notificationsEnabled: true, reminderTimes: ['08:00'] };
+  const toggleFollowUp = jest.fn();
+
+  it('só aparece com os lembretes ligados', async () => {
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    expect(screen.queryByRole('switch', { name: 'Ativar o segundo aviso' })).toBeNull();
+  });
+
+  it('reflete e troca a escolha', async () => {
+    useReminderSettings.mockReturnValue({ settings, hasFollowUp: true, toggleFollowUp, isSaving: false, error: null });
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    const toggle = screen.getByRole('switch', { name: 'Ativar o segundo aviso' });
+    expect(toggle.props.accessibilityState?.checked).toBe(true);
+    fireEvent.press(toggle);
+    expect(toggleFollowUp).toHaveBeenCalledWith(false);
+  });
+});
+
+describe('SettingsScreen — avisos na hora certa', () => {
+  const name = 'Permitir avisos na hora certa';
+
+  it('só oferece a permissão de alarmes com os lembretes ligados', async () => {
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  });
+
+  it('abre a permissão e mostra a falha em português', async () => {
+    useReminderSettings.mockReturnValue({
+      settings: { notificationsEnabled: true, reminderTimes: ['08:00'] },
+      updateReminderTimes: updateReminderTimesMock,
+      toggleNotifications: toggleNotificationsMock,
+      isSaving: false,
+      error: null,
+    });
+    mockOpenExactAlarmSettings.mockRejectedValueOnce(new Error('Não foi possível abrir as configurações do aparelho.'));
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+
+    fireEvent.press(screen.getByRole('button', { name }));
+    expect(await screen.findByText('Não foi possível abrir as configurações do aparelho.')).toBeTruthy();
+
+    mockOpenExactAlarmSettings.mockResolvedValueOnce(undefined);
+    fireEvent.press(screen.getByRole('button', { name }));
+    await waitFor(() => expect(screen.queryByText('Não foi possível abrir as configurações do aparelho.')).toBeNull());
+    expect(mockOpenExactAlarmSettings).toHaveBeenCalledTimes(2);
   });
 });
 
