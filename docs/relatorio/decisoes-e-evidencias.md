@@ -1140,3 +1140,7 @@ Branch `fix/lembretes-sem-rede`, a partir da `fix/leitor-de-tela`.
 | E-181 | **Mudar lembretes sem internet** vale no aparelho, sobrevive a fechar o app e é reenviado ao abrir | Mesmo bloco; `tools/e2e-android/e2e.mjs`, teste "sem rede, mudar os horários…" (emulador ainda não executado nesta entrada) |
 
 **Limites:** nada foi testado em aparelho. Se a mesma conta mudar os lembretes em outro celular enquanto este tem uma mudança por enviar, vale a que chegar por último ao servidor.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-182 | **E-179 e E-181 confirmadas no emulador Android 14:** 10 de 10 testes no commit `ad7270a`. Ligar os lembretes sem salvar horários antes agendou os três da tela; em modo avião, retirar as 20:00 mudou a agenda, a mudança voltou depois de forçar a parada do app e chegou ao servidor quando a rede voltou | Execução 51841218097 de `android-e2e.yml` |
