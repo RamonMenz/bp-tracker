@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 
 import { TrashIcon } from '@/components/ui/icons';
 import type { ReadingListItem } from '@/features/readings/useReadings';
@@ -88,6 +88,7 @@ it('detecta cada regressão e permite barras em datas e em texto com rótulo fal
     <View>
       <Pressable testID="sem papel" onPress={jest.fn()}><Text>Abrir</Text></Pressable>
       <Pressable testID="sem rótulo" accessibilityRole="button" onPress={jest.fn()}><TrashIcon /></Pressable>
+      <Switch testID="fica com o toque" accessibilityRole="switch" pointerEvents="none" />
       <Text allowFontScaling={false} maxFontSizeMultiplier={1.5}>Texto ampliável</Text>
       <Text>Média 120/80</Text>
       <Text accessibilityLabel="Resultado: 98/65">98 por 65</Text>
@@ -99,6 +100,7 @@ it('detecta cada regressão e permite barras em datas e em texto com rótulo fal
   expect(auditAccessibility(view)).toEqual([
     'sem papel: falta accessibilityRole no alvo de toque',
     'sem rótulo: falta accessibilityLabel na ação sem texto',
+    'fica com o toque: falta accessibilityLabel na ação sem texto',
     'Texto ampliável: allowFontScaling desativado',
     'Texto ampliável: maxFontSizeMultiplier limita a escala',
     'Pressão anunciada com barra: Média 120/80',

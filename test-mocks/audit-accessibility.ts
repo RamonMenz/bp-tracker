@@ -21,11 +21,12 @@ function hasPressureWithSlash(text: string): boolean {
 export function auditAccessibility({ container }: RenderResult): string[] {
   const failures: string[] = [];
 
-  function visit(element: Element, namedByAncestor = false): void {
+  function visit(element: Element, namedByAncestor = false, isTouchBlocked = false): void {
     const { props, type } = element;
     const isText = type === 'Text' || type === 'RCTText' || type === 'RCTVirtualText';
     const isTouchable = [props.onPress, props.onLongPress, props.onClick].some(handler => typeof handler === 'function')
-      || (type === 'RCTSwitch' && props.pointerEvents !== 'none');
+      // O Switch do Android ignora o próprio pointerEvents; só uma View acima dele bloqueia o toque.
+      || (type === 'RCTSwitch' && !isTouchBlocked);
     const label: string | undefined = props['aria-label'] ?? props.accessibilityLabel;
     const text = isText || isTouchable || props.accessible ? textOf(element).trim() : '';
     const description = label || props.testID || text || type;
@@ -51,7 +52,8 @@ export function auditAccessibility({ container }: RenderResult): string[] {
         }
       }
     }
-    for (const child of childrenOf(element)) visit(child, namedByAncestor || groupsText);
+    const blocksTouch = isTouchBlocked || (type === 'View' && props.pointerEvents === 'none');
+    for (const child of childrenOf(element)) visit(child, namedByAncestor || groupsText, blocksTouch);
   }
 
   for (const element of childrenOf(container)) visit(element);
