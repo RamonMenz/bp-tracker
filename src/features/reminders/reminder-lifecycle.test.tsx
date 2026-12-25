@@ -167,6 +167,33 @@ it('só agenda horários salvos com notificações ativas e pede permissão sem 
   await waitFor(() => expect(stored.size).toBe(0));
 });
 
+it('sem resposta do servidor, avisa que a mudança ainda não vale, e some ao confirmar', async () => {
+  const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
+  await openSession(ALICE);
+  await act(() => setReminderSettings(ALICE.uid, ['08:00'], false));
+  let confirm!: () => void;
+  jest.mocked(writeReminderSettings).mockImplementationOnce(() => new Promise((resolve) => { confirm = resolve; }));
+  jest.useFakeTimers();
+  try {
+    let saved!: Promise<boolean>;
+    await act(() => { saved = result.current.updateReminderTimes(['09:00']); });
+    await act(() => jest.advanceTimersByTime(3999));
+    expect(result.current).toMatchObject({ isSaving: true, isAwaitingServer: false });
+    await act(() => jest.advanceTimersByTime(1));
+    expect(result.current.isAwaitingServer).toBe(true);
+
+    await act(async () => { confirm(); await saved; });
+    expect(result.current).toMatchObject({ isSaving: false, isAwaitingServer: false, error: null });
+
+    // Salvo antes do prazo: o aviso não pode aparecer depois.
+    await act(async () => { await result.current.updateReminderTimes(['10:00']); });
+    await act(() => jest.advanceTimersByTime(10_000));
+    expect(result.current.isAwaitingServer).toBe(false);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+
 it('mantém a preferência desligada quando a permissão é negada', async () => {
   const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
   await openSession(ALICE);

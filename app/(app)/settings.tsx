@@ -120,7 +120,7 @@ export default function SettingsScreen() {
   const { requestSignOut, dialog: signOutDialog, isSigningOut, error: signOutError } = useSignOut();
   const { consent } = usePrivacyConsent(user);
   const {
-    settings, updateReminderTimes, toggleNotifications, hasFollowUp, toggleFollowUp, isSaving, error,
+    settings, updateReminderTimes, toggleNotifications, hasFollowUp, toggleFollowUp, isSaving, isAwaitingServer, error,
   } = useReminderSettings();
   const { requestDeletion, isDeleting } = useDeleteAccount();
   const { preference: themePreference, setPreference: setThemePreference } = useThemePreference();
@@ -291,6 +291,13 @@ export default function SettingsScreen() {
               disabled={isReminderFormDisabled}
               loading={isSaving}
             />
+
+            {isAwaitingServer ? (
+              <Text variant="caption" accessibilityLiveRegion="polite">
+                Sem resposta do servidor. A mudança será salva quando a internet voltar. Se você fechar o app antes, ela
+                se perde.
+              </Text>
+            ) : null}
 
             {error ? (
               <InlineFeedback tone="danger" message={error} />
