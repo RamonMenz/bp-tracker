@@ -299,6 +299,9 @@ const EVERY_DAY = ['0 14:00', '0 20:00', '1 08:00'];
 const WITHOUT_NEXT = ['0 20:00', '1 08:00', '1 14:00', '2 14:00', '3 14:00', '4 14:00', '5 14:00', '6 14:00'];
 const withFollowUp = alarms => alarms.map(alarm => alarm.replace(':00', ':30'));
 
+// O tema do Android decide se o botão sai em maiúsculas.
+const ALLOW = /^Allow$/i;
+
 test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', async () => {
   openApp(); // o teste anterior sai do app com Voltar
   await tap(/^Ajustes/, shows('Lembretes'));
@@ -307,8 +310,8 @@ test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', asyn
   report(`# antes de ligar: ${permission()}`);
   // Com a permissão já dada, o Android não pergunta: insistir no toque desligaria os lembretes.
   const isOn = current => pick(current, 'Ativar notificações de lembrete').some(({ isChecked }) => isChecked);
-  const screen = await tap('Ativar notificações de lembrete', current => shows('Allow')(current) || isOn(current));
-  if (shows('Allow')(screen)) await tap('Allow', isOn);
+  const screen = await tap('Ativar notificações de lembrete', current => shows(ALLOW)(current) || isOn(current));
+  if (shows(ALLOW)(screen)) await tap(ALLOW, isOn);
   report(`# depois de ligar: ${permission()}`);
   await waitForReminders('o aviso das 14:00 de hoje não está agendado', WITHOUT_NEXT, { timing: 'pode atrasar' });
 
@@ -318,9 +321,9 @@ test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', asyn
 });
 
 test('a permissão de alarmes aberta por Ajustes torna os avisos exatos', async () => {
-  await tap('Permitir avisos na hora certa', shows('Alarms & reminders'));
-  await tap('BP Tracker', shows(/^Allow setting alarms and reminders/));
-  await tap(/^Allow setting alarms and reminders/, () => /allow/.test(shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM')));
+  await tap('Permitir avisos na hora certa', shows(/^Alarms & reminders$/i));
+  await tap('BP Tracker', shows(/^Allow setting alarms and reminders/i));
+  await tap(/^Allow setting alarms and reminders/i, () => /allow/.test(shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM')));
   openApp();
   await waitForReminders('os avisos são exatos', WITHOUT_NEXT, { timing: 'exato' });
 });
