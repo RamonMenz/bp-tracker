@@ -193,7 +193,32 @@ describe('SettingsScreen — alvo de toque dos switches', () => {
     fireEvent.press(toggle);
 
     expect(toggleNotificationsMock).toHaveBeenCalledTimes(1);
-    expect(toggleNotificationsMock).toHaveBeenCalledWith(true);
+    expect(toggleNotificationsMock).toHaveBeenCalledWith(true, ['08:00', '14:00', '20:00']);
+  });
+
+  // Os três horários já aparecem ativos: ligar não pode exigir salvá-los antes.
+  it('sem horários salvos, liga com os que estão na tela', async () => {
+    useReminderSettings.mockReturnValue({
+      settings: { notificationsEnabled: false, reminderTimes: [] },
+      toggleNotifications: toggleNotificationsMock, isSaving: false, error: null,
+    });
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    fireEvent.press(screen.getByRole('switch', { name: 'Ativar notificações de lembrete' }));
+    expect(toggleNotificationsMock).toHaveBeenCalledWith(true, ['08:00', '14:00', '20:00']);
+  });
+
+  it('salvar horários com os lembretes desligados diz que nenhum aviso vai tocar', async () => {
+    updateReminderTimesMock.mockResolvedValue(true);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    fireEvent.press(screen.getByRole('button', { name: 'Salvar horários' }));
+    expect(await screen.findByText(/^Horários salvos, mas os lembretes estão desligados\./)).toBeTruthy();
+  });
+
+  it('sem as preferências, não mostra os lembretes como desligados', async () => {
+    useReminderSettings.mockReturnValue({ settings: null, isSaving: false, error: null });
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    expect(screen.getByText(/^Carregando suas preferências\./)).toBeTruthy();
+    expect(screen.queryByText(/^Desligadas\./)).toBeNull();
   });
 
   it('chama o toggle do slot ao tocar no controle de um horário', async () => {
@@ -229,15 +254,15 @@ describe('SettingsScreen — alvo de toque dos switches', () => {
   });
 });
 
-it('sem resposta do servidor, explica por que os lembretes estão bloqueados', async () => {
+it('sem resposta do servidor, diz que a mudança já vale no aparelho e falta enviar', async () => {
   useReminderSettings.mockReturnValue({
     settings: { notificationsEnabled: true, reminderTimes: ['08:00'] },
-    isSaving: true,
+    isSaving: false,
     isAwaitingServer: true,
     error: null,
   });
   await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
-  expect(screen.getByText(/será salva quando a internet voltar\. Se você fechar o app antes, ela se perde/)).toBeTruthy();
+  expect(screen.getByText(/já vale neste aparelho e será enviada quando a internet voltar/)).toBeTruthy();
 });
 
 describe('SettingsScreen — avisar de novo', () => {

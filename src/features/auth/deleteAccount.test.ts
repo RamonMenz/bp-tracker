@@ -246,7 +246,9 @@ it('compartilha a operação entre confirmações simultâneas da mesma conta', 
 });
 
 it('continua a remoção no servidor quando o armazenamento local está indisponível', async () => {
-  jest.mocked(AsyncStorage.removeItem).mockRejectedValueOnce(new Error('Armazenamento local indisponível'));
+  jest.mocked(AsyncStorage.removeItem)
+    .mockRejectedValueOnce(new Error('Armazenamento local indisponível'))
+    .mockRejectedValueOnce(new Error('Armazenamento local indisponível'));
 
   await expect(deleteAccount(UID)).resolves.toEqual({ status: 'deleted' });
   expect(documents.size).toBe(0);

@@ -1124,3 +1124,19 @@ Emulador na `main` (`e64e8c7`, release #188): 9 de 9 (execução 51837276983). M
 | E-178 | **A página se declarava em inglês**, o que pode dar voz inglesa ao leitor de tela e oferta de tradução. Agora é `pt-BR`. A espera pelo código, antes em branco, mostra "Carregando o BP Tracker…" nos temas claro e escuro | `npm run test:e2e:web`, teste "Leitor de tela…" (idioma); inspeção visual (espera) |
 
 **Limites:** rede e CPU simuladas, não um celular. Se faltar rede no primeiro erro, o Sentry não é baixado e esse erro não é relatado; antes ele também não seria enviado sem rede.
+
+## Entradas de 25/12/2026 — ativar e mudar lembretes
+
+Branch `fix/lembretes-sem-rede`, a partir da `fix/leitor-de-tela`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-054 | Sem resposta do servidor em 4 segundos, a mudança nos lembretes passa a valer no aparelho e fica guardada nele até ser enviada. Se o servidor a recusar, voltam as preferências que ele tem. Substitui o limite registrado em E-159. Escolha do assistente, a confirmar pelo autor | Lembrete é local; depender da internet para mudá-lo contraria o objetivo do app |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-179 | **Ativar os lembretes falhava em silêncio ou com erro.** "Salvar horários" dizia "Horários salvos." mesmo com os lembretes desligados; ligar "Notificações" sem salvar antes dava erro, embora três horários aparecessem ativos; e um horário mudado sem salvar era ignorado. Agora ligar usa os horários da tela, e salvar com os lembretes desligados avisa que nada vai tocar | `__tests__/app/(app)/settings.test.tsx` |
+| E-180 | **Abrir o app Android sem internet:** o cache do Firestore fica só em memória, então Ajustes mostrava "desligado" e 08:00/14:00/20:00 no lugar das preferências reais, e medir não dispensava o aviso seguinte. As preferências passam a ter uma cópia no aparelho, só da conta aberta e apagada na exclusão da conta | `reminder-lifecycle.test.tsx`, bloco "sem internet" |
+| E-181 | **Mudar lembretes sem internet** vale no aparelho, sobrevive a fechar o app e é reenviado ao abrir | Mesmo bloco; `tools/e2e-android/e2e.mjs`, teste "sem rede, mudar os horários…" (emulador ainda não executado nesta entrada) |
+
+**Limites:** nada foi testado em aparelho. Se a mesma conta mudar os lembretes em outro celular enquanto este tem uma mudança por enviar, vale a que chegar por último ao servidor.

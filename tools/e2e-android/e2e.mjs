@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, afterEach, before, test } from 'node:test';
 
-import { findUid, listDocuments } from '../e2e-web/harness.mjs';
+import { findUid, getDocument, listDocuments } from '../e2e-web/harness.mjs';
 
 const PACKAGE = 'com.ramonmenz.bptracker';
 const APK = process.env.E2E_APK;
@@ -380,6 +380,9 @@ const EVERY_DAY = ['0 14:00', '0 20:00', '1 08:00'];
 const WITHOUT_NEXT = ['0 20:00', '1 08:00', '1 14:00', '2 14:00', '3 14:00', '4 14:00', '5 14:00', '6 14:00'];
 const withFollowUp = alarms => alarms.map(alarm => alarm.replace(':00', ':30'));
 
+const isSwitchOn = label => screen => pick(screen, label).some(({ isChecked }) => isChecked);
+const isSwitchOff = label => screen => shows(label)(screen) && !isSwitchOn(label)(screen);
+
 // O tema do Android decide se o botão sai em maiúsculas.
 const ALLOW = /^Allow$/i;
 
@@ -387,11 +390,11 @@ test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', asyn
   assertTimezone();
   openApp(); // o teste anterior sai do app com Voltar
   await tap(/^Ajustes/, shows('Lembretes'));
-  await tap('Salvar horários', shows(/^Avisos diários neste aparelho/));
+  // Sem salvar nada antes: ligar já vale para os três horários que a tela mostra ativos.
   const permission = () => /POST_NOTIFICATIONS: granted=\w+/.exec(shell('dumpsys', 'package', PACKAGE))?.[0] ?? 'POST_NOTIFICATIONS ausente';
   report(`# antes de ligar: ${permission()}`);
   // Com a permissão já dada, o Android não pergunta: insistir no toque desligaria os lembretes.
-  const isOn = current => pick(current, 'Ativar notificações de lembrete').some(({ isChecked }) => isChecked);
+  const isOn = isSwitchOn('Ativar notificações de lembrete');
   const screen = await tap('Ativar notificações de lembrete', current => shows(ALLOW)(current) || isOn(current));
   if (shows(ALLOW)(screen)) await tap(ALLOW, isOn);
   report(`# depois de ligar: ${permission()}`);
@@ -408,6 +411,37 @@ test('a permissão de alarmes aberta por Ajustes torna os avisos exatos', async 
   await tap(/^Allow setting alarms and reminders/i, () => /allow/.test(shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM')));
   openApp();
   await waitForReminders('os avisos são exatos', WITHOUT_NEXT, { timing: 'exato' });
+});
+
+test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app e sobe depois', async () => {
+  const times = () => [...scheduledReminders().keys()].map(alarm => alarm.slice(-5));
+  const isWithoutEvening = () => times().includes('08:00') && times().includes('14:00') && !times().includes('20:00');
+  setAirplaneMode(true);
+  await sleep(3000);
+  await tap(/^Ajustes/, shows('Lembretes'));
+  await tap('Ativar horário 3', isSwitchOff('Ativar horário 3'));
+  await tap('Salvar horários', shows(/^Sem resposta do servidor\. A mudança já vale neste aparelho/));
+  await until('a agenda perde as 20:00 sem rede', isWithoutEvening);
+
+  // Forçar a parada também apaga os alarmes do Android: só a cópia no aparelho os refaz sem rede.
+  closeApp();
+  openApp();
+  await until('a agenda volta sem rede, com a mudança', isWithoutEvening, { timeout: 180_000 });
+  await tap(/^Ajustes/, screen => isSwitchOn('Ativar notificações de lembrete')(screen) && isSwitchOff('Ativar horário 3')(screen));
+
+  setAirplaneMode(false);
+  const uid = await findUid('android@example.com');
+  const serverTimes = async () => (await getDocument(`users/${uid}`)).fields.reminderTimes.arrayValue.values.map(({ stringValue }) => stringValue).join();
+  const deadline = Date.now() + 120_000;
+  while (await serverTimes() !== '08:00,14:00') {
+    assert.ok(Date.now() < deadline, 'a mudança deveria chegar ao servidor');
+    await sleep(2000);
+  }
+  await until('o aviso de envio pendente some', isGone(/^Sem resposta do servidor/));
+
+  await tap('Ativar horário 3', isSwitchOn('Ativar horário 3'));
+  await tap('Salvar horários', () => times().includes('20:00'));
+  await waitForReminders('os três horários voltaram', WITHOUT_NEXT);
 });
 
 test('apagar a medição devolve o aviso, que chega na hora e abre o formulário', async () => {
