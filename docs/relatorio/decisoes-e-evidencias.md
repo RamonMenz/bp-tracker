@@ -1028,3 +1028,25 @@ PR #181 levou os lembretes e a hora da medição à `staging` (`0a2220e`), e o #
 | Q-064 | **(autor)** Conferir as medições que foram editadas depois de outra na mesma abertura do app | E-151 |
 | Q-065 | **(autor)** Exportar de novo os CSVs de período personalizado que ainda forem usados | E-154 |
 | Q-066 | Fazer no próximo APK os passos A3d e A10 | E-151, E-152, E-153 |
+
+## Entradas de 25/12/2026 — hora do envio, Voltar na edição e travamento no emulador
+
+PR #183 levou a correção da edição à `staging` (`3b9ba48`), e o #184, à `main` (`e5982e5`). O resto desta seção está na branch `fix/voltar-da-edicao`. Nada foi testado em aparelho.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-052 | A edição mostra "Enviada em", e o CSV ganha a coluna `enviada_em` no fim. É a hora do servidor na criação, que a edição não muda; numa medição feita sem rede, é a hora em que ela chegou ao servidor. Escolha do assistente | Achar medições com o horário errado (E-148) ou com os valores de outra (E-151) |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-157 | **Corrige E-148 e E-151: dá para suspeitar das medições afetadas.** Uma medição gravada com os valores de outra leva também o horário dela, a menos que ele tenha sido mudado: duas medições com o mesmo dia e hora são suspeitas. Nos dois defeitos, o horário da medição fica longe do envio. **Limites:** um horário escolhido à mão ou uma medição enviada depois de um período sem rede também ficam longe; os valores originais continuam sem recuperação pelo app | `src/lib/csv.test.ts`; `__tests__/app/(app)/edit-reading.test.tsx` |
+| E-158 | **Voltar do Android na edição** leva ao Histórico; antes, levava a Registrar (limite de E-151) | `src/features/readings/useReturnToHistory.test.ts` |
+| E-159 | **Salvar lembretes sem rede.** Os controles ficavam bloqueados sem explicação, e fechar o app perdia a mudança. Depois de 4 segundos sem resposta, Ajustes agora explica as duas coisas. **Limite:** sem rede, os lembretes continuam sem mudar | `src/features/reminders/reminder-lifecycle.test.tsx` |
+| E-160 | **"BP Tracker isn't responding" de novo no emulador**, desta vez ao reabrir o app sem rede depois de fechá-lo; não voltou em 13 minutos. O app usava 0,1% de CPU e a máquina tinha carga baixa, o que **enfraquece a hipótese de lentidão** de E-145. A pilha da thread principal não foi registrada, por erro do diagnóstico, já corrigido. Na execução seguinte, 12 aberturas seguidas sem rede não travaram. **Causa desconhecida** | Actions, falha `51807477078`; `51810901506` |
+
+### Transições de pendências
+
+| ID | Situação em 25/12/2026 | Fonte |
+|---|---|---|
+| Q-057 | Reapareceu uma vez, sem relação encontrada com a mudança em teste. Aguarda nova ocorrência com o diagnóstico corrigido | E-160 |
+| Q-061, Q-064 | A correção da edição está na `main`. Procurar no Histórico medições com o mesmo dia e hora; com D-052 publicado, comparar `data`/`hora` com `enviada_em` no CSV | E-157 |
