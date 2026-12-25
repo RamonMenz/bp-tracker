@@ -1013,6 +1013,7 @@ PR #181 levou os lembretes e a hora da medição à `staging` (`0a2220e`), e o #
 | E-153 | **Defeito: hora da medição no Android.** O seletor pedia só o dia; não dava para corrigir a hora pelo celular. Agora pede o dia e depois a hora | `src/components/ui/DateTimeField.native.test.tsx` |
 | E-154 | **Defeito: CSV com período personalizado.** O primeiro dia começava na hora atual, não à meia-noite: exportar só o dia de hoje omitia o que foi medido antes. **CSVs personalizados já exportados podem estar incompletos.** "Tudo" e o PDF não têm o problema | `src/components/bp/ExportCsvDialog.test.tsx` |
 | E-155 | **Virada do dia.** "Hoje", as tendências de 7 e 30 dias, a contagem diária e as datas iniciais da exportação ficavam no dia em que a tela abriu; agora mudam à meia-noite e ao voltar para o app. Jest 1.632 aprovados e 3 pulados; e2e da Web 9 de 9 | `src/features/readings/useToday.test.ts` |
+| E-156 | **Emulador Android 14, 7 de 7** (`836e3d7`), com um teste novo: corrigir a hora de uma medição e vê-la no servidor. A execução anterior falhou em 2 de 7, atribuídos ao teste: ele exigia 12:00 numa rodada que atravessou as 13:00 e procurava um título que a rolagem tinha tirado da tela. **Limite:** E-151 e E-152 não têm teste no emulador Android | Actions, `51805442607`; falha `51801945913` |
 
 ### Transições de pendências
 
