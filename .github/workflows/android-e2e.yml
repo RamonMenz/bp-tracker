@@ -24,7 +24,8 @@ permissions:
   contents: read
 
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  # Buscas com números diferentes de aberturas podem correr ao lado da bateria completa.
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.aberturas }}
   cancel-in-progress: true
 
 jobs:
@@ -96,6 +97,7 @@ jobs:
           GOOGLE_SERVICES_JSON="$RUNNER_TEMP/google-services.json" npx expo prebuild --platform android --no-install
           manifest=android/app/src/main/AndroidManifest.xml
           grep -q 'android:allowBackup="false"' "$manifest" || { echo "::error::O backup do Android deveria estar desligado"; exit 1; }
+          grep -q 'android:gwpAsanMode="never"' "$manifest" || { echo "::error::O GWP-ASan deveria estar desligado (trava o app)"; exit 1; }
           sed -i 's/<application /<application android:usesCleartextTraffic="true" /' "$manifest"
           grep -q 'usesCleartextTraffic="true"' "$manifest"
 

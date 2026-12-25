@@ -19,6 +19,9 @@ Roda no GitHub, em `.github/workflows/android-e2e.yml`: na `main`, depois de um 
 partes, ou à mão pela aba Actions, em qualquer branch. Não roda em PR, porque leva mais de 20 minutos (cerca de 10 quando só o teste mudou, porque o APK fica em cache). Não
 usa a EAS nem segredos. Capturas de tela e log, só com dados sintéticos, ficam anexados à execução.
 
+Para procurar um travamento raro na abertura, preencha `aberturas` (por exemplo, 300) na execução manual: só
+rodam o login com a primeira medição e as reaberturas sem rede, e o app travado tem as pilhas gravadas no log.
+
 ## Como funciona
 
 - `metro.config.js` usa a config do produto e troca quatro arquivos: a inicialização do Firebase, que passa a
