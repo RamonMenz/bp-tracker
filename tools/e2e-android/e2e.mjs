@@ -86,6 +86,7 @@ async function until(description, isDone, { timeout = 60_000, act = () => {} } =
 }
 
 const scrollDown = () => shell('input', 'swipe', '500', '1400', '500', '900', '300');
+const scrollUp = () => shell('input', 'swipe', '500', '900', '500', '1400', '300');
 
 const waitFor = (target, { timeout, scroll = false } = {}) =>
   until(`aparece ${target}`, shows(target), { timeout, act: () => { if (scroll) scrollDown(); } });
@@ -474,4 +475,22 @@ test('medir com o app aberto pelo ícone tira o lembrete da barra', async () => 
   assert.ok(isInTray('reminder-20:00'), 'abrir o app sem medir não pode tirar o aviso');
   // Sem ler a tela depois do toque: a contagem da segunda medição a mantém em mudança.
   await tap('Salvar medição', () => !isInTray('reminder-20:00'));
+});
+
+test('o convite esquecido não junta a medição seguinte à anterior', async () => {
+  // O teste anterior salvou 118 por 76 e não respondeu ao convite da segunda medição.
+  shell('input', 'keyevent', KEYCODE_HOME);
+  await advanceClockTo(21);
+  // O relógio do aparelho está à frente do servidor, que recusaria uma medição no futuro.
+  setAirplaneMode(true);
+  openApp();
+  // Com o convite aberto, a leitura da tela só traz ele, sem as abas nem os campos.
+  await until('o convite some e o formulário volta', screen =>
+    shows(/^Ajustes/)(screen) && pick(screen, 'Sistólica').some(({ isField }) => isField), { act: scrollUp });
+  await fill('Sistólica', '142');
+  await fill('Diastólica', '91');
+  await tap('Salvar medição', shows('Não, obrigado'), { timeout: 180_000 });
+  await tap('Não, obrigado', isGone('Não, obrigado'));
+  // Juntada à anterior, apareceria a média das duas.
+  await tap(/^Histórico/, shows(/^142 por 91/));
 });

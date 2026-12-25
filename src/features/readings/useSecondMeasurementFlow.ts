@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { computeSessionAverage, type SessionReading } from '@/domain/session-average';
 
@@ -10,6 +10,12 @@ import { useUpdateReading } from './useUpdateReading';
  * (ver cabeçalho de prompts_segunda_medicao_e_onboarding_tecnica.md) — é só o texto do contador.
  */
 const SUGGESTED_INTERVAL_SECONDS = 60;
+
+/**
+ * Tempo parado em cada etapa até a sessão ser encerrada. Sem ele, o convite da manhã ainda cobriria a
+ * tela no lembrete seguinte, e a medição nova viraria média dentro da antiga em vez de um registro.
+ */
+const STEP_LIMIT_MS = 10 * 60_000;
 
 export type SecondMeasurementState = 'idle' | 'offer' | 'measuring' | 'summary';
 
@@ -94,6 +100,8 @@ export interface UseSecondMeasurementFlowResult {
  * A média fica no documento da primeira medição, nos campos de sempre; as duas leituras
  * individuais ficam preservadas em `sessionReadings`.
  *
+ * Uma etapa parada por 10 minutos encerra a sessão: a próxima medição é um registro novo.
+ *
  * Não bloqueia nada: `secondsRemaining` é só o texto do contador, nunca uma condição de
  * habilitar/desabilitar botão.
  */
@@ -108,23 +116,38 @@ export function useSecondMeasurementFlow(): UseSecondMeasurementFlowResult {
   // documento atualizar (firstReading.id) — não faz parte do resultado exposto pelo hook.
   const [firstReading, setFirstReading] = useState<FirstMeasurement | null>(null);
 
-  // O contador só roda enquanto há uma sugestão pendente ('offer') ou a segunda medição sendo
-  // aguardada ('measuring') — ao sair dos dois o interval é limpo (CLAUDE.md §3.4: todo listener
-  // precisa de cleanup), sem deixar vazamento entre sessões.
+  const savedAt = useRef(0);
+
+  // Conta pelo relógio, e não pelos disparos: com o app em segundo plano o interval fica parado, e o
+  // primeiro disparo na volta precisa saber quanto tempo passou.
   useEffect(() => {
-    if (state !== 'offer' && state !== 'measuring') {
+    if (state === 'idle') {
       return;
     }
 
+    const enteredAt = Date.now();
     const interval = setInterval(() => {
-      setSecondsRemaining((previous) => Math.max(0, previous - 1));
+      const now = Date.now();
+      if (now - enteredAt >= STEP_LIMIT_MS) {
+        reset();
+      } else if (state !== 'summary') {
+        setSecondsRemaining(Math.max(0, SUGGESTED_INTERVAL_SECONDS - Math.floor((now - savedAt.current) / 1000)));
+      }
     }, 1000);
 
     return () => clearInterval(interval);
   }, [state]);
 
+  function reset(): void {
+    setState('idle');
+    setFirstReading(null);
+    setAverage(null);
+    setSecondsRemaining(0);
+  }
+
   function handleReadingSaved(reading: FirstMeasurement): void {
     if (state === 'idle') {
+      savedAt.current = Date.now();
       setFirstReading(reading);
       setSecondsRemaining(SUGGESTED_INTERVAL_SECONDS);
       setState('offer');
@@ -181,9 +204,7 @@ export function useSecondMeasurementFlow(): UseSecondMeasurementFlowResult {
       return;
     }
 
-    setState('idle');
-    setFirstReading(null);
-    setSecondsRemaining(0);
+    reset();
   }
 
   function dismissSummary(): void {
@@ -191,9 +212,7 @@ export function useSecondMeasurementFlow(): UseSecondMeasurementFlowResult {
       return;
     }
 
-    setState('idle');
-    setFirstReading(null);
-    setAverage(null);
+    reset();
   }
 
   return {

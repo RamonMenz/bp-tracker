@@ -182,3 +182,10 @@ describe('SecondMeasurementDialog — erro de gravação', () => {
     expect(onSubmit).toHaveBeenCalledWith({ systolic: '130', diastolic: '90', pulse: '' });
   });
 });
+
+it('oferece "próximo" até o pulso, para valores de dois dígitos, e "concluído" nele', async () => {
+  await renderDialog();
+  expect(screen.getByLabelText('Sistólica').props).toMatchObject({ returnKeyType: 'next', onSubmitEditing: expect.any(Function) });
+  expect(screen.getByLabelText('Diastólica').props).toMatchObject({ returnKeyType: 'next', onSubmitEditing: expect.any(Function) });
+  expect(screen.getByLabelText('Pulso').props.returnKeyType).toBe('done');
+});

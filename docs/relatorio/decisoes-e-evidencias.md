@@ -1144,3 +1144,19 @@ Branch `fix/lembretes-sem-rede`, a partir da `fix/leitor-de-tela`.
 | ID | Evidência | Como reproduzir |
 |---|---|---|
 | E-182 | **E-179 e E-181 confirmadas no emulador Android 14:** 10 de 10 testes no commit `ad7270a`. Ligar os lembretes sem salvar horários antes agendou os três da tela; em modo avião, retirar as 20:00 mudou a agenda, a mudança voltou depois de forçar a parada do app e chegou ao servidor quando a rede voltou | Execução 51841218097 de `android-e2e.yml` |
+
+## Entradas de 25/12/2026 — segunda medição e teclado
+
+Branch `fix/registro-rapido`, a partir da `staging`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-055 | Cada etapa da segunda medição (convite, digitação e resumo) se encerra após 10 minutos sem avançar. A primeira medição já está salva; números digitados e não salvos na segunda se perdem. Escolha do assistente, a confirmar pelo autor | O protocolo sugere cerca de 1 minuto entre as duas; horas depois, já é outra medição |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-183 | **O convite da segunda medição não expirava.** Com o app ainda aberto horas depois, ele cobria a tela, e aceitá-lo fazia a medição nova virar média dentro da antiga. Reproduzido na Web com 6 horas de intervalo: 120/80 e 150/95 viraram um só registro, 135/88, no horário da primeira. O contador também ficava parado com o app em segundo plano | `useSecondMeasurementFlow.test.ts`, "com o tempo passando"; e2e da Web, "O convite da segunda medição…"; e2e do Android, "o convite esquecido…" (emulador ainda não executado nesta entrada) |
+| E-184 | **O convite cobria outra aba** se a pessoa saísse de Registrar antes de o salvamento terminar. Agora espera a volta | Mesmo e2e da Web; `__tests__/app/(app)/index.test.tsx` |
+| E-185 | **Teclado:** Enter na Diastólica perdia o foco, e na segunda medição uma sistólica de dois dígitos não avançava. Enter agora leva de campo em campo até Salvar, que exige outro Enter. No Android, a segunda medição ganha a tecla "próximo", e "concluído" continua só recolhendo o teclado | E2e da Web, "Só com o teclado…" |
+
+**Limites:** uma média feita antes desta correção guarda as duas leituras em `sessionReadings`, mas não o horário da segunda. Por isso o app não consegue apontar quais juntaram medições distantes.

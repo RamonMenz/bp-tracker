@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useLocalSearchParams } from 'expo-router';
+import { useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 
@@ -30,6 +30,7 @@ const DISCLAIMER_DISMISSED_KEY = 'bp-tracker:disclaimer-dismissed';
 export default function RecordScreen() {
   const form = useReadingForm();
   const flow = useSecondMeasurementFlow();
+  const isFocused = useIsFocused();
   const { sessionEpoch } = useSession();
   const syncStatus = useReadingSyncStatus(sessionEpoch);
   const { lastReading, isLoading: isLastReadingLoading } = useLastReading();
@@ -137,8 +138,9 @@ export default function RecordScreen() {
       {/* Em 'idle' nada disto existe — o formulário continua sendo a primeira coisa da tela, e o
           caminho de registrar em ≤10s (CLAUDE.md §1) segue intacto para quem só quer uma medição.
           Nos outros três estados (offer, measuring, summary) o que sai daqui é sempre um pop-up,
-          nunca um card no scroll da tela. */}
-      {flow.state !== 'idle' ? (
+          nunca um card no scroll da tela. Um Modal cobre o app inteiro: com outra aba aberta, ele
+          espera a volta a Registrar. */}
+      {flow.state !== 'idle' && isFocused ? (
         <SecondMeasurementCard
           state={flow.state}
           secondsRemaining={flow.secondsRemaining}

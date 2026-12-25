@@ -8,7 +8,9 @@ import RecordScreen from '../../../app/(app)/index';
 
 jest.mock('@/features/auth/useSession', () => ({ useSession: () => ({ sessionEpoch: null }) }));
 
+let mockIsFocused = true;
 jest.mock('expo-router', () => ({
+  useIsFocused: () => mockIsFocused,
   useLocalSearchParams: () => ({}),
 }));
 
@@ -70,6 +72,7 @@ function buildForm(overrides: Record<string, unknown> = {}) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockIsFocused = true;
 
   useLastReading.mockReturnValue({ lastReading: null, isLoading: false });
   useReadingForm.mockReturnValue(buildForm());
@@ -244,6 +247,17 @@ describe('RecordScreen — sugestão de segunda medição', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Não, obrigado' }));
 
     expect(screen.getByRole('button', { name: 'Salvar medição' })).toBeTruthy();
+  });
+
+  it('não cobre outra aba com o convite: ele espera a volta a Registrar', async () => {
+    const { rerender } = await render(<RecordScreen />);
+    mockIsFocused = false;
+    await fireEvent.press(screen.getByRole('button', { name: 'Salvar medição' }));
+    expect(screen.queryByText('Quer confirmar com uma segunda medição?')).toBeNull();
+
+    mockIsFocused = true;
+    await rerender(<RecordScreen />);
+    expect(screen.getByText('Quer confirmar com uma segunda medição?')).toBeTruthy();
   });
 
   it('não sugere segunda medição quando o salvamento falha', async () => {

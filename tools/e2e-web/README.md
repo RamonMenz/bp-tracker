@@ -27,6 +27,8 @@ com a versão do Playwright fixada no próprio workflow.
 | W1/W2 | Salvar offline mostra "Pendente de sincronização"; com a rede de volta, um registro a mais no servidor, sem duplicar, inclusive após recarregar |
 | — | Sair com medição não enviada avisa antes; ela sobe quando a mesma conta entra de novo no navegador |
 | — | Com zoom de 200%: os diálogos rolam, a segunda medição é salva e o selo não cobre o valor no Histórico |
+| — | O convite da segunda medição não cobre outra aba e, horas depois, não junta a medição nova à antiga |
+| — | Só com o teclado, Enter leva de campo em campo até Salvar, sem salvar sozinho |
 | — | Leitor de tela: títulos, estados e nomes na árvore de acessibilidade; a exclusão diz qual medição será apagada |
 | — | Endereço que não existe: página em português, com saída para o início |
 | W3 | Fotografia sem números (câmera simulada, quadro escuro): só a mensagem de nada lido, sem revisão nem escrita |
