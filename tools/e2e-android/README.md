@@ -8,9 +8,9 @@ passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
 | A3/A3b | Medição salva em modo avião, app encerrado e reaberto ainda sem rede: continua no Histórico como pendente e sobe uma única vez quando a rede volta |
 | A8 | Voltar do Android depois de pular a apresentação não a reabre |
 
-Roda no GitHub, em `.github/workflows/android-e2e.yml`: em PRs que mexem nessas partes ou pela aba Actions
-(depois que o workflow estiver na `main`). Não usa a EAS nem segredos. Capturas de tela e log, só com dados
-sintéticos, ficam anexados à execução.
+Roda no GitHub, em `.github/workflows/android-e2e.yml`: na `main`, depois de um release que mexa nessas
+partes, ou à mão pela aba Actions, em qualquer branch. Não roda em PR, porque leva cerca de 17 minutos. Não
+usa a EAS nem segredos. Capturas de tela e log, só com dados sintéticos, ficam anexados à execução.
 
 ## Como funciona
 
