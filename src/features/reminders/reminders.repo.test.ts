@@ -53,7 +53,7 @@ test('grava com merge, sem tocar no resto do perfil', async () => {
 
 const NETWORK = 'Sem conexão com a internet. Verifique sua rede e tente novamente.';
 test.each([
-  ['permission-denied', 'Sem permissão para salvar. Faça login novamente.', 'Sem permissão para salvar. Faça login novamente.'],
+  ['permission-denied', 'Sem permissão para salvar. Faça login novamente.', 'Sem permissão para carregar suas preferências. Faça login novamente.'],
   ['unavailable', NETWORK, NETWORK],
   ['internal', 'Não foi possível salvar suas preferências. Tente novamente.', 'Não foi possível carregar suas preferências. Tente novamente.'],
 ])('erro %s vira mensagem amigável ao salvar e ao carregar', async (code, onWrite, onRead) => {

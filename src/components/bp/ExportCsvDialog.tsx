@@ -145,30 +145,55 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
             {isCustom ? (
               <View className="gap-2">
                 <View className="flex-row flex-wrap items-start gap-3">
-                  <View className="min-w-[48px] flex-1 gap-1.5">
+                  <View className="min-w-[48px] shrink grow basis-[132px] gap-1.5">
                     <Text variant="label">Início</Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Início do período: ${formatShortDate(customStart)}. Toque para editar.`}
-                      onPress={() => setIsStartPickerOpen(true)}
-                      className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-3 dark:border-dark-controlBorder"
-                    >
-                      <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
-                      <Text variant="body">{formatShortDate(customStart)}</Text>
-                    </Pressable>
+                    <View>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Início do período: ${formatShortDate(customStart)}. Toque para editar.`}
+                        onPress={() => setIsStartPickerOpen(true)}
+                        className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-3 dark:border-dark-controlBorder"
+                      >
+                        <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
+                        <Text variant="body">{formatShortDate(customStart)}</Text>
+                      </Pressable>
+                      {isStartPickerOpen ? (
+                        <DateTimeField
+                          value={customStart}
+                          mode="date"
+                          maximumDate={new Date()}
+                          accessibilityLabel="Início do período"
+                          onChange={setCustomStart}
+                          onClose={() => setIsStartPickerOpen(false)}
+                        />
+                      ) : null}
+                    </View>
                   </View>
 
-                  <View className="min-w-[48px] flex-1 gap-1.5">
+                  <View className="min-w-[48px] shrink grow basis-[132px] gap-1.5">
                     <Text variant="label">Fim</Text>
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`Fim do período: ${formatShortDate(customEnd)}. Toque para editar.`}
-                      onPress={() => setIsEndPickerOpen(true)}
-                      className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-3 dark:border-dark-controlBorder"
-                    >
-                      <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
-                      <Text variant="body">{formatShortDate(customEnd)}</Text>
-                    </Pressable>
+                    <View>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Fim do período: ${formatShortDate(customEnd)}. Toque para editar.`}
+                        onPress={() => setIsEndPickerOpen(true)}
+                        className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-3 dark:border-dark-controlBorder"
+                      >
+                        <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
+                        <Text variant="body">{formatShortDate(customEnd)}</Text>
+                      </Pressable>
+                      {isEndPickerOpen ? (
+                        <DateTimeField
+                          value={customEnd}
+                          mode="date"
+                          // Nunca depois de hoje — não faz sentido exportar até uma data que ainda não chegou.
+                          maximumDate={new Date()}
+                          accessibilityLabel="Fim do período"
+                          onChange={setCustomEnd}
+                          onClose={() => setIsEndPickerOpen(false)}
+                        />
+                      ) : null}
+                    </View>
                   </View>
                 </View>
 
@@ -178,29 +203,6 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
                   </Text>
                 ) : null}
               </View>
-            ) : null}
-
-            {isStartPickerOpen ? (
-              <DateTimeField
-                value={customStart}
-                mode="date"
-                maximumDate={new Date()}
-                accessibilityLabel="Início do período"
-                onChange={setCustomStart}
-                onClose={() => setIsStartPickerOpen(false)}
-              />
-            ) : null}
-
-            {isEndPickerOpen ? (
-              <DateTimeField
-                value={customEnd}
-                mode="date"
-                // Nunca depois de hoje — não faz sentido exportar até uma data que ainda não chegou.
-                maximumDate={new Date()}
-                accessibilityLabel="Fim do período"
-                onChange={setCustomEnd}
-                onClose={() => setIsEndPickerOpen(false)}
-              />
             ) : null}
 
             {error ? <InlineFeedback tone="danger" message={error} /> : null}

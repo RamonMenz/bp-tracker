@@ -14,6 +14,7 @@ const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-android-evidence';
 const KEYCODE_HOME = '3';
 const KEYCODE_BACK = '4';
 const KEYCODE_DELETE = '67';
+const KEYCODE_MOVE_END = '123';
 
 const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
 const shell = (...args) => adb('shell', ...args);
@@ -27,8 +28,6 @@ const decode = value => value
   .replaceAll('&quot;', '"').replaceAll('&apos;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 
 const ANR_DIALOG = /isn't responding$/;
-// Threads que explicam uma tela parada: interface, desenho e JavaScript.
-const ANR_THREADS = ['main"', 'RenderThread"', 'mqt_'];
 let anrCount = 0;
 // O uiautomator só lê a tela depois de 1 s sem mudança.
 let busyReads = 0;
@@ -121,6 +120,8 @@ async function fill(label, value) {
       if (!element) return scrollDown();
       if (Date.now() - lastTry < 10_000) return undefined;
       pressAt(element);
+      // Num campo preenchido, o toque põe o cursor no meio do número.
+      shell('input', 'keyevent', KEYCODE_MOVE_END);
       for (let index = 0; index < 3; index += 1) shell('input', 'keyevent', KEYCODE_DELETE);
       shell('input', 'text', value);
       lastTry = Date.now();
@@ -129,6 +130,21 @@ async function fill(label, value) {
   });
   // Só fecha o teclado; sem ele aberto, Voltar sairia do app.
   if (/mInputShown=true/.test(shell('dumpsys', 'input_method'))) shell('input', 'keyevent', KEYCODE_BACK);
+}
+
+/**
+ * As threads do app num registro de ANR: a principal inteira, as outras resumidas. Quando a máquina
+ * virtual não responde, o Android grava só as pilhas nativas, e a principal deixa de se chamar "main":
+ * nos dois formatos ela é a que tem o número do processo.
+ */
+function appThreads(dump) {
+  const section = dump.split(/^(?=----- pid \d+ at )/m).find(text => text.includes(`Cmd line: ${PACKAGE}\n`));
+  if (!section) return `sem o processo do app; registrados: ${(dump.match(/^Cmd line: .*/gm) ?? []).join(', ')}`;
+  const pid = /^----- pid (\d+)/.exec(section)[1];
+  const threads = section.split(/\n\s*\n/).filter(text => /^\s*"/.test(text));
+  const isMain = text => new RegExp(`sysTid=${pid}\\b`).test(text);
+  return [...threads.filter(isMain), ...threads.filter(text => !isMain(text))]
+    .map(text => text.trim().split('\n').slice(0, isMain(text) ? 80 : 14).join('\n')).join('\n\n');
 }
 
 // ---------- Aparelho ----------
@@ -262,7 +278,10 @@ after(async () => {
   report(shell('dumpsys', 'activity', 'lastanr').split('\n').slice(0, 40).join('\n'));
   // Só o root lê o que a thread principal fazia.
   await becomeRoot();
-  report(shell(`for f in /data/anr/anr_*; do echo "== $f"; ${ANR_THREADS.map(name => `sed -n '/^"${name}/,/^$/p' "$f" | head -60`).join('; ')}; done`));
+  // O primeiro aviso é o que mostra a causa; os seguintes, se ela continua a mesma.
+  for (const file of shell('ls', '/data/anr').split('\n').filter(name => name.startsWith('anr_')).slice(0, 2)) {
+    report(`== ${file}\n${appThreads(shell('cat', `/data/anr/${file}`))}`);
+  }
 });
 
 test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma única vez', async () => {
@@ -293,6 +312,19 @@ test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma �
   await waitFor(/^125 por 85(?!.*pendente)/i);
 });
 
+test('reabrir sem rede, várias vezes seguidas, não trava o app', async () => {
+  setAirplaneMode(true);
+  await sleep(3000);
+  for (let opening = 1; opening <= 12; opening += 1) {
+    closeApp();
+    openApp();
+    await until(`abertura ${opening} sem rede`, shows('Registrar medição'));
+  }
+  assert.equal(anrCount, 0, 'nenhum aviso de "não está respondendo"');
+  setAirplaneMode(false);
+  await tap(/^Histórico/, shows(/^125 por 85(?!.*pendente)/i));
+});
+
 test('a hora de uma medição pode ser corrigida, não só o dia', async () => {
   const SWITCH_TO_TEXT = /text input mode/i;
   const opened = await tap(/^125 por 85/, shows('Editar medição'));
@@ -320,6 +352,17 @@ test('a hora de uma medição pode ser corrigida, não só o dia', async () => {
   await tap('Salvar alterações', shows(new RegExp(`^125 por 85.*medido às ${corrected}(?!.*pendente)`)));
   const [reading] = await serverReadings();
   assert.equal(new Date(reading.fields.measuredAt.timestampValue).getUTCMinutes(), Number(newMinute), 'a hora corrigida deve chegar ao servidor');
+});
+
+test('Voltar na edição leva ao Histórico e descarta o que foi digitado', async () => {
+  await tap(/^125 por 85/, shows('Editar medição'));
+  await fill('Sistólica', '140');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await waitFor(/^125 por 85.*medido às/);
+  const systolic = screen => pick(screen, 'Sistólica').find(({ isField }) => isField)?.text;
+  await tap(/^125 por 85/, screen => shows('Editar medição')(screen) && systolic(screen) === '125');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await waitFor(/^125 por 85.*medido às/);
 });
 
 test('Voltar depois de pular a apresentação não a reabre', async () => {

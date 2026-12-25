@@ -25,10 +25,14 @@ interface UseReminderSettingsResult {
   /** Medições da conta aberta; a mais recente pode dispensar o próximo aviso. */
   reportMeasurements: (measuredAt: readonly Date[]) => void;
   isSaving: boolean;
+  /** O servidor demora a responder, em geral por falta de rede: a mudança ainda não vale. */
+  isAwaitingServer: boolean;
   error: string | null;
 }
 
 const ReminderSettingsContext = createContext<UseReminderSettingsResult | null>(null);
+/** Com rede, salvar leva menos que isto; o aviso não deve piscar num salvamento normal. */
+const SLOW_SAVE_MS = 4000;
 const GENERIC_MESSAGE = 'Não foi possível salvar suas preferências. Tente novamente.';
 
 export function ReminderSettingsProvider({ children }: { children: ReactNode }) {
@@ -38,6 +42,7 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
   const [syncError, setSyncError] = useState<{ epoch: object; message: string | null }>();
   const [saveError, setSaveError] = useState<{ epoch: object; message: string | null }>();
   const [savingEpoch, setSavingEpoch] = useState<object | null>(null);
+  const [slowEpoch, setSlowEpoch] = useState<object | null>(null);
   const pendingSave = useRef<object | null>(null);
   const measurements = useRef<{ epoch: object | null; dates: readonly Date[] }>({ epoch: null, dates: [] });
   const [hasFollowUp, setHasFollowUp] = useState(false);
@@ -144,12 +149,16 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
     pendingSave.current = sessionEpoch;
     setSaveError({ epoch: sessionEpoch, message: null });
     setSavingEpoch(sessionEpoch);
+    let slowSave: ReturnType<typeof setTimeout> | undefined;
 
     try {
       if (shouldRequestPermission) {
         await requestLocalReminderPermission();
         if (getSessionEpoch() !== sessionEpoch) return false;
       }
+      slowSave = setTimeout(() => {
+        if (pendingSave.current === sessionEpoch) setSlowEpoch(sessionEpoch);
+      }, SLOW_SAVE_MS);
       await writeReminderSettings(uid, next);
       return getSessionEpoch() === sessionEpoch;
     } catch (error) {
@@ -158,9 +167,11 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
       }
       return false;
     } finally {
+      clearTimeout(slowSave);
       if (pendingSave.current === sessionEpoch) {
         pendingSave.current = null;
         setSavingEpoch(null);
+        setSlowEpoch(null);
       }
     }
   }
@@ -191,6 +202,7 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
       toggleFollowUp,
       reportMeasurements,
       isSaving: savingEpoch !== null && savingEpoch === sessionEpoch,
+      isAwaitingServer: slowEpoch !== null && slowEpoch === sessionEpoch,
       error,
     }}>
       {children}

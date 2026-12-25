@@ -159,26 +159,28 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
         </View>
       ) : null}
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`Horário da medição: ${formatShortDateTime(form.measuredAt)}. Toque para editar.`}
-        onPress={() => setIsPickerOpen(true)}
-        className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-4 dark:border-dark-controlBorder"
-      >
-        <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
-        <Text variant="body">{formatShortDateTime(form.measuredAt)}</Text>
-      </Pressable>
-
-      {isPickerOpen ? (
-        <DateTimeField
-          value={form.measuredAt}
-          mode="datetime"
-          maximumDate={new Date()}
-          accessibilityLabel="Horário da medição"
-          onChange={form.setMeasuredAt}
-          onClose={() => setIsPickerOpen(false)}
-        />
-      ) : null}
+      {/* Juntos no mesmo View: na Web, o campo cobre o botão (ver DateTimeField.web). */}
+      <View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Horário da medição: ${formatShortDateTime(form.measuredAt)}. Toque para editar.`}
+          onPress={() => setIsPickerOpen(true)}
+          className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-4 dark:border-dark-controlBorder"
+        >
+          <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
+          <Text variant="body">{formatShortDateTime(form.measuredAt)}</Text>
+        </Pressable>
+        {isPickerOpen ? (
+          <DateTimeField
+            value={form.measuredAt}
+            mode="datetime"
+            maximumDate={new Date()}
+            accessibilityLabel="Horário da medição"
+            onChange={form.setMeasuredAt}
+            onClose={() => setIsPickerOpen(false)}
+          />
+        ) : null}
+      </View>
 
       <Button
         label={submitLabel}
