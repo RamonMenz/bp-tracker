@@ -85,7 +85,7 @@ export async function writeReminderSettings(uid: string, settings: ReminderSetti
 
 export function mapReminderSubscribeError(error: FirestoreError): string {
   if (error.code === 'permission-denied') {
-    return PERMISSION_MESSAGE;
+    return 'Sem permissão para carregar suas preferências. Faça login novamente.';
   }
 
   if (error.code === 'unavailable') {
