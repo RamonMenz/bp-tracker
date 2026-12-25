@@ -31,6 +31,7 @@ import { useDeleteAccount } from '@/features/auth/useDeleteAccount';
 import { useSession } from '@/features/auth/useSession';
 import { useSignOut } from '@/features/auth/useSignOut';
 import { usePrivacyConsent } from '@/features/privacy/usePrivacyConsent';
+import { hasExactAlarmSettings, openExactAlarmSettings } from '@/features/reminders/localReminders';
 import { useReminderSettings } from '@/features/reminders/useReminderSettings';
 import { useThemePreference } from '@/features/theme/useThemePreference';
 import type { ThemePreference } from '@/features/theme/theme-preference.storage';
@@ -126,6 +127,7 @@ export default function SettingsScreen() {
   const [slotsSession, setSlotsSession] = useState<{ epoch: typeof sessionEpoch } | null>(null);
   const [openSlotIndex, setOpenSlotIndex] = useState<number | null>(null);
   const [isPrivacyPolicyFailed, setIsPrivacyPolicyFailed] = useState(false);
+  const [alarmSettingsError, setAlarmSettingsError] = useState<string | null>(null);
   const [showSaveTimesSuccess, setShowSaveTimesSuccess] = useState(false);
 
   useEffect(() => {
@@ -164,6 +166,15 @@ export default function SettingsScreen() {
       await Linking.openURL(PRIVACY_POLICY_URL);
     } catch {
       setIsPrivacyPolicyFailed(true);
+    }
+  }
+
+  async function handleOpenAlarmSettings(): Promise<void> {
+    setAlarmSettingsError(null);
+    try {
+      await openExactAlarmSettings();
+    } catch (error) {
+      setAlarmSettingsError(error instanceof Error ? error.message : null);
     }
   }
 
@@ -215,7 +226,7 @@ export default function SettingsScreen() {
                 <Text variant="caption">
                   {settings?.reminderTimes.length === 0
                     ? 'Salve os horários em que deseja receber um aviso.'
-                    : 'Avisos diários neste aparelho nos horários salvos.'}
+                    : 'Avisos diários neste aparelho nos horários salvos. Se você medir até 2 horas antes, o aviso seguinte não toca.'}
                 </Text>
               </View>
               {/* O Switch nativo mede ~34×20dp (Android) / ~51×31dp (iOS) — abaixo do alvo de toque
@@ -309,6 +320,22 @@ export default function SettingsScreen() {
               <InlineFeedback tone="danger" message={error} />
             ) : showSaveTimesSuccess ? (
               <InlineFeedback tone="success" message={SAVE_TIMES_SUCCESS_MESSAGE} />
+            ) : null}
+
+            {hasExactAlarmSettings && settings?.notificationsEnabled ? (
+              <View className="gap-2">
+                <Text variant="caption">
+                  Para economizar bateria, o Android pode atrasar os avisos. Para recebê-los na hora certa, permita
+                  “Alarmes e lembretes” para o BP Tracker.
+                </Text>
+                <Button
+                  label="Permitir avisos na hora certa"
+                  variant="secondary"
+                  icon={ClockIcon}
+                  onPress={() => void handleOpenAlarmSettings()}
+                />
+                {alarmSettingsError ? <InlineFeedback tone="danger" message={alarmSettingsError} /> : null}
+              </View>
             ) : null}
           </>
         )}

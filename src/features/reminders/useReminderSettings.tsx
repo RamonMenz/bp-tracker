@@ -1,9 +1,10 @@
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { AppState, Platform } from 'react-native';
 
 import { isAccountDeletionInProgress } from '@/features/auth/deleteAccount';
 import { useSession } from '@/features/auth/useSession';
 import { logError } from '@/lib/logger';
+import { findCoveredReminder } from '@/lib/reminder-coverage';
 
 import { requestLocalReminderPermission, syncLocalReminders } from './localReminders';
 import {
@@ -17,6 +18,8 @@ interface UseReminderSettingsResult {
   settings: ReminderSettings | null;
   updateReminderTimes: (reminderTimes: string[]) => Promise<boolean>;
   toggleNotifications: (enabled: boolean) => Promise<boolean>;
+  /** Medições da conta aberta; a mais recente pode dispensar o próximo aviso. */
+  reportMeasurements: (measuredAt: readonly Date[]) => void;
   isSaving: boolean;
   error: string | null;
 }
@@ -32,6 +35,8 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
   const [saveError, setSaveError] = useState<{ epoch: object; message: string | null }>();
   const [savingEpoch, setSavingEpoch] = useState<object | null>(null);
   const pendingSave = useRef<object | null>(null);
+  const measurements = useRef<{ epoch: object | null; dates: readonly Date[] }>({ epoch: null, dates: [] });
+  const resync = useRef<() => void>(() => undefined);
   const settings = snapshot?.epoch === sessionEpoch ? snapshot.settings : null;
 
   useEffect(() => {
@@ -39,24 +44,26 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
 
     let isActive = true;
     let lastSnapshot: ReminderSettings | undefined;
-    let pendingTimes: string | undefined;
+    let pendingSchedule: string | undefined;
     let syncVersion = 0;
     const isCurrent = () => isActive && getSessionEpoch() === sessionEpoch;
 
     function sync(next: ReminderSettings, force = false): void {
       if (!isCurrent() || uid === undefined || !sessionEpoch || isAccountDeletionInProgress(uid)) return;
       const times = next.notificationsEnabled ? [...new Set(next.reminderTimes)].sort() : [];
-      const key = times.join(',');
-      if (!force && key === pendingTimes) return;
-      pendingTimes = key;
+      const dates = measurements.current.epoch === sessionEpoch ? measurements.current.dates : [];
+      const covered = findCoveredReminder(times, dates, new Date());
+      const key = [...times, covered?.date.toISOString()].join(',');
+      if (!force && key === pendingSchedule) return;
+      pendingSchedule = key;
       const version = ++syncVersion;
-      void syncLocalReminders(uid, times).then(
+      void syncLocalReminders(uid, times, covered).then(
         () => {
           if (isCurrent() && version === syncVersion) setSyncError({ epoch: sessionEpoch, message: null });
         },
         (error: unknown) => {
           if (!isCurrent() || version !== syncVersion) return;
-          pendingTimes = undefined;
+          pendingSchedule = undefined;
           const message = error instanceof Error ? error.message : GENERIC_MESSAGE;
           logError('reminders.schedule', new Error(message));
           setSyncError({ epoch: sessionEpoch, message });
@@ -76,16 +83,25 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
         if (isCurrent()) setSyncError({ epoch: sessionEpoch, message: mapReminderSubscribeError(error) });
       },
     );
+    resync.current = () => {
+      if (lastSnapshot) sync(lastSnapshot);
+    };
     // Revalida quando o usuário volta dos ajustes de notificações ou alarmes do Android.
     const appState = AppState.addEventListener('change', (state) => {
       if (state === 'active' && lastSnapshot) sync(lastSnapshot, true);
     });
     return () => {
       isActive = false;
+      resync.current = () => undefined;
       unsubscribe();
       appState.remove();
     };
   }, [uid, sessionEpoch, getSessionEpoch]);
+
+  const reportMeasurements = useCallback((dates: readonly Date[]) => {
+    measurements.current = { epoch: sessionEpoch, dates };
+    resync.current();
+  }, [sessionEpoch]);
 
   async function persist(next: ReminderSettings, shouldRequestPermission = false): Promise<boolean> {
     if (Platform.OS === 'web' || uid === undefined || !sessionEpoch || getSessionEpoch() !== sessionEpoch) return false;
@@ -136,6 +152,7 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
       settings,
       updateReminderTimes,
       toggleNotifications,
+      reportMeasurements,
       isSaving: savingEpoch !== null && savingEpoch === sessionEpoch,
       error,
     }}>

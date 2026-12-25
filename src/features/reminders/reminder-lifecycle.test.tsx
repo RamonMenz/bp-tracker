@@ -14,7 +14,7 @@ import { ReminderSettingsProvider, useReminderSettings } from './useReminderSett
 
 jest.mock('expo-notifications', () => ({
   AndroidImportance: { DEFAULT: 3, NONE: 0 },
-  SchedulableTriggerInputTypes: { DAILY: 'daily' },
+  SchedulableTriggerInputTypes: { DAILY: 'daily', WEEKLY: 'weekly' },
   cancelScheduledNotificationAsync: jest.fn(),
   getAllScheduledNotificationsAsync: jest.fn(),
   getDevicePushTokenAsync: jest.fn(),
@@ -267,4 +267,69 @@ it('ignora novos horários e a volta ao primeiro plano enquanto a exclusão agua
     });
   }
   await expect(deletion).resolves.toEqual({ status: 'deleted' });
+});
+
+describe('medição pouco antes do horário', () => {
+  const NOW = new Date(2026, 11, 24, 13, 0); // quinta-feira
+  const OTHER_DAYS = [1, 2, 3, 4, 6, 7].map((weekday) => `reminder-14:00-${weekday}`);
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: NOW, doNotFake: ['setTimeout', 'setInterval', 'setImmediate', 'clearTimeout', 'clearInterval', 'clearImmediate', 'nextTick', 'queueMicrotask'] });
+  });
+  afterEach(() => jest.useRealTimers());
+
+  async function openWithReminders() {
+    const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
+    await openSession(ALICE);
+    await act(() => setReminderSettings(ALICE.uid, ['08:00', '14:00', '20:00']));
+    await waitFor(() => expect(stored.size).toBe(3));
+    return result;
+  }
+
+  it('pula só o próximo aviso e mantém o horário nos outros dias', async () => {
+    const result = await openWithReminders();
+    await act(() => result.current.reportMeasurements([NOW]));
+
+    await waitFor(() => expect([...stored.keys()].sort()).toEqual(['reminder-08:00', ...OTHER_DAYS, 'reminder-20:00']));
+    expect(Notifications.scheduleNotificationAsync).toHaveBeenCalledWith(expect.objectContaining({
+      identifier: 'reminder-14:00-6',
+      trigger: { type: 'weekly', weekday: 6, hour: 14, minute: 0, channelId: 'reminders' },
+    }));
+  });
+
+  it('devolve o aviso quando a medição é apagada', async () => {
+    const result = await openWithReminders();
+    await act(() => result.current.reportMeasurements([NOW]));
+    await waitFor(() => expect(stored.has('reminder-14:00')).toBe(false));
+
+    await act(() => result.current.reportMeasurements([]));
+    await waitFor(() => expect([...stored.keys()].sort()).toEqual(['reminder-08:00', 'reminder-14:00', 'reminder-20:00']));
+  });
+
+  it('volta à repetição diária quando o app é reaberto depois do horário', async () => {
+    const result = await openWithReminders();
+    await act(() => result.current.reportMeasurements([NOW]));
+    await waitFor(() => expect(stored.has('reminder-14:00')).toBe(false));
+
+    jest.setSystemTime(new Date(2026, 11, 24, 14, 30));
+    await act(() => { jest.mocked(AppState.addEventListener).mock.calls[0][1]('active'); });
+    await waitFor(() => expect([...stored.keys()].sort()).toEqual(['reminder-08:00', 'reminder-14:00', 'reminder-20:00']));
+  });
+
+  it('a medição de uma conta não dispensa o aviso da outra', async () => {
+    const result = await openWithReminders();
+    await act(() => result.current.reportMeasurements([NOW]));
+    await waitFor(() => expect(stored.has('reminder-14:00')).toBe(false));
+
+    await openSession(BOB);
+    await act(() => setReminderSettings(BOB.uid, ['14:00']));
+    await waitFor(() => expect([...stored.keys()]).toEqual(['reminder-14:00']));
+  });
+
+  it('não refaz a agenda a cada medição que não muda os avisos', async () => {
+    const result = await openWithReminders();
+    jest.mocked(Notifications.scheduleNotificationAsync).mockClear();
+    await act(() => result.current.reportMeasurements([new Date(2026, 11, 24, 9, 0)]));
+    expect(Notifications.scheduleNotificationAsync).not.toHaveBeenCalled();
+  });
 });

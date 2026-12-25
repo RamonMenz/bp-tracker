@@ -46,7 +46,7 @@ jest.mock('@/features/theme/useThemePreference', () => ({
   useThemePreference: () => ({ preference: 'system', setPreference: jest.fn() }),
 }));
 jest.mock('@/features/reminders/useReminderSettings', () => ({
-  useReminderSettings: () => ({ settings: { notificationsEnabled: true, reminderTimes: ['08:00', '14:00', '20:00'] } }),
+  useReminderSettings: () => ({ reportMeasurements: jest.fn(), settings: { notificationsEnabled: true, reminderTimes: ['08:00', '14:00', '20:00'] } }),
 }));
 jest.mock('@/features/readings/useLastReading', () => ({
   useLastReading: () => ({ lastReading: mockReading, isLoading: false }),

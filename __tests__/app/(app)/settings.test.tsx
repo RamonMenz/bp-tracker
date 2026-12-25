@@ -30,6 +30,12 @@ jest.mock('@/features/reminders/useReminderSettings', () => ({
   useReminderSettings: jest.fn(),
 }));
 
+const mockOpenExactAlarmSettings = jest.fn();
+jest.mock('@/features/reminders/localReminders', () => ({
+  hasExactAlarmSettings: true,
+  openExactAlarmSettings: () => mockOpenExactAlarmSettings(),
+}));
+
 jest.mock('@/features/auth/deleteAccount', () => ({
   deleteAccount: jest.fn(),
   watchPendingAccountDeletion: jest.fn(),
@@ -219,6 +225,35 @@ describe('SettingsScreen — alvo de toque dos switches', () => {
     fireEvent.press(toggle);
 
     expect(toggleNotificationsMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('SettingsScreen — avisos na hora certa', () => {
+  const name = 'Permitir avisos na hora certa';
+
+  it('só oferece a permissão de alarmes com os lembretes ligados', async () => {
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    expect(screen.queryByRole('button', { name })).toBeNull();
+  });
+
+  it('abre a permissão e mostra a falha em português', async () => {
+    useReminderSettings.mockReturnValue({
+      settings: { notificationsEnabled: true, reminderTimes: ['08:00'] },
+      updateReminderTimes: updateReminderTimesMock,
+      toggleNotifications: toggleNotificationsMock,
+      isSaving: false,
+      error: null,
+    });
+    mockOpenExactAlarmSettings.mockRejectedValueOnce(new Error('Não foi possível abrir as configurações do aparelho.'));
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+
+    fireEvent.press(screen.getByRole('button', { name }));
+    expect(await screen.findByText('Não foi possível abrir as configurações do aparelho.')).toBeTruthy();
+
+    mockOpenExactAlarmSettings.mockResolvedValueOnce(undefined);
+    fireEvent.press(screen.getByRole('button', { name }));
+    await waitFor(() => expect(screen.queryByText('Não foi possível abrir as configurações do aparelho.')).toBeNull());
+    expect(mockOpenExactAlarmSettings).toHaveBeenCalledTimes(2);
   });
 });
 

@@ -19,6 +19,7 @@ import { useDailyCount } from '@/features/readings/useDailyCount';
 import { useLastReading } from '@/features/readings/useLastReading';
 import { useReadingForm } from '@/features/readings/useReadingForm';
 import { useSecondMeasurementFlow } from '@/features/readings/useSecondMeasurementFlow';
+import { useSkipCoveredReminder } from '@/features/reminders/useSkipCoveredReminder';
 import { PhotoEntry } from '@/screens/PhotoEntry';
 import { VoiceEntry } from '@/screens/VoiceEntry';
 
@@ -33,6 +34,7 @@ export default function RecordScreen() {
   const syncStatus = useReadingSyncStatus(sessionEpoch);
   const { lastReading, isLoading: isLastReadingLoading } = useLastReading();
   const dailyCount = useDailyCount();
+  useSkipCoveredReminder();
   const { autoFocus } = useLocalSearchParams<{ autoFocus?: string }>();
 
   const [showDisclaimer, setShowDisclaimer] = useState(false);

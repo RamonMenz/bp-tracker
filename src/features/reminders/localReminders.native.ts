@@ -1,5 +1,8 @@
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
+
+import { logError } from '@/lib/logger';
+import type { CoveredReminder } from '@/lib/reminder-coverage';
 
 const REMINDER_IDENTIFIER_PREFIX = 'reminder-';
 const ANDROID_CHANNEL_ID = 'reminders';
@@ -8,6 +11,14 @@ export const RECORD_DEEPLINK = 'bptracker://record';
 const VALID_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const PERMISSION_DENIED_MESSAGE = 'Permita as notificações de lembrete nas configurações do aparelho.';
 const GENERIC_MESSAGE = 'Não foi possível atualizar os lembretes neste aparelho.';
+const ALARM_SETTINGS_ACTION = 'android.settings.REQUEST_SCHEDULE_EXACT_ALARM';
+const FIRST_ANDROID_WITH_ALARM_PERMISSION = 31;
+/** Numeração do expo-notifications: 1 é domingo. */
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7];
+
+/** Sem essa permissão, o Android 12+ pode atrasar os avisos para economizar bateria. */
+export const hasExactAlarmSettings =
+  Platform.OS === 'android' && Number(Platform.Version) >= FIRST_ANDROID_WITH_ALARM_PERMISSION;
 
 let scheduleQueue = Promise.resolve();
 
@@ -63,9 +74,48 @@ export async function requestLocalReminderPermission(): Promise<void> {
   }
 }
 
-export function syncLocalReminders(uid: string, times: readonly string[]): Promise<void> {
+export async function openExactAlarmSettings(): Promise<void> {
+  try {
+    await Linking.sendIntent(ALARM_SETTINGS_ACTION);
+  } catch {
+    // Nem todo fabricante expõe a lista de alarmes; a tela do app leva à mesma permissão.
+    try {
+      await Linking.openSettings();
+    } catch (error) {
+      logError('reminders.alarm-settings', error);
+      throw new Error('Não foi possível abrir as configurações do aparelho.');
+    }
+  }
+}
+
+type ReminderTrigger = Notifications.DailyTriggerInput | Notifications.WeeklyTriggerInput;
+
+/**
+ * O gatilho DAILY não sabe pular um dia. O horário já atendido vira seis avisos semanais, um para cada
+ * dia menos o da ocorrência pulada, e volta a DAILY na próxima sincronização depois que ela passa. Se o
+ * app nunca mais for aberto, os avisos continuam: falta só aquele dia da semana.
+ */
+function triggersFor(time: string, covered: CoveredReminder | null): [string, ReminderTrigger][] {
+  const [hour, minute] = time.split(':').map(Number);
+  const identifier = `${REMINDER_IDENTIFIER_PREFIX}${time}`;
+  const schedule = { hour, minute, channelId: ANDROID_CHANNEL_ID };
+  if (covered?.time !== time) {
+    return [[identifier, { type: Notifications.SchedulableTriggerInputTypes.DAILY, ...schedule }]];
+  }
+  const skippedWeekday = covered.date.getDay() + 1;
+  return WEEKDAYS.filter((weekday) => weekday !== skippedWeekday).map((weekday) => [
+    `${identifier}-${weekday}`,
+    { type: Notifications.SchedulableTriggerInputTypes.WEEKLY, weekday, ...schedule },
+  ]);
+}
+
+export function syncLocalReminders(
+  uid: string,
+  times: readonly string[],
+  covered: CoveredReminder | null = null,
+): Promise<void> {
   const reminders = new Map(
-    times.filter((time) => VALID_TIME.test(time)).map((time) => [`${REMINDER_IDENTIFIER_PREFIX}${time}`, time]),
+    times.filter((time) => VALID_TIME.test(time)).flatMap((time) => triggersFor(time, covered)),
   );
 
   return queueScheduleChange(async () => {
@@ -82,10 +132,9 @@ export function syncLocalReminders(uid: string, times: readonly string[]): Promi
         throw new Error(PERMISSION_DENIED_MESSAGE);
       }
 
-      // Cada gatilho DAILY repete no horário local do aparelho. O identificador estável
+      // Os gatilhos repetem no horário local do aparelho. O identificador estável
       // permite restaurar a agenda na abertura do app sem duplicar notificações.
-      for (const [identifier, time] of reminders) {
-        const [hour, minute] = time.split(':').map(Number);
+      for (const [identifier, trigger] of reminders) {
         await Notifications.scheduleNotificationAsync({
           identifier,
           content: {
@@ -93,12 +142,7 @@ export function syncLocalReminders(uid: string, times: readonly string[]): Promi
             body: 'Toque para registrar agora.',
             data: { deeplink: RECORD_DEEPLINK, reminderOwner: uid },
           },
-          trigger: {
-            type: Notifications.SchedulableTriggerInputTypes.DAILY,
-            hour,
-            minute,
-            channelId: ANDROID_CHANNEL_ID,
-          },
+          trigger,
         });
       }
     } catch (error) {

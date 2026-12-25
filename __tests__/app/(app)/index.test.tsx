@@ -20,6 +20,7 @@ jest.mock('@/features/readings/useLastReading', () => ({
 }));
 
 jest.mock('@/features/readings/useDailyCount', () => ({ useDailyCount: () => null }));
+jest.mock('@/features/reminders/useSkipCoveredReminder', () => ({ useSkipCoveredReminder: () => undefined }));
 
 jest.mock('@/features/readings/useReadingForm', () => ({
   useReadingForm: jest.fn(),
