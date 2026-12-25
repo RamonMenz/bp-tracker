@@ -2,7 +2,7 @@ import { classifyBloodPressure, type BpCategory } from '@/domain/bp-classificati
 import { formatSessionReadings } from '@/lib/session-readings-format';
 import type { Reading } from '@/types/models';
 
-const CSV_HEADER = 'data;hora;sistolica;diastolica;pulso;categoria;observacao;medicoes_da_sessao';
+const CSV_HEADER = 'data;hora;sistolica;diastolica;pulso;categoria;observacao;medicoes_da_sessao;enviada_em';
 const SEPARATOR = ';';
 const LINE_BREAK = '\r\n';
 
@@ -54,6 +54,8 @@ function readingToRow(reading: Reading): string {
     CATEGORY_LABEL[category],
     reading.note === null ? '' : reading.note,
     reading.sessionReadings === null ? '' : formatSessionReadings(reading.sessionReadings),
+    // Hora do servidor na criação, que a edição não muda: longe de data/hora, revela horário errado.
+    `${dateFormatter.format(reading.createdAt)} ${timeFormatter.format(reading.createdAt)}`,
   ];
 
   return fields.map(escapeCsvField).join(SEPARATOR);

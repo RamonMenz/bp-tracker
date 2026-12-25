@@ -228,6 +228,17 @@ describe('SettingsScreen — alvo de toque dos switches', () => {
   });
 });
 
+it('sem resposta do servidor, explica por que os lembretes estão bloqueados', async () => {
+  useReminderSettings.mockReturnValue({
+    settings: { notificationsEnabled: true, reminderTimes: ['08:00'] },
+    isSaving: true,
+    isAwaitingServer: true,
+    error: null,
+  });
+  await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+  expect(screen.getByText(/será salva quando a internet voltar\. Se você fechar o app antes, ela se perde/)).toBeTruthy();
+});
+
 describe('SettingsScreen — avisar de novo', () => {
   const settings = { notificationsEnabled: true, reminderTimes: ['08:00'] };
   const toggleFollowUp = jest.fn();

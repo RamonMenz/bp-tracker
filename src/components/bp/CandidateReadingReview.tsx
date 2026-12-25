@@ -116,17 +116,20 @@ export function CandidateReadingReview({ review, onDatePickerVisibilityChange, s
           <Field label="Observação" value={draft.note} maxLength={NOTE_MAX_LENGTH}
             editable={state.phase !== 'confirming'} autoComplete="off" autoCorrect={false} spellCheck={false}
             onChangeText={value => review.edit('note', value, state.attempt)} errorMessage={errors.note} multiline />
-          <Button variant="secondary"
-            label={separateDateAndTime ? `Data: ${formatShortDate(draft.measuredAt)}` : `Data e hora: ${formatShortDateTime(draft.measuredAt)}`}
-            disabled={state.phase === 'confirming'}
-            onPress={() => togglePicker(separateDateAndTime ? 'date' : 'datetime')} />
-          {separateDateAndTime ? <Button variant="secondary" label={`Hora: ${formatTime(draft.measuredAt)}`}
-            disabled={state.phase === 'confirming'} onPress={() => togglePicker('time')} /> : null}
-          {pickerMode ? <DateTimeField value={draft.measuredAt} mode={pickerMode}
-            maximumDate={pickerMode === 'time' ? undefined : new Date()}
-            accessibilityLabel={`${pickerMode === 'date' ? 'Data' : pickerMode === 'time' ? 'Hora' : 'Data e hora'} da medição`}
-            onChange={value => review.edit('measuredAt', value, state.attempt)}
-            onClose={() => setPicker(null)} /> : null}
+          {/* Juntos no mesmo View: na Web, o campo cobre o botão (ver DateTimeField.web). */}
+          <View className="gap-3">
+            <Button variant="secondary"
+              label={separateDateAndTime ? `Data: ${formatShortDate(draft.measuredAt)}` : `Data e hora: ${formatShortDateTime(draft.measuredAt)}`}
+              disabled={state.phase === 'confirming'}
+              onPress={() => togglePicker(separateDateAndTime ? 'date' : 'datetime')} />
+            {separateDateAndTime ? <Button variant="secondary" label={`Hora: ${formatTime(draft.measuredAt)}`}
+              disabled={state.phase === 'confirming'} onPress={() => togglePicker('time')} /> : null}
+            {pickerMode ? <DateTimeField value={draft.measuredAt} mode={pickerMode}
+              maximumDate={pickerMode === 'time' ? undefined : new Date()}
+              accessibilityLabel={`${pickerMode === 'date' ? 'Data' : pickerMode === 'time' ? 'Hora' : 'Data e hora'} da medição`}
+              onChange={value => review.edit('measuredAt', value, state.attempt)}
+              onClose={() => setPicker(null)} /> : null}
+          </View>
           {errors.measuredAt ? <Text accessibilityRole="alert">{errors.measuredAt}</Text> : null}
           <Text accessible accessibilityLiveRegion="polite">{confirmationStatus}</Text>
           <Button size="lg" icon={CheckIcon}

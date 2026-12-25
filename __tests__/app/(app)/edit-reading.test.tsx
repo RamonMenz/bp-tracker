@@ -70,6 +70,14 @@ describe('EditReadingScreen — formulário pré-preenchido', () => {
     expect(screen.getByLabelText('Observação').props.value).toBe('Antes do café.');
   });
 
+  it('mostra quando a medição foi enviada, mesmo que o horário dela seja outro', async () => {
+    useReadings.mockReturnValue({
+      readings: [{ ...READING, createdAt: new Date(2026, 7, 14, 21, 5) }], isLoading: false, error: null,
+    });
+    await render(<EditReadingScreen />);
+    expect(screen.getByText('Enviada em 14/08, 21:05')).toBeTruthy();
+  });
+
   it('anuncia que a tela é de edição, e não de registro', async () => {
     await render(<EditReadingScreen />);
 

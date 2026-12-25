@@ -22,7 +22,7 @@ describe('readingsToCsv', () => {
   it('gera BOM, diretiva sep=; e cabeçalho para lista vazia', () => {
     const csv = readingsToCsv([]);
 
-    expect(csv).toBe(`${BOM}sep=;\r\ndata;hora;sistolica;diastolica;pulso;categoria;observacao;medicoes_da_sessao`);
+    expect(csv).toBe(`${BOM}sep=;\r\ndata;hora;sistolica;diastolica;pulso;categoria;observacao;medicoes_da_sessao;enviada_em`);
   });
 
   it('começa com o BOM UTF-8 mesmo com dados', () => {
@@ -40,35 +40,35 @@ describe('readingsToCsv', () => {
     const [directive, header] = csv.split('\r\n');
 
     expect(directive).toBe(`${BOM}sep=;`);
-    expect(header).toBe('data;hora;sistolica;diastolica;pulso;categoria;observacao;medicoes_da_sessao');
+    expect(header).toBe('data;hora;sistolica;diastolica;pulso;categoria;observacao;medicoes_da_sessao;enviada_em');
   });
 
   it('usa ; como separador e monta a linha na ordem esperada', () => {
     const csv = readingsToCsv([makeReading({ systolic: 110, diastolic: 70, pulse: 70 })]);
     const [, , dataRow] = csv.split('\r\n');
 
-    expect(dataRow).toBe('05/01/2026;08:07;110;70;70;Normal;;');
+    expect(dataRow).toBe('05/01/2026;08:07;110;70;70;Normal;;;05/01/2026 08:07');
   });
 
   it('deixa o campo de pulso vazio quando pulse é null', () => {
     const csv = readingsToCsv([makeReading({ pulse: null })]);
     const [, , dataRow] = csv.split('\r\n');
 
-    expect(dataRow).toBe('05/01/2026;08:07;110;70;;Normal;;');
+    expect(dataRow).toBe('05/01/2026;08:07;110;70;;Normal;;;05/01/2026 08:07');
   });
 
   it('escapa note contendo ; e aspas duplas, duplicando as aspas internas', () => {
     const csv = readingsToCsv([makeReading({ note: 'Após almoço; tomei "captopril"' })]);
     const [, , dataRow] = csv.split('\r\n');
 
-    expect(dataRow).toBe('05/01/2026;08:07;110;70;70;Normal;"Após almoço; tomei ""captopril""";');
+    expect(dataRow).toBe('05/01/2026;08:07;110;70;70;Normal;"Após almoço; tomei ""captopril""";;05/01/2026 08:07');
   });
 
   it('não coloca aspas em note sem caracteres especiais', () => {
     const csv = readingsToCsv([makeReading({ note: 'Sem problemas' })]);
     const [, , dataRow] = csv.split('\r\n');
 
-    expect(dataRow).toBe('05/01/2026;08:07;110;70;70;Normal;Sem problemas;');
+    expect(dataRow).toBe('05/01/2026;08:07;110;70;70;Normal;Sem problemas;;05/01/2026 08:07');
   });
 
   it('preserva acentuação (ç, ã) sem escapar', () => {
@@ -114,12 +114,20 @@ describe('readingsToCsv', () => {
     expect(rows).toHaveLength(5); // diretiva sep=; + cabeçalho + 3 linhas
   });
 
+  it('mostra a hora do envio, que denuncia uma medição com o horário de outra', () => {
+    const csv = readingsToCsv([makeReading({ createdAt: new Date(2026, 0, 6, 20, 15) })]);
+    const [, , dataRow] = csv.split('\r\n');
+
+    expect(dataRow).toBe('05/01/2026;08:07;110;70;70;Normal;;;06/01/2026 20:15');
+  });
+
   it('deixa medicoes_da_sessao vazia na medição única (coluna presente, sem texto)', () => {
     const csv = readingsToCsv([makeReading()]);
     const [, , dataRow] = csv.split('\r\n');
 
-    expect(dataRow?.split(';')).toHaveLength(8);
-    expect(dataRow?.endsWith(';')).toBe(true);
+    const fields = dataRow?.split(';');
+    expect(fields).toHaveLength(9);
+    expect(fields?.[7]).toBe('');
   });
 
   it('preenche medicoes_da_sessao com as duas leituras e seus pulsos', () => {
@@ -136,7 +144,7 @@ describe('readingsToCsv', () => {
     ]);
     const [, , dataRow] = csv.split('\r\n');
 
-    expect(dataRow).toBe('05/01/2026;08:07;135;88;71;Estágio 1;;150/95 (72) e 120/80 (70)');
+    expect(dataRow).toBe('05/01/2026;08:07;135;88;71;Estágio 1;;150/95 (72) e 120/80 (70);05/01/2026 08:07');
   });
 
   it('omite o "(…)" da leitura da sessão que não tem pulso', () => {
@@ -150,6 +158,6 @@ describe('readingsToCsv', () => {
     ]);
     const [, , dataRow] = csv.split('\r\n');
 
-    expect(dataRow?.endsWith(';150/95 e 120/80 (70)')).toBe(true);
+    expect(dataRow?.endsWith(';150/95 e 120/80 (70);05/01/2026 08:07')).toBe(true);
   });
 });

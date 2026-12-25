@@ -108,6 +108,10 @@ function fromInputValue(inputValue: string, mode: DateTimeFieldProps['mode'], re
  * desenhado à mão: ele já é operável por teclado, anunciado por leitor de tela e localizado no
  * formato do sistema — exatamente o que o CLAUDE.md §4.7 exige, sem código para manter.
  *
+ * O campo cobre o elemento pai em vez de ocupar espaço: quem o usa põe o botão que o abre e ele no
+ * mesmo `View`. Sair do campo o desmonta no meio do clique seguinte; se ele ocupasse espaço, o botão
+ * apertado se deslocaria antes de o clique terminar, e o clique se perderia (medição não salva).
+ *
  * `onChange` dispara a cada valor completo e `onClose` só ao sair do campo (Enter, Esc ou blur):
  * o `change` do input também acontece no meio da digitação, então fechar nele arrancaria o campo
  * da tela antes de o usuário terminar de digitar a data.
@@ -164,13 +168,16 @@ export function DateTimeField({
 
   const inputStyle: CSSProperties = {
     boxSizing: 'border-box',
+    position: 'absolute',
+    inset: 0,
     width: '100%',
+    height: '100%',
     // §4.7: alvo de toque ≥ 48dp e corpo de texto ≥ 16px (que na web também evita o zoom
     // automático do Safari em campo focado).
     minHeight: 48,
     fontSize: 16,
     fontFamily: 'inherit',
-    padding: '0 16px',
+    padding: '0 10px',
     borderRadius: 16,
     border: `1px solid ${palette.controlBorder}`,
     backgroundColor: palette.surface,
