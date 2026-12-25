@@ -54,8 +54,39 @@ jobs:
             tools/lab-fotografia/hseg-java/SevenSegmentDecoderCheck.java
           java -cp "$RUNNER_TEMP/aferi-seven-segment" aferi.lab.sevensegment.SevenSegmentDecoderCheck
 
-  app:
-    name: App (lint, typecheck e testes)
+  # O check obrigatório "App (lint, typecheck e testes)" é o job `app`, mais abaixo: ele só junta o
+  # resultado dos três seguintes, que rodam ao mesmo tempo para o PR não esperar um pelo outro.
+  app-tests:
+    name: App - testes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      # render-report-pdf.test.ts confere o PDF real com pdftotext/pdftoppm. Sem poppler-utils
+      # esses testes falham no CI (CI=true) em vez de serem pulados.
+      - name: Instalar poppler-utils (pdftotext/pdftoppm)
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y poppler-utils
+          pdftotext -v
+          pdftoppm -v
+
+      - name: Testes (Jest)
+        run: npm test -- --ci
+
+  app-checks:
+    name: App - lint, typecheck e guardas
     runs-on: ubuntu-latest
     steps:
       - name: Checkout do repositório
@@ -76,30 +107,8 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      # render-report-pdf.test.ts confere o PDF real com pdftotext/pdftoppm. Sem poppler-utils
-      # esses testes falham no CI (CI=true) em vez de serem pulados.
-      - name: Instalar poppler-utils (pdftotext/pdftoppm)
-        run: |
-          set -euo pipefail
-          sudo apt-get update
-          sudo apt-get install -y poppler-utils
-          pdftotext -v
-          pdftoppm -v
-
-      - name: Testes (Jest)
-        run: npm test -- --ci
-
       - name: Guarda de flags assistidas em produção
         run: node --test tools/assisted-prod-flags.test.cjs
-
-      - name: Bundle Web sem voz por padrão (VOZ-01)
-        run: node tools/voz-produto/bundle-off.check.cjs
-
-      - name: Bundle Android sem voz por padrão (VOZ-01)
-        run: node tools/voz-produto/android-bundle-off.check.cjs
-
-      - name: Bundle Web sem fotografia experimental por padrão (FOT-01)
-        run: node tools/fotografia-produto/bundle-off.check.cjs
 
       - name: Diagnóstico Metro (PowerShell, fixtures sem rede)
         run: pwsh -NoLogo -NoProfile -File tools/task07/AferiMetroConnection.check.ps1
@@ -156,6 +165,50 @@ jobs:
 
       - name: Manifesto selecionado (PowerShell, aapt2 simulado)
         run: pwsh -NoLogo -NoProfile -File tools/task07/AferiManifestMetadata.check.ps1
+
+  app-bundles:
+    name: App - bundle (${{ matrix.bundle.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        bundle:
+          - name: Web sem voz por padrão, VOZ-01
+            script: tools/voz-produto/bundle-off.check.cjs
+          - name: Android sem voz por padrão, VOZ-01
+            script: tools/voz-produto/android-bundle-off.check.cjs
+          - name: Web sem fotografia experimental por padrão, FOT-01
+            script: tools/fotografia-produto/bundle-off.check.cjs
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Verificar o bundle
+        run: node ${{ matrix.bundle.script }}
+
+  # O nome é o exigido pela proteção de `staging` e `main`. `always()` é necessário: sem ele, uma falha
+  # acima deixaria este job "pulado", que o GitHub aceita como aprovado.
+  app:
+    name: App (lint, typecheck e testes)
+    needs: [app-tests, app-checks, app-bundles]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Conferir se tudo passou
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [ "$RESULTS" = "success success success" ]
 
   functions:
     name: Cloud Functions (build e testes)

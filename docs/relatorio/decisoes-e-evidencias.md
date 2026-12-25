@@ -965,3 +965,35 @@ Situação em 24/12/2026, 11:30 UTC: #172, #173 e #174 mesclados na `staging`; #
 | ID | Situação em 24/12/2026 | Fonte |
 |---|---|---|
 | Q-057 | O aviso reapareceu: a investigação está aberta e depende de uma nova ocorrência com o diagnóstico. Conferir também a primeira abertura do próximo APK no aparelho | E-145 |
+
+## Entradas de 25/12/2026 — lembretes no Android e hora da medição
+
+Tudo desta seção, menos E-146, está na branch `feat/lembretes-inteligentes`. Nada foi testado em aparelho.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-049 | Uma medição dispensa o lembrete seguinte se feita até 2 horas antes dele e mais perto dele do que do anterior. Escolha do assistente, a confirmar pelo autor | Não avisar quem acabou de medir; na dúvida, o aviso fica |
+| D-050 | "Avisar de novo", 30 minutos depois do lembrete sem medição, desligado por padrão e guardado só no aparelho. Escolha do assistente, a confirmar pelo autor | Ajuda quem viu o aviso e deixou para depois, sem aumentar os avisos de quem não pediu nem mudar as rules |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-146 | **Release e CI.** PR #179 levou a fila à `main` (`f5654e7`). O PR #180 (`1d994ae`) dividiu o check obrigatório em jobs paralelos, de 345 s para 162 s, e tirou o emulador Android dos PRs | PRs #179 e #180 |
+| E-147 | **Defeito: interruptores de Ajustes não respondiam ao toque no Android.** O `Switch` do React Native ignora `pointerEvents="none"` e ficava com o toque: tocar no centro não ligava os lembretes nem os horários. O código está também na `main`. Encontrado no emulador, onde a pergunta de permissão nunca aparecia; depois da correção, aparece. O auditor de acessibilidade do Jest aceitava o padrão errado e passou a acusá-lo. A área em volta do desenho deveria responder, por leitura do código, não medido | Actions, falha `51782653791`; `src/components/ui/Toggle.tsx`; `test-mocks/audit-accessibility.ts` |
+| E-148 | **Defeito: hora errada da medição.** O horário era fixado quando a tela Registrar abria ou depois do último registro: com o app aberto desde as 8h, a medição das 14h era gravada às 8h. Agora vale a hora em que se salva, salvo escolha manual. Três testes falham sem a correção. **Medições já gravadas podem ter horário anterior ao real, e não há como identificá-las pelo app** | `src/features/readings/useReadingForm.test.ts` |
+| E-149 | **Lembretes no emulador Android 14.** 6 de 6 testes: com medição recente, o próximo aviso não fica agendado e os outros continuam; "Avisar de novo" segue a mesma regra; a permissão de alarmes aberta por Ajustes torna os avisos exatos; apagar a medição devolve o aviso; ele chega depois de adiantar o relógio, e o toque abre o formulário; medir com o app aberto pelo ícone o tira da barra. As seis execuções anteriores falharam: E-147 e erros do próprio teste. **Limites:** medição feita na Web só dispensa o aviso quando o app é aberto no celular; o segundo aviso foi conferido na agenda, não na barra; o emulador não reproduz a economia de bateria dos fabricantes | Actions, aprovada `51790885546`; `tools/e2e-android/e2e.mjs` |
+| E-150 | **Foco do teclado na Web.** As abas escondidas continuavam no caminho do Tab; agora ele só passa pela tela aberta, e a rolagem do Histórico é mantida. e2e da Web 7 de 7. Jest 1.619 aprovados e 3 pulados | `tools/e2e-web/e2e.mjs` |
+
+### Transições de pendências
+
+| ID | Situação em 25/12/2026 | Fonte |
+|---|---|---|
+| Q-057 | Nenhum "não responde" em sete execuções do emulador nesta data; o total é de 2 em 15. Causa ainda desconhecida | E-145, E-149 |
+| Q-059 | Ajustes oferece "Permitir avisos na hora certa"; conferido no emulador, falta o aparelho. O app não detecta se a permissão já foi dada, e o botão continua visível | E-149 |
+
+### Pendências
+
+| ID | Pendência | Origem |
+|---|---|---|
+| Q-061 | **(autor)** Conferir no Histórico se há medições com horário anterior ao real e corrigi-las pela edição | E-148 |
+| Q-062 | **(autor)** Confirmar ou mudar D-049 e D-050 | D-049, D-050 |
+| Q-063 | Fazer no próximo APK os passos A4 a A5d, incluindo ligar e desligar os lembretes tocando no centro do interruptor | E-147, E-149 |
