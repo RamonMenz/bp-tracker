@@ -34,6 +34,8 @@ export function Text({ variant = 'body', color, className, style, ...props }: Te
         color ? { color } : null,
         style,
       ]}
+      // Título de tela é cabeçalho para o leitor de tela, que navega de um a outro.
+      accessibilityRole={variant === 'title' ? 'header' : undefined}
       {...props}
     />
   );

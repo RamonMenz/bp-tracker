@@ -49,6 +49,7 @@ export function SecondMeasurementOfferDialog({
   return (
     <Modal
       visible={visible}
+      aria-label="Quer confirmar com uma segunda medição?"
       transparent
       animationType="fade"
       // Botão físico "voltar" do Android: sem isto o pop-up vira uma armadilha na única plataforma
@@ -63,7 +64,7 @@ export function SecondMeasurementOfferDialog({
             {/* Texto puro, sem ícone e sem numberOfLines — mesmo padrão do "Segunda medição" (título
                 de SecondMeasurementDialog) e do title de ConfirmDialog. Aqui a pergunta inteira
                 quebra em quantas linhas precisar, inclusive com a fonte ampliada pelo usuário (§4.7). */}
-            <Text variant="sectionHeader">Quer confirmar com uma segunda medição?</Text>
+            <Text variant="sectionHeader" accessibilityRole="header">Quer confirmar com uma segunda medição?</Text>
 
             <Text variant="body">
               O protocolo clínico sugere medir de novo em cerca de 1 minuto, para reduzir a variação da

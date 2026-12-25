@@ -12,6 +12,10 @@ const config = getDefaultConfig(__dirname);
 // próprio jsPDF: ninguém mais no projeto depende desses pacotes.
 const JSPDF_UNUSED_OPTIONAL_DEPENDENCIES = new Set(['canvg', 'html2canvas', 'dompurify']);
 const JSPDF_ORIGIN = /[\\/]node_modules[\\/]jspdf[\\/]/;
+// O Zod reexporta as mensagens de erro em dezenas de idiomas (~270 KB na Web). O app não as mostra, e
+// o inglês, que é o padrão do Zod, vem de outro import.
+const ZOD_LOCALES_INDEX = /^\.\.\/locales\/index\.c?js$/;
+const ZOD_ORIGIN = /[\\/]node_modules[\\/]zod[\\/]/;
 const CRASHLYTICS_ENTRY = /[\\/]@react-native-firebase[\\/]crashlytics[\\/](?:dist[\\/]module[\\/]index\.js|lib[\\/]index\.ts)$/;
 const upstreamResolveRequest = config.resolver.resolveRequest;
 
@@ -37,6 +41,10 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     return { type: 'sourceFile', filePath: path.join(__dirname, 'src/screens/PhotoEntry.tsx') };
   }
   if (JSPDF_UNUSED_OPTIONAL_DEPENDENCIES.has(moduleName) && JSPDF_ORIGIN.test(context.originModulePath)) {
+    return { type: 'empty' };
+  }
+
+  if (ZOD_LOCALES_INDEX.test(moduleName) && ZOD_ORIGIN.test(context.originModulePath)) {
     return { type: 'empty' };
   }
 

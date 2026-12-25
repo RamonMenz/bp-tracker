@@ -36,7 +36,7 @@ describe('ReadingRow — exclusão acessível', () => {
       />,
     );
 
-    fireEvent.press(screen.getByLabelText('Excluir medição'));
+    fireEvent.press(screen.getByLabelText(/^Excluir medição de/));
 
     expect(handleRequestDelete).toHaveBeenCalledTimes(1);
     expect(handleRequestDelete).toHaveBeenCalledWith('reading-1');
@@ -53,7 +53,7 @@ describe('ReadingRow — exclusão acessível', () => {
       />,
     );
 
-    expect(screen.getAllByLabelText('Excluir medição')).toHaveLength(1);
+    expect(screen.getAllByLabelText(/^Excluir medição de/)).toHaveLength(1);
   });
 
   it('exclui via accessibilityAction "delete", o caminho que a rotor do leitor de tela usa', async () => {
@@ -69,7 +69,7 @@ describe('ReadingRow — exclusão acessível', () => {
       />,
     );
 
-    const row = screen.getByLabelText(/128 por 82/);
+    const row = screen.getByLabelText(/^128 por 82/);
     fireEvent(row, 'accessibilityAction', { nativeEvent: { actionName: 'delete' } });
 
     expect(handleRequestDelete).toHaveBeenCalledTimes(1);
@@ -90,7 +90,7 @@ describe('ReadingRow — exclusão acessível', () => {
       />,
     );
 
-    fireEvent.press(screen.getByLabelText('Excluir medição'));
+    fireEvent.press(screen.getByLabelText(/^Excluir medição de/));
 
     expect(handleRequestDelete).not.toHaveBeenCalled();
   });
@@ -115,7 +115,7 @@ describe('ReadingRow — edição', () => {
       />,
     );
 
-    fireEvent.press(screen.getByLabelText(/128 por 82/));
+    fireEvent.press(screen.getByLabelText(/^128 por 82/));
 
     expect(handleRequestEdit).toHaveBeenCalledTimes(1);
     expect(handleRequestEdit).toHaveBeenCalledWith('reading-1');
@@ -132,7 +132,7 @@ describe('ReadingRow — edição', () => {
       />,
     );
 
-    const row = screen.getByLabelText(/128 por 82/);
+    const row = screen.getByLabelText(/^128 por 82/);
 
     expect(row.props.accessibilityRole).toBe('button');
     expect(row.props.accessibilityHint).toBe('Toque para editar esta medição.');
@@ -153,7 +153,7 @@ describe('ReadingRow — edição', () => {
       />,
     );
 
-    fireEvent.press(screen.getByLabelText('Excluir medição'));
+    fireEvent.press(screen.getByLabelText(/^Excluir medição de/));
 
     expect(handleRequestDelete).toHaveBeenCalledWith('reading-1');
     expect(handleRequestEdit).not.toHaveBeenCalled();
@@ -173,7 +173,7 @@ describe('ReadingRow — edição', () => {
       />,
     );
 
-    fireEvent.press(screen.getByLabelText(/128 por 82/));
+    fireEvent.press(screen.getByLabelText(/^128 por 82/));
 
     expect(handleRequestDelete).not.toHaveBeenCalled();
   });
@@ -192,7 +192,7 @@ describe('ReadingRow — edição', () => {
       />,
     );
 
-    fireEvent.press(screen.getByLabelText(/128 por 82/));
+    fireEvent.press(screen.getByLabelText(/^128 por 82/));
 
     expect(handleRequestEdit).not.toHaveBeenCalled();
   });
@@ -274,7 +274,7 @@ describe('ReadingRow — média de uma sessão de duas medições', () => {
   it('acrescenta ao rótulo acessível a média de 2 medições, com "por" e sem "barra"', async () => {
     await renderRow(makeReading({ sessionReadings: SESSION }));
 
-    const row = screen.getByLabelText(/128 por 82/);
+    const row = screen.getByLabelText(/^128 por 82/);
     const label = row.props.accessibilityLabel as string;
 
     expect(label).toContain(', média de 2 medições, 150 por 95 e 120 por 80');
@@ -286,6 +286,6 @@ describe('ReadingRow — média de uma sessão de duas medições', () => {
     await renderRow(makeReading());
 
     expect(screen.queryByText(/Média de 2 medições/)).toBeNull();
-    expect(screen.getByLabelText(/128 por 82/).props.accessibilityLabel).not.toContain('média de 2 medições');
+    expect(screen.getByLabelText(/^128 por 82/).props.accessibilityLabel).not.toContain('média de 2 medições');
   });
 });

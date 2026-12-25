@@ -157,7 +157,7 @@ export function ReadingRow({
         {/* Botão de excluir, sempre visível (CLAUDE.md §4.7). 48×48dp mínimo. */}
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Excluir medição"
+          accessibilityLabel={`Excluir medição de ${reading.systolic} por ${reading.diastolic}, às ${formatTime(reading.measuredAt)}`}
           accessibilityState={{ disabled: isDeleting }}
           disabled={isDeleting}
           onPress={handleDeletePress}

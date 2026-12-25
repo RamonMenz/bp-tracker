@@ -41,6 +41,12 @@ jest.mock('@sentry/browser', () => {
   };
 });
 
+// O Jest não executa `import()`; o SDK aqui é o real, com o transporte trocado acima.
+jest.mock('./loadSentry', () => ({
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- mesmo registro de módulos do teste
+  loadSentry: async () => require('@sentry/browser'),
+}));
+
 jest.mock('expo-constants', () => ({
   __esModule: true,
   default: {
@@ -57,6 +63,9 @@ const NAME = 'Maria Sentinela Souza';
 
 const SENTINELS = { PRESSURE, NOTE, EMAIL, NAME };
 
+/** O SDK é carregado por `import()`: a entrega termina depois de `recordError` voltar. */
+const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+
 /** Devolve o que o adapter enviaria ao Sentry depois de `act` rodar e um erro ser reportado. */
 async function captureWith(act: () => void | Promise<void>, error: unknown = new Error('falha')) {
   let adapter: typeof import('./crashReporter.web');
@@ -72,6 +81,7 @@ async function captureWith(act: () => void | Promise<void>, error: unknown = new
 
   // 1º erro só para inicializar o SDK (as instrumentações são instaladas no init); depois descartado.
   adapter!.crashReporter.recordError('init', new Error('inicializacao'), {});
+  await settle();
   await sentry!.flush(2000);
   mockSent.length = 0;
 
@@ -81,6 +91,7 @@ async function captureWith(act: () => void | Promise<void>, error: unknown = new
     uid: 'user-1',
     docId: 'doc-1',
   });
+  await settle();
   await sentry!.flush(2000);
 
   return mockSent.join('\n');

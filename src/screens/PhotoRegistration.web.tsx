@@ -271,7 +271,7 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
             <Text>{PHOTO_EXPERIMENTAL_LABEL}</Text>
           </View>
           <Pressable accessibilityRole="button" accessibilityLabel="Como a fotografia é lida"
-            accessibilityState={{ expanded: isPrivacyOpen }} onPress={() => setIsPrivacyOpen(open => !open)}
+            aria-expanded={isPrivacyOpen} onPress={() => setIsPrivacyOpen(open => !open)}
             className="min-h-[48px] flex-row items-center justify-between gap-2">
             <Text className="flex-1">Lida neste navegador e descartada; nada é enviado. <Text color={palette.primary} style={{ fontWeight: '600' }}>Saiba mais</Text></Text>
             <ChevronDownIcon size={18} color={palette.muted} strokeWidth={2.25}
@@ -287,7 +287,7 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
             {/* Seleção por forma (ícone de check), não só por cor; a única ação primária é Abrir câmera. */}
             {devices.map(option => <Button key={option.id} label={option.label} disabled={busy}
               variant="secondary" icon={device === option.id ? CheckIcon : undefined} accessibilityRole="radio"
-              accessibilityState={{ checked: device === option.id, disabled: busy }}
+              aria-checked={device === option.id}
               onPress={() => setDevice(option.id)} />)}
           </View>
           {status ? <Text accessibilityLiveRegion="polite">{status}</Text> : null}

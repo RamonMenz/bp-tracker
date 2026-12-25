@@ -90,6 +90,7 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
   return (
     <Modal
       visible={visible}
+      aria-label="Período da exportação"
       transparent
       animationType="fade"
       // Botão físico "voltar" do Android: sem isto o pop-up vira uma armadilha na única
@@ -104,12 +105,12 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
             {/* Não repete o rótulo "Exportar CSV" do botão que abre este pop-up — evitar dois nós
                 de texto iguais na árvore ao mesmo tempo (um deles some ao fechar, mas os dois
                 coexistem enquanto o diálogo está aberto). */}
-            <Text variant="sectionHeader">Período da exportação</Text>
+            <Text variant="sectionHeader" accessibilityRole="header">Período da exportação</Text>
 
             {/* radiogroup/radio, não um grupo de botões soltos: as quatro opções são mutuamente
                 exclusivas — mesmo padrão de semântica do seletor de tema em Ajustes. O visual
                 (fundo/borda conforme selecionado) é o dos botões segmentados de TrendChart.tsx. */}
-            <View className="gap-2" accessibilityRole="radiogroup">
+            <View className="gap-2" accessibilityRole="radiogroup" accessibilityLabel="Período">
               {SHORTCUT_ROWS.map((row) => (
                 <View key={row.map((option) => option.value).join('-')} className="flex-row flex-wrap gap-2">
                   {row.map((option) => {
