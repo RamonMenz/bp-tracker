@@ -64,6 +64,21 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
+it('abre a revisão no começo, mesmo para quem rolou até "Preparar relatório"', async () => {
+  const scrollArea = () => screen.container.queryAll(({ type }) => type === 'RCTScrollView')[0];
+  const dialog = { visible: true, error: null, onPrepare, onSave, onRetry, onChangePeriod, onCancel };
+  const view = await render(<ExportPdfDialog {...dialog} stage="idle" review={null} />);
+  const period = scrollArea();
+  await view.rerender(<ExportPdfDialog {...dialog} stage="preparing" review={null} />);
+  expect(scrollArea()).toBe(period);
+
+  // Uma área de rolagem nova começa do topo; a mesma guardaria a posição anterior.
+  await view.rerender(<ExportPdfDialog {...dialog} stage="review" review={REVIEW} />);
+  expect(screen.getByText('Revisar relatório')).toBeOnTheScreen();
+  expect(scrollArea()).toBeDefined();
+  expect(scrollArea() === period).toBe(false);
+});
+
 describe('ExportPdfDialog — escolha do período', () => {
   it('explica a geração local e a revisão, e começa em "Últimos 30 dias"', async () => {
     await renderDialog();

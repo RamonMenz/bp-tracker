@@ -1,4 +1,5 @@
 import { render } from '@testing-library/react-native';
+import { StatusBar } from 'react-native';
 
 // Fora de src/ (não elegível para o alias @/) — aponta para o arquivo de rota real em
 // app/_layout.tsx. Mesmo motivo dos outros testes de rota em __tests__/: um .test.tsx dentro de
@@ -11,6 +12,8 @@ const mockUseOnboardingGate = jest.fn();
 const mockUseConsentGate = jest.fn();
 const mockUseNotificationRedirect = jest.fn();
 const mockUseForegroundPush = jest.fn();
+let mockScheme: 'light' | 'dark' = 'light';
+jest.mock('@/theme/useColorScheme', () => ({ useColorScheme: () => mockScheme }));
 
 // RootNavigator não é exportado — só o RootLayout. O único jeito de observar "useOnboardingGate
 // foi chamado com (user, isLoading)" é montar a árvore de verdade e espiar o hook por fora,
@@ -115,5 +118,21 @@ describe('RootLayout — consentimento antes do onboarding', () => {
     await render(<RootLayout />);
 
     expect(mockUseOnboardingGate).toHaveBeenCalledWith(user, true);
+  });
+});
+
+describe('RootLayout — barra do sistema', () => {
+  // O app desenha atrás dela: ícones da cor do fundo deixam o relógio e a bateria invisíveis.
+  it.each([['light', 'dark-content'], ['dark', 'light-content']] as const)('no tema %s, os ícones são %s', async (scheme, style) => {
+    mockScheme = scheme;
+    mockUseSession.mockReturnValue({ user: null, isLoading: false });
+    const push = jest.spyOn(StatusBar, 'pushStackEntry');
+
+    const view = await render(<RootLayout />);
+    const applied = push.mock.calls.map(([props]) => props.barStyle);
+    await view.unmount();
+    push.mockRestore();
+
+    expect(applied).toEqual([style]);
   });
 });

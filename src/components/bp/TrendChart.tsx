@@ -27,7 +27,7 @@ const WINDOW_OPTIONS: readonly { value: TrendWindow; label: string }[] = [
 
 const CHART_HEIGHT = 170;
 
-/** Largura reservada aos rótulos do eixo Y, descontada da área de plotagem. */
+/** Largura reservada aos rótulos do eixo Y, na fonte padrão: estreita demais, 220 aparece como 22. */
 const Y_AXIS_LABEL_WIDTH = 38;
 
 /** Folga nas pontas da série, para o primeiro e o último ponto não colarem nos eixos. */
@@ -35,6 +35,9 @@ const EDGE_SPACING = 20;
 
 /** Espaço que um rótulo "25/12" precisa no eixo X, com folga, na fonte padrão do sistema. */
 const X_LABEL_WIDTH = 36;
+
+/** Altura de um rótulo do eixo X, na fonte padrão (a do gifted-charts). */
+const X_LABEL_HEIGHT = 18;
 
 const SECTION_COUNT = 4;
 
@@ -68,7 +71,11 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
   const [plotWidth, setPlotWidth] = useState(0);
   const scheme = useColorScheme();
   const palette = colors[scheme];
-  const { fontScale } = useWindowDimensions();
+  // O gráfico reserva espaço fixo para os rótulos, que crescem com a fonte do sistema.
+  const labelScale = Math.max(1, useWindowDimensions().fontScale);
+  const xLabelWidth = X_LABEL_WIDTH * labelScale;
+  const yLabelWidth = Y_AXIS_LABEL_WIDTH * labelScale;
+  const edgeSpacing = Math.max(EDGE_SPACING, xLabelWidth / 2);
 
   const points = window === 7 ? trend7d : trend30d;
   const accessibilityLabel = `Tendência de pressão dos últimos ${window} dias`;
@@ -80,12 +87,11 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
   // controle real é resolver essa conta para `spacing`.
   const pointSpacing =
     points.length > 1
-      ? Math.max(1, (plotWidth - Y_AXIS_LABEL_WIDTH - EDGE_SPACING * 2) / (points.length - 1))
+      ? Math.max(1, (plotWidth - yLabelWidth - edgeSpacing * 2) / (points.length - 1))
       : 0;
 
   // Só cabem todos os dias em tela larga. Pula rótulos em passo fixo, a partir do dia mais recente,
   // que assim aparece sempre; o gráfico daria a cada um a largura de um ponto, cortando "25/12" em "2.".
-  const xLabelWidth = X_LABEL_WIDTH * fontScale;
   const xLabelStep = pointSpacing > 0 ? Math.ceil(xLabelWidth / pointSpacing) : 1;
   const xLabelFor = (index: number) => ((points.length - 1 - index) % xLabelStep === 0 ? points[index].label : '');
 
@@ -160,7 +166,10 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
               yAxisOffset={yAxisOffset}
               maxValue={maxValue - yAxisOffset}
               noOfSections={SECTION_COUNT}
-              yAxisLabelWidth={Y_AXIS_LABEL_WIDTH}
+              yAxisLabelWidth={yLabelWidth}
+              formatYLabel={(label) => String(Math.round(Number(label)))}
+              xAxisLabelsHeight={X_LABEL_HEIGHT * labelScale}
+              labelsExtraHeight={X_LABEL_HEIGHT * (labelScale - 1)}
               color={palette.primary}
               color2={palette.muted}
               thickness={2.5}
@@ -180,8 +189,8 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
                 width: xLabelWidth, maxWidth: xLabelWidth, marginLeft: (pointSpacing - xLabelWidth) / 2,
               }}
               height={CHART_HEIGHT}
-              initialSpacing={EDGE_SPACING}
-              endSpacing={EDGE_SPACING}
+              initialSpacing={edgeSpacing}
+              endSpacing={edgeSpacing}
             />
           ) : (
             <View style={{ height: CHART_HEIGHT }} />

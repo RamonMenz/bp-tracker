@@ -118,10 +118,21 @@ describe('subscribePrivacyConsent', () => {
     const onNext = emit({
       metadata: { hasPendingWrites: true, fromCache: true },
       exists: () => true,
-      data: () => PROFILE_WITH_CONSENT,
+      // Enquanto o servidor não confirma, o SDK devolve `serverTimestamp()` como null.
+      data: () => ({ privacyConsent: { version: '2026-10-01', acceptedAt: null } }),
     });
 
     expect(onNext).not.toHaveBeenCalled();
+  });
+
+  it('mantém o aceite já confirmado quando a escrita pendente é outra (perfil atualizado sem rede)', () => {
+    const onNext = emit({
+      metadata: { hasPendingWrites: true, fromCache: true },
+      exists: () => true,
+      data: () => PROFILE_WITH_CONSENT,
+    });
+
+    expect(onNext).toHaveBeenCalledWith({ version: '2026-10-01', acceptedAt: ACCEPTED_AT });
   });
 
   it('não trata "offline e sem cache" como recusa', () => {

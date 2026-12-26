@@ -37,6 +37,13 @@ const ReminderSettingsContext = createContext<UseReminderSettingsResult | null>(
 const SLOW_SAVE_MS = 4000;
 const GENERIC_MESSAGE = 'Não foi possível salvar suas preferências. Tente novamente.';
 
+/** Impede salvar uma escolha em que a tela promete avisos que não tocam. */
+function describeTimesProblem(reminderTimes: string[], emptyMessage: string): string | null {
+  if (reminderTimes.length === 0) return emptyMessage;
+  if (new Set(reminderTimes).size < reminderTimes.length) return 'Há dois horários iguais. Escolha horários diferentes.';
+  return null;
+}
+
 export function ReminderSettingsProvider({ children }: { children: ReactNode }) {
   const { user, sessionEpoch, getSessionEpoch } = useSession();
   const uid = user?.uid;
@@ -246,15 +253,23 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
   }
 
   async function updateReminderTimes(reminderTimes: string[]): Promise<boolean> {
-    if (settings === null) return false;
+    if (settings === null || sessionEpoch === null) return false;
+    const problem = describeTimesProblem(
+      reminderTimes, 'Ative pelo menos um horário. Para não receber avisos, desligue “Notificações”.',
+    );
+    if (problem !== null) {
+      setSaveError({ epoch: sessionEpoch, message: problem });
+      return false;
+    }
     return persist({ ...settings, reminderTimes });
   }
 
   async function toggleNotifications(enabled: boolean, reminderTimes: string[]): Promise<boolean> {
     if (settings === null || sessionEpoch === null) return false;
     if (!enabled) return persist({ ...settings, notificationsEnabled: false });
-    if (reminderTimes.length === 0) {
-      setSaveError({ epoch: sessionEpoch, message: 'Ative pelo menos um horário antes de ligar os lembretes.' });
+    const problem = describeTimesProblem(reminderTimes, 'Ative pelo menos um horário antes de ligar os lembretes.');
+    if (problem !== null) {
+      setSaveError({ epoch: sessionEpoch, message: problem });
       return false;
     }
     return persist({ reminderTimes, notificationsEnabled: true }, true);

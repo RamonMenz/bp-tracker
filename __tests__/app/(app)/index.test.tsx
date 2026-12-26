@@ -100,6 +100,18 @@ describe('RecordScreen — campo de observação', () => {
     expect(screen.queryByLabelText('Observação')).toBeNull();
   });
 
+  it('mantém a seta visível com o bloco aberto', async () => {
+    await render(<RecordScreen />);
+    const disclosure = screen.getByLabelText('Pulso e observação');
+    await fireEvent.press(disclosure);
+
+    // No Android, girar o próprio desenho o tira da área do ícone, e a seta some.
+    const drawing = disclosure.queryAll(({ type }) => type.startsWith('RNSVG'));
+    expect(drawing.length).toBeGreaterThan(0);
+    expect(drawing.filter(({ props }) => props.matrix && props.matrix[0] !== 1)).toEqual([]);
+    expect(JSON.stringify(disclosure.toJSON())).toContain('180deg');
+  });
+
   it('repassa o texto digitado para setNote do formulário', async () => {
     await render(<RecordScreen />);
 

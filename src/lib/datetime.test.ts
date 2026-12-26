@@ -27,6 +27,11 @@ describe('dayLabel', () => {
     expect(dayLabel(new Date(2026, 11, 31, 23, 30, 0), newYear)).toBe('Ontem');
   });
 
+  it('traz o ano quando não é o atual: 11 de agosto do ano passado não pode parecer o deste ano', () => {
+    expect(dayLabel(new Date(2025, 7, 11, 12, 0, 0), now)).toBe('11 de agosto de 2025');
+    expect(dayLabel(new Date(2026, 11, 30, 12, 0, 0), new Date(2027, 0, 1, 9, 0, 0))).toBe('30 de dezembro de 2026');
+  });
+
   it('não confunde o mesmo dia de meses diferentes', () => {
     expect(dayLabel(new Date(2026, 6, 13, 10, 0, 0), now)).toBe('13 de julho');
   });

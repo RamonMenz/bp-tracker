@@ -1,12 +1,13 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, renderHook } from '@testing-library/react-native';
-import { onIdTokenChanged, signOut, type User } from 'firebase/auth';
+import { onIdTokenChanged, signOut, type User, type UserCredential } from 'firebase/auth';
 import type { ReactNode } from 'react';
 
 import { clearExportedCsvFiles } from '@/lib/file';
 import { auth } from '@/services/firebase';
 
 import { ensureUserProfile } from './ensureUserProfile';
+import { signInWithGoogle } from './signInWithGoogle';
 import { SessionProvider, useSession } from './useSession';
 
 jest.mock('@/services/firebase', () => ({ auth: {} }));
@@ -49,6 +50,37 @@ test('conta anterior some durante troca e perfil atrasado não sobrescreve a con
   await act(async () => { pending.get(bob.uid)!(); await flush(); });
   expect(result.current.user?.uid).toBe(bob.uid);
 });
+test('servidor mudo não prende a abertura do app além de alguns segundos', async () => {
+  jest.useFakeTimers();
+  try {
+    const { result } = await renderHook(useSession, { wrapper });
+    await act(() => { authChanged(alice); });
+    await act(async () => { jest.advanceTimersByTime(2_900); await flush(); });
+    expect(result.current.isLoading).toBe(true);
+    await act(async () => { jest.advanceTimersByTime(200); await flush(); });
+    expect(result.current).toMatchObject({ isLoading: false, user: alice });
+    // A resposta que chega depois não recomeça a sessão.
+    const epoch = result.current.sessionEpoch;
+    await act(async () => { pending.get(alice.uid)!(); await flush(); });
+    expect(result.current.sessionEpoch).toBe(epoch);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+test('ao abrir, o tempo gasto para conferir a conta guardada conta no prazo; numa entrada nova, não', async () => {
+  jest.useFakeTimers();
+  try {
+    const { result } = await renderHook(useSession, { wrapper });
+    await act(async () => { jest.advanceTimersByTime(5_000); authChanged(alice); });
+    await act(async () => { jest.advanceTimersByTime(1); await flush(); });
+    expect(result.current.user?.uid).toBe(alice.uid);
+    await act(() => { authChanged(null); authChanged(bob); });
+    await act(async () => { jest.advanceTimersByTime(2_900); await flush(); });
+    expect(result.current.isLoading).toBe(true);
+  } finally {
+    jest.useRealTimers();
+  }
+});
 test('callbacks fora de ordem A→B não restauram A nem executam perfil após desmontar', async () => {
   const { result, unmount } = await renderHook(useSession, { wrapper });
   await act(() => { authChanged(alice); authChanged(bob); });
@@ -90,6 +122,35 @@ test('refresh conserva o epoch, enquanto um login que substitui o User do mesmo 
   await act(async () => { pending.get(alice.uid)!(); await flush(); });
   expect(result.current.sessionEpoch).not.toBe(previous);
   expect(result.current.getSessionEpoch()).toBe(result.current.sessionEpoch);
+});
+
+test('entrar e sair não acionam o carregamento do app, que desmontaria a tela e a mensagem de erro dela', async () => {
+  const { result } = await renderHook(useSession, { wrapper });
+  await act(() => { authChanged(null); });
+  let fail!: (error: Error) => void;
+  const stuck = () => new Promise<never>((_resolve, reject) => { fail = reject; });
+
+  jest.mocked(signInWithGoogle).mockImplementationOnce(stuck);
+  let attempt!: Promise<void>;
+  await act(async () => { attempt = result.current.signIn(); await flush(); });
+  expect(result.current.isLoading).toBe(false);
+  await act(async () => { fail(new Error('Login cancelado.')); await expect(attempt).rejects.toThrow('Login cancelado.'); });
+
+  await act(async () => { authChanged(alice); pending.get(alice.uid)!(); await flush(); });
+  jest.mocked(signOut).mockImplementationOnce(stuck);
+  await act(async () => { attempt = result.current.signOut(); await flush(); });
+  expect(result.current).toMatchObject({ isLoading: false, user: alice });
+  await act(async () => { fail(new Error('falha')); await expect(attempt).rejects.toThrow('Não foi possível sair'); });
+});
+
+test('entrar não encerra o carregamento do perfil, que mostraria a tela de login de novo', async () => {
+  const { result } = await renderHook(useSession, { wrapper });
+  await act(() => { authChanged(null); });
+  jest.mocked(signInWithGoogle).mockImplementationOnce(async () => { authChanged(alice); return {} as UserCredential; });
+  await act(async () => { await result.current.signIn(); await flush(); });
+  expect(result.current).toMatchObject({ isLoading: true, user: null });
+  await act(async () => { pending.get(alice.uid)!(); await flush(); });
+  expect(result.current).toMatchObject({ isLoading: false, user: alice });
 });
 
 test('sair apaga a cópia local da conta; falha ao sair e sessão expirada a preservam', async () => {

@@ -48,8 +48,10 @@ export function computeDailyTrend(
   from: Date = new Date(),
 ): TrendPoint[] {
   const windowEnd = from;
-  const windowStart = startOfDay(from);
-  windowStart.setDate(windowStart.getDate() - (windowDays - 1));
+  // A meia-noite é a do primeiro dia da janela: em alguns fusos, o horário de verão muda a de hoje.
+  const firstDay = new Date(from);
+  firstDay.setDate(firstDay.getDate() - (windowDays - 1));
+  const windowStart = startOfDay(firstDay);
 
   const groups = new Map<string, { systolic: number[]; diastolic: number[]; date: Date }>();
 

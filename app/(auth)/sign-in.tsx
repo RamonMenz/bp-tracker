@@ -12,17 +12,21 @@ import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
 export default function SignInScreen() {
-  const { signIn, isLoading } = useSession();
+  const { signIn } = useSession();
   const scheme = useColorScheme();
   const palette = colors[scheme];
+  const [isSigningIn, setIsSigningIn] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function handleSignIn(): Promise<void> {
     setErrorMessage(null);
+    setIsSigningIn(true);
     try {
       await signIn();
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : 'Não foi possível entrar. Tente novamente.');
+    } finally {
+      setIsSigningIn(false);
     }
   }
 
@@ -39,7 +43,7 @@ export default function SignInScreen() {
       </View>
 
       <Card className="gap-3">
-        <Button label="Entrar com Google" size="lg" onPress={handleSignIn} loading={isLoading} />
+        <Button label="Entrar com Google" size="lg" onPress={handleSignIn} loading={isSigningIn} />
 
         {errorMessage ? (
           <View className="flex-row items-center gap-2">

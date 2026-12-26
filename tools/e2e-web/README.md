@@ -26,6 +26,8 @@ com a versão do Playwright fixada no próprio workflow.
 | — | Sem rede, corrigir uma medição volta ao Histórico e dá para excluir mais de uma; tudo sobe quando a rede volta |
 | W1/W2 | Salvar offline mostra "Pendente de sincronização"; com a rede de volta, um registro a mais no servidor, sem duplicar, inclusive após recarregar. O CSV exportado sem rede avisa que pode estar incompleto e traz a pendente |
 | — | Sem servidor nem cache, o Histórico diz que as medições não carregaram, e não que a conta está vazia |
+| — | Com a conta aberta, recarregar sem rede ou com o servidor mudo (sinal fraco) abre o app, sem ficar carregando |
+| — | Entrar sem rede diz por que não funcionou |
 | — | Sair com medição não enviada avisa antes; ela sobe quando a mesma conta entra de novo no navegador |
 | — | Com zoom de 200%: os diálogos rolam, a segunda medição é salva e o selo não cobre o valor no Histórico |
 | — | O convite da segunda medição não cobre outra aba e, horas depois, não junta a medição nova à antiga |
@@ -56,6 +58,21 @@ e imprime uma tabela com a área clicável efetiva de cada controle. Sai com err
 - **Fonte:** métricas verticais da Roboto, para o resultado não depender da fonte da máquina.
 - **Fora do alcance:** lembretes (só existem no Android), seletores nativos do Android e a revisão da
   fotografia, que exige uma leitura reconhecida.
+
+## Uso ao acaso
+
+`random-use.mjs` sorteia ações na tela (salvar, corrigir, excluir, perder a rede, recarregar no meio, usar
+outra aba, sair) e, no fim, compara o servidor e o Histórico com o que a tela disse que guardou. Fica fora
+do CI.
+
+```bash
+USO_RODADAS=40 USO_SEMENTE=1 USO_PARALELO=4 npx firebase emulators:exec --only auth,firestore \
+  --project demo-aferi-e2e "node --test tools/e2e-web/random-use.mjs"
+```
+
+Uma falha imprime a semente e as ações, com os tempos. Repetir a semente repete as ações, mas não os
+tempos exatos. O equivalente do Android, sem a interface, é `tests/random-use.rules.test.ts`, que roda com
+12 roteiros em `npm run test:rules` e aceita as mesmas variáveis.
 
 ## Como funciona
 

@@ -34,27 +34,15 @@ import { useSignOut } from '@/features/auth/useSignOut';
 import { usePrivacyConsent } from '@/features/privacy/usePrivacyConsent';
 import { hasExactAlarmSettings, openExactAlarmSettings } from '@/features/reminders/localReminders';
 import { useReminderSettings } from '@/features/reminders/useReminderSettings';
+import { useReminderSlots } from '@/features/reminders/useReminderSlots';
 import { useThemePreference } from '@/features/theme/useThemePreference';
 import type { ThemePreference } from '@/features/theme/theme-preference.storage';
 import { formatShortDate } from '@/lib/datetime';
 import { PRIVACY_POLICY_URL } from '@/lib/legal';
 import { FOLLOW_UP_MINUTES } from '@/lib/reminder-plan';
+import { enabledTimesOf } from '@/lib/reminder-slots';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
-
-/**
- * Identificador estável do slot, não a posição na lista (CLAUDE.md §3.4 proíbe key por índice).
- * DEFAULT_SLOTS é fixa e nunca reordena hoje, mas o índice quebraria silenciosamente no dia em
- * que isso deixasse de ser verdade — o nome descreve o horário fixo de cada slot (08:00/14:00/
- * 20:00), então também documenta a si mesmo.
- */
-type ReminderSlotId = 'morning' | 'afternoon' | 'evening';
-
-interface ReminderSlot {
-  id: ReminderSlotId;
-  enabled: boolean;
-  time: string;
-}
 
 const SAVE_TIMES_SUCCESS_MESSAGE = 'Horários salvos.';
 const REMINDERS_OFF_MESSAGE = 'Horários salvos, mas os lembretes estão desligados. Ligue “Notificações” para receber os avisos.';
@@ -77,30 +65,6 @@ const THEME_OPTIONS: ThemeOption[] = [
   { value: 'dark', label: 'Escuro', icon: MoonIcon },
   { value: 'system', label: 'Automático', icon: SmartphoneIcon },
 ];
-
-const DEFAULT_SLOTS: ReminderSlot[] = [
-  { id: 'morning', enabled: true, time: '08:00' },
-  { id: 'afternoon', enabled: true, time: '14:00' },
-  { id: 'evening', enabled: true, time: '20:00' },
-];
-
-function slotsFromReminderTimes(times: string[]): ReminderSlot[] {
-  // reminderTimes vazio é o estado de um usuário que nunca configurou lembretes (ensureUserProfile
-  // grava [] no primeiro login) — o default pedido (08:00/14:00/20:00) precisa vir habilitado,
-  // não como só um placeholder desligado.
-  if (times.length === 0) {
-    return DEFAULT_SLOTS;
-  }
-
-  const sorted = [...times].sort();
-
-  return DEFAULT_SLOTS.map((defaultSlot, index) => {
-    const time = sorted[index];
-    // Spread preserva o `id` do default — a posição na lista continua definindo qual slot é qual
-    // (a ordenação por horário garante isso), só a key de React deixa de vir do índice.
-    return time !== undefined ? { ...defaultSlot, enabled: true, time } : { ...defaultSlot, enabled: false };
-  });
-}
 
 function timeStringToDate(time: string): Date {
   const [hour, minute] = time.split(':').map(Number);
@@ -128,8 +92,7 @@ export default function SettingsScreen() {
   const scheme = useColorScheme();
   const palette = colors[scheme];
 
-  const [slots, setSlots] = useState<ReminderSlot[]>(DEFAULT_SLOTS);
-  const [slotsSession, setSlotsSession] = useState<{ epoch: typeof sessionEpoch } | null>(null);
+  const { slots, hasUnsavedTimes, editSlot, markSaved } = useReminderSlots(settings, sessionEpoch);
   const [openSlotIndex, setOpenSlotIndex] = useState<number | null>(null);
   const [isPrivacyPolicyFailed, setIsPrivacyPolicyFailed] = useState(false);
   const [alarmSettingsError, setAlarmSettingsError] = useState<string | null>(null);
@@ -145,15 +108,11 @@ export default function SettingsScreen() {
   }, [showSaveTimesSuccess]);
 
   useEffect(() => {
-    if (settings !== null && (slotsSession === null || slotsSession.epoch !== sessionEpoch)) {
-      // Inicializa na primeira leitura de cada sessão, preservando edições em andamento.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSlots(slotsFromReminderTimes(settings.reminderTimes));
-      setSlotsSession({ epoch: sessionEpoch });
-      setOpenSlotIndex(null);
-      setShowSaveTimesSuccess(false);
-    }
-  }, [sessionEpoch, settings, slotsSession]);
+    // Outra conta não herda o seletor aberto nem a confirmação da anterior.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setOpenSlotIndex(null);
+    setShowSaveTimesSuccess(false);
+  }, [sessionEpoch]);
 
   /**
    * Navegação direta, sem passar por `useOnboardingGate` nem chamar `markOnboardingSeen` — a
@@ -183,20 +142,19 @@ export default function SettingsScreen() {
     }
   }
 
-  function handleToggleSlot(index: number, enabled: boolean): void {
-    setSlots((current) => current.map((slot, slotIndex) => (slotIndex === index ? { ...slot, enabled } : slot)));
+  function handleEditSlot(index: number, change: Parameters<typeof editSlot>[1]): void {
+    setShowSaveTimesSuccess(false);
+    editSlot(index, change);
   }
 
-  function handleChangeSlotTime(index: number, date: Date): void {
-    setSlots((current) =>
-      current.map((slot, slotIndex) => (slotIndex === index ? { ...slot, time: dateToTimeString(date) } : slot)),
-    );
-  }
+  const enabledTimes = enabledTimesOf(slots);
 
-  const enabledTimes = slots
-    .filter((slot) => slot.enabled)
-    .map((slot) => slot.time)
-    .sort();
+  async function handleToggleNotifications(enabled: boolean): Promise<void> {
+    // Ligar salva junto os horários da tela.
+    if ((await toggleNotifications(enabled, enabledTimes)) && enabled) {
+      markSaved();
+    }
+  }
 
   async function handleSaveTimes(): Promise<void> {
     setShowSaveTimesSuccess(false);
@@ -204,6 +162,7 @@ export default function SettingsScreen() {
     const success = await updateReminderTimes(enabledTimes);
 
     if (success) {
+      markSaved();
       setShowSaveTimesSuccess(true);
     }
   }
@@ -239,7 +198,7 @@ export default function SettingsScreen() {
                 accessibilityLabel="Ativar notificações de lembrete"
                 value={settings?.notificationsEnabled ?? false}
                 disabled={isReminderFormDisabled}
-                onChange={(enabled) => void toggleNotifications(enabled, enabledTimes)}
+                onChange={(enabled) => void handleToggleNotifications(enabled)}
               />
             </View>
 
@@ -271,7 +230,7 @@ export default function SettingsScreen() {
                     accessibilityLabel={`Ativar horário ${index + 1}`}
                     value={slot.enabled}
                     disabled={isReminderFormDisabled}
-                    onChange={(enabled) => handleToggleSlot(index, enabled)}
+                    onChange={(enabled) => handleEditSlot(index, { enabled })}
                   />
                 </View>
               ))}
@@ -283,9 +242,15 @@ export default function SettingsScreen() {
                 mode="time"
                 minuteInterval={15}
                 accessibilityLabel={`Horário ${openSlotIndex + 1}`}
-                onChange={(date) => handleChangeSlotTime(openSlotIndex, date)}
+                onChange={(date) => handleEditSlot(openSlotIndex, { time: dateToTimeString(date) })}
                 onClose={() => setOpenSlotIndex(null)}
               />
+            ) : null}
+
+            {hasUnsavedTimes ? (
+              <Text variant="caption" accessibilityLiveRegion="polite">
+                Horários alterados. Eles só valem depois de “Salvar horários”.
+              </Text>
             ) : null}
 
             <Button

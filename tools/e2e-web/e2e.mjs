@@ -120,6 +120,34 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       await waitUntil(async () => (await listDocuments(readings)).length === 1, 'exclusão da medição no servidor');
     }));
 
+  for (const [failure, respond] of [
+    ['sem rede', route => route.abort('internetdisconnected')],
+    ['com o servidor mudo', () => undefined],
+  ]) {
+    test(`Recarregar ${failure} abre o app, com a medição pendente e pronto para registrar`, () =>
+      withSignedInPage(`recarga-${failure.length}`, async ({ context, page, uid }) => {
+        const readings = `users/${uid}/readings`;
+        await saveReading(page, 118, 76);
+        await waitUntil(async () => (await listDocuments(readings)).length === 1, 'primeira medição no servidor');
+        const backend = /^http:\/\/127\.0\.0\.1:(8080|9099)\//;
+        await context.route(backend, respond);
+        await context.setOffline(true);
+        await saveReading(page, 124, 79);
+        // Só os arquivos do app voltam a ser alcançáveis.
+        await context.setOffline(false);
+        await page.reload();
+        await button(page, 'Salvar medição').waitFor({ timeout: 8000 });
+        await saveReading(page, 131, 84);
+        await openTab(page, 'Histórico');
+        await waitUntil(async () => (await rows(page).count()) === 3, 'as três medições na lista');
+        assert.equal((await listDocuments(readings)).length, 1, 'nada novo chega ao servidor');
+
+        await context.unroute(backend);
+        await page.reload();
+        await waitUntil(async () => (await listDocuments(readings)).length === 3, 'medições pendentes no servidor');
+      }));
+  }
+
   // Como no Android, onde o cache do Firestore não sobrevive ao fechamento do app.
   test('Sem servidor nem cache, o Histórico não diz que a conta está vazia', () =>
     withSignedInPage('sem-cache', async ({ context, page, uid }) => {
@@ -250,6 +278,20 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       await openTab(page, 'Ajustes');
       await signOut();
       await button(page, 'Entrar com Google').waitFor();
+    }));
+
+  test('Sem rede, entrar diz o que aconteceu e deixa tentar de novo', () =>
+    withSignedInPage('login-sem-rede', async ({ context, page }) => {
+      await openTab(page, 'Ajustes');
+      await page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true }).click();
+      const signIn = button(page, 'Entrar com Google');
+      await signIn.waitFor();
+      await context.setOffline(true);
+      await signIn.click();
+      await page.getByRole('alert').filter({ visible: true }).waitFor();
+      await context.setOffline(false);
+      await signIn.click();
+      await button(page, 'Salvar medição').waitFor();
     }));
 
   test('Com zoom de 200%, os diálogos rolam e a segunda medição pode ser salva', () =>

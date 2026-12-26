@@ -1222,3 +1222,81 @@ Branch `fix/voz-frases-comuns`, a partir da `staging`.
 | E-197 | **Uma hipótese "12x8" derrubava a fala inteira:** ao lado de "12 por 8", as interpretações divergiam e o resultado era `ambiguous-result`. *Pode* explicar parte das falhas das frases curtas no Samsung (E-042, E-090), mas **não há prova**: o app não registra as hipóteses, por privacidade | `voice-hypotheses.test.ts` |
 
 **Pendente de aparelho:** repetir F1 ("doze por oito") no APK novo e anotar quantas de 10 tentativas acertam.
+
+## Entradas de 26/12/2026 — horários dos lembretes em Ajustes
+
+Branch `fix/horarios-dos-lembretes`, a partir da `staging`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-058 | Ajustes não salva horários repetidos nem uma lista vazia; para não receber avisos, a pessoa desliga "Notificações". "Salvar horários" continua necessário, e a tela passa a dizer quando há alteração não salva. Escolha do assistente | A tela não pode mostrar avisos que não vão tocar |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-198 | **Desligar um horário embaralhava os outros ao reabrir Ajustes.** O servidor só guarda os ligados, e a tela os recolocava pela posição: com 14:00 e 20:00 salvos, mostrava 14:00, 20:00 e um segundo 20:00 desligado. Os avisos agendados estavam certos; religar o terceiro horário é que criava um repetido | `src/lib/reminder-slots.test.ts`; `__tests__/app/(app)/settings.test.tsx` |
+| E-199 | **A tela podia mostrar avisos que não tocariam:** dois horários iguais davam um aviso só, e salvar sem nenhum horário dizia "Horários salvos." e, ao reabrir, mostrava os três ligados | `reminder-lifecycle.test.tsx`, "recusa horários…"; `settings.test.tsx` |
+| E-200 | **Alteração não salva se perdia sem aviso**, e uma mudança feita em outro aparelho não aparecia com o app já aberto | `settings.test.tsx`, "horários dos lembretes" |
+
+**Limite:** o horário desligado não é guardado. Um horário personalizado que foi desligado volta ao padrão do período (08:00, 14:00 ou 20:00) quando o app é reaberto.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-201 | **E-198 conferida no emulador Android 14:** 12 de 12 testes no commit `164b776`. Com o horário da manhã desligado sem rede e o app reaberto, Ajustes mostra desligado o primeiro horário, e os avisos das 14:00 e das 20:00 continuam agendados | Execução 51890047770 de `android-e2e.yml` |
+
+## Entradas de 26/12/2026 — uso ao acaso e sinal fraco
+
+Branch `test/uso-aleatorio`, a partir da `staging`. Dois simuladores sorteiam ações (salvar, corrigir, excluir, perder a rede, perder a resposta do servidor, fechar e reabrir) e comparam o servidor e a lista com o que o app disse que guardou.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-059 | Ao abrir, o app espera o servidor confirmar a conta por cerca de 5 s, e não por 30 s (Web) ou 60 s (Android). Durante a abertura, `navigator.onLine` é informado como falso ao SDK do Auth, que então usa o seu próprio prazo curto. Escolha do assistente | Limitar só o `fetch` não bastaria: o SDK espera antes pelo App Check. A solução depende de um detalhe interno do SDK; `limit-auth-opening.test.ts` usa o SDK real e falha se isso mudar |
+| D-060 | Só o primeiro login espera a gravação do perfil. O aceite da privacidade já confirmado vale mesmo com outra escrita do perfil pendente. Escolha do assistente | A espera segurava a abertura sem proteger nada; o aceite ainda não confirmado continua sem liberar o app |
+| D-061 | O simulador do Android roda no `test:rules` com 12 roteiros; os lotes grandes e o simulador da Web ficam fora do CI. Escolha do assistente | Os lotes levam minutos, e os tempos variam com a carga da máquina |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-202 | **No Android, uma correção podia ser perdida em três situações**, todas com escrita interrompida: corrigir logo ao reabrir o app (a versão antiga da fila sobrescrevia a nova); corrigir ou excluir enquanto a fila ainda era lida; e corrigir enquanto a confirmação anterior era apagada do disco (a cópia ficava presa e era reenviada na abertura seguinte) | `tests/offline-resume.rules.test.ts`; `reading-outbox.test.ts` |
+| E-203 | **Medição salva aparecia como recusada.** Se a resposta do servidor se perdia, a repetição da criação era recusada pelas rules e o app dizia "ainda não foi aceita", com risco de registro em dobro. Agora o app confere se ela já está no servidor | `tests/random-use.rules.test.ts` |
+| E-204 | **Simulador do Android:** antes das correções, 19 de 60 roteiros tinham problema. Depois delas, um lote de 1.500 teve 2 roteiros sem sincronizar. As causas achadas são do ambiente de teste: o cliente gRPC guardava a falha de uma porta reaproveitada (corrigido), e o emulador mandou a quem reconectou uma lista com horário posterior ao de uma gravação confirmada, mas sem ela. No último lote de 1.000, nenhuma medição foi perdida ou duplicada. Em raros casos (o teste aceita até 1%) a lista só é confirmada ao reabrir, e nem todos têm a causa provada | `USO_RODADAS=1000`, `USO_SEMENTE=8000` e `USO_PARALELO=12` em `tests/random-use.rules.test.ts` |
+| E-210 | **Simulador da Web:** 100 de 100 roteiros no último lote. Antes, 4 falhas em 260: três demoraram a sincronizar e uma está nos limites abaixo. Para as três, o defeito do emulador descrito em E-204 é a causa *provável*, não provada. Agora o simulador recarrega a página quando isso acontece e exige que resolva | `USO_RODADAS=100`, `USO_SEMENTE=1000` e `USO_PARALELO=5` em `tools/e2e-web/random-use.mjs` |
+| E-205 | **Sinal fraco e falta de rede na abertura:** recarregar a Web sem rede deixava a tela carregando para sempre, e com o servidor mudo a abertura esperava até 30 s (Web) ou 60 s (Android). No emulador Android 14, com o servidor mudo, o app abriu em 9 s | E2e da Web, "recarregar"; execução 51897977658 de `android-e2e.yml` (13 de 13, commit `7e11fcf`); repetida na 51950189109 (13 de 13, commit `b4e6a1f`) |
+| E-206 | **Entrar ou sair podia falhar sem mensagem nenhuma** | `useSession.test.tsx`; `useSignOut.test.ts`; e2e da Web, login sem rede |
+| E-207 | **Telas que só giravam com o servidor mudo:** o Histórico levava mais de 12 s para dizer que as medições não carregaram (agora 3 s); o aceite da privacidade e a exclusão da conta não diziam nada (agora avisam depois de 10 s, e a operação continua) | `history.test.tsx`; `useAcceptPrivacyConsent.test.ts`; `settings.test.tsx` |
+| E-208 | **O Histórico não mostrava o ano:** uma medição de 30 de setembro de 2025 aparecia igual a uma de 2026 | `src/lib/datetime.test.ts` |
+| E-209 | **O gráfico de 7 e 30 dias incluía um dia a mais** depois de o horário de verão mudar à meia-noite, como em Havana e no Cairo. Em São Paulo, a comparação não achou diferença. Gráfico, PDF, CSV e contagem da semana foram comparados em 1.500 conjuntos sintéticos por fuso, em sete fusos | Roteiro temporário, não versionado; a correção não tem teste automático, porque o fuso do Jest é fixo por processo |
+
+**Limites:** com dois aparelhos na mesma conta, uma escrita antiga não confirmada pode, ao reabrir, sobrescrever a correção feita no outro ou recriar uma medição excluída lá. Com duas abas e sem rede, recarregar uma delas menos de 0,1 s depois de excluir deixa a linha visível na outra, e uma correção feita ali se perde, porque a medição já foi excluída. Entrar na conta com o servidor mudo ainda leva cerca de 30 s até a mensagem.
+
+**Pendente de aparelho:** abertura com sinal fraco real, em que o App Check também demora.
+
+## Entradas de 26/12/2026 — teclado, letra no máximo e temas no Android
+
+Branch `test/android-telas-e-tema-escuro`, a partir da `staging` (contém a `test/android-exportacao-e-letra-grande`). O e2e do Android passou a percorrer as telas com o teclado aberto, a letra no máximo e os dois temas, e as capturas foram olhadas uma a uma.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-062 | O conteúdo se ajusta ao teclado também no Android, e as telas sem barra de abas terminam acima dos botões do sistema. Escolha do assistente | O Expo desenha o app de borda a borda, e com isso o Android não encolhe mais a janela |
+| D-063 | No Android, os campos de número são declarados como de várias linhas, com a tecla de avançar preservada. Escolha do assistente | O Android acha que um campo centralizado de uma linha tem conteúdo escondido ao lado e fica com o gesto de arrastar. Era a saída sem mexer no React Native |
+| D-064 | As telas dividem uma só escuta das medições, e só os documentos que mudaram são validados de novo. Pedido do autor para entrar neste PR | Seis partes do app escutavam a mesma lista, e cada gravação revalidava tudo em cada uma |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-211 | **O teclado cobria o campo em uso no Android.** Em Registrar, com letra normal, Pulso e Observação ficavam atrás dele; com a letra no máximo e o aviso inicial na tela, também Sistólica e Diastólica. Com a correção, nenhum campo medido fica coberto, inclusive na segunda medição e na edição | Antes: execução 51956879049 de `android-e2e.yml`. Depois: execução 51972487844 |
+| E-212 | **Na apresentação, "Próximo" ficava atrás dos botões do Android:** com a navegação de três botões, o toque ia para o sistema, e só "Pular" saía dali | Antes: execução 51961183059. Depois: 51963656754; `Screen.test.tsx` |
+| E-213 | **Relógio e bateria quase invisíveis no tema claro** (contraste 1,0). Agora o contraste medido vai de 4,1 a 20 nas telas percorridas, nos dois temas | Execução 51963656754; `__tests__/app/_layout.test.tsx` |
+| E-214 | **Com a letra no máximo, o gráfico cortava os números do eixo: 220 aparecia como "22".** As datas do gráfico também saíam cortadas, e "Diastólica", "Observação" e o ano no período do CSV partiam em duas linhas | Antes: execução 51958611225. Depois: execução 51972487844; `TrendChart.test.tsx` |
+| E-215 | **CSV e PDF chegam à folha de compartilhamento do Android** com as medições certas, acentos, BOM e uma linha por medição. O PDF foi conferido visualmente: gráfico, tabela e médias corretos | Execução 51956893345 |
+| E-216 | **Arrastar a tela com o dedo sobre a Sistólica ou a Diastólica não rolava a página no Android,** nem com letra normal | Antes: execução 51966510394 (título na mesma posição depois do arraste). Depois: execução 51972487844 |
+| E-217 | **A seta de "Pulso e observação" sumia no Android com o bloco aberto,** em qualquer tamanho de letra | Capturas da execução 51961755134; `__tests__/app/(app)/index.test.tsx` |
+| E-218 | **Salvar com histórico longo ficou mais rápido:** com 1.095 medições (um ano), de 562 ms para 340–434 ms; com 3.285, de 1.462 ms para 591–694 ms. Medido no contêiner, não em celular | Roteiro temporário, não versionado; o comportamento está em `useReadings.test.ts` |
+| E-219 | **A revisão do PDF abria no meio do resumo** para quem rolou até "Preparar relatório". Agora começa pelo título | `ExportPdfDialog.test.tsx` |
+| E-220 | **Bateria completa no emulador Android 14:** 17 de 17 testes, com todas as mudanças acima. O teste do PDF confere a chegada do arquivo; a posição da revisão (E-219) só tem teste no Jest | Execução 51972668323, commit `82174d8` |
+
+| ID | Pendência | Origem |
+|---|---|---|
+| Q-068 | **(autor)** Gravar uma marca de exclusão, para uma medição excluída em outro aparelho não voltar? Muda as rules | Limites de E-210 |
+| Q-069 | **(autor)** Guardar a hora da última alteração em cada medição, para a correção mais nova prevalecer entre aparelhos? Muda as rules | Limites de E-210 |
+
+**Limites:** no emulador, a faixa dos botões do Android ficou clara no tema escuro, que foi ligado com o app aberto; corrigir exige a dependência `expo-navigation-bar`. Além disso, o calendário e o relógio do sistema usam a cor padrão (verde). O emulador usa a navegação por três botões; a navegação por gestos e as fontes próprias de cada fabricante não foram conferidas.
+
+**Pendente de aparelho:** repetir A6 e A7 no próximo APK, com o teclado aberto.
