@@ -10,9 +10,9 @@ export function Screen({ children, contentContainerStyle, ...props }: ScreenProp
     <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-light-bg dark:bg-dark-bg">
       <KeyboardAvoidingView
         style={{ flex: 1 }}
-        // No Android o windowSoftInputMode padrão do Expo ("resize") já reduz a área visível —
-        // aplicar "padding" também aqui causaria dois ajustes de layout competindo entre si.
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        // Também no Android: com a tela de borda a borda, que o Expo liga por padrão, o "resize" do
+        // sistema não encolhe mais o app, e o teclado cobriria o campo em uso.
+        behavior="padding"
         keyboardVerticalOffset={Platform.OS === 'ios' ? 12 : 0}
       >
         <ScrollView

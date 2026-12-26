@@ -1,7 +1,7 @@
 import '../global.css';
 
 import { Stack } from 'expo-router';
-import { ActivityIndicator, View } from 'react-native';
+import { ActivityIndicator, StatusBar, View } from 'react-native';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AccountDeletionProvider } from '@/features/auth/AccountDeletionProvider';
@@ -14,6 +14,7 @@ import { useForegroundPush } from '@/features/reminders/useForegroundPush';
 import { useNotificationRedirect } from '@/features/reminders/useNotificationRedirect';
 import { ReminderSettingsProvider } from '@/features/reminders/useReminderSettings';
 import { ThemePreferenceProvider } from '@/features/theme/useThemePreference';
+import { useColorScheme } from '@/theme/useColorScheme';
 
 function RootNavigator() {
   const { user, isLoading, sessionEpoch } = useSession();
@@ -49,8 +50,12 @@ function RootNavigator() {
 }
 
 export default function RootLayout() {
+  const scheme = useColorScheme();
+
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
+      {/* O app desenha atrás da barra do sistema: sem isto, o relógio e a bateria saem brancos no tema claro. */}
+      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
       {/* Por fora do SessionProvider: a preferência de tema é do APARELHO, não da conta, e precisa
           valer também nas telas de login e no indicador de carregamento abaixo — todos anteriores
           a existir um usuário. */}
