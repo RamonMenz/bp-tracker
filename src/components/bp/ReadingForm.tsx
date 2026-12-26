@@ -117,12 +117,10 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
         className="min-h-[48px] flex-row items-center justify-between gap-2 rounded-2xl border border-light-controlBorder px-4 dark:border-dark-controlBorder"
       >
         <Text variant="body">Pulso e observação</Text>
-        <ChevronDownIcon
-          size={18}
-          color={palette.muted}
-          strokeWidth={2.25}
-          style={{ transform: [{ rotate: areOptionalFieldsOpen ? '180deg' : '0deg' }] }}
-        />
+        {/* Gira a moldura: no Android, girar o próprio ícone tira o desenho da área visível. */}
+        <View style={{ transform: [{ rotate: areOptionalFieldsOpen ? '180deg' : '0deg' }] }}>
+          <ChevronDownIcon size={18} color={palette.muted} strokeWidth={2.25} />
+        </View>
       </Pressable>
 
       {areOptionalFieldsOpen ? (
