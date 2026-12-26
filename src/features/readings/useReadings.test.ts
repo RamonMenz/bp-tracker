@@ -275,3 +275,14 @@ test('só a medição que mudou é lida de novo', async () => {
   await emit([corrected], [first]);
   expect(result.current.readings.map(({ id }) => id)).toEqual(['b']);
 });
+
+test('aberta já sem rede, a tela não herda a confirmação de outra', async () => {
+  const home = await renderHook(useReadings);
+  await act(() => callbacks[0].next(snapshot()));
+  await act(() => callbacks[0].next(snapshot(120, {}, false, true)));
+  const history = await renderHook(useReadings);
+  expect(home.result.current.isServerConfirmed).toBe(true);
+  expect(history.result.current).toMatchObject({ isLoading: false, isServerConfirmed: false });
+  await act(() => callbacks[0].next(snapshot()));
+  expect(history.result.current.isServerConfirmed).toBe(true);
+});

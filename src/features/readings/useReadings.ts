@@ -1,5 +1,5 @@
 import type { FirestoreError } from 'firebase/firestore';
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useState, useSyncExternalStore } from 'react';
 
 import { useSession } from '@/features/auth/useSession';
 import { logError } from '@/lib/logger';
@@ -12,7 +12,7 @@ export interface UseReadingsResult {
   readings: ReadingListItem[];
   isLoading: boolean;
   error: string | null;
-  /** O servidor já confirmou a lista nesta sessão; perder a rede depois disso não a invalida. */
+  /** O servidor já confirmou a lista desde que esta parte da tela abriu; perder a rede depois não a invalida. */
   isServerConfirmed: boolean;
 }
 
@@ -35,6 +35,7 @@ function mapFirestoreError(firestoreError: FirestoreError): string {
 type User = NonNullable<ReturnType<typeof useSession>['user']>;
 
 interface SharedReadings {
+  /** Aqui, `isServerConfirmed` é o do último aviso; cada parte da tela guarda a sua confirmação. */
   state: UseReadingsResult;
   listeners: Set<() => void>;
   close: () => void;
@@ -60,7 +61,7 @@ function open(user: User, target: SharedReadings): void {
     user.uid,
     (readings, isServerConfirmed) => {
       if (!isOpen) return;
-      update({ readings, error: null, isLoading: false, isServerConfirmed: target.state.isServerConfirmed || isServerConfirmed });
+      update({ readings, error: null, isLoading: false, isServerConfirmed });
     },
     (snapshotError) => {
       if (!isOpen) return;
@@ -96,9 +97,12 @@ function subscribe(user: User, notify: () => void): () => void {
 
 export function useReadings(): UseReadingsResult {
   const { user } = useSession();
-  return useSyncExternalStore(
+  const state = useSyncExternalStore(
     useCallback((notify: () => void) => (user === null ? () => undefined : subscribe(user, notify)), [user]),
     () => (user === null ? SIGNED_OUT : shared.get(user)?.state ?? LOADING),
     () => (user === null ? SIGNED_OUT : LOADING),
   );
+  const [confirmedFor, setConfirmedFor] = useState<User | null>(null);
+  if (state.isServerConfirmed && confirmedFor !== user) setConfirmedFor(user);
+  return { ...state, isServerConfirmed: state.isServerConfirmed || (user !== null && confirmedFor === user) };
 }
