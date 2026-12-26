@@ -3,9 +3,57 @@ import * as Print from 'expo-print';
 import { buildReportModel } from '@/lib/report/report-model';
 import { civilDateOf, resolveReportPeriod } from '@/lib/report/report-period';
 
-import { adoptPrintedFile, sweepReportResidues } from './report-pdf-files';
+import { adoptPrintedFile, discardPrintedFile, sweepReportResidues } from './report-pdf-files';
 import type { ReportPdfPipeline } from './report-pdf-platform.types';
 import { A4_HEIGHT_PT, A4_WIDTH_PT, buildReportHtml } from './report-html';
+
+/** Quanto esperar o PDF antes de começar outra tentativa; ele costuma levar menos de 5 s. */
+export const PRINT_RETRY_MS = 8_000;
+/** Com as três, a última ainda tem 14 s dentro do prazo da preparação (`useReportPdf`). */
+export const MAX_PRINT_ATTEMPTS = 3;
+
+/**
+ * O `expo-print` não guarda referência à WebView que monta o PDF: se o Android limpar a memória do
+ * app nesse meio-tempo, ela é descartada e a Promise nunca termina. Por isso uma tentativa que demora
+ * ganha outra ao lado, e vale a que terminar primeiro. A anterior segue valendo porque pode só estar lenta.
+ */
+function printWithRetry(options: Print.FilePrintOptions): Promise<string> {
+  return new Promise((resolve, reject) => {
+    let attempts = 0;
+    let isSettled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+
+    const settle = (finish: () => void) => {
+      isSettled = true;
+      clearTimeout(timer);
+      finish();
+    };
+
+    const start = () => {
+      attempts += 1;
+      if (attempts < MAX_PRINT_ATTEMPTS) {
+        timer = setTimeout(start, PRINT_RETRY_MS);
+      }
+      Print.printToFileAsync(options).then(
+        ({ uri }) => {
+          if (isSettled) {
+            void discardPrintedFile(uri);
+          } else {
+            settle(() => resolve(uri));
+          }
+        },
+        // A exceção do SDK pode citar caminho ou conteúdo: não é repassada.
+        () => {
+          if (!isSettled) {
+            settle(() => reject(new Error('report-print-failed')));
+          }
+        },
+      );
+    };
+
+    start();
+  });
+}
 
 /**
  * Pipeline Android do relatório (spec-relatorio-pdf §7.1): mesmo período e mesmo modelo da Web,
@@ -36,23 +84,15 @@ export const reportPrintPipeline: ReportPdfPipeline = {
     // varredura é registrada lá dentro e não impede o relatório.
     await sweepReportResidues();
 
-    let printedUri: string;
-
-    try {
-      // A4 em pontos; `textZoom` fixo para o documento não mudar com a escala de fonte do sistema
-      // (a interface do app continua respeitando a escala). A exceção do SDK pode citar caminho
-      // ou conteúdo: não é repassada.
-      const result = await Print.printToFileAsync({
-        html: buildReportHtml(model),
-        width: A4_WIDTH_PT,
-        height: A4_HEIGHT_PT,
-        textZoom: 100,
-        base64: false,
-      });
-      printedUri = result.uri;
-    } catch {
-      throw new Error('report-print-failed');
-    }
+    // A4 em pontos; `textZoom` fixo para o documento não mudar com a escala de fonte do sistema
+    // (a interface do app continua respeitando a escala).
+    const printedUri = await printWithRetry({
+      html: buildReportHtml(model),
+      width: A4_WIDTH_PT,
+      height: A4_HEIGHT_PT,
+      textZoom: 100,
+      base64: false,
+    });
 
     return { kind: 'printed-file', uri: await adoptPrintedFile(printedUri, model.fileName) };
   },

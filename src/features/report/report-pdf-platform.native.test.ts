@@ -16,7 +16,7 @@ import {
 import { reportPdfPipeline as webPipeline } from './report-pdf-pipeline';
 import { reportPdfPlatform } from './report-pdf-platform.native';
 import type { PrintedReportPdf, ReportPeriodRequest } from './report-pdf-platform.types';
-import { reportPrintPipeline } from './report-print-pipeline';
+import { MAX_PRINT_ATTEMPTS, PRINT_RETRY_MS, reportPrintPipeline } from './report-print-pipeline';
 
 /**
  * Adaptador Android com `expo-print`, `expo-sharing` e `expo-file-system` SIMULADOS: o sistema de
@@ -219,6 +219,47 @@ describe('adaptador Android — geração (expo-print simulado)', () => {
     await expect(render()).rejects.toThrow(/^report-print-failed$/);
     expect(filesUnder(CACHE)).toEqual([]);
     expectLogsWithoutContent();
+  });
+
+  it('expo-print que nunca responde: outra tentativa começa sozinha e entrega o PDF', async () => {
+    mockPrint.mockImplementationOnce(() => new Promise(() => undefined));
+
+    const rendering = render();
+    await jest.advanceTimersByTimeAsync(PRINT_RETRY_MS - 1);
+    expect(mockPrint).toHaveBeenCalledTimes(1);
+    await jest.advanceTimersByTimeAsync(1);
+
+    const pdf = await rendering;
+    expect(mockPrint).toHaveBeenCalledTimes(2);
+    expect(filesUnder(CACHE)).toEqual([pdf.uri]);
+    await jest.advanceTimersByTimeAsync(PRINT_RETRY_MS * MAX_PRINT_ATTEMPTS);
+    expect(mockPrint).toHaveBeenCalledTimes(2);
+  });
+
+  it('a tentativa lenta que termina depois da outra não deixa cópia no cache', async () => {
+    const printed = mockPrint.getMockImplementation();
+    if (!printed) throw new Error('esperava o expo-print simulado');
+    mockPrint.mockImplementationOnce(async (options) => {
+      await new Promise((resolve) => setTimeout(resolve, PRINT_RETRY_MS + 1000));
+      return printed(options);
+    });
+
+    const rendering = render();
+    await jest.advanceTimersByTimeAsync(PRINT_RETRY_MS);
+    const pdf = await rendering;
+    await jest.advanceTimersByTimeAsync(2000);
+
+    expect(printCount).toBeGreaterThan(1);
+    expect(filesUnder(CACHE)).toEqual([pdf.uri]);
+  });
+
+  it('se nenhuma tentativa responde, o número delas é limitado', async () => {
+    mockPrint.mockImplementation(() => new Promise(() => undefined));
+
+    void render();
+    await jest.advanceTimersByTimeAsync(PRINT_RETRY_MS * (MAX_PRINT_ATTEMPTS + 3));
+
+    expect(mockPrint).toHaveBeenCalledTimes(MAX_PRINT_ATTEMPTS);
   });
 
   it('falha ao mover: apaga o original e a pasta, sem deixar cópia clínica órfã', async () => {
