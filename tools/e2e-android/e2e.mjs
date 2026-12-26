@@ -650,9 +650,9 @@ test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em t
   await captureThemes('ajustes-fim');
   await until('o topo de Ajustes', shows('Como usar o app'), { act: scrollUp });
   await tap('Como usar o app', shows('Pular apresentação'));
-  for (const step of [2, 3, 4]) {
-    await tap('Próximo', shows(`Passo ${step} de 4`));
-    await captureThemes(`boas-vindas-${step}`);
+  for (const [index, title] of ['Como medir corretamente', 'O que significa cada categoria', 'Pronto para começar'].entries()) {
+    await tap('Próximo', shows(title));
+    await captureThemes(`boas-vindas-${index + 2}`);
   }
   await tap('Começar a registrar', shows(/^Ajustes/));
   assert.deepEqual(themeProblems, []);
