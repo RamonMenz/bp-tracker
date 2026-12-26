@@ -8,6 +8,7 @@ import { limitAuthOpening } from './limit-auth-opening';
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 
 const originalFetch = globalThis.fetch;
+const originalNavigator = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
 const neverAnswers = () => new Promise<never>(() => undefined);
 let appCount = 0;
 
@@ -31,10 +32,14 @@ async function openApp({ isLimited = true, isAppCheckStuck = false } = {}) {
 beforeEach(() => {
   jest.useFakeTimers();
   globalThis.fetch = jest.fn(neverAnswers);
+  // O do React Native, sem `onLine` nem `connection`. O Node só tem um a partir da versão 21.
+  Object.defineProperty(globalThis, 'navigator', { configurable: true, value: { product: 'ReactNative' } });
 });
 afterEach(() => {
   jest.useRealTimers();
   globalThis.fetch = originalFetch;
+  if (originalNavigator) Object.defineProperty(globalThis, 'navigator', originalNavigator);
+  else Reflect.deleteProperty(globalThis, 'navigator');
 });
 
 test('o motivo do limite: sozinho, o SDK espera meio minuto pelo servidor mudo (um, no Android)', async () => {
