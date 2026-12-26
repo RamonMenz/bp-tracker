@@ -16,6 +16,8 @@ passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
 | — | Voltar na edição leva ao Histórico, e reabrir a medição não traz o que foi digitado |
 | A6/W7 | Com a letra normal e no máximo do Android: o teclado não cobre o campo em uso em Registrar, na segunda medição e na edição; nenhum texto encosta na borda; os botões dos diálogos de exportação são alcançáveis; a página rola com o dedo sobre um campo de número; a tecla de avançar leva da sistólica à diastólica |
 | A7 | Nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas, da entrada aos Ajustes |
+| — | Num celular pequeno (360 dp), com gestos e a letra no máximo: o caminho inteiro, da medição à apresentação, pode ser usado, e cada passo da apresentação abre do começo |
+| — | Com o celular deitado: o que foi digitado em pé continua, o teclado não esconde o campo nem na segunda medição, e dá para salvar |
 | A9 | CSV e PDF chegam à folha de compartilhamento com as medições certas |
 | A8 | Voltar do Android depois de pular a apresentação não a reabre |
 
