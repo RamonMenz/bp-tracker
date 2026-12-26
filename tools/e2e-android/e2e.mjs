@@ -779,6 +779,60 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
   }
 }));
 
+test('com o celular deitado, o que foi digitado continua e dá para terminar a medição', () => withOldReadings(async () => {
+  const problems = [];
+  const show = async (name) => {
+    await sleep(1500);
+    capture(`deitado-${name}`);
+    for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${name}: "${text}" encosta na borda`);
+  };
+  const turn = async (rotation) => {
+    shell('settings', 'put', 'system', 'accelerometer_rotation', '0');
+    shell('settings', 'put', 'system', 'user_rotation', rotation);
+    display = rotation === '1' ? { width: 2400, height: 1080 } : { width: 1080, height: 2400 };
+    await sleep(3000);
+  };
+  shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
+  try {
+    await restartApp();
+    await fill('Sistólica', '187');
+    await turn('1');
+    await until('a Sistólica continua preenchida', screen => pick(screen, 'Sistólica').some(({ text }) => text === '187'), { act: scrollDown });
+    await show('registrar');
+    await openKeyboard('Diastólica');
+    capture('deitado-teclado');
+    const field = pick(readScreen(), 'Diastólica').find(({ isField }) => isField);
+    report(`# deitado, Diastólica: campo de ${field?.top} a ${field?.bottom}, teclado em ${keyboardTop()}`);
+    if (!field || field.bottom > keyboardTop()) problems.push('Diastólica atrás do teclado');
+    shell('input', 'text', '117');
+    await sleep(1000);
+    if (isKeyboardOpen()) shell('input', 'keyevent', KEYCODE_BACK);
+    await waitFor('Salvar medição', { scroll: true });
+    await show('registrar-salvar');
+    await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000 });
+    await show('convite');
+    await tap('Medir novamente', shows('Segunda medição'));
+    await show('segunda');
+    await openKeyboard('Diastólica');
+    capture('deitado-segunda-teclado');
+    shell('input', 'keyevent', KEYCODE_BACK);
+    await cancelDialog();
+    await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
+    await show('historico');
+    await tap('Gerar relatório PDF', shows('Período do relatório'));
+    await show('pdf');
+    await cancelDialog();
+    await waitFor(/^187 por 117/, { scroll: true });
+    await show('historico-lista');
+    await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+    await show('ajustes');
+    assert.deepEqual(problems, []);
+  } finally {
+    await turn('0');
+    shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
+  }
+}));
+
 test('Voltar depois de pular a apresentação não a reabre', async () => {
   setAirplaneMode(false);
   await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
