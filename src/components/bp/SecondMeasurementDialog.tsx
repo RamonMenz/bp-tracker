@@ -4,6 +4,7 @@ import { Modal, ScrollView, TextInput, View } from 'react-native';
 import { BpNumberInput } from '@/components/bp/BpNumberInput';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { focusOnWeb } from '@/components/ui/focusOnWeb';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Text } from '@/components/ui/Text';
 import { computeBpFieldErrors, isBpPairValid } from '@/features/readings/reading-field-errors';
@@ -52,6 +53,7 @@ export function SecondMeasurementDialog({
 
   const diastolicRef = useRef<TextInput>(null);
   const pulseRef = useRef<TextInput>(null);
+  const saveRef = useRef<View>(null);
 
   const values = { systolic, diastolic, pulse };
   // Mesmas regras do formulário grande (reading-field-errors.ts), não uma segunda cópia delas.
@@ -93,6 +95,8 @@ export function SecondMeasurementDialog({
                 maxLength={3}
                 errorMessage={fieldErrors.systolic ?? undefined}
                 onDigitsComplete={() => diastolicRef.current?.focus()}
+                returnKeyType="next"
+                onSubmitEditing={() => diastolicRef.current?.focus()}
               />
               <BpNumberInput
                 ref={diastolicRef}
@@ -103,6 +107,8 @@ export function SecondMeasurementDialog({
                 maxLength={3}
                 errorMessage={fieldErrors.diastolic ?? undefined}
                 onDigitsComplete={() => pulseRef.current?.focus()}
+                returnKeyType="next"
+                onSubmitEditing={() => pulseRef.current?.focus()}
               />
             </View>
 
@@ -118,6 +124,7 @@ export function SecondMeasurementDialog({
                 maxLength={3}
                 errorMessage={fieldErrors.pulse ?? undefined}
                 returnKeyType="done"
+                onSubmitEditing={() => focusOnWeb(saveRef)}
               />
               {/* Coluna vazia só para o pulso não esticar pela largura toda — o BpNumberInput é
                   flex-1 e, sozinho, ficaria com o dobro da caixa dos campos de cima. */}
@@ -131,6 +138,7 @@ export function SecondMeasurementDialog({
                 (o app nunca desativa allowFontScaling — §4.7) os rótulos não cabem em meia linha. */}
             <View className="gap-3">
               <Button
+                ref={saveRef}
                 label="Salvar segunda medição"
                 onPress={() => onSubmit(values)}
                 loading={isSaving}

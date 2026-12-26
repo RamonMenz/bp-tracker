@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { useLocalSearchParams } from 'expo-router';
+import { useIsFocused } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { TextInput, View } from 'react-native';
 
@@ -19,6 +19,7 @@ import { useDailyCount } from '@/features/readings/useDailyCount';
 import { useLastReading } from '@/features/readings/useLastReading';
 import { useReadingForm } from '@/features/readings/useReadingForm';
 import { useSecondMeasurementFlow } from '@/features/readings/useSecondMeasurementFlow';
+import { useFocusFromReminder } from '@/features/reminders/useFocusFromReminder';
 import { useSkipCoveredReminder } from '@/features/reminders/useSkipCoveredReminder';
 import { PhotoEntry } from '@/screens/PhotoEntry';
 import { VoiceEntry } from '@/screens/VoiceEntry';
@@ -30,16 +31,17 @@ const DISCLAIMER_DISMISSED_KEY = 'bp-tracker:disclaimer-dismissed';
 export default function RecordScreen() {
   const form = useReadingForm();
   const flow = useSecondMeasurementFlow();
+  const isFocused = useIsFocused();
   const { sessionEpoch } = useSession();
   const syncStatus = useReadingSyncStatus(sessionEpoch);
   const { lastReading, isLoading: isLastReadingLoading } = useLastReading();
   const dailyCount = useDailyCount();
   useSkipCoveredReminder();
-  const { autoFocus } = useLocalSearchParams<{ autoFocus?: string }>();
 
   const [showDisclaimer, setShowDisclaimer] = useState(false);
 
   const systolicRef = useRef<TextInput>(null);
+  useFocusFromReminder(systolicRef);
 
   useEffect(() => {
     AsyncStorage.getItem(DISCLAIMER_DISMISSED_KEY)
@@ -89,15 +91,6 @@ export default function RecordScreen() {
     });
   }
 
-  // Toque no lembrete (local ou push) manda para cá com autoFocus=systolic — quem tocou quer
-  // registrar, não navegar. O atraso dá tempo da transição de tela terminar antes do focus().
-  useEffect(() => {
-    if (autoFocus === 'systolic') {
-      const timeout = setTimeout(() => systolicRef.current?.focus(), 300);
-      return () => clearTimeout(timeout);
-    }
-  }, [autoFocus]);
-
   // QUALQUER pop-up sobre o formulário tem que escondê-lo do leitor de tela: atrás do scrim o
   // bloco continua montado e navegável por gestos, então quem usa leitor de tela sairia do pop-up
   // sem perceber e passearia por um conteúdo que, para quem enxerga, está coberto (CLAUDE.md
@@ -137,8 +130,9 @@ export default function RecordScreen() {
       {/* Em 'idle' nada disto existe — o formulário continua sendo a primeira coisa da tela, e o
           caminho de registrar em ≤10s (CLAUDE.md §1) segue intacto para quem só quer uma medição.
           Nos outros três estados (offer, measuring, summary) o que sai daqui é sempre um pop-up,
-          nunca um card no scroll da tela. */}
-      {flow.state !== 'idle' ? (
+          nunca um card no scroll da tela. Um Modal cobre o app inteiro: com outra aba aberta, ele
+          espera a volta a Registrar. */}
+      {flow.state !== 'idle' && isFocused ? (
         <SecondMeasurementCard
           state={flow.state}
           secondsRemaining={flow.secondsRemaining}

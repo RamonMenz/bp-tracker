@@ -11,6 +11,8 @@ import { findUid, getDocument, listDocuments } from '../e2e-web/harness.mjs';
 const PACKAGE = 'com.ramonmenz.bptracker';
 const APK = process.env.E2E_APK;
 const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-android-evidence';
+// O travamento conhecido aparece em cerca de 1 a cada 100 aberturas: para procurá-lo, peça centenas.
+const OPENINGS = Number(process.env.E2E_OPENINGS || 12);
 const KEYCODE_HOME = '3';
 const KEYCODE_BACK = '4';
 const KEYCODE_DELETE = '67';
@@ -86,6 +88,7 @@ async function until(description, isDone, { timeout = 60_000, act = () => {} } =
 }
 
 const scrollDown = () => shell('input', 'swipe', '500', '1400', '500', '900', '300');
+const scrollUp = () => shell('input', 'swipe', '500', '900', '500', '1400', '300');
 
 const waitFor = (target, { timeout, scroll = false } = {}) =>
   until(`aparece ${target}`, shows(target), { timeout, act: () => { if (scroll) scrollDown(); } });
@@ -110,6 +113,8 @@ function tap(target, isDone, { timeout = 90_000 } = {}) {
   });
 }
 
+const isKeyboardOpen = () => /mInputShown=true/.test(shell('dumpsys', 'input_method'));
+
 async function fill(label, value) {
   // O rótulo acima do campo tem o mesmo nome, e tocar nele não dá foco.
   const field = screen => pick(screen, label).find(({ isField }) => isField);
@@ -129,23 +134,27 @@ async function fill(label, value) {
     },
   });
   // Só fecha o teclado; sem ele aberto, Voltar sairia do app.
-  if (/mInputShown=true/.test(shell('dumpsys', 'input_method'))) shell('input', 'keyevent', KEYCODE_BACK);
+  if (isKeyboardOpen()) shell('input', 'keyevent', KEYCODE_BACK);
 }
 
 /**
- * As threads do app num registro de ANR: a principal inteira, as outras resumidas. Quando a máquina
- * virtual não responde, o Android grava só as pilhas nativas, e a principal deixa de se chamar "main":
- * nos dois formatos ela é a que tem o número do processo.
+ * Pilhas de todas as threads do app travado, com a principal primeiro. Lidas por fora do processo
+ * (debuggerd): nos travamentos vistos a máquina virtual não responde, e o registro de ANR do Android
+ * sai sem pilha nenhuma. Exige root, e só vale enquanto o app ainda está travado.
  */
-function appThreads(dump) {
-  const section = dump.split(/^(?=----- pid \d+ at )/m).find(text => text.includes(`Cmd line: ${PACKAGE}\n`));
-  if (!section) return `sem o processo do app; registrados: ${(dump.match(/^Cmd line: .*/gm) ?? []).join(', ')}`;
-  const pid = /^----- pid (\d+)/.exec(section)[1];
-  const threads = section.split(/\n\s*\n/).filter(text => /^\s*"/.test(text));
+async function reportStuckApp() {
+  if (hasStuckReport) return;
+  hasStuckReport = true;
+  const pid = shell('pidof', PACKAGE).trim();
+  if (!pid) return report('# travado: o processo do app não existe mais');
+  await becomeRoot();
+  const threads = adb('shell', `debuggerd -b ${pid} 2>&1 || true`).split(/\n(?="[^\n]*sysTid=)/);
   const isMain = text => new RegExp(`sysTid=${pid}\\b`).test(text);
-  return [...threads.filter(isMain), ...threads.filter(text => !isMain(text))]
-    .map(text => text.trim().split('\n').slice(0, isMain(text) ? 80 : 14).join('\n')).join('\n\n');
+  report(`== threads de ${pid}, ${threads.length} trechos`);
+  return report([...threads.filter(isMain), ...threads.filter(text => !isMain(text))]
+    .map(text => text.trim().split('\n').slice(0, isMain(text) ? 120 : 45).join('\n')).join('\n\n'));
 }
+let hasStuckReport = false;
 
 // ---------- Aparelho ----------
 
@@ -276,12 +285,7 @@ after(async () => {
   // Motivo de cada aviso e a carga da máquina naquele momento.
   report(shell('logcat', '-d', '-s', 'ActivityManager:E').split('\n').slice(0, 80).join('\n'));
   report(shell('dumpsys', 'activity', 'lastanr').split('\n').slice(0, 40).join('\n'));
-  // Só o root lê o que a thread principal fazia.
-  await becomeRoot();
-  // O primeiro aviso é o que mostra a causa; os seguintes, se ela continua a mesma.
-  for (const file of shell('ls', '/data/anr').split('\n').filter(name => name.startsWith('anr_')).slice(0, 2)) {
-    report(`== ${file}\n${appThreads(shell('cat', `/data/anr/${file}`))}`);
-  }
+  await reportStuckApp();
 });
 
 test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma única vez', async () => {
@@ -315,10 +319,15 @@ test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma �
 test('reabrir sem rede, várias vezes seguidas, não trava o app', async () => {
   setAirplaneMode(true);
   await sleep(3000);
-  for (let opening = 1; opening <= 12; opening += 1) {
+  for (let opening = 1; opening <= OPENINGS; opening += 1) {
     closeApp();
     openApp();
-    await until(`abertura ${opening} sem rede`, shows('Registrar medição'));
+    try {
+      await until(`abertura ${opening} sem rede`, shows('Registrar medição'));
+    } catch (error) {
+      await reportStuckApp();
+      throw error;
+    }
   }
   assert.equal(anrCount, 0, 'nenhum aviso de "não está respondendo"');
   setAirplaneMode(false);
@@ -444,6 +453,14 @@ test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app 
   await waitForReminders('os três horários voltaram', WITHOUT_NEXT);
 });
 
+/** Toca no aviso que está na barra: o formulário abre já com o teclado. */
+async function openReminder() {
+  shell('cmd', 'statusbar', 'expand-notifications');
+  // O formulário, e não o título: a tela pode estar rolada desde os testes anteriores.
+  await tap('Hora de medir sua pressão', screen => pick(screen, 'Sistólica').some(({ isField }) => isField));
+  await until('o teclado abre na Sistólica', isKeyboardOpen);
+}
+
 test('apagar a medição devolve o aviso, que chega na hora e abre o formulário', async () => {
   await tap(/^Histórico/, shows(/^Excluir medição de/));
   await tap(/^Excluir medição de/, shows('Excluir'));
@@ -455,9 +472,7 @@ test('apagar a medição devolve o aviso, que chega na hora e abre o formulário
   shell('input', 'keyevent', KEYCODE_HOME);
   await advanceClockTo(14);
   await sleep(15_000);
-  shell('cmd', 'statusbar', 'expand-notifications');
-  // O formulário, e não o título: a tela pode estar rolada desde os testes anteriores.
-  await tap('Hora de medir sua pressão', screen => pick(screen, 'Sistólica').some(({ isField }) => isField));
+  await openReminder();
 });
 
 test('medir com o app aberto pelo ícone tira o lembrete da barra', async () => {
@@ -474,4 +489,30 @@ test('medir com o app aberto pelo ícone tira o lembrete da barra', async () => 
   assert.ok(isInTray('reminder-20:00'), 'abrir o app sem medir não pode tirar o aviso');
   // Sem ler a tela depois do toque: a contagem da segunda medição a mantém em mudança.
   await tap('Salvar medição', () => !isInTray('reminder-20:00'));
+});
+
+test('o convite esquecido não junta a medição seguinte à anterior', async () => {
+  // O teste anterior salvou 118 por 76 e não respondeu ao convite da segunda medição.
+  shell('input', 'keyevent', KEYCODE_HOME);
+  await advanceClockTo(21);
+  // O relógio do aparelho está à frente do servidor, que recusaria uma medição no futuro.
+  setAirplaneMode(true);
+  openApp();
+  // Com o convite aberto, a leitura da tela só traz ele, sem as abas nem os campos.
+  await until('o convite some e o formulário volta', screen =>
+    shows(/^Ajustes/)(screen) && pick(screen, 'Sistólica').some(({ isField }) => isField), { act: scrollUp });
+  await fill('Sistólica', '142');
+  await fill('Diastólica', '91');
+  await tap('Salvar medição', shows('Não, obrigado'), { timeout: 180_000 });
+  await tap('Não, obrigado', isGone('Não, obrigado'));
+  // Juntada à anterior, apareceria a média das duas.
+  await tap(/^Histórico/, shows(/^142 por 91/));
+});
+
+test('o lembrete seguinte, com o app ainda aberto, também abre com o teclado', async () => {
+  shell('input', 'keyevent', KEYCODE_HOME);
+  await advanceClockTo(24 + 8);
+  await waitForTray('o aviso das 08:00 do dia seguinte está na barra', () => isInTray('reminder-08:00'));
+  assert.equal(isKeyboardOpen(), false, 'fora do app, o teclado está fechado');
+  await openReminder();
 });

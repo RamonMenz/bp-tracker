@@ -243,6 +243,58 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       assert.ok(badge.x >= value.x + value.width || badge.y >= value.y + value.height, 'selo sobre o valor');
     }, { viewport: { width: 206, height: 440 } }));
 
+  test('O convite da segunda medição não cobre outra aba nem espera pela próxima medição do dia', () =>
+    withSignedInPage('convite', async ({ page, uid }) => {
+      const offer = page.getByText('Quer confirmar com uma segunda medição?');
+      // Começa seis horas atrás: as rules recusam medição no futuro, e o servidor segue a hora real.
+      await page.clock.install({ time: Date.now() - 6 * 60 * 60_000 });
+      await page.getByLabel('Sistólica', { exact: true }).fill('120');
+      await page.getByLabel('Diastólica', { exact: true }).fill('80');
+      // No mesmo instante, para a troca de aba vir antes de o salvamento terminar.
+      await page.evaluate(() => {
+        const find = (role, text) => [...document.querySelectorAll(`[role=${role}]`)].find(element => element.textContent.includes(text));
+        find('button', 'Salvar medição').click();
+        find('tab', 'Histórico').click();
+      });
+      await rows(page).first().waitFor();
+      assert.equal(await offer.isVisible(), false, 'o convite não pode cobrir o Histórico');
+      await openTab(page, 'Registrar');
+      await offer.waitFor();
+
+      // Seis horas depois, sem resposta ao convite: a medição nova é um registro novo.
+      await page.clock.fastForward('06:00:00');
+      await offer.waitFor({ state: 'hidden' });
+      await saveReading(page, 150, 95);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 2, 'duas medições no servidor');
+      const systolics = (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => fields.systolic.integerValue);
+      assert.deepEqual(systolics.sort(), ['120', '150']);
+    }));
+
+  test('Só com o teclado, Enter leva de campo em campo até Salvar', () =>
+    withSignedInPage('enter', async ({ page }) => {
+      const type = async (systolic, diastolic) => {
+        await page.keyboard.type(systolic);
+        await page.keyboard.press('Enter');
+        await page.keyboard.type(diastolic);
+        await page.keyboard.press('Enter');
+      };
+      const isFocused = name => page.waitForFunction(label => document.activeElement?.getAttribute('aria-label') === label, name);
+      await page.getByLabel('Sistólica', { exact: true }).focus();
+      await type('98', '65');
+      await isFocused('Salvar medição');
+      assert.equal(await page.getByRole('dialog').count(), 0, 'o Enter do campo não pode salvar sozinho');
+      await page.keyboard.press('Enter');
+      await button(page, 'Medir novamente').click();
+
+      await page.getByRole('dialog').getByLabel('Sistólica', { exact: true }).focus();
+      await type('96', '63');
+      await isFocused('Pulso');
+      await page.keyboard.press('Enter');
+      await isFocused('Salvar segunda medição');
+      await page.keyboard.press('Enter');
+      await visible(page, 'Média das duas medições');
+    }));
+
   test('Leitor de tela: títulos, estados e nomes chegam à árvore de acessibilidade', () =>
     withSignedInPage('leitor', async ({ page }) => {
       const role = (name, options) => page.getByRole(name, options).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
