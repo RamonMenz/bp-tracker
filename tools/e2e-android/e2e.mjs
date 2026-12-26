@@ -183,7 +183,16 @@ let hasStuckReport = false;
 
 // ---------- Aparelho ----------
 
-const setAirplaneMode = isOn => shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
+const SDK = Number(shell('getprop', 'ro.build.version.sdk'));
+const ANDROID_11 = 30;
+const ANDROID_12 = 31;
+
+function setAirplaneMode(isOn) {
+  if (SDK >= ANDROID_11) return shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
+  // Antes do Android 11 não há comando para o modo avião: desligar as duas redes tem o mesmo efeito no app.
+  for (const network of ['wifi', 'data']) shell('svc', network, isOn ? 'disable' : 'enable');
+  return undefined;
+}
 const closeApp = () => shell('am', 'force-stop', PACKAGE);
 /** Reabre com todas as telas no topo. Procurar um botão antes de o app abrir rolaria a tela que aparecesse. */
 async function restartApp() {
@@ -220,7 +229,7 @@ function scheduledReminders() {
   const today = Math.floor((Date.now() + offsetHours * HOUR) / DAY);
   const alarms = new Map();
   for (const block of shell('dumpsys', 'alarm').split(/(?=Alarm\{)/)) {
-    const when = new RegExp(`^Alarm\\{[^}]* origWhen (\\d+) [^}]*${PACKAGE}\\}`).exec(block)?.[1];
+    const when = new RegExp(`^Alarm\\{[^}]* (?:origWhen|when) (\\d+) [^}]*${PACKAGE}\\}`).exec(block)?.[1];
     if (when === undefined || !/^.*\n\s*tag=.*expo\.modules\.notifications/.test(block)) continue;
     const local = Number(when) + offsetHours * HOUR;
     const time = new Date(local).toISOString().slice(11, 16);
@@ -536,7 +545,11 @@ test('CSV e PDF chegam à folha de compartilhamento com as medições', () => wi
 /** Topo do teclado na tela, ou null com ele fechado. */
 function keyboardTop() {
   const [, top] = /type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]*visible=true/.exec(shell('dumpsys', 'window')) ?? [];
-  return top === undefined ? null : Number(top);
+  if (top !== undefined) return Number(top);
+  if (SDK >= ANDROID_12 || !isKeyboardOpen()) return null;
+  // Antes do Android 12 o formato é outro: vale a área em que o teclado recebe toques.
+  const [, area] = /touchable region=SkRegion\(\(\d+,(\d+),/.exec(shell('dumpsys', 'window', 'InputMethod')) ?? [];
+  return area === undefined ? null : Number(area);
 }
 
 async function openKeyboard(target) {
@@ -880,7 +893,8 @@ test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', asyn
   const screen = await tap('Ativar notificações de lembrete', current => shows(ALLOW)(current) || isOn(current));
   if (shows(ALLOW)(screen)) await tap(ALLOW, isOn);
   report(`# depois de ligar: ${permission()}`);
-  await waitForReminders('o aviso das 14:00 de hoje não está agendado', WITHOUT_NEXT, { timing: 'pode atrasar' });
+  // Antes do Android 12 não há permissão a pedir: os avisos já nascem exatos.
+  await waitForReminders('o aviso das 14:00 de hoje não está agendado', WITHOUT_NEXT, { timing: SDK >= ANDROID_12 ? 'pode atrasar' : 'exato' });
 
   await tap('Ativar o segundo aviso', () => scheduledReminders().has('0 20:30'));
   await waitForReminders('o segundo aviso das 14:00 também não', [...WITHOUT_NEXT, ...withFollowUp(WITHOUT_NEXT)]);
@@ -888,11 +902,12 @@ test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', asyn
 });
 
 test('a permissão de alarmes aberta por Ajustes torna os avisos exatos', async () => {
+  if (SDK < ANDROID_12) return assert.ok(isGone('Permitir avisos na hora certa')(readScreen()), 'não há o que permitir nesta versão');
   await tap('Permitir avisos na hora certa', shows(/^Alarms & reminders$/i));
   await tap('BP Tracker', shows(/^Allow setting alarms and reminders/i));
   await tap(/^Allow setting alarms and reminders/i, () => /allow/.test(shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM')));
   openApp();
-  await waitForReminders('os avisos são exatos', WITHOUT_NEXT, { timing: 'exato' });
+  return waitForReminders('os avisos são exatos', WITHOUT_NEXT, { timing: 'exato' });
 });
 
 test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app e sobe depois', async () => {
