@@ -30,13 +30,14 @@ function snapshot(systolic = 120, patch: Record<string, unknown> = {}, pending =
   const data = { systolic, diastolic: 80, pulse: null, note: null, source: 'manual',
     createdAt: new Date('2026-01-01T10:00:00Z'), measuredAt: new Date('2026-01-01T10:00:00Z'), ...patch };
   const localEstimate = new Date('2026-01-01T10:00:01Z');
-  return { metadata: { fromCache }, docs: [{
+  const docs = [{
     id: 'synthetic-doc',
     data: (options?: SnapshotOptions) => pending
       ? { ...data, createdAt: options?.serverTimestamps === 'estimate' ? localEstimate : null }
       : data,
     metadata: { hasPendingWrites: pending },
-  }] } as unknown as QuerySnapshot;
+  }];
+  return { metadata: { fromCache }, docs, docChanges: () => docs.map(doc => ({ doc })) } as unknown as QuerySnapshot;
 }
 
 const formValues = { systolic: '120', diastolic: '80', pulse: '', note: '', measuredAt: new Date('2026-01-01T10:00:00Z') };
@@ -102,7 +103,7 @@ test('aceita o histórico vazio durante a limpeza e ignora snapshots atrasados d
   await act(() => listener.next(snapshot()));
   expect(result.current.readings).toHaveLength(1);
 
-  await act(() => listener.next({ docs: [], metadata: { fromCache: false } } as unknown as QuerySnapshot));
+  await act(() => listener.next({ docs: [], docChanges: () => [], metadata: { fromCache: false } } as unknown as QuerySnapshot));
   expect(result.current).toEqual({ readings: [], isLoading: false, error: null, isServerConfirmed: true });
   expect(listener.unsubscribe).not.toHaveBeenCalled();
 
@@ -209,7 +210,7 @@ test('rejeição real após reconectar derruba a linha local e mostra erro segur
 
   await act(() => {
     server.reject({ code: 'permission-denied', message: 'SENTINELA-SINTETICA' });
-    callbacks[0].next({ docs: [], metadata: { fromCache: false } } as unknown as QuerySnapshot);
+    callbacks[0].next({ docs: [], docChanges: () => [], metadata: { fromCache: false } } as unknown as QuerySnapshot);
   });
   expect(result.current.history.readings).toEqual([]);
   await answerWhetherItExists(false);
@@ -226,4 +227,51 @@ test('validação bloqueia antes de chegar ao Firestore', async () => {
   });
   expect(result.current.form.error).toBe('A sistólica deve ser maior que a diastólica.');
   expect(setDoc).not.toHaveBeenCalled();
+});
+
+test('todas as partes da tela dividem uma escuta só, que fecha com a última', async () => {
+  const home = await renderHook(useReadings);
+  await act(() => callbacks[0].next(snapshot(125)));
+  const history = await renderHook(useReadings);
+  expect(onSnapshot).toHaveBeenCalledTimes(1);
+  // Quem chega depois já encontra a lista.
+  expect(history.result.current).toMatchObject({ isLoading: false, isServerConfirmed: true });
+  await act(() => callbacks[0].next(snapshot(130)));
+  expect([home, history].map(({ result }) => result.current.readings[0].systolic)).toEqual([130, 130]);
+
+  await home.unmount();
+  expect(callbacks[0].unsubscribe).not.toHaveBeenCalled();
+  await history.unmount();
+  expect(callbacks[0].unsubscribe).toHaveBeenCalledTimes(1);
+});
+
+test('depois de um erro, abrir outra tela tenta de novo', async () => {
+  const home = await renderHook(useReadings);
+  await act(() => callbacks[0].error({ code: 'unavailable', message: '' } as FirestoreError));
+  expect(home.result.current.error).toMatch(/Sem conexão/);
+  const history = await renderHook(useReadings);
+  expect(history.result.current).toMatchObject({ error: null, isLoading: true });
+  await act(() => callbacks[1].next(snapshot(125)));
+  expect(home.result.current).toMatchObject({ error: null, isLoading: false });
+  expect(home.result.current.readings).toHaveLength(1);
+});
+
+test('só a medição que mudou é lida de novo', async () => {
+  const { result } = await renderHook(useReadings);
+  const reads: string[] = [];
+  const document = (id: string, systolic: number) => {
+    const [source] = snapshot(systolic).docs;
+    return { ...source, id, data: () => { reads.push(id); return source.data(); } };
+  };
+  const [first, second] = [document('a', 120), document('b', 125)];
+  const emit = (docs: unknown[], changed: unknown[]) => act(() => callbacks[0].next(
+    { docs, docChanges: () => changed.map(doc => ({ doc })), metadata: { fromCache: false } } as unknown as QuerySnapshot));
+  await emit([first, second], [first, second]);
+  reads.length = 0;
+  const corrected = document('b', 140);
+  await emit([first, corrected], [corrected]);
+  expect(reads).toEqual(['b']);
+  expect(result.current.readings.map(({ systolic }) => systolic)).toEqual([120, 140]);
+  await emit([corrected], [first]);
+  expect(result.current.readings.map(({ id }) => id)).toEqual(['b']);
 });

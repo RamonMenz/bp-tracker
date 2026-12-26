@@ -1,5 +1,5 @@
 import type { FirestoreError } from 'firebase/firestore';
-import { useEffect, useState } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 
 import { useSession } from '@/features/auth/useSession';
 import { logError } from '@/lib/logger';
@@ -32,37 +32,73 @@ function mapFirestoreError(firestoreError: FirestoreError): string {
   return GENERIC_MESSAGE;
 }
 
+type User = NonNullable<ReturnType<typeof useSession>['user']>;
+
+interface SharedReadings {
+  state: UseReadingsResult;
+  listeners: Set<() => void>;
+  close: () => void;
+}
+
+const SIGNED_OUT: UseReadingsResult = { readings: [], isLoading: false, error: null, isServerConfirmed: false };
+const LOADING: UseReadingsResult = { ...SIGNED_OUT, isLoading: true };
+
+/**
+ * Uma escuta por sessão, dividida por todas as partes da tela que usam o histórico: cada escuta a mais
+ * refaria a mesma lista a cada medição. A chave é o objeto do usuário, e não o uid, porque entrar de
+ * novo na mesma conta é outra sessão.
+ */
+const shared = new Map<User, SharedReadings>();
+
+function open(user: User, target: SharedReadings): void {
+  let isOpen = true;
+  const update = (state: UseReadingsResult): void => {
+    target.state = state;
+    target.listeners.forEach((notify) => notify());
+  };
+  const unsubscribe = subscribeReadings(
+    user.uid,
+    (readings, isServerConfirmed) => {
+      if (!isOpen) return;
+      update({ readings, error: null, isLoading: false, isServerConfirmed: target.state.isServerConfirmed || isServerConfirmed });
+    },
+    (snapshotError) => {
+      if (!isOpen) return;
+      logError('readings.snapshot', new Error('reading-snapshot-failed'), { uid: user.uid });
+      update({ ...target.state, error: mapFirestoreError(snapshotError), isLoading: false });
+    },
+  );
+  target.close = () => { isOpen = false; unsubscribe(); };
+}
+
+function subscribe(user: User, notify: () => void): () => void {
+  let target = shared.get(user);
+  if (target === undefined) {
+    target = { state: LOADING, listeners: new Set(), close: () => undefined };
+    shared.set(user, target);
+    open(user, target);
+  } else if (target.state.error !== null) {
+    // O SDK encerra a escuta que falhou: quem chega depois tenta de novo, para todos.
+    target.close();
+    target.state = { ...target.state, error: null, isLoading: true };
+    target.listeners.forEach((notifyOther) => notifyOther());
+    open(user, target);
+  }
+  const current = target;
+  current.listeners.add(notify);
+  return () => {
+    current.listeners.delete(notify);
+    if (current.listeners.size > 0) return;
+    shared.delete(user);
+    current.close();
+  };
+}
+
 export function useReadings(): UseReadingsResult {
   const { user } = useSession();
-  const [state, setState] = useState<UseReadingsResult & { owner: typeof user }>({
-    owner: null, readings: [], isLoading: true, error: null, isServerConfirmed: false,
-  });
-
-  useEffect(() => {
-    // Sincronização do listener externo, inclusive limpeza na troca/logout.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    setState({ owner: user, readings: [], isLoading: user !== null, error: null, isServerConfirmed: false });
-    if (user === null) return;
-    let active = true;
-
-    const unsubscribe = subscribeReadings(
-      user.uid,
-      (readings, isServerConfirmed) => {
-        if (!active) return;
-        setState(previous => ({ owner: user, readings, error: null, isLoading: false,
-          isServerConfirmed: previous.isServerConfirmed || isServerConfirmed }));
-      },
-      (snapshotError) => {
-        if (!active) return;
-        logError('readings.snapshot', new Error('reading-snapshot-failed'), { uid: user.uid });
-        setState(previous => ({ ...previous, error: mapFirestoreError(snapshotError), isLoading: false }));
-      },
-    );
-
-    return () => { active = false; unsubscribe(); };
-  }, [user]);
-
-  // Também protege o primeiro render da nova conta, antes do cleanup do effect.
-  if (state.owner !== user) return { readings: [], isLoading: user !== null, error: null, isServerConfirmed: false };
-  return { readings: state.readings, isLoading: state.isLoading, error: state.error, isServerConfirmed: state.isServerConfirmed };
+  return useSyncExternalStore(
+    useCallback((notify: () => void) => (user === null ? () => undefined : subscribe(user, notify)), [user]),
+    () => (user === null ? SIGNED_OUT : shared.get(user)?.state ?? LOADING),
+    () => (user === null ? SIGNED_OUT : LOADING),
+  );
 }
