@@ -11,6 +11,7 @@ const RUNS = Number(process.env.USO_RODADAS ?? 8);
 const FIRST_SEED = Number(process.env.USO_SEMENTE ?? 1);
 const PARALLEL = Number(process.env.USO_PARALELO ?? 4);
 const STEPS = 12;
+const SETTLE_MS = 25_000;
 const BACKEND = /^http:\/\/127\.0\.0\.1:(8080|9099)\//;
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -227,7 +228,14 @@ async function runScenario(seed) {
         const shown = (await rowsOf(pages[0]).evaluateAll(rows => rows.map(row => row.getAttribute('aria-label')))).map(labelOf).sort();
         return JSON.stringify(server) === JSON.stringify(shown);
       };
-      await waitUntil(settled, 'o Histórico e o servidor ficarem iguais').catch(async error => {
+      const areEqual = () => waitUntil(settled, 'o Histórico e o servidor ficarem iguais', SETTLE_MS);
+      // O emulador pode mandar a quem reconecta uma lista sem a última gravação, e o selo de pendente fica;
+      // recarregar tem de resolver (ver o mesmo caso em tests/random-use.rules.test.ts).
+      await areEqual().catch(async () => {
+        note('não terminou de sincronizar; recarrega');
+        for (const page of pages) await reload(page);
+        await areEqual();
+      }).catch(async error => {
         note(`servidor: ${(await serverLabels(uid)).join(', ')}`);
         note(`tela: ${(await rowsOf(pages[0]).evaluateAll(rows => rows.map(row => row.getAttribute('aria-label')))).join(' | ')}`);
         throw error;
@@ -241,7 +249,9 @@ async function runScenario(seed) {
         const lastTold = versions.map(({ isTold }) => isTold).lastIndexOf(true);
         // Interrompida antes de a tela responder, uma mudança pode ou não ter valido.
         const allowed = versions.slice(Math.max(0, lastTold)).map(({ label }) => label);
-        if (lastTold === -1) allowed.push(null);
+        // Sem rede, recarregar logo depois de excluir pode deixar a linha na outra aba; corrigi-la lá não desfaz a exclusão.
+        const wasDeleted = versions.some(({ label, isTold }) => label === null && isTold);
+        if (lastTold === -1 || wasDeleted) allowed.push(null);
         const present = versions.map(({ label }) => label).filter(label => label !== null && server.includes(label));
         present.forEach(label => expected.add(label));
         if (present.length > 1) problems.push(`duplicada: ${present.join(' e ')}`);

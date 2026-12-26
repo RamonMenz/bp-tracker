@@ -8,6 +8,10 @@ export interface FlakyNetwork {
   close: () => Promise<void>;
 }
 
+// Sorteada abaixo da faixa que o sistema distribui. O gRPC lembra das falhas por endereço: uma porta
+// reaproveitada de um roteiro anterior nasceria em espera.
+let nextPort = 20_000 + Math.floor(Math.random() * 8_000);
+
 export async function startFlakyNetwork(host: string, port: number): Promise<FlakyNetwork> {
   let mode: 'up' | 'mute' | 'down' = 'up';
   const pairs = new Set<[Socket, Socket]>();
@@ -33,7 +37,12 @@ export async function startFlakyNetwork(host: string, port: number): Promise<Fla
       socket.on('close', drop);
     }
   });
-  await new Promise<void>((resolve) => { server.listen(0, '127.0.0.1', resolve); });
+  await new Promise<void>((resolve) => {
+    const listen = () => server.listen(nextPort++, '127.0.0.1');
+    server.on('error', listen);
+    server.on('listening', resolve);
+    listen();
+  });
 
   const cut = () => pairs.forEach(([client, upstream]) => { client.destroy(); upstream.destroy(); });
   return {

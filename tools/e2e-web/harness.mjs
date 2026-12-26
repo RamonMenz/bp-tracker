@@ -98,8 +98,8 @@ export async function findUid(email) {
   return userInfo.find(user => user.email === email)?.localId;
 }
 
-export async function waitUntil(condition, description) {
-  const deadline = Date.now() + TIMEOUT;
+export async function waitUntil(condition, description, timeout = TIMEOUT) {
+  const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {
     if (await condition()) return;
     await new Promise(resolve => setTimeout(resolve, 200));
