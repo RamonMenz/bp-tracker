@@ -96,19 +96,17 @@ function useSessionState(): UseSessionResult {
     return () => { active = false; currentIdentity.current = null; unsubscribe(); };
   }, []);
 
+  // Entrar e sair não mexem em `isLoading`: ele troca o app inteiro pela roda de carregamento, e a tela
+  // que fez o pedido perderia a mensagem de erro. Quem muda a sessão é só o observador acima.
   async function signIn(): Promise<void> {
-    setIsLoading(true);
     try {
       await signInWithGoogle();
     } catch (error) {
       throw error instanceof Error ? error : new Error(GENERIC_SIGN_IN_MESSAGE);
-    } finally {
-      setIsLoading(false);
     }
   }
 
   async function signOut(): Promise<void> {
-    setIsLoading(true);
     const uid = auth.currentUser?.uid;
     try {
       await firebaseSignOut(auth);
@@ -116,8 +114,6 @@ function useSessionState(): UseSessionResult {
       const message =
         getErrorCode(error) === 'auth/network-request-failed' ? NETWORK_MESSAGE : GENERIC_SIGN_OUT_MESSAGE;
       throw new Error(message);
-    } finally {
-      setIsLoading(false);
     }
 
     if (uid === undefined) return;

@@ -280,6 +280,20 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       await button(page, 'Entrar com Google').waitFor();
     }));
 
+  test('Sem rede, entrar diz o que aconteceu e deixa tentar de novo', () =>
+    withSignedInPage('login-sem-rede', async ({ context, page }) => {
+      await openTab(page, 'Ajustes');
+      await page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true }).click();
+      const signIn = button(page, 'Entrar com Google');
+      await signIn.waitFor();
+      await context.setOffline(true);
+      await signIn.click();
+      await page.getByRole('alert').filter({ visible: true }).waitFor();
+      await context.setOffline(false);
+      await signIn.click();
+      await button(page, 'Salvar medição').waitFor();
+    }));
+
   test('Com zoom de 200%, os diálogos rolam e a segunda medição pode ser salva', () =>
     withSignedInPage('zoom', async ({ page, uid }) => {
       await page.getByLabel('Sistólica', { exact: true }).fill('150');
