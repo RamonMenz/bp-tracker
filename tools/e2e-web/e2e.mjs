@@ -148,6 +148,25 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       }));
   }
 
+  test('Se o servidor se cala com o app aberto, CSV e PDF saem com a cópia do aparelho e avisam', () =>
+    withSignedInPage('servidor-calado', async ({ context, page, uid }) => {
+      await saveReading(page, 118, 76);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      await openTab(page, 'Histórico');
+      await context.route(/^http:\/\/127\.0\.0\.1:(8080|9099)\//, () => undefined);
+
+      // "Tudo" é a lista que o Histórico já escuta; outro período precisa perguntar ao servidor.
+      await button(page, 'Exportar CSV').click();
+      await page.getByRole('radio', { name: 'Últimos 7 dias', exact: true }).click();
+      await button(page, 'Exportar').click();
+      await page.getByText(/^Sem resposta do servidor/).waitFor({ timeout: 20_000 });
+      await button(page, 'Cancelar').last().click();
+
+      await button(page, 'Gerar relatório PDF').click();
+      await button(page, 'Preparar relatório').click();
+      await page.getByText('Revisar relatório').waitFor({ timeout: 25_000 });
+    }));
+
   // Como no Android, onde o cache do Firestore não sobrevive ao fechamento do app.
   test('Sem servidor nem cache, o Histórico não diz que a conta está vazia', () =>
     withSignedInPage('sem-cache', async ({ context, page, uid }) => {

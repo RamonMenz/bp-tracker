@@ -4,6 +4,7 @@ import {
   doc,
   getDocFromCache,
   getDocs,
+  getDocsFromCache,
   onSnapshot,
   orderBy,
   query,
@@ -12,9 +13,11 @@ import {
   updateDoc,
   waitForPendingWrites,
   where,
+  type DocumentData,
   type FieldValue,
   type DocumentReference,
   type FirestoreError,
+  type Query,
   type QueryConstraint,
   type QuerySnapshot,
   type Unsubscribe,
@@ -358,6 +361,24 @@ function toSourceSnapshot(uid: string, snapshot: QuerySnapshot): ReportSourceSna
   return { readings, fromCache: snapshot.metadata.fromCache, omittedCount };
 }
 
+/** O mesmo prazo do SDK para se dar por sem rede. Ele só o aplica ao conectar, não a uma conexão que se cala. */
+export const SERVER_READ_WAIT_MS = 10_000;
+
+/** Pergunta ao servidor e, se ele não responde, lê a cópia do aparelho (`metadata.fromCache`). */
+async function readServerOrCache(source: Query<DocumentData>): Promise<QuerySnapshot<DocumentData>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      getDocs(source),
+      new Promise<QuerySnapshot<DocumentData>>((resolve, reject) => {
+        timer = setTimeout(() => getDocsFromCache(source).then(resolve, reject), SERVER_READ_WAIT_MS);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /**
  * Leitura única (não é um listener) — usada pelo export, que só precisa de uma fotografia do
  * histórico. `range`, quando informado, filtra por `measuredAt` — o MESMO campo do `orderBy`, o
@@ -372,7 +393,7 @@ export async function getAllReadings(uid: string, range?: ReadingDateRange): Pro
       constraints.push(where('measuredAt', '>=', range.start), where('measuredAt', '<=', range.end));
     }
 
-    const snapshot = await getDocs(query(collection(firestore, readingsCollectionPath(uid)), ...constraints));
+    const snapshot = await readServerOrCache(query(collection(firestore, readingsCollectionPath(uid)), ...constraints));
 
     return toSourceSnapshot(uid, snapshot);
   } catch (error) {
@@ -406,7 +427,7 @@ export async function getReadingsForReport(uid: string, range: ReportReadingsRan
 
     constraints.push(where('measuredAt', '<', range.endExclusive));
 
-    const snapshot = await getDocs(query(collection(firestore, readingsCollectionPath(uid)), ...constraints));
+    const snapshot = await readServerOrCache(query(collection(firestore, readingsCollectionPath(uid)), ...constraints));
 
     return toSourceSnapshot(uid, snapshot);
   } catch (error) {
