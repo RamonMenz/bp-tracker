@@ -838,3 +838,29 @@ test('o lembrete seguinte, com o app ainda aberto, também abre com o teclado', 
   assert.equal(isKeyboardOpen(), false, 'fora do app, o teclado está fechado');
   await openReminder();
 });
+
+test('diagnostico: reabrir logo depois de mudar a letra', async () => {
+  const results = { corrida: [], controle: [] };
+  const isUp = () => shows(/^Ajustes/)(readScreen());
+  for (let index = 0; index < 48; index += 1) {
+    const kind = index % 4 === 3 ? 'controle' : 'corrida';
+    const delay = kind === 'controle' ? 5000 : (index % 8) * 60;
+    shell('settings', 'put', 'system', 'font_scale', '2.0');
+    await sleep(3000);
+    shell('logcat', '-c');
+    shell('settings', 'put', 'system', 'font_scale', '1.0');
+    await sleep(delay);
+    closeApp();
+    const state = /LaunchState: (\w+)/.exec(shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`))?.[1];
+    let up = false;
+    for (const end = Date.now() + 20_000; !up && Date.now() < end;) up = isUp();
+    results[kind].push(`${delay}ms:${state}:${up ? 'ok' : 'SUMIU'}`);
+    if (!up || state !== 'COLD') {
+      const log = shell('logcat', '-d', '-b', 'main,system,crash,events', '-v', 'time').split('\n')
+        .filter(line => /ramonmenz|Fatal signal|FATAL|DEBUG|tombstone/.test(line));
+      report(`# --- ${kind} ${delay} ms, ${state}, ${up ? 'ok' : 'SUMIU'}\n${log.slice(0, 60).map(line => `# ${line.slice(0, 230)}`).join('\n')}`);
+    }
+    if (!up) openApp();
+  }
+  report(`# RESUMO ${JSON.stringify(results)}`);
+});
