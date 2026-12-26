@@ -1242,3 +1242,29 @@ Branch `fix/horarios-dos-lembretes`, a partir da `staging`.
 | ID | Evidência | Como reproduzir |
 |---|---|---|
 | E-201 | **E-198 conferida no emulador Android 14:** 12 de 12 testes no commit `164b776`. Com o horário da manhã desligado sem rede e o app reaberto, Ajustes mostra desligado o primeiro horário, e os avisos das 14:00 e das 20:00 continuam agendados | Execução 51890047770 de `android-e2e.yml` |
+
+## Entradas de 26/12/2026 — uso ao acaso e sinal fraco
+
+Branch `test/uso-aleatorio`, a partir da `staging`. Dois simuladores sorteiam ações (salvar, corrigir, excluir, perder a rede, perder a resposta do servidor, fechar e reabrir) e comparam o servidor e a lista com o que o app disse que guardou.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-059 | Ao abrir, o app espera o servidor confirmar a conta por cerca de 5 s, e não por 30 s (Web) ou 60 s (Android). Durante a abertura, `navigator.onLine` é informado como falso ao SDK do Auth, que então usa o seu próprio prazo curto. Escolha do assistente | Limitar só o `fetch` não bastaria: o SDK espera antes pelo App Check. A solução depende de um detalhe interno do SDK; `limit-auth-opening.test.ts` usa o SDK real e falha se isso mudar |
+| D-060 | Só o primeiro login espera a gravação do perfil. O aceite da privacidade já confirmado vale mesmo com outra escrita do perfil pendente. Escolha do assistente | A espera segurava a abertura sem proteger nada; o aceite ainda não confirmado continua sem liberar o app |
+| D-061 | O simulador do Android roda no `test:rules` com 12 roteiros; os lotes grandes e o simulador da Web ficam fora do CI. Escolha do assistente | Os lotes levam minutos, e os tempos variam com a carga da máquina |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-202 | **No Android, uma correção podia ser perdida em três situações**, todas com escrita interrompida: corrigir logo ao reabrir o app (a versão antiga da fila sobrescrevia a nova); corrigir ou excluir enquanto a fila ainda era lida; e corrigir enquanto a confirmação anterior era apagada do disco (a cópia ficava presa e era reenviada na abertura seguinte) | `tests/offline-resume.rules.test.ts`; `reading-outbox.test.ts` |
+| E-203 | **Medição salva aparecia como recusada.** Se a resposta do servidor se perdia, a repetição da criação era recusada pelas rules e o app dizia "ainda não foi aceita", com risco de registro em dobro. Agora o app confere se ela já está no servidor | `tests/random-use.rules.test.ts` |
+| E-204 | **Simulador do Android:** antes das correções, 19 de 60 roteiros tinham problema. Depois delas, um lote de 1.500 teve 2 roteiros sem sincronizar. As causas achadas são do ambiente de teste: o cliente gRPC guardava a falha de uma porta reaproveitada (corrigido), e o emulador mandou a quem reconectou uma lista com horário posterior ao de uma gravação confirmada, mas sem ela. No último lote de 1.000, nenhuma medição foi perdida ou duplicada. Em raros casos (o teste aceita até 1%) a lista só é confirmada ao reabrir, e nem todos têm a causa provada | `USO_RODADAS=1000`, `USO_SEMENTE=8000` e `USO_PARALELO=12` em `tests/random-use.rules.test.ts` |
+| E-210 | **Simulador da Web:** 100 de 100 roteiros no último lote. Antes, 4 falhas em 260: três demoraram a sincronizar e uma está nos limites abaixo. Para as três, o defeito do emulador descrito em E-204 é a causa *provável*, não provada. Agora o simulador recarrega a página quando isso acontece e exige que resolva | `USO_RODADAS=100`, `USO_SEMENTE=1000` e `USO_PARALELO=5` em `tools/e2e-web/random-use.mjs` |
+| E-205 | **Sinal fraco e falta de rede na abertura:** recarregar a Web sem rede deixava a tela carregando para sempre, e com o servidor mudo a abertura esperava até 30 s (Web) ou 60 s (Android). No emulador Android 14, com o servidor mudo, o app abriu em 9 s | E2e da Web, "recarregar"; execução 51897977658 de `android-e2e.yml` (13 de 13, commit `7e11fcf`); repetida na 51950189109 (13 de 13, commit `b4e6a1f`) |
+| E-206 | **Entrar ou sair podia falhar sem mensagem nenhuma** | `useSession.test.tsx`; `useSignOut.test.ts`; e2e da Web, login sem rede |
+| E-207 | **Telas que só giravam com o servidor mudo:** o Histórico levava mais de 12 s para dizer que as medições não carregaram (agora 3 s); o aceite da privacidade e a exclusão da conta não diziam nada (agora avisam depois de 10 s, e a operação continua) | `history.test.tsx`; `useAcceptPrivacyConsent.test.ts`; `settings.test.tsx` |
+| E-208 | **O Histórico não mostrava o ano:** uma medição de 30 de setembro de 2025 aparecia igual a uma de 2026 | `src/lib/datetime.test.ts` |
+| E-209 | **O gráfico de 7 e 30 dias incluía um dia a mais** depois de o horário de verão mudar à meia-noite, como em Havana e no Cairo. Em São Paulo, a comparação não achou diferença. Gráfico, PDF, CSV e contagem da semana foram comparados em 1.500 conjuntos sintéticos por fuso, em sete fusos | Roteiro temporário, não versionado; a correção não tem teste automático, porque o fuso do Jest é fixo por processo |
+
+**Limites:** com dois aparelhos na mesma conta, uma escrita antiga não confirmada pode, ao reabrir, sobrescrever a correção feita no outro ou recriar uma medição excluída lá. Com duas abas e sem rede, recarregar uma delas menos de 0,1 s depois de excluir deixa a linha visível na outra, e uma correção feita ali se perde, porque a medição já foi excluída. Entrar na conta com o servidor mudo ainda leva cerca de 30 s até a mensagem.
+
+**Pendente de aparelho:** abertura com sinal fraco real, em que o App Check também demora.

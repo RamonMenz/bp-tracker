@@ -183,6 +183,24 @@ test('salva a média offline no mesmo documento e aguarda os dois ACKs', async (
   expect(result.current.sync).toMatchObject({ pending: 0, synchronized: true, error: null });
 });
 
+/** Depois de uma criação recusada, o repositório pergunta ao servidor se a medição já está lá. */
+async function answerWhetherItExists(exists: boolean) {
+  const lookup = callbacks.at(-1)!;
+  await act(() => lookup.next({ exists: () => !exists, metadata: { fromCache: true } } as unknown as QuerySnapshot));
+  await act(() => lookup.next({ exists: () => exists, metadata: { fromCache: false } } as unknown as QuerySnapshot));
+  expect(lookup.unsubscribe).toHaveBeenCalledTimes(1);
+}
+
+test('repetição recusada de uma medição que já está no servidor conta como sincronizada', async () => {
+  const { result } = await renderHook(useRegistrationAndHistory);
+  const server = offlineWrite();
+  await act(async () => { await result.current.form.addReading(formValues); });
+  await act(() => server.reject({ code: 'permission-denied' }));
+  expect(result.current.sync).toMatchObject({ pending: 1, error: null });
+  await answerWhetherItExists(true);
+  expect(result.current.sync).toMatchObject({ pending: 0, synchronized: true, error: null });
+});
+
 test('rejeição real após reconectar derruba a linha local e mostra erro seguro', async () => {
   const { result } = await renderHook(useRegistrationAndHistory);
   const server = offlineWrite();
@@ -194,6 +212,7 @@ test('rejeição real após reconectar derruba a linha local e mostra erro segur
     callbacks[0].next({ docs: [], metadata: { fromCache: false } } as unknown as QuerySnapshot);
   });
   expect(result.current.history.readings).toEqual([]);
+  await answerWhetherItExists(false);
   // O formulário já tinha sido limpo: a cópia do aparelho fica e a mensagem diz isso.
   expect(result.current.sync).toMatchObject({ pending: 0, synchronized: false,
     error: 'Uma medição guardada neste aparelho ainda não foi aceita pelo servidor. O app tentará de novo na próxima abertura.' });

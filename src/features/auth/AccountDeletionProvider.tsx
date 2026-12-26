@@ -5,6 +5,7 @@ import { ConfirmDialog, type ConfirmDialogProps } from '@/components/ui/ConfirmD
 
 import { deleteAccount, watchPendingAccountDeletion, type AccountDeletionResult } from './deleteAccount';
 import { DeleteAccountContext } from './useDeleteAccount';
+import { useIsSlow } from './useIsSlow';
 import { useSession } from './useSession';
 
 interface AccountConfirmation {
@@ -27,6 +28,7 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   const [pendingUid, setPendingUid] = useState<string | null>(null);
   const [deletingUid, setDeletingUid] = useState<string | null>(null);
   const [signOutError, setSignOutError] = useState(false);
+  const isSlow = useIsSlow(deletingUid !== null);
 
   useEffect(() => {
     if (uid === undefined) return;
@@ -75,7 +77,9 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
     dialog = {
       visible: true,
       title: 'Excluindo conta',
-      message: 'Aguarde enquanto confirmamos a exclusão.',
+      message: isSlow
+        ? 'Está demorando mais que o normal. Verifique sua conexão e mantenha o app aberto até a confirmação.'
+        : 'Aguarde enquanto confirmamos a exclusão.',
       confirmLabel: 'Excluindo conta',
       isBusy: true,
       onConfirm: () => undefined,

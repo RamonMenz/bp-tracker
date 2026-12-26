@@ -27,6 +27,10 @@ const GENERIC_SIGN_IN_MESSAGE = 'Não foi possível entrar. Tente novamente.';
 const GENERIC_SIGN_OUT_MESSAGE = 'Não foi possível sair. Tente novamente.';
 const NETWORK_MESSAGE = 'Sem conexão com a internet. Verifique sua rede e tente novamente.';
 
+/** Com sinal ruim o servidor pode demorar a responder ou a falhar, e o registro não depende do perfil. Ao
+ *  abrir o app, conta também o tempo gasto para conferir a conta guardada. */
+const PROFILE_WAIT_MS = 3_000;
+
 function getErrorCode(error: unknown): string | undefined {
   if (error !== null && typeof error === 'object' && 'code' in error) {
     const code = (error as { code: unknown }).code;
@@ -44,10 +48,12 @@ function useSessionState(): UseSessionResult {
     let active = true;
     let generation = 0;
     let observedUser: User | null | undefined;
+    const startedAt = Date.now();
     const unsubscribe = onIdTokenChanged(auth, (nextUser) => {
       // Um novo login pode substituir o objeto User sem mudar o UID. Refresh do
       // token do mesmo objeto conserva o epoch e a revisão em andamento.
       if (!active || observedUser === nextUser) return;
+      const isOpening = observedUser === undefined;
       observedUser = nextUser;
       const currentGeneration = ++generation;
       // Retirar a identidade anterior antes de aguardar qualquer sincronização.
@@ -73,33 +79,34 @@ function useSessionState(): UseSessionResult {
 
       // Falha ao sincronizar o perfil não deve travar o login — o próximo
       // login (ou a próxima abertura do app) tenta de novo.
-      ensureUserProfile(nextUser)
-        .catch(() => undefined)
-        .finally(() => {
-          if (!active || currentGeneration !== generation) return;
-          const nextIdentity = { user: nextUser, epoch: { id: currentGeneration } };
-          currentIdentity.current = nextIdentity;
-          setIdentity(nextIdentity);
-          setIsLoading(false);
-        });
+      let isReleased = false;
+      const release = () => {
+        clearTimeout(timeout);
+        if (isReleased || !active || currentGeneration !== generation) return;
+        isReleased = true;
+        const nextIdentity = { user: nextUser, epoch: { id: currentGeneration } };
+        currentIdentity.current = nextIdentity;
+        setIdentity(nextIdentity);
+        setIsLoading(false);
+      };
+      const timeout = setTimeout(release, isOpening ? PROFILE_WAIT_MS - (Date.now() - startedAt) : PROFILE_WAIT_MS);
+      ensureUserProfile(nextUser).catch(() => undefined).finally(release);
     });
 
     return () => { active = false; currentIdentity.current = null; unsubscribe(); };
   }, []);
 
+  // Entrar e sair não mexem em `isLoading`: ele troca o app inteiro pela roda de carregamento, e a tela
+  // que fez o pedido perderia a mensagem de erro. Quem muda a sessão é só o observador acima.
   async function signIn(): Promise<void> {
-    setIsLoading(true);
     try {
       await signInWithGoogle();
     } catch (error) {
       throw error instanceof Error ? error : new Error(GENERIC_SIGN_IN_MESSAGE);
-    } finally {
-      setIsLoading(false);
     }
   }
 
   async function signOut(): Promise<void> {
-    setIsLoading(true);
     const uid = auth.currentUser?.uid;
     try {
       await firebaseSignOut(auth);
@@ -107,8 +114,6 @@ function useSessionState(): UseSessionResult {
       const message =
         getErrorCode(error) === 'auth/network-request-failed' ? NETWORK_MESSAGE : GENERIC_SIGN_OUT_MESSAGE;
       throw new Error(message);
-    } finally {
-      setIsLoading(false);
     }
 
     if (uid === undefined) return;

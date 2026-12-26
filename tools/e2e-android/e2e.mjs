@@ -336,6 +336,26 @@ test('reabrir sem rede, várias vezes seguidas, não trava o app', async () => {
   await waitFor(/^125 por 85(?!.*pendente)/i);
 });
 
+test('com o servidor mudo, como em sinal fraco, o app abre em segundos', async () => {
+  await becomeRoot();
+  // O Android continua com rede, mas os pedidos aos emuladores somem sem resposta nem erro.
+  const muteServer = isOn => shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '-m', 'multiport', '--dports', '8080,9099', '-j', 'DROP');
+  closeApp();
+  muteServer(true);
+  try {
+    const start = Date.now();
+    openApp();
+    await until('abertura com o servidor mudo', shows('Registrar medição'), { timeout: 120_000 });
+    // Sem o limite, o SDK de login espera 60 s. A folga é da leitura da tela, lenta no emulador.
+    assert.ok(Date.now() - start < 40_000, `abriu em ${Math.round((Date.now() - start) / 1000)} s`);
+  } finally {
+    muteServer(false);
+  }
+  closeApp();
+  openApp();
+  await tap(/^Histórico/, shows(/^125 por 85(?!.*pendente)/i), { timeout: 180_000 });
+});
+
 test('a hora de uma medição pode ser corrigida, não só o dia', async () => {
   const SWITCH_TO_TEXT = /text input mode/i;
   const opened = await tap(/^125 por 85/, shows('Editar medição'));

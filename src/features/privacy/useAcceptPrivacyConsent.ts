@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { writePrivacyConsent } from '@/features/auth/auth.repo';
+import { useIsSlow } from '@/features/auth/useIsSlow';
 import { useSession } from '@/features/auth/useSession';
 import { PRIVACY_POLICY_VERSION } from '@/lib/legal';
 
@@ -11,6 +12,8 @@ export interface UseAcceptPrivacyConsentResult {
 }
 
 const NOT_SIGNED_IN_MESSAGE = 'Sessão expirada. Faça login novamente.';
+const SLOW_MESSAGE =
+  'O servidor ainda não respondeu. Verifique sua conexão e mantenha o app aberto: ele continua sozinho quando a resposta chegar.';
 const GENERIC_MESSAGE = 'Não foi possível registrar sua autorização. Tente novamente.';
 
 /**
@@ -21,6 +24,7 @@ export function useAcceptPrivacyConsent(): UseAcceptPrivacyConsentResult {
   const { user } = useSession();
   const [isSaving, setIsSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const isSlow = useIsSlow(isSaving);
 
   async function accept(): Promise<boolean> {
     if (user === null) {
@@ -42,5 +46,5 @@ export function useAcceptPrivacyConsent(): UseAcceptPrivacyConsentResult {
     }
   }
 
-  return { accept, isSaving, error };
+  return { accept, isSaving, error: isSlow ? SLOW_MESSAGE : error };
 }

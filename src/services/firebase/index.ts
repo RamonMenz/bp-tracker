@@ -3,10 +3,13 @@ import { crashReporter } from '@/services/crashReporter';
 
 import { initAppCheck } from './appCheck';
 import { auth } from './firebase';
+import { limitAuthOpening } from './limit-auth-opening';
 
 // O Metro resolve './firebase' para firebase.native.ts ou firebase.web.ts conforme a plataforma —
 // é o que mantém a diferença de plataforma fora do código de aplicação (CLAUDE.md §3.3).
 export { app, auth, firestore } from './firebase';
+
+limitAuthOpening(auth);
 
 /**
  * Antes de `initAppCheck()` de propósito: o próprio `initAppCheck` chama `logError` quando não

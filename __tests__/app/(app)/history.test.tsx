@@ -415,6 +415,15 @@ describe('HistoryScreen — sem resposta do servidor', () => {
     expect(screen.getByRole('button', { name: 'Registrar agora' })).toBeOnTheScreen();
   });
 
+  it('avisa no mesmo prazo quando nem a primeira resposta do aparelho chegou', async () => {
+    useReadings.mockReturnValue({ readings: [], isLoading: true, error: null, isServerConfirmed: false });
+    await render(<HistoryScreen />);
+    expect(screen.getByLabelText('Carregando histórico')).toBeOnTheScreen();
+
+    await act(() => jest.advanceTimersByTime(3000));
+    expect(screen.getByText('Suas medições não carregaram')).toBeOnTheScreen();
+  });
+
   it('avisa que a lista pode estar incompleta e retira o aviso quando o servidor confirma', async () => {
     useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: false });
     const { rerender } = await render(<HistoryScreen />);

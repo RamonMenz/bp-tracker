@@ -9,6 +9,7 @@
 
 const timeFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 const dayMonthFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long' });
+const fullDateFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: 'long', year: 'numeric' });
 const shortDateTimeFormatter = new Intl.DateTimeFormat('pt-BR', {
   day: '2-digit',
   month: '2-digit',
@@ -48,7 +49,7 @@ export function formatShortDate(date: Date): string {
   return shortDateFormatter.format(date);
 }
 
-/** "Hoje" / "Ontem" / "12 de agosto" — cabeçalho de grupo do histórico. */
+/** "Hoje" / "Ontem" / "12 de agosto" / "12 de agosto de 2025", de outro ano — cabeçalho de grupo do histórico. */
 export function dayLabel(date: Date, now: Date = new Date()): string {
   if (dayKey(date) === dayKey(now)) {
     return 'Hoje';
@@ -61,7 +62,7 @@ export function dayLabel(date: Date, now: Date = new Date()): string {
     return 'Ontem';
   }
 
-  return dayMonthFormatter.format(date);
+  return (date.getFullYear() === now.getFullYear() ? dayMonthFormatter : fullDateFormatter).format(date);
 }
 
 /** "Hoje às 08:30" — usado onde uma medição isolada precisa se situar no tempo. */

@@ -5,7 +5,7 @@ import { checkUnsentOnSignOut } from '@/features/readings/readings.repo';
 import { useSignOut } from './useSignOut';
 
 const mockSignOut = jest.fn<Promise<void>, []>();
-jest.mock('./useSession', () => ({ useSession: () => ({ user: { uid: 'conta-sintetica' }, signOut: mockSignOut, isLoading: false }) }));
+jest.mock('./useSession', () => ({ useSession: () => ({ user: { uid: 'conta-sintetica' }, signOut: mockSignOut }) }));
 jest.mock('@/features/readings/readings.repo', () => ({ checkUnsentOnSignOut: jest.fn() }));
 
 beforeEach(() => {
