@@ -422,6 +422,25 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       assert.deepEqual(await listDocuments(`users/${uid}/readings`), []);
     }));
 
+  test('Numa janela larga, o conteúdo fica numa coluna no centro, sem se esticar', () =>
+    withSignedInPage('janela-larga', async ({ page }) => {
+      const assertColumn = async (locator, where) => {
+        const { x, width } = await locator.first().boundingBox();
+        assert.ok(width <= 720, `${where}: ${width} px de largura`);
+        assert.ok(Math.abs(x + width / 2 - 683) <= 8, `${where}: centro em ${x + width / 2}`);
+      };
+      await assertColumn(button(page, 'Salvar medição'), 'Registrar');
+      await page.getByLabel('Sistólica', { exact: true }).fill('118');
+      await page.getByLabel('Diastólica', { exact: true }).fill('76');
+      await button(page, 'Salvar medição').click();
+      await button(page, 'Não, obrigado').click();
+      await openTab(page, 'Histórico');
+      await assertColumn(button(page, 'Exportar CSV'), 'Histórico');
+      const row = await page.getByRole('button', { name: /^118 por 76/ }).boundingBox();
+      const trash = await button(page, /^Excluir medição/).boundingBox();
+      assert.ok(row.x >= 323 && trash.x + trash.width <= 1043, `linha de ${row.x} a ${trash.x + trash.width}`);
+    }, { viewport: { width: 1366, height: 768 } }));
+
   test('W4: Ajustes avisa que a Web não tem lembretes por notificação', () =>
     withSignedInPage('lembretes', async ({ page }) => {
       await openTab(page, 'Ajustes');
