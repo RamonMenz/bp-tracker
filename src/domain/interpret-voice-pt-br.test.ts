@@ -121,3 +121,39 @@ test('não omite sinal negativo ou texto desconhecido para aceitar um par', () =
     assert.notEqual(parse(text).fields.diastolic.status, 'candidate');
   }
 });
+
+for (const text of ['12x8', '12 x 8', '12 X 8', '12×8', '120x80', 'a pressão está em 12 por 8', 'A minha pressão ficou em 120 por 80',
+  'pressão deu 12 por 8', '120 por 80 milímetros de mercúrio', 'máxima 120, mínima 80', 'máxima de 120 e mínima de 80']) {
+  test(`forma usual do par: ${text}`, () => {
+    const { systolic, diastolic, pulse } = parse(text).fields;
+    assert.equal(systolic.status === 'candidate' && systolic.value, 120);
+    assert.equal(diastolic.status === 'candidate' && diastolic.value, 80);
+    assert.deepEqual(pulse, missing);
+  });
+}
+for (const text of ['12 por 8 pulsação 70', '12 por 8 com pulso 70', '12 por 8 com 70 de pulso', '12 por 8 batimentos 70',
+  '12 por 8 com 70 batimentos', '12 por 8 e 70 batimentos por minuto', 'doze por oito com setenta batimentos cardíacos por minuto',
+  '12 por 8 pulso de 70 batimentos', '12 por 8 frequência cardíaca de 70 batimentos por minuto', '12 por 8, 70 bpm', '70 batimentos, 12 por 8']) {
+  test(`forma usual do pulso: ${text}`, () => assert.deepEqual(parse(text).fields, {
+    systolic: candidate(120, 'colloquial-pair'), diastolic: candidate(80, 'colloquial-pair'), pulse: candidate(70, 'label'),
+  }));
+}
+test('pulso repetido ou sem número próprio não é escolhido', () => {
+  for (const text of ['12 por 8 pulso 70 batimentos 72', '12 por 8, 70 batimentos 72', '12 por 8 com 70 batimentos e pulso 72']) {
+    assert.deepEqual(parse(text).fields.pulse, uncertain('ambiguous-label'), text);
+  }
+  // O 80 já é a diastólica: não vira pulso, e a fala inteira fica para conferir.
+  for (const text of ['120 por 80 batimentos', '120 por 80 batimentos por minuto', 'batimentos 120 por 80']) {
+    assert.deepEqual(parse(text).fields.pulse, missing, text);
+    assert.deepEqual(parse(text).fields.diastolic, uncertain('unidentified-number'), text);
+  }
+  assert.deepEqual(parse('120 pulso').fields.pulse, missing);
+});
+test('formas novas seguem as mesmas recusas', () => {
+  assert.deepEqual(parse('12x80').fields.systolic, uncertain('mixed-scale'));
+  assert.deepEqual(parse('12x8 14x9').fields.systolic.status, 'uncertain');
+  assert.deepEqual(parse('12x8, não, 14x9').fields.systolic, uncertain('multiple-pairs'));
+  assert.deepEqual(parse('máxima 12 mínima 8').fields, { systolic: candidate(12, 'label'), diastolic: candidate(8, 'label'), pulse: missing });
+  assert.deepEqual(parse('máxima 120 sistólica 130').fields.systolic, uncertain('ambiguous-label'));
+  assert.deepEqual(parse('12 por 8 e meio').fields.diastolic, uncertain('unidentified-number'));
+});
