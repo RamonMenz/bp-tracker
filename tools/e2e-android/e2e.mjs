@@ -109,7 +109,9 @@ const waitFor = (target, { timeout, scroll = false } = {}) =>
  */
 function tap(target, isDone, { timeout = 90_000, search } = {}) {
   let lastTap = 0;
-  let searches = 0;
+  let isSearchingDown = true;
+  let turnLength = 6;
+  let turnSteps = 0;
   return until(`toque em ${target}`, isDone, {
     timeout,
     act: (screen) => {
@@ -122,9 +124,14 @@ function tap(target, isDone, { timeout = 90_000, search } = {}) {
         pressAt(element);
         lastTap = Date.now();
       } else if (!element && lastTap === 0) {
-        // Se não estava abaixo, está acima.
-        if (Math.floor(searches / 6) % 2 === 0) scrollDown(); else scrollUp();
-        searches += 1;
+        // Se não estava abaixo, está acima. Cada volta é maior, para passar do ponto de partida.
+        if (isSearchingDown) scrollDown(); else scrollUp();
+        turnSteps += 1;
+        if (turnSteps === turnLength) {
+          isSearchingDown = !isSearchingDown;
+          turnLength += 6;
+          turnSteps = 0;
+        }
       } else if (search && lastTap > 0 && Date.now() - lastTap > 3000) {
         search();
       }
@@ -518,7 +525,8 @@ async function withOldReadings(run) {
   }
 }
 
-const isSharing = () => /ResumedActivity.*(Chooser|Resolver)Activity/.test(shell('dumpsys', 'activity', 'activities'));
+// No Android 10 só o e-mail recebe arquivos: o sistema o abre direto, sem a lista de opções.
+const isSharing = () => /ResumedActivity.*((Chooser|Resolver)Activity|com\.android\.email)/.test(shell('dumpsys', 'activity', 'activities'));
 
 test('CSV e PDF chegam à folha de compartilhamento com as medições', () => withOldReadings(async () => {
   await becomeRoot();
