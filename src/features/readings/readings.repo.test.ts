@@ -59,8 +59,8 @@ test('export descarta documento inválido sem logar conteúdo do erro e preserva
   const good = { ...INPUT, createdAt: INPUT.measuredAt };
   const bad = { ...good, measuredAt: { toDate: () => { throw new Error('SENTINELA-SINTETICA'); } } };
   jest.mocked(getDocs).mockResolvedValue({ docs: [
-    { id: 'bad-synthetic', data: () => bad }, { id: 'good-synthetic', data: () => good },
-  ] } as unknown as Awaited<ReturnType<typeof getDocs>>);
-  expect(await getAllReadings('alice')).toHaveLength(1);
+    { id: 'bad-synthetic', data: () => bad }, { id: 'good-synthetic', data: () => good, metadata: { hasPendingWrites: false } },
+  ], metadata: { fromCache: false } } as unknown as Awaited<ReturnType<typeof getDocs>>);
+  expect(await getAllReadings('alice')).toMatchObject({ readings: [{ systolic: expect.any(Number) }], omittedCount: 1 });
   expect(logError).toHaveBeenCalledWith('readings.parse', new Error('reading-parse-failed'), { uid: 'alice', docId: 'bad-synthetic' });
 });

@@ -116,9 +116,9 @@ const READING: ReadingListItem = {
 beforeEach(() => {
   jest.clearAllMocks();
 
-  useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null });
+  useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: true });
   useReadingsTrend.mockReturnValue({ trend7d: [], trend30d: [], isLoading: false, error: null });
-  useExportCsv.mockReturnValue({ exportCsv: jest.fn(), isExporting: false, error: null });
+  useExportCsv.mockReturnValue({ exportCsv: jest.fn(), isExporting: false, error: null, incompleteWarning: null });
   useDeleteReading.mockReturnValue({ deleteReading: deleteReadingMock, deletingIds: new Set(), error: null });
   prepareReportMock.mockResolvedValue(true);
   saveReportMock.mockReturnValue(true);
@@ -126,12 +126,12 @@ beforeEach(() => {
 });
 
 it('mostra o selo só enquanto a linha está pendente e mantém uma única medição ao sincronizar', async () => {
-  useReadings.mockReturnValue({ readings: [{ ...READING, hasPendingWrites: true }], isLoading: false, error: null });
+  useReadings.mockReturnValue({ readings: [{ ...READING, hasPendingWrites: true }], isLoading: false, error: null, isServerConfirmed: true });
   const { rerender } = await render(<HistoryScreen />);
   expect(screen.getByText(/Pendente de sincronização/)).toBeOnTheScreen();
   expect(screen.getAllByLabelText(/^Excluir medição de/)).toHaveLength(1);
 
-  useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null });
+  useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: true });
   await rerender(<HistoryScreen />);
   expect(screen.queryByText(/Pendente de sincronização/)).toBeNull();
   expect(screen.getAllByLabelText(/^Excluir medição de/)).toHaveLength(1);
@@ -226,7 +226,7 @@ describe('HistoryScreen — edição de medição', () => {
 describe('HistoryScreen — progresso da exclusão', () => {
   it('mostra o indicador e trava um novo pedido só na linha em exclusão', async () => {
     const other = { ...READING, id: 'reading-2', systolic: 118, measuredAt: new Date(2026, 7, 13, 7, 0, 0) };
-    useReadings.mockReturnValue({ readings: [READING, other], isLoading: false, error: null });
+    useReadings.mockReturnValue({ readings: [READING, other], isLoading: false, error: null, isServerConfirmed: true });
     useDeleteReading.mockReturnValue({ deleteReading: deleteReadingMock, deletingIds: new Set(['reading-1']), error: null });
     await render(<HistoryScreen />);
 
@@ -261,7 +261,7 @@ describe('HistoryScreen — feedback ancorado fora da lista', () => {
 
   it('exibe o erro de exportação', async () => {
     const message = 'Não foi possível exportar o arquivo. Tente novamente.';
-    useExportCsv.mockReturnValue({ exportCsv: jest.fn(), isExporting: false, error: message });
+    useExportCsv.mockReturnValue({ exportCsv: jest.fn(), isExporting: false, error: message, incompleteWarning: null });
 
     await render(<HistoryScreen />);
 
@@ -277,7 +277,7 @@ describe('HistoryScreen — feedback ancorado fora da lista', () => {
 describe('HistoryScreen — exportar CSV', () => {
   it('não chama exportCsv só de tocar em "Exportar CSV" — antes abre o pop-up de período', async () => {
     const exportCsvMock = jest.fn();
-    useExportCsv.mockReturnValue({ exportCsv: exportCsvMock, isExporting: false, error: null });
+    useExportCsv.mockReturnValue({ exportCsv: exportCsvMock, isExporting: false, error: null, incompleteWarning: null });
 
     await render(<HistoryScreen />);
 
@@ -289,7 +289,7 @@ describe('HistoryScreen — exportar CSV', () => {
 
   it('chama exportCsv(undefined) ao exportar "Tudo" (o padrão do pop-up) e fecha o diálogo', async () => {
     const exportCsvMock = jest.fn();
-    useExportCsv.mockReturnValue({ exportCsv: exportCsvMock, isExporting: false, error: null });
+    useExportCsv.mockReturnValue({ exportCsv: exportCsvMock, isExporting: false, error: null, incompleteWarning: null });
 
     await render(<HistoryScreen />);
 
@@ -304,7 +304,7 @@ describe('HistoryScreen — exportar CSV', () => {
 
   it('cancelar o pop-up fecha sem chamar exportCsv', async () => {
     const exportCsvMock = jest.fn();
-    useExportCsv.mockReturnValue({ exportCsv: exportCsvMock, isExporting: false, error: null });
+    useExportCsv.mockReturnValue({ exportCsv: exportCsvMock, isExporting: false, error: null, incompleteWarning: null });
 
     await render(<HistoryScreen />);
 
@@ -389,7 +389,7 @@ describe('HistoryScreen — relatório PDF', () => {
 it('à meia-noite, "Hoje" vira "Ontem" sem precisar de outra medição', async () => {
   jest.useFakeTimers({ now: new Date(2026, 7, 13, 23, 59) });
   try {
-    useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null });
+    useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: true });
     await render(<HistoryScreen />);
     expect(screen.getByText('Hoje')).toBeTruthy();
     await act(() => jest.advanceTimersByTime(60_000));
@@ -398,4 +398,43 @@ it('à meia-noite, "Hoje" vira "Ontem" sem precisar de outra medição', async (
   } finally {
     jest.useRealTimers();
   }
+});
+
+describe('HistoryScreen — sem resposta do servidor', () => {
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it('lista vazia não diz que a conta não tem medições', async () => {
+    useReadings.mockReturnValue({ readings: [], isLoading: false, error: null, isServerConfirmed: false });
+    await render(<HistoryScreen />);
+    expect(screen.getByLabelText('Carregando histórico')).toBeOnTheScreen();
+
+    await act(() => jest.advanceTimersByTime(3000));
+    expect(screen.getByText('Suas medições não carregaram')).toBeOnTheScreen();
+    expect(screen.queryByText('Nenhuma medição ainda')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Registrar agora' })).toBeOnTheScreen();
+  });
+
+  it('avisa que a lista pode estar incompleta e retira o aviso quando o servidor confirma', async () => {
+    useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: false });
+    const { rerender } = await render(<HistoryScreen />);
+    expect(screen.queryByText(/pode estar incompleta/)).toBeNull();
+
+    await act(() => jest.advanceTimersByTime(3000));
+    expect(screen.getByText(/pode estar incompleta/)).toBeOnTheScreen();
+
+    useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: true });
+    await rerender(<HistoryScreen />);
+    expect(screen.queryByText(/pode estar incompleta/)).toBeNull();
+  });
+
+  it('pede confirmação antes de exportar um CSV que pode ficar incompleto', async () => {
+    const confirmExport = jest.fn().mockResolvedValue(undefined);
+    useExportCsv.mockReturnValue({ exportCsv: jest.fn(), isExporting: false, error: null, incompleteWarning: 'aviso-sintetico', confirmExport, cancelExport: jest.fn() });
+    await render(<HistoryScreen />);
+
+    expect(screen.getByText('aviso-sintetico')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Exportar mesmo assim' }));
+    expect(confirmExport).toHaveBeenCalledTimes(1);
+  });
 });

@@ -4,6 +4,7 @@
 //
 // Uso, a partir da raiz:  npm run test:e2e:web   (sobe os emuladores e chama este arquivo)
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { after, before, describe, test } from 'node:test';
 
 import {
@@ -90,6 +91,16 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       assert.equal(await rows(page).count(), 2);
       assert.equal((await listDocuments(readings)).length, 1, 'offline, nada novo chega ao servidor');
 
+      // O CSV avisa que pode faltar algo e leva também a medição que ainda não subiu.
+      await button(page, 'Exportar CSV').click();
+      await button(page, 'Exportar').click();
+      await visible(page, 'O arquivo pode ficar incompleto');
+      const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Exportar mesmo assim').click()]);
+      const lines = readFileSync(await download.path(), 'utf8').split('\r\n').slice(2);
+      assert.equal(lines.length, 2, 'as duas medições no arquivo');
+      assert.match(lines[0], /;124;79;.*;pendente$/);
+      await visible(page, /A lista mostra só as medições guardadas neste aparelho/);
+
       await context.setOffline(false);
       await waitUntil(async () => (await listDocuments(readings)).length === 2, 'sincronização da medição offline');
       await offlineRow.waitFor({ state: 'detached' });
@@ -107,6 +118,29 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       await page.getByRole('button', { name: /^Excluir medição de/ }).first().click();
       await button(page, 'Excluir').click();
       await waitUntil(async () => (await listDocuments(readings)).length === 1, 'exclusão da medição no servidor');
+    }));
+
+  // Como no Android, onde o cache do Firestore não sobrevive ao fechamento do app.
+  test('Sem servidor nem cache, o Histórico não diz que a conta está vazia', () =>
+    withSignedInPage('sem-cache', async ({ context, page, uid }) => {
+      await saveReading(page, 118, 76);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      const origin = new URL(page.url()).origin;
+      await context.route(/127\.0\.0\.1:8080/, route => route.abort('internetdisconnected'));
+      // Um arquivo do export: mesma origem, sem o app segurando o banco local.
+      await page.goto(`${origin}/metadata.json`);
+      await page.evaluate(async () => {
+        for (const { name } of await indexedDB.databases()) {
+          if (name.startsWith('firestore/')) await new Promise(resolve => { indexedDB.deleteDatabase(name).onsuccess = resolve; });
+        }
+      });
+      await page.goto(`${origin}/history`);
+      await visible(page, 'Suas medições não carregaram');
+      assert.equal(await page.getByText('Nenhuma medição ainda').count(), 0);
+
+      await context.unroute(/127\.0\.0\.1:8080/);
+      await page.reload();
+      await page.getByRole('button', { name: /^118 por 76/ }).waitFor();
     }));
 
   test('Corrigir uma medição não leva os valores da que foi aberta antes', () =>

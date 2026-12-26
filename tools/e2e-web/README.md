@@ -24,7 +24,8 @@ com a versão do Playwright fixada no próprio workflow.
 | — | Corrigir uma medição não leva os valores da que foi aberta antes; Cancelar descarta o rascunho |
 | — | Com o campo de data aberto, o primeiro clique em Salvar medição e em Exportar vale, com a data escolhida |
 | — | Sem rede, corrigir uma medição volta ao Histórico e dá para excluir mais de uma; tudo sobe quando a rede volta |
-| W1/W2 | Salvar offline mostra "Pendente de sincronização"; com a rede de volta, um registro a mais no servidor, sem duplicar, inclusive após recarregar |
+| W1/W2 | Salvar offline mostra "Pendente de sincronização"; com a rede de volta, um registro a mais no servidor, sem duplicar, inclusive após recarregar. O CSV exportado sem rede avisa que pode estar incompleto e traz a pendente |
+| — | Sem servidor nem cache, o Histórico diz que as medições não carregaram, e não que a conta está vazia |
 | — | Sair com medição não enviada avisa antes; ela sobe quando a mesma conta entra de novo no navegador |
 | — | Com zoom de 200%: os diálogos rolam, a segunda medição é salva e o selo não cobre o valor no Histórico |
 | — | O convite da segunda medição não cobre outra aba e, horas depois, não junta a medição nova à antiga |

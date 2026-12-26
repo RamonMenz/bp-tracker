@@ -37,13 +37,17 @@ const RANGE: ReadingDateRange = {
   end: new Date(2026, 7, 21),
 };
 
+function snapshotOf(readings: Reading[], overrides: { fromCache?: boolean; omittedCount?: number } = {}) {
+  return { readings, fromCache: false, omittedCount: 0, ...overrides };
+}
+
 function signedInAs(uid: string) {
   mockUseSession.mockReturnValue({ user: { uid }, isLoading: false, signIn: jest.fn(), signOut: jest.fn() });
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
-  mockGetAllReadings.mockResolvedValue([READING]);
+  mockGetAllReadings.mockResolvedValue(snapshotOf([READING]));
   mockReadingsToCsv.mockReturnValue('csv-content');
   mockSaveAndShareCsv.mockResolvedValue(undefined);
 });
@@ -68,7 +72,7 @@ describe('useExportCsv — sem range (comportamento atual)', () => {
 
   it('mostra a mensagem genérica de vazio quando não há medição nenhuma', async () => {
     signedInAs('user-1');
-    mockGetAllReadings.mockResolvedValue([]);
+    mockGetAllReadings.mockResolvedValue(snapshotOf([]));
 
     const { result } = await renderHook(() => useExportCsv());
 
@@ -97,7 +101,7 @@ describe('useExportCsv — com range', () => {
 
   it('mostra a mensagem específica de período vazio, não a genérica de conta vazia', async () => {
     signedInAs('user-1');
-    mockGetAllReadings.mockResolvedValue([]);
+    mockGetAllReadings.mockResolvedValue(snapshotOf([]));
 
     const { result } = await renderHook(() => useExportCsv());
 
@@ -135,5 +139,57 @@ describe('useExportCsv — sessão e erros', () => {
     });
 
     expect(result.current.error).toBe('Sem permissão para ler seu histórico. Faça login novamente.');
+  });
+});
+
+describe('useExportCsv — lista que pode estar incompleta', () => {
+  it('sem resposta do servidor, avisa e só gera o arquivo depois da confirmação', async () => {
+    signedInAs('user-1');
+    mockGetAllReadings.mockResolvedValue(snapshotOf([READING], { fromCache: true }));
+    const { result } = await renderHook(() => useExportCsv());
+
+    await act(() => result.current.exportCsv(RANGE));
+    expect(result.current.incompleteWarning).toMatch(/a única medição guardada neste aparelho e pode estar incompleto/);
+    expect(mockSaveAndShareCsv).not.toHaveBeenCalled();
+
+    await act(() => result.current.confirmExport());
+    expect(mockSaveAndShareCsv).toHaveBeenCalledWith('pressao-2026-07-01_a_2026-08-21.csv', 'csv-content');
+    expect(result.current.incompleteWarning).toBeNull();
+    expect(result.current.isExporting).toBe(false);
+  });
+
+  it('cancelar descarta o arquivo preparado', async () => {
+    signedInAs('user-1');
+    mockGetAllReadings.mockResolvedValue(snapshotOf([READING], { omittedCount: 2 }));
+    const { result } = await renderHook(() => useExportCsv());
+
+    await act(() => result.current.exportCsv());
+    expect(result.current.incompleteWarning).toBe('2 medições não puderam ser lidas e ficarão fora do arquivo.');
+
+    await act(async () => result.current.cancelExport());
+    await act(() => result.current.confirmExport());
+    expect(mockSaveAndShareCsv).not.toHaveBeenCalled();
+  });
+
+  it('o arquivo preparado de uma conta não é entregue a outra', async () => {
+    signedInAs('user-1');
+    mockGetAllReadings.mockResolvedValue(snapshotOf([READING], { fromCache: true }));
+    const { result, rerender } = await renderHook(() => useExportCsv());
+    await act(() => result.current.exportCsv());
+
+    signedInAs('user-2');
+    await rerender(undefined);
+    expect(result.current.incompleteWarning).toBeNull();
+    await act(() => result.current.confirmExport());
+    expect(mockSaveAndShareCsv).not.toHaveBeenCalled();
+  });
+
+  it('nada no aparelho e sem servidor não vira "nenhuma medição para exportar"', async () => {
+    signedInAs('user-1');
+    mockGetAllReadings.mockResolvedValue(snapshotOf([], { fromCache: true }));
+    const { result } = await renderHook(() => useExportCsv());
+
+    await act(() => result.current.exportCsv());
+    expect(result.current.error).toMatch(/o servidor não respondeu/);
   });
 });

@@ -330,8 +330,10 @@ test('reabrir sem rede, várias vezes seguidas, não trava o app', async () => {
     }
   }
   assert.equal(anrCount, 0, 'nenhum aviso de "não está respondendo"');
+  // O cache do Firestore não sobrevive ao fechamento: sem rede, a lista vazia não é conta vazia.
+  await tap(/^Histórico/, shows(/^Suas medições não carregaram/i), { timeout: 180_000 });
   setAirplaneMode(false);
-  await tap(/^Histórico/, shows(/^125 por 85(?!.*pendente)/i));
+  await waitFor(/^125 por 85(?!.*pendente)/i);
 });
 
 test('a hora de uma medição pode ser corrigida, não só o dia', async () => {

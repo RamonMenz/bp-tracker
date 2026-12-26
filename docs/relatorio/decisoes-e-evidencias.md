@@ -1186,3 +1186,24 @@ Branch `fix/travamento-ao-abrir`, a partir da `fix/lembrete-abre-formulario`.
 | ID | Evidência | Como reproduzir |
 |---|---|---|
 | E-190 | **Correção de E-189 sem travamento em 613 aberturas sem rede** no commit `a442830`: 300 e 301 em duas buscas e 12 na bateria completa, que passou com 12 de 12. Se a chance por abertura fosse a de 1% vista antes, passar em todas teria probabilidade abaixo de 1% | Execuções 51852626144, 51852628081 e 51852624011 de `android-e2e.yml` |
+
+## Entradas de 25/12/2026 — exportação e Histórico sem resposta do servidor
+
+Branch `fix/exportar-sem-rede`, a partir da `staging`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-056 | Quando o servidor não responde ou uma medição não pode ser lida, o CSV só é gerado depois de um aviso dizendo o que falta. O CSV do Android passa a ficar no cache do app e é apagado 5 minutos depois do compartilhamento. Escolha do assistente | O arquivo pode ir para o médico; o PDF já avisava e já apagava a sua cópia |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-191 | **O CSV deixava de fora, sem avisar, a medição salva sem internet.** Reproduzido na Web: com 124/79 salva sem rede, o arquivo trazia só a anterior. A medição ainda não tinha a hora do servidor e era tratada como ilegível. O PDF usava a mesma leitura, mas contava a medição como omitida nos avisos. **CSVs exportados sem internet podem estar incompletos** | E2e da Web, W1/W2; `readings.repo.report.test.ts` |
+| E-192 | **"Nenhuma medição ainda" para quem tem medições.** Sem resposta do servidor e sem cache, o Histórico convidava a registrar a primeira. É a situação do Android ao abrir sem internet, porque lá o cache do Firestore fica só em memória. Agora a tela diz que as medições não carregaram, e uma lista parcial avisa que pode estar incompleta | E2e da Web, "Sem servidor nem cache…"; `__tests__/app/(app)/history.test.tsx`; e2e do Android, "reabrir sem rede…" (emulador ainda não executado nesta entrada) |
+| E-193 | **No Android, todo CSV exportado ficava guardado no app**, inclusive depois de sair ou excluir a conta. Os arquivos antigos são apagados na próxima abertura | `src/lib/file.native.test.ts`; `useSession.test.tsx` |
+| E-194 | **Observação iniciada por `-`, `+`, `=` ou `@`** pode ser lida como fórmula pela planilha. O CSV passa a proteger essas observações com um apóstrofo. *Baseado no comportamento conhecido do Excel; não testado nele* | `src/lib/csv.test.ts` |
+
+**Limites:** a proteção de E-194 deixa o apóstrofo visível na planilha. A coluna `enviada_em` traz "pendente" para o que o servidor ainda não confirmou.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-195 | **E-192 confirmada no emulador Android 14:** 12 de 12 testes no commit `a4e6716`. Reaberto em modo avião com uma medição no servidor, o app mostra "Suas medições não carregaram", e a medição aparece quando a rede volta | Execução 51877380044 de `android-e2e.yml` |

@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { onIdTokenChanged, signOut, type User } from 'firebase/auth';
 import type { ReactNode } from 'react';
 
+import { clearExportedCsvFiles } from '@/lib/file';
 import { auth } from '@/services/firebase';
 
 import { ensureUserProfile } from './ensureUserProfile';
@@ -10,6 +11,7 @@ import { SessionProvider, useSession } from './useSession';
 
 jest.mock('@/services/firebase', () => ({ auth: {} }));
 jest.mock('@/features/reminders/localReminders', () => ({ clearLocalRemindersExcept: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('@/lib/file', () => ({ clearExportedCsvFiles: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('firebase/auth', () => ({ onIdTokenChanged: jest.fn(), signOut: jest.fn() }));
 jest.mock('./ensureUserProfile', () => ({ ensureUserProfile: jest.fn() }));
 jest.mock('./signInWithGoogle', () => ({ signInWithGoogle: jest.fn() }));
@@ -113,4 +115,13 @@ test('a entrada de outra conta apaga a cópia deixada pela anterior', async () =
   await act(async () => { authChanged(bob); await flush(); });
   expect((await AsyncStorage.getAllKeys()).filter(key => key.includes('outbox'))).toEqual([`@aferi/reading-outbox/${bob.uid}/m2`]);
   await AsyncStorage.clear();
+});
+
+test('abrir e sair apagam os CSVs exportados; renovar o token não', async () => {
+  await renderHook(useSession, { wrapper });
+  await act(async () => { authChanged(alice); await flush(); });
+  await act(async () => { authChanged(alice); await flush(); });
+  expect(clearExportedCsvFiles).toHaveBeenCalledTimes(1);
+  await act(async () => { authChanged(null); await flush(); });
+  expect(clearExportedCsvFiles).toHaveBeenCalledTimes(2);
 });

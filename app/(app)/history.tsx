@@ -20,6 +20,7 @@ import { useExportCsv } from '@/features/export/useExportCsv';
 import { useReadingSyncStatus } from '@/features/readings/reading-sync-status';
 import { useDeleteReading } from '@/features/readings/useDeleteReading';
 import type { ReadingListItem } from '@/features/readings/useReadings';
+import { useIsHistoryUnconfirmed } from '@/features/readings/useIsHistoryUnconfirmed';
 import { useReadings } from '@/features/readings/useReadings';
 import { useReadingsTrend } from '@/features/readings/useReadingsTrend';
 import { useToday } from '@/features/readings/useToday';
@@ -102,13 +103,14 @@ function buildListItems(readings: ReadingListItem[], today: Date): { items: List
 }
 
 export default function HistoryScreen() {
-  const { readings, isLoading, error } = useReadings();
+  const { readings, isLoading, error, isServerConfirmed } = useReadings();
+  const isUnconfirmed = useIsHistoryUnconfirmed(isServerConfirmed);
   const today = useToday();
   const { sessionEpoch } = useSession();
   const { error: syncError } = useReadingSyncStatus(sessionEpoch);
   const { trend7d, trend30d, isLoading: isTrendLoading } = useReadingsTrend();
   const { deleteReading, deletingIds, error: deleteError } = useDeleteReading();
-  const { exportCsv, isExporting, error: exportError } = useExportCsv();
+  const { exportCsv, isExporting, error: exportError, incompleteWarning, confirmExport, cancelExport } = useExportCsv();
   const {
     isAvailable: isReportPdfAvailable,
     deliveryMode: reportDeliveryMode,
@@ -190,7 +192,8 @@ export default function HistoryScreen() {
     void deleteReading(pendingDeleteId);
   }
 
-  if (isLoading) {
+  // Lista vazia sem resposta do servidor não quer dizer conta sem medições.
+  if (isLoading || (error === null && readings.length === 0 && !isServerConfirmed && !isUnconfirmed)) {
     return (
       <Screen contentContainerStyle={{ alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator accessibilityLabel="Carregando histórico" color={palette.primary} />
@@ -220,10 +223,12 @@ export default function HistoryScreen() {
             <ClipboardListIcon size={26} color={palette.primary} strokeWidth={2} />
           </View>
           <Text variant="sectionHeader" className="text-center">
-            Nenhuma medição ainda
+            {isUnconfirmed ? 'Suas medições não carregaram' : 'Nenhuma medição ainda'}
           </Text>
           <Text variant="body" className="text-center">
-            Registre sua primeira pressão para começar seu histórico.
+            {isUnconfirmed
+              ? 'O servidor não respondeu. O que já foi enviado continua salvo na sua conta e aparece aqui quando a conexão voltar.'
+              : 'Registre sua primeira pressão para começar seu histórico.'}
           </Text>
           <Button
             label="Registrar agora"
@@ -253,6 +258,14 @@ export default function HistoryScreen() {
         ListHeaderComponent={
           <View className="gap-4 px-4 pb-1 pt-4">
             <Text variant="title">Histórico</Text>
+
+            {isUnconfirmed ? (
+              <Card elevation="flat">
+                <Text variant="body">
+                  Sem resposta do servidor. A lista mostra só as medições guardadas neste aparelho e pode estar incompleta.
+                </Text>
+              </Card>
+            ) : null}
 
             <TrendChart trend7d={trend7d} trend30d={trend30d} isLoading={isTrendLoading} />
 
@@ -333,6 +346,15 @@ export default function HistoryScreen() {
           void exportCsv(range);
         }}
         onCancel={() => setIsExportDialogOpen(false)}
+      />
+
+      <ConfirmDialog
+        visible={incompleteWarning !== null}
+        title="O arquivo pode ficar incompleto"
+        message={incompleteWarning ?? ''}
+        confirmLabel="Exportar mesmo assim"
+        onConfirm={() => void confirmExport()}
+        onCancel={cancelExport}
       />
 
       <ExportPdfDialog
