@@ -14,6 +14,8 @@ passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
 | — | Com o servidor mudo (sinal fraco), o app abre em segundos, com a conta mantida |
 | — | A hora de uma medição salva pode ser corrigida pelo celular, e a correção chega ao servidor |
 | — | Voltar na edição leva ao Histórico, e reabrir a medição não traz o que foi digitado |
+| A6/W7 | Com a letra normal e no máximo do Android: o teclado não cobre o campo em uso em Registrar, na segunda medição e na edição; nenhum texto encosta na borda; os botões dos diálogos de exportação são alcançáveis |
+| A9 | CSV e PDF chegam à folha de compartilhamento com as medições certas |
 | A8 | Voltar do Android depois de pular a apresentação não a reabre |
 
 Roda no GitHub, em `.github/workflows/android-e2e.yml`: na `main`, depois de um release que mexa nessas
@@ -22,6 +24,9 @@ usa a EAS nem segredos. Capturas de tela e log, só com dados sintéticos, ficam
 
 Para procurar um travamento raro na abertura, preencha `aberturas` (por exemplo, 300) na execução manual: só
 rodam o login com a primeira medição e as reaberturas sem rede, e o app travado tem as pilhas gravadas no log.
+
+Para rodar só parte dos testes, preencha `testes` com uma palavra do nome (por exemplo, `teclado`). As capturas
+de tela e os arquivos exportados saem também no log, em base64.
 
 ## Como funciona
 
@@ -34,4 +39,4 @@ rodam o login com a primeira medição e as reaberturas sem rede, e o app travad
 ## O que não substitui
 
 Um celular real: tela de login do Google, voz, horário das notificações, economia de bateria do fabricante e
-tamanho de fonte continuam no roteiro em aparelho.
+o tamanho de fonte próprio de cada fabricante continuam no roteiro em aparelho.
