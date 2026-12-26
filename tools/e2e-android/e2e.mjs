@@ -1,7 +1,7 @@
 // E2E do APK release num emulador Android, contra os emuladores de Auth e Firestore. Dados sintéticos.
 // Uso: ver README.md. A tela é lida e tocada só com adb (uiautomator), sem framework adicional.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, afterEach, before, test } from 'node:test';
@@ -548,6 +548,8 @@ test('CSV e PDF chegam à folha de compartilhamento com as medições', () => wi
   await waitFor('Gerar relatório PDF');
 
   await tap('Gerar relatório PDF', shows('Preparar relatório'));
+  // SIGUSR1 pede ao Android que limpe a memória do app: o expo-print perde o PDF que está montando.
+  spawn('adb', ['shell', `P=$(pidof ${PACKAGE}); for i in $(seq 1 70); do kill -10 $P; sleep 0.1; done`], { stdio: 'ignore' });
   await tap('Preparar relatório', shows('Salvar ou compartilhar PDF'), { timeout: 120_000 });
   capture('revisao-pdf');
   await tap('Salvar ou compartilhar PDF', isSharing);
