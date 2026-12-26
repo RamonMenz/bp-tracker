@@ -94,6 +94,7 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
     '@react-native-firebase/app-check',
     '@react-native-firebase/crashlytics',
     'expo-notifications',
+    './tools/with-gwp-asan-off.js',
   ],
   android: {
     // Medição é dado sensível de saúde: a cópia local do que ainda não foi enviado

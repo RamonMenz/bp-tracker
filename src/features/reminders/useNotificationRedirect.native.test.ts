@@ -6,7 +6,7 @@ import { useNotificationRedirect } from './useNotificationRedirect.native';
 const mockPush = jest.fn();
 const mockIsReady = jest.fn();
 const mockAddListener = jest.fn();
-const mockRouter = { push: mockPush };
+const mockRouter = { push: mockPush, canDismiss: () => false };
 const mockNavigation = { isReady: mockIsReady, addListener: mockAddListener };
 
 jest.mock('expo-notifications', () => ({

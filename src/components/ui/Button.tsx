@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type Ref } from 'react';
 import { ActivityIndicator, Pressable, View, type PressableProps } from 'react-native';
 
 import { colors } from '@/theme/colors';
@@ -12,6 +12,7 @@ export type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'destructive' | 
 export type ButtonSize = 'md' | 'lg';
 
 export interface ButtonProps extends Omit<PressableProps, 'disabled' | 'children' | 'style'> {
+  ref?: Ref<View>;
   label: string;
   variant?: ButtonVariant;
   size?: ButtonSize;

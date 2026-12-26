@@ -18,6 +18,9 @@ export function useNotificationRedirect(canOpenRecord: boolean, uid: string | un
       // Consumir também um toque antigo de outra conta para que ele não volte em outro cold start.
       Notifications.clearLastNotificationResponse();
       if (owner === undefined || owner === uid) {
+        // Com as boas-vindas por cima, só o push abriria uma segunda tela Registrar. dismissTo não
+        // serve: com o grupo (app) já no topo, ele ignora a aba e o parâmetro.
+        if (router.canDismiss()) router.dismissAll();
         router.push({ pathname: '/(app)', params: { autoFocus: 'systolic' } });
       }
     }

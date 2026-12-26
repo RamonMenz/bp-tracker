@@ -1144,3 +1144,45 @@ Branch `fix/lembretes-sem-rede`, a partir da `fix/leitor-de-tela`.
 | ID | Evidência | Como reproduzir |
 |---|---|---|
 | E-182 | **E-179 e E-181 confirmadas no emulador Android 14:** 10 de 10 testes no commit `ad7270a`. Ligar os lembretes sem salvar horários antes agendou os três da tela; em modo avião, retirar as 20:00 mudou a agenda, a mudança voltou depois de forçar a parada do app e chegou ao servidor quando a rede voltou | Execução 51841218097 de `android-e2e.yml` |
+
+## Entradas de 25/12/2026 — segunda medição e teclado
+
+Branch `fix/registro-rapido`, a partir da `staging`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-055 | Cada etapa da segunda medição (convite, digitação e resumo) se encerra após 10 minutos sem avançar. A primeira medição já está salva; números digitados e não salvos na segunda se perdem. Escolha do assistente, a confirmar pelo autor | O protocolo sugere cerca de 1 minuto entre as duas; horas depois, já é outra medição |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-183 | **O convite da segunda medição não expirava.** Com o app ainda aberto horas depois, ele cobria a tela, e aceitá-lo fazia a medição nova virar média dentro da antiga. Reproduzido na Web com 6 horas de intervalo: 120/80 e 150/95 viraram um só registro, 135/88, no horário da primeira. O contador também ficava parado com o app em segundo plano | `useSecondMeasurementFlow.test.ts`, "com o tempo passando"; e2e da Web, "O convite da segunda medição…"; e2e do Android, "o convite esquecido…" (emulador ainda não executado nesta entrada) |
+| E-184 | **O convite cobria outra aba** se a pessoa saísse de Registrar antes de o salvamento terminar. Agora espera a volta | Mesmo e2e da Web; `__tests__/app/(app)/index.test.tsx` |
+| E-185 | **Teclado:** Enter na Diastólica perdia o foco, e na segunda medição uma sistólica de dois dígitos não avançava. Enter agora leva de campo em campo até Salvar, que exige outro Enter. No Android, a segunda medição ganha a tecla "próximo", e "concluído" continua só recolhendo o teclado | E2e da Web, "Só com o teclado…" |
+
+**Limites:** uma média feita antes desta correção guarda as duas leituras em `sessionReadings`, mas não o horário da segunda. Por isso o app não consegue apontar quais juntaram medições distantes.
+
+## Entradas de 25/12/2026 — toque no lembrete
+
+Branch `fix/lembrete-abre-formulario`, a partir da `fix/registro-rapido`.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-186 | **Só o primeiro lembrete tocado abria com o cursor na Sistólica.** Com o app ainda aberto, os seguintes mostravam o formulário sem o teclado: o parâmetro da rota continuava o mesmo, e nada mudava. O parâmetro agora é retirado depois de usado | `__tests__/app/navigation.test.tsx`, "toque no lembrete", com o roteador real; e2e do Android, "o lembrete seguinte…" (emulador ainda não executado nesta entrada) |
+| E-187 | **Lembrete tocado com as boas-vindas abertas** montava uma segunda tela Registrar. Agora o que está por cima é fechado antes | Mesmo teste com o roteador real |
+| E-188 | **E-183 e E-186 confirmadas no emulador Android 14:** 12 de 12 testes no commit `9538485`, que contém também a `fix/registro-rapido`. O convite esquecido some e a medição seguinte vira um registro próprio; tocar no lembrete das 14:00 e no das 08:00 do dia seguinte, com o app ainda aberto, abre o formulário com o teclado | Execução 51847700878 de `android-e2e.yml` |
+
+## Entradas de 25/12/2026 — causa do travamento na abertura (responde E-145 e E-160)
+
+Branch `fix/travamento-ao-abrir`, a partir da `fix/lembrete-abre-formulario`.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-189 | **Causa do "BP Tracker isn't responding".** Em cerca de 1% das aberturas, o Android 14 ou mais novo liga o GWP-ASan, um verificador de memória. Na pilha do app travado, ele é interrompido por um sinal ao percorrer a pilha do Hermes, com a trava do alocador presa; o Crashlytics trata o sinal, cria um processo e espera pela mesma trava. A thread principal nunca volta. Encontrado na 66ª de até 300 aberturas sem rede; antes, na 10ª de outra execução. A rede não aparece na pilha: a falha pode ocorrer em qualquer abertura. É *inferência* que E-145 e E-160 tenham a mesma causa, porque aquelas execuções não guardaram a pilha | Execução 51850227046 de `android-e2e.yml` (`aberturas: 300`); falha anterior em 51846855307 |
+
+**Correção:** `android:gwpAsanMode="never"` no manifesto (`tools/with-gwp-asan-off.js`), conferido no prebuild. O verificador só serve para achar erros de memória em código nativo; o app não perde função. Exige APK novo.
+
+**Limites:** visto só no emulador x86_64. Celulares usam outro processador (arm64), e não se sabe se a falha ocorre neles. O defeito de origem está entre o GWP-ASan, o Hermes e o Crashlytics, e não foi corrigido lá.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-190 | **Correção de E-189 sem travamento em 613 aberturas sem rede** no commit `a442830`: 300 e 301 em duas buscas e 12 na bateria completa, que passou com 12 de 12. Se a chance por abertura fosse a de 1% vista antes, passar em todas teria probabilidade abaixo de 1% | Execuções 51852626144, 51852628081 e 51852624011 de `android-e2e.yml` |

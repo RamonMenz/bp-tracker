@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { Field } from '@/components/ui/Field';
+import { focusOnWeb } from '@/components/ui/focusOnWeb';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import {
@@ -60,6 +61,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
   const resolvedSystolicRef = systolicRef ?? fallbackSystolicRef;
   const diastolicRef = useRef<TextInput>(null);
   const pulseRef = useRef<TextInput>(null);
+  const saveRef = useRef<View>(null);
 
   return (
     <Card className="gap-4">
@@ -94,7 +96,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
           onDigitsComplete={() => pulseRef.current?.focus()}
           // Com pulso fechado, "concluído" recolhe o teclado e deixa o Salvar à vista.
           returnKeyType={areOptionalFieldsOpen ? 'next' : 'done'}
-          onSubmitEditing={() => pulseRef.current?.focus()}
+          onSubmitEditing={() => (areOptionalFieldsOpen ? pulseRef.current?.focus() : focusOnWeb(saveRef))}
         />
       </View>
 
@@ -130,6 +132,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
             maxLength={3}
             errorMessage={form.fieldErrors.pulse ?? undefined}
             returnKeyType="done"
+            onSubmitEditing={() => focusOnWeb(saveRef)}
           />
           {/* Observação ao lado do pulso: ocupa a coluna que antes ficava vazia, na mesma largura
               dos campos numéricos, em vez de um bloco à parte esticado pela largura toda. */}
@@ -185,6 +188,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
       </View>
 
       <Button
+        ref={saveRef}
         label={submitLabel}
         size="lg"
         icon={CheckIcon}

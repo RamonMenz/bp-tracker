@@ -75,6 +75,45 @@ describe('useSecondMeasurementFlow', () => {
     expect(result.current.secondsRemaining).toBe(45);
   });
 
+  describe('com o tempo passando', () => {
+    /** O app em segundo plano: o relógio anda, mas o contador da tela fica parado. */
+    async function comeBackAfter(milliseconds: number) {
+      jest.setSystemTime(Date.now() + milliseconds);
+      await act(async () => { jest.advanceTimersByTime(1000); });
+    }
+
+    it.each(['offer', 'measuring', 'summary'] as const)(
+      'quem volta horas depois encontra o formulário, e não a sessão antiga (%s)',
+      async (state) => {
+        const { result } = await renderHook(() => useSecondMeasurementFlow());
+        await act(async () => { result.current.handleReadingSaved(READING_A); });
+        if (state !== 'offer') await act(async () => { result.current.acceptSecondMeasurement(); });
+        if (state === 'summary') await act(async () => { await result.current.submitSecondMeasurement(READING_B); });
+        expect(result.current.state).toBe(state);
+        mockUpdateReading.mockClear();
+
+        await comeBackAfter(6 * 60 * 60_000);
+        expect(result.current).toMatchObject({ state: 'idle', average: null });
+        await act(async () => { expect(await result.current.submitSecondMeasurement(READING_B)).toBe(false); });
+        expect(mockUpdateReading).not.toHaveBeenCalled();
+      },
+    );
+
+    it('sair do app por alguns minutos mantém o convite, e o contador acompanha o relógio', async () => {
+      const { result } = await renderHook(() => useSecondMeasurementFlow());
+      await act(async () => { result.current.handleReadingSaved(READING_A); });
+      await comeBackAfter(29_000);
+      expect(result.current).toMatchObject({ state: 'offer', secondsRemaining: 30 });
+      await comeBackAfter(8 * 60_000);
+      expect(result.current).toMatchObject({ state: 'offer', secondsRemaining: 0 });
+
+      // Aceitar renova o prazo: quem está medindo não perde o que digita.
+      await act(async () => { result.current.acceptSecondMeasurement(); });
+      await comeBackAfter(8 * 60_000);
+      expect(result.current.state).toBe('measuring');
+    });
+  });
+
   describe('submitSecondMeasurement', () => {
     it('measuring → ATUALIZA o documento da primeira medição com a média, e vira summary', async () => {
       const { result } = await renderHook(() => useSecondMeasurementFlow());
