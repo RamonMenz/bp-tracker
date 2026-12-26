@@ -795,6 +795,12 @@ test('com o celular deitado, o que foi digitado continua e dá para terminar a m
     capture(`deitado-${name}`);
     for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${name}: "${text}" encosta na borda`);
   };
+  // Um teclado de tela cheia esconderia o rótulo, e daria para trocar um número pelo outro.
+  const checkField = (where) => {
+    const field = pick(readScreen(), 'Diastólica').find(({ isField }) => isField);
+    report(`# deitado, ${where}: Diastólica de ${field?.top} a ${field?.bottom}, teclado em ${keyboardTop()}`);
+    if (!field || field.bottom > keyboardTop()) problems.push(`${where}: Diastólica atrás do teclado`);
+  };
   const turn = async (rotation) => {
     shell('settings', 'put', 'system', 'accelerometer_rotation', '0');
     shell('settings', 'put', 'system', 'user_rotation', rotation);
@@ -810,9 +816,7 @@ test('com o celular deitado, o que foi digitado continua e dá para terminar a m
     await show('registrar');
     await openKeyboard('Diastólica');
     capture('deitado-teclado');
-    const field = pick(readScreen(), 'Diastólica').find(({ isField }) => isField);
-    report(`# deitado, Diastólica: campo de ${field?.top} a ${field?.bottom}, teclado em ${keyboardTop()}`);
-    if (!field || field.bottom > keyboardTop()) problems.push('Diastólica atrás do teclado');
+    checkField('Registrar');
     shell('input', 'text', '117');
     await sleep(1000);
     if (isKeyboardOpen()) shell('input', 'keyevent', KEYCODE_BACK);
@@ -824,6 +828,7 @@ test('com o celular deitado, o que foi digitado continua e dá para terminar a m
     await show('segunda');
     await openKeyboard('Diastólica');
     capture('deitado-segunda-teclado');
+    checkField('Segunda medição');
     shell('input', 'keyevent', KEYCODE_BACK);
     await cancelDialog();
     await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
