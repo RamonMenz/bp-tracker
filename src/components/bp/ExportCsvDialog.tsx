@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -40,6 +40,9 @@ const SHORTCUT_ROWS: readonly ShortcutOption[][] = [
   ],
 ];
 
+/** Largura de uma data com ícone na fonte padrão: com letra grande, os dois campos vão um abaixo do outro. */
+const DATE_FIELD_WIDTH = 132;
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const INVALID_CUSTOM_RANGE_MESSAGE = 'A data de fim deve ser igual ou posterior à de início.';
@@ -55,6 +58,7 @@ const INVALID_CUSTOM_RANGE_MESSAGE = 'A data de fim deve ser igual ou posterior 
 export function ExportCsvDialog({ visible, isExporting, error, onExport, onCancel }: ExportCsvDialogProps) {
   const scheme = useColorScheme();
   const palette = colors[scheme];
+  const { fontScale } = useWindowDimensions();
 
   const [shortcut, setShortcut] = useState<Shortcut>('all');
   // Sem escolha, "hoje" é o dia em que o pop-up está aberto: ele fica montado, fechado, por dias.
@@ -149,7 +153,7 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
             {isCustom ? (
               <View className="gap-2">
                 <View className="flex-row flex-wrap items-start gap-3">
-                  <View className="min-w-[48px] shrink grow basis-[132px] gap-1.5">
+                  <View className="min-w-[48px] shrink grow gap-1.5" style={{ flexBasis: DATE_FIELD_WIDTH * fontScale }}>
                     <Text variant="label">Início</Text>
                     <View>
                       <Pressable
@@ -174,7 +178,7 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
                     </View>
                   </View>
 
-                  <View className="min-w-[48px] shrink grow basis-[132px] gap-1.5">
+                  <View className="min-w-[48px] shrink grow gap-1.5" style={{ flexBasis: DATE_FIELD_WIDTH * fontScale }}>
                     <Text variant="label">Fim</Text>
                     <View>
                       <Pressable

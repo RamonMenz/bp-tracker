@@ -6,12 +6,14 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, afterEach, before, test } from 'node:test';
 
-import { findUid, getDocument, listDocuments } from '../e2e-web/harness.mjs';
+import { admin, FIRESTORE, findUid, getDocument, listDocuments } from '../e2e-web/harness.mjs';
 
 const PACKAGE = 'com.ramonmenz.bptracker';
 const APK = process.env.E2E_APK;
 const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-android-evidence';
 // O travamento conhecido aparece em cerca de 1 a cada 100 aberturas: para procurá-lo, peça centenas.
+// O anexo da execução exige login no GitHub; com isto, as capturas e o PDF saem também no log, em base64.
+const PRINTS_EVIDENCE = Boolean(process.env.E2E_PRINT_EVIDENCE);
 const OPENINGS = Number(process.env.E2E_OPENINGS || 12);
 const KEYCODE_HOME = '3';
 const KEYCODE_BACK = '4';
@@ -47,7 +49,7 @@ function readScreen() {
     const attribute = name => decode(new RegExp(` ${name}="([^"]*)"`).exec(node)?.[1] ?? '');
     const [left, top, right, bottom] = (attribute('bounds').match(/-?\d+/g) ?? []).map(Number);
     if (!(right > left && bottom > top)) return [];
-    return [{ names: [attribute('content-desc'), attribute('text')].filter(Boolean), x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), text: attribute('text'), isField: attribute('class') === 'android.widget.EditText', isEnabled: attribute('enabled') !== 'false', isChecked: attribute('checked') === 'true' }];
+    return [{ names: [attribute('content-desc'), attribute('text')].filter(Boolean), x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), text: attribute('text'), left, top, right, bottom, isFocused: attribute('focused') === 'true', isField: attribute('class') === 'android.widget.EditText', isEnabled: attribute('enabled') !== 'false', isChecked: attribute('checked') === 'true' }];
   });
 
   // Um aviso de "não está respondendo" cobre a tela até alguém escolher. Esperar é o que uma pessoa
@@ -87,30 +89,53 @@ async function until(description, isDone, { timeout = 60_000, act = () => {} } =
   return assert.fail(`tempo esgotado: ${description}. Visível: ${seen.join(' | ')}`);
 }
 
-const scrollDown = () => shell('input', 'swipe', '500', '1400', '500', '900', '300');
-const scrollUp = () => shell('input', 'swipe', '500', '900', '500', '1400', '300');
+/** Tamanho da tela em pixels. */
+const display = { width: 1080, height: 2400 };
+/** Pelo meio da tela: num diálogo, a margem do cartão fica fora da área que rola. */
+function drag(from, to) {
+  const x = String(Math.round(display.width / 2));
+  shell('input', 'swipe', x, String(Math.round(from * display.height)), x, String(Math.round(to * display.height)), '300');
+}
+const scrollDown = () => drag(0.58, 0.37);
+const scrollUp = () => drag(0.37, 0.58);
 
 const waitFor = (target, { timeout, scroll = false } = {}) =>
   until(`aparece ${target}`, shows(target), { timeout, act: () => { if (scroll) scrollDown(); } });
 
 /**
  * Toca em `target` e só segue quando `isDone` vale. Um aviso do Android pode aparecer entre a leitura
- * da tela e o toque e ficar com ele; por isso o toque é repetido se nada mudar em 10 s.
+ * da tela e o toque e ficar com ele; por isso o toque é repetido se nada mudar em 10 s. `search` rola a
+ * tela que o toque abriu: uma aba reabre na posição em que foi deixada.
  */
-function tap(target, isDone, { timeout = 90_000 } = {}) {
+function tap(target, isDone, { timeout = 90_000, search } = {}) {
   let lastTap = 0;
+  let searches = 0;
   return until(`toque em ${target}`, isDone, {
     timeout,
     act: (screen) => {
       const [element] = pick(screen, target);
-      if (element && Date.now() - lastTap > 10_000) {
+      // Meio escondido atrás da barra de abas, o toque cairia nela.
+      const [tab] = pick(screen, /^Ajustes/);
+      if (element && tab && element.top < tab.top && element.bottom > tab.top - 20) {
+        scrollDown();
+      } else if (element && Date.now() - lastTap > 10_000) {
         pressAt(element);
         lastTap = Date.now();
       } else if (!element && lastTap === 0) {
-        scrollDown();
+        // Se não estava abaixo, está acima.
+        if (Math.floor(searches / 6) % 2 === 0) scrollDown(); else scrollUp();
+        searches += 1;
+      } else if (search && lastTap > 0 && Date.now() - lastTap > 3000) {
+        search();
       }
     },
   });
+}
+
+/** O botão pode estar abaixo da vista: só depois de achá-lo o sumiço dele prova que o diálogo fechou. */
+async function cancelDialog() {
+  await waitFor('Cancelar', { scroll: true });
+  await tap('Cancelar', isGone('Cancelar'));
 }
 
 const isKeyboardOpen = () => /mInputShown=true/.test(shell('dumpsys', 'input_method'));
@@ -160,6 +185,12 @@ let hasStuckReport = false;
 
 const setAirplaneMode = isOn => shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
 const closeApp = () => shell('am', 'force-stop', PACKAGE);
+/** Reabre com todas as telas no topo. Procurar um botão antes de o app abrir rolaria a tela que aparecesse. */
+async function restartApp() {
+  closeApp();
+  openApp();
+  await until('o app reabre', shows(/^Ajustes/), { timeout: 120_000 });
+}
 const openApp = () => report(shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`).replace(/^/gm, '# '));
 
 /**
@@ -261,17 +292,65 @@ before(async () => {
   await sleep(20_000);
   adb('install', '-r', APK);
   openApp();
+  await waitFor('Entrar com Google', { timeout: 180_000 });
+  await captureThemes('entrada');
   await tap('Entrar com Google', shows(/^Autorizo o tratamento/), { timeout: 180_000 });
+  await captureThemes('aceite');
   // O botão e o texto dentro dele têm o mesmo nome; só o botão informa que está desabilitado.
   await tap(/^Autorizo o tratamento/, screen => shows('Continuar')(screen) && pick(screen, 'Continuar').every(({ isEnabled }) => isEnabled));
   await tap('Continuar', shows('Pular apresentação'));
+  await captureThemes('boas-vindas');
   await tap('Pular apresentação', screen => isGone('Pular apresentação')(screen) && shows('Registrar medição')(screen));
 });
 
+function keep(name, content) {
+  writeFileSync(path.join(EVIDENCE, name), content);
+  if (PRINTS_EVIDENCE) report(`# arquivo ${name}\n${content.toString('base64').replace(/.{1,4000}/g, '#64 $&\n')}# fim ${name}`);
+}
+const readBytes = (...command) => execFileSync('adb', ['exec-out', ...command], { maxBuffer: 64 * 1024 * 1024 });
+const capture = name => keep(`${name}.png`, readBytes('screencap', '-p'));
+
+const luminance = rgb => rgb
+  .map(value => value / 255)
+  .map(value => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+  .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+
+/** Contraste entre a cor de fundo de um retângulo da tela e o ponto que mais se destaca dela. */
+function contrastIn(pixels, [left, top, right, bottom]) {
+  const width = pixels.readUInt32LE(0);
+  const counts = new Map();
+  for (let y = top; y < bottom; y += 1) {
+    for (let x = left; x < right; x += 1) {
+      const color = pixels.subarray(16 + (y * width + x) * 4).readUIntBE(0, 3);
+      counts.set(color, (counts.get(color) ?? 0) + 1);
+    }
+  }
+  const [[background]] = [...counts].sort((a, b) => b[1] - a[1]);
+  const [base, ...others] = [background, ...counts.keys()].map(color => luminance([color >> 16, (color >> 8) & 255, color & 255]));
+  return Math.max(...others.map(other => (Math.max(base, other) + 0.05) / (Math.min(base, other) + 0.05)));
+}
+
+/** Captura a tela aberta nos dois temas do Android e confere o relógio e os botões do sistema. */
+async function captureThemes(name) {
+  for (const [theme, isNight] of [['claro', 'no'], ['escuro', 'yes']]) {
+    shell('cmd', 'uimode', 'night', isNight);
+    await sleep(2500);
+    capture(`${name}-${theme}`);
+    const pixels = readBytes('screencap');
+    for (const [bar, area] of [['relógio', [40, 30, 170, 105]], ['botões do sistema', [180, 2290, 900, 2385]]]) {
+      const contrast = contrastIn(pixels, area);
+      report(`# ${name}, tema ${theme}: ${bar} com contraste ${contrast.toFixed(1)}`);
+      if (contrast < 3) themeProblems.push(`${name}, tema ${theme}: ${bar} com contraste ${contrast.toFixed(1)}`);
+    }
+  }
+  shell('cmd', 'uimode', 'night', 'no');
+  await sleep(1500);
+}
+const themeProblems = [];
+
 afterEach(context => {
-  const name = context.name.replace(/[^a-z0-9]+/gi, '-').slice(0, 40);
   try {
-    writeFileSync(path.join(EVIDENCE, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }));
+    capture(context.name.replace(/[^a-z0-9]+/gi, '-').slice(0, 40));
   } catch (error) {
     context.diagnostic(`sem captura de tela: ${error.message}`);
   }
@@ -396,9 +475,229 @@ test('Voltar na edição leva ao Histórico e descarta o que foi digitado', asyn
   await waitFor(/^125 por 85.*medido às/);
 });
 
+/** Medições antigas, gravadas direto no servidor: longe dos lembretes que os testes seguintes conferem. */
+async function withOldReadings(run) {
+  const uid = await findUid('android@example.com');
+  const existing = new Set((await listDocuments(`users/${uid}/readings`)).map(({ name }) => name));
+  for (let index = 1; index <= 3; index += 1) {
+    const at = { timestampValue: new Date(Date.now() - (index * 3) * DAY).toISOString() };
+    const fields = {
+      systolic: { integerValue: 180 + index }, diastolic: { integerValue: 110 + index }, pulse: { integerValue: 100 + index },
+      note: { stringValue: 'Observação sintética: após café' }, source: { stringValue: 'manual' }, measuredAt: at, createdAt: at,
+    };
+    await admin(`${FIRESTORE}/users/${uid}/readings?documentId=antiga${index}`, { method: 'POST', body: JSON.stringify({ fields }) });
+  }
+  try {
+    await run();
+  } finally {
+    shell('cmd', 'uimode', 'night', 'no');
+    // Também as que o teste salvou pela tela.
+    const added = (await listDocuments(`users/${uid}/readings`)).filter(({ name }) => !existing.has(name));
+    for (const { name } of added) await admin(`${FIRESTORE}/${name.split('/documents/')[1]}`, { method: 'DELETE' });
+    // Uma falha no meio de um diálogo não pode derrubar os testes seguintes.
+    await restartApp();
+  }
+}
+
+const isSharing = () => /ResumedActivity.*(Chooser|Resolver)Activity/.test(shell('dumpsys', 'activity', 'activities'));
+
+test('CSV e PDF chegam à folha de compartilhamento com as medições', () => withOldReadings(async () => {
+  await becomeRoot();
+  const cache = `/data/data/${PACKAGE}/cache`;
+  await tap(/^Histórico/, shows(/^181 por 111/), { timeout: 120_000, search: scrollDown });
+  await until('o topo do Histórico', shows('Exportar CSV'), { act: scrollUp });
+
+  await tap('Exportar CSV', shows('Período da exportação'));
+  await tap('Exportar', isSharing);
+  await sleep(2000);
+  capture('compartilhar-csv');
+  const csv = readBytes(`cat ${cache}/aferi-csv/*/*.csv`).toString();
+  const rows = csv.split('\r\n');
+  assert.equal(rows[0], '\uFEFFsep=;', 'o Excel precisa do BOM e do separador na primeira linha');
+  for (const values of ['181;111;101', '182;112;102', '183;113;103']) assert.ok(rows.some(row => row.includes(`;${values};`)), `o CSV deveria ter ${values}`);
+  assert.equal(rows.length - 2, (await serverReadings()).length, 'uma linha por medição, depois das duas de cabeçalho');
+  assert.ok(csv.includes('Observação sintética: após café'), 'os acentos devem sair certos');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await waitFor('Gerar relatório PDF');
+
+  await tap('Gerar relatório PDF', shows('Preparar relatório'));
+  await tap('Preparar relatório', shows('Salvar ou compartilhar PDF'), { timeout: 120_000 });
+  capture('revisao-pdf');
+  await tap('Salvar ou compartilhar PDF', isSharing);
+  await sleep(2000);
+  capture('compartilhar-pdf');
+  const pdf = readBytes(`cat ${cache}/aferi-relatorios/*/*.pdf`);
+  keep('relatorio.pdf', pdf);
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await waitFor('Gerar relatório PDF');
+}));
+
+/** Topo do teclado na tela, ou null com ele fechado. */
+function keyboardTop() {
+  const [, top] = /type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]*visible=true/.exec(shell('dumpsys', 'window')) ?? [];
+  return top === undefined ? null : Number(top);
+}
+
+async function openKeyboard(target) {
+  await tap(target, screen => pick(screen, target).some(({ isField, isFocused }) => isField && isFocused));
+  await until(`o teclado abre em ${target}`, () => keyboardTop() !== null);
+  await sleep(1500);
+}
+
+for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
+  test(`com a letra ${size}, o teclado não cobre o campo em uso e nada sai da tela`, () => withOldReadings(async () => {
+    const problems = [];
+    const checkField = (label) => {
+      const field = pick(readScreen(), label).find(({ isField }) => isField);
+      const top = keyboardTop();
+      report(`# ${label}: campo de ${field?.top} a ${field?.bottom}, teclado em ${top}`);
+      if (!field || top === null || field.bottom > top) problems.push(`${label} atrás do teclado (${field?.bottom} > ${top})`);
+    };
+    const checkSides = (where) => {
+      for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${where}: "${text}" encosta na borda`);
+    };
+    const shot = name => capture(`letra-${scale}-${name}`);
+    shell('settings', 'put', 'system', 'font_scale', scale);
+    shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
+    try {
+      await restartApp();
+      shot('registrar');
+      checkSides('Registrar');
+      // Arrastar a página com o dedo sobre um campo de número também precisa rolá-la.
+      const heading = () => pick(readScreen(), 'Nova medição')[0]?.top;
+      const field = pick(readScreen(), 'Sistólica').find(({ isField }) => isField);
+      const before = heading();
+      shell('input', 'swipe', String(field.x), String(field.y), String(field.x), String(field.y - 400), '300');
+      await sleep(1500);
+      report(`# arrastar pela Sistólica: título de ${before} para ${heading()}`);
+      if (heading() === before) problems.push('arrastar com o dedo na Sistólica não rola a página');
+      for (let index = 0; index < 3; index += 1) scrollUp();
+      await sleep(1000);
+      await openKeyboard('Sistólica');
+      shot('registrar-teclado');
+      checkField('Sistólica');
+      // Com dois dígitos o avanço não é automático: quem leva à diastólica é a tecla de avançar do teclado.
+      shell('input', 'text', '99');
+      pressAt({ x: 970, y: 2178 });
+      await until('a tecla de avançar leva à Diastólica', screen => pick(screen, 'Sistólica').some(({ text }) => text === '99')
+        && pick(screen, 'Diastólica').some(({ isField, isFocused }) => isField && isFocused), { timeout: 10_000 });
+      await openKeyboard('Sistólica');
+      shell('input', 'keyevent', KEYCODE_MOVE_END);
+      for (let index = 0; index < 2; index += 1) shell('input', 'keyevent', KEYCODE_DELETE);
+      shell('input', 'text', '188');
+      await sleep(1500);
+      checkField('Diastólica');
+      shell('input', 'text', '118');
+      await sleep(1000);
+      shell('input', 'keyevent', KEYCODE_BACK);
+      // Com a letra no máximo, os campos abrem um abaixo do outro, fora da vista.
+      await tap('Pulso e observação', screen => pick(screen, 'Observação').some(({ isField }) => isField), { search: scrollDown });
+      for (const label of ['Pulso', 'Observação']) {
+        await openKeyboard(label);
+        shot(`registrar-${label === 'Pulso' ? 'pulso' : 'observacao'}`);
+        checkField(label);
+        shell('input', 'keyevent', KEYCODE_BACK);
+      }
+      await sleep(1000);
+      shot('registrar-teclado-fechado');
+
+      await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000 });
+      await tap('Medir novamente', shows('Segunda medição'));
+      for (const label of ['Diastólica', 'Pulso']) {
+        await openKeyboard(label);
+        shot(`segunda-${label === 'Pulso' ? 'pulso' : 'diastolica'}`);
+        checkField(label);
+        shell('input', 'keyevent', KEYCODE_BACK);
+      }
+      await cancelDialog();
+
+      await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
+      await sleep(1500);
+      shot('historico');
+      checkSides('Histórico');
+      await waitFor(/^18\d por 11\d/, { timeout: 120_000, scroll: true });
+      checkSides('Lista do Histórico');
+      for (const [button, confirm, name] of [['Exportar CSV', 'Exportar', 'csv'], ['Gerar relatório PDF', 'Preparar relatório', 'pdf']]) {
+        await tap(button, shows('Personalizado'));
+        await tap('Personalizado', shows(/^Início do período/), { search: scrollDown });
+        await sleep(1000);
+        shot(name);
+        checkSides(name);
+        await waitFor(confirm, { scroll: true });
+        await waitFor('Cancelar', { scroll: true });
+        shot(`${name}-fim`);
+        await cancelDialog();
+      }
+      // Uma das antigas: a observação já vem aberta.
+      await tap(/^181 por 111/, shows('Editar medição'));
+      shot('editar');
+      await openKeyboard('Observação');
+      shot('editar-observacao');
+      checkField('Observação');
+      shell('input', 'keyevent', KEYCODE_BACK);
+      shell('input', 'keyevent', KEYCODE_BACK);
+      await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+      await sleep(1000);
+      shot('ajustes');
+      checkSides('Ajustes');
+      assert.deepEqual(problems, []);
+    } finally {
+      shell('settings', 'put', 'system', 'font_scale', '1.0');
+      shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
+    }
+  }));
+}
+
+test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas', () => withOldReadings(async () => {
+  await restartApp();
+  await captureThemes('registrar');
+  await fill('Sistólica', '188');
+  await fill('Diastólica', '118');
+  await captureThemes('registrar-preenchido');
+  await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000 });
+  await captureThemes('convite');
+  await tap('Medir novamente', shows('Salvar segunda medição'));
+  await captureThemes('segunda');
+  await tap('Cancelar', isGone('Salvar segunda medição'));
+  for (let index = 0; index < 4; index += 1) scrollDown();
+  await sleep(1500);
+  await captureThemes('registrar-fim');
+
+  await tap(/^Histórico/, shows(/^18\d por 11\d/), { timeout: 120_000 });
+  await captureThemes('historico');
+  await tap('Exportar CSV', shows('Personalizado'));
+  await tap('Personalizado', shows(/^Início do período/));
+  await captureThemes('csv');
+  await tap(/^Início do período/, shows(/^OK$/i));
+  await captureThemes('calendario');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await tap('Cancelar', isGone('Personalizado'));
+  await tap(/^Excluir medição/, shows('Cancelar'));
+  await captureThemes('excluir');
+  await tap('Cancelar', isGone('Cancelar'));
+  await tap(/^18\d por 11\d/, shows('Editar medição'));
+  await captureThemes('editar');
+  shell('input', 'keyevent', KEYCODE_BACK);
+
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+  await captureThemes('ajustes');
+  for (let index = 0; index < 5; index += 1) scrollDown();
+  await sleep(1500);
+  await captureThemes('ajustes-fim');
+  await until('o topo de Ajustes', shows('Como usar o app'), { act: scrollUp });
+  await tap('Como usar o app', shows('Pular apresentação'));
+  for (const [index, title] of ['Como medir corretamente', 'O que significa cada categoria', 'Pronto para começar'].entries()) {
+    await tap('Próximo', shows(title));
+    await captureThemes(`boas-vindas-${index + 2}`);
+  }
+  await tap('Começar a registrar', shows(/^Ajustes/));
+  assert.deepEqual(themeProblems, []);
+}));
+
 test('Voltar depois de pular a apresentação não a reabre', async () => {
   setAirplaneMode(false);
-  await tap(/^Ajustes/, shows('Lembretes'));
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
   await tap('Como usar o app', shows('Pular apresentação'));
   await tap('Pular apresentação', screen => isGone('Pular apresentação')(screen) && shows('Registrar medição')(screen));
   shell('input', 'keyevent', KEYCODE_BACK);
@@ -420,7 +719,7 @@ const ALLOW = /^Allow$/i;
 test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', async () => {
   assertTimezone();
   openApp(); // o teste anterior sai do app com Voltar
-  await tap(/^Ajustes/, shows('Lembretes'));
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
   // Sem salvar nada antes: ligar já vale para os três horários que a tela mostra ativos.
   const permission = () => /POST_NOTIFICATIONS: granted=\w+/.exec(shell('dumpsys', 'package', PACKAGE))?.[0] ?? 'POST_NOTIFICATIONS ausente';
   report(`# antes de ligar: ${permission()}`);
@@ -449,7 +748,7 @@ test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app 
   const isWithoutMorning = () => !times().includes('08:00') && times().includes('14:00') && times().includes('20:00');
   setAirplaneMode(true);
   await sleep(3000);
-  await tap(/^Ajustes/, shows('Lembretes'));
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
   await tap('Ativar horário 1', isSwitchOff('Ativar horário 1'));
   await tap('Salvar horários', shows(/^Sem resposta do servidor\. A mudança já vale neste aparelho/));
   await until('a agenda perde as 08:00 sem rede', isWithoutMorning);
@@ -459,7 +758,7 @@ test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app 
   openApp();
   await until('a agenda volta sem rede, com a mudança', isWithoutMorning, { timeout: 180_000 });
   // Pela posição na lista, 14:00 e 20:00 ocupariam os dois primeiros horários.
-  await tap(/^Ajustes/, screen => isSwitchOn('Ativar notificações de lembrete')(screen) && isSwitchOff('Ativar horário 1')(screen));
+  await tap(/^Ajustes/, screen => isSwitchOn('Ativar notificações de lembrete')(screen) && isSwitchOff('Ativar horário 1')(screen), { search: scrollUp });
 
   setAirplaneMode(false);
   const uid = await findUid('android@example.com');

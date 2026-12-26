@@ -1268,3 +1268,35 @@ Branch `test/uso-aleatorio`, a partir da `staging`. Dois simuladores sorteiam a�
 **Limites:** com dois aparelhos na mesma conta, uma escrita antiga não confirmada pode, ao reabrir, sobrescrever a correção feita no outro ou recriar uma medição excluída lá. Com duas abas e sem rede, recarregar uma delas menos de 0,1 s depois de excluir deixa a linha visível na outra, e uma correção feita ali se perde, porque a medição já foi excluída. Entrar na conta com o servidor mudo ainda leva cerca de 30 s até a mensagem.
 
 **Pendente de aparelho:** abertura com sinal fraco real, em que o App Check também demora.
+
+## Entradas de 26/12/2026 — teclado, letra no máximo e temas no Android
+
+Branch `test/android-telas-e-tema-escuro`, a partir da `staging` (contém a `test/android-exportacao-e-letra-grande`). O e2e do Android passou a percorrer as telas com o teclado aberto, a letra no máximo e os dois temas, e as capturas foram olhadas uma a uma.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-062 | O conteúdo se ajusta ao teclado também no Android, e as telas sem barra de abas terminam acima dos botões do sistema. Escolha do assistente | O Expo desenha o app de borda a borda, e com isso o Android não encolhe mais a janela |
+| D-063 | No Android, os campos de número são declarados como de várias linhas, com a tecla de avançar preservada. Escolha do assistente | O Android acha que um campo centralizado de uma linha tem conteúdo escondido ao lado e fica com o gesto de arrastar. Era a saída sem mexer no React Native |
+| D-064 | As telas dividem uma só escuta das medições, e só os documentos que mudaram são validados de novo. Pedido do autor para entrar neste PR | Seis partes do app escutavam a mesma lista, e cada gravação revalidava tudo em cada uma |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-211 | **O teclado cobria o campo em uso no Android.** Em Registrar, com letra normal, Pulso e Observação ficavam atrás dele; com a letra no máximo e o aviso inicial na tela, também Sistólica e Diastólica. Com a correção, nenhum campo medido fica coberto, inclusive na segunda medição e na edição | Antes: execução 51956879049 de `android-e2e.yml`. Depois: execução 51972487844 |
+| E-212 | **Na apresentação, "Próximo" ficava atrás dos botões do Android:** com a navegação de três botões, o toque ia para o sistema, e só "Pular" saía dali | Antes: execução 51961183059. Depois: 51963656754; `Screen.test.tsx` |
+| E-213 | **Relógio e bateria quase invisíveis no tema claro** (contraste 1,0). Agora o contraste medido vai de 4,1 a 20 nas telas percorridas, nos dois temas | Execução 51963656754; `__tests__/app/_layout.test.tsx` |
+| E-214 | **Com a letra no máximo, o gráfico cortava os números do eixo: 220 aparecia como "22".** As datas do gráfico também saíam cortadas, e "Diastólica", "Observação" e o ano no período do CSV partiam em duas linhas | Antes: execução 51958611225. Depois: execução 51972487844; `TrendChart.test.tsx` |
+| E-215 | **CSV e PDF chegam à folha de compartilhamento do Android** com as medições certas, acentos, BOM e uma linha por medição. O PDF foi conferido visualmente: gráfico, tabela e médias corretos | Execução 51956893345 |
+| E-216 | **Arrastar a tela com o dedo sobre a Sistólica ou a Diastólica não rolava a página no Android,** nem com letra normal | Antes: execução 51966510394 (título na mesma posição depois do arraste). Depois: execução 51972487844 |
+| E-217 | **A seta de "Pulso e observação" sumia no Android com o bloco aberto,** em qualquer tamanho de letra | Capturas da execução 51961755134; `__tests__/app/(app)/index.test.tsx` |
+| E-218 | **Salvar com histórico longo ficou mais rápido:** com 1.095 medições (um ano), de 562 ms para 340–434 ms; com 3.285, de 1.462 ms para 591–694 ms. Medido no contêiner, não em celular | Roteiro temporário, não versionado; o comportamento está em `useReadings.test.ts` |
+| E-219 | **A revisão do PDF abria no meio do resumo** para quem rolou até "Preparar relatório". Agora começa pelo título | `ExportPdfDialog.test.tsx` |
+| E-220 | **Bateria completa no emulador Android 14:** 17 de 17 testes, com todas as mudanças acima. O teste do PDF confere a chegada do arquivo; a posição da revisão (E-219) só tem teste no Jest | Execução 51972668323, commit `82174d8` |
+
+| ID | Pendência | Origem |
+|---|---|---|
+| Q-068 | **(autor)** Gravar uma marca de exclusão, para uma medição excluída em outro aparelho não voltar? Muda as rules | Limites de E-210 |
+| Q-069 | **(autor)** Guardar a hora da última alteração em cada medição, para a correção mais nova prevalecer entre aparelhos? Muda as rules | Limites de E-210 |
+
+**Limites:** no emulador, a faixa dos botões do Android ficou clara no tema escuro, que foi ligado com o app aberto; corrigir exige a dependência `expo-navigation-bar`. Além disso, o calendário e o relógio do sistema usam a cor padrão (verde). O emulador usa a navegação por três botões; a navegação por gestos e as fontes próprias de cada fabricante não foram conferidas.
+
+**Pendente de aparelho:** repetir A6 e A7 no próximo APK, com o teclado aberto.
