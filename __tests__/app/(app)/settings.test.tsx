@@ -265,6 +265,87 @@ it('sem resposta do servidor, diz que a mudança já vale no aparelho e falta en
   expect(screen.getByText(/já vale neste aparelho e será enviada quando a internet voltar/)).toBeTruthy();
 });
 
+describe('SettingsScreen — horários dos lembretes', () => {
+  const HINT = /^Horários alterados\./;
+  const row = (position: number) => {
+    const time = screen.getByRole('button', { name: new RegExp(`^Horário ${position}:`) });
+    const toggle = screen.getByRole('switch', { name: `Ativar horário ${position}` });
+    return `${/\d\d:\d\d/.exec(String(time.props.accessibilityLabel))?.[0]} ${toggle.props.accessibilityState?.checked ? 'sim' : 'não'}`;
+  };
+  const rows = () => [row(1), row(2), row(3)];
+  function mockSettings(reminderTimes: string[], notificationsEnabled = true, sessionEpoch: object | null = null) {
+    useSession.mockReturnValue({ user: null, signOut: jest.fn(), isLoading: false, sessionEpoch });
+    useReminderSettings.mockReturnValue({
+      settings: { notificationsEnabled, reminderTimes },
+      updateReminderTimes: updateReminderTimesMock, toggleNotifications: toggleNotificationsMock, isSaving: false, error: null,
+    });
+  }
+  const press = async (role: 'switch' | 'button', name: string) => { await fireEvent.press(screen.getByRole(role, { name })); };
+
+  it('ao reabrir, o horário desligado continua sendo o da manhã', async () => {
+    mockSettings(['14:00', '20:00']);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    expect(rows()).toEqual(['08:00 não', '14:00 sim', '20:00 sim']);
+  });
+
+  it('sem nenhum horário salvo e com os avisos ligados, não mostra horários ligados', async () => {
+    mockSettings([]);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    expect(rows()).toEqual(['08:00 não', '14:00 não', '20:00 não']);
+  });
+
+  it('avisa que a alteração ainda não vale, até salvar ou desfazer', async () => {
+    updateReminderTimesMock.mockResolvedValue(true);
+    mockSettings(['08:00', '14:00', '20:00']);
+    const { rerender } = await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    expect(screen.queryByText(HINT)).toBeNull();
+    await press('switch', 'Ativar horário 1');
+    expect(screen.getByText(HINT)).toBeTruthy();
+    await press('switch', 'Ativar horário 1');
+    expect(screen.queryByText(HINT)).toBeNull();
+
+    await press('switch', 'Ativar horário 1');
+    mockSettings(['14:00', '20:00']);
+    await press('button', 'Salvar horários');
+    await rerender(<SettingsScreen />);
+    expect(updateReminderTimesMock).toHaveBeenCalledWith(['14:00', '20:00']);
+    expect(screen.queryByText(HINT)).toBeNull();
+    expect(rows()).toEqual(['08:00 não', '14:00 sim', '20:00 sim']);
+  });
+
+  it('falha ao salvar mantém a alteração na tela e o aviso', async () => {
+    updateReminderTimesMock.mockResolvedValue(false);
+    mockSettings(['08:00', '14:00', '20:00']);
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    await press('switch', 'Ativar horário 3');
+    await press('button', 'Salvar horários');
+    expect(rows()).toEqual(['08:00 sim', '14:00 sim', '20:00 não']);
+    expect(screen.getByText(HINT)).toBeTruthy();
+  });
+
+  it('acompanha a mudança feita em outro aparelho, sem apagar uma edição em andamento', async () => {
+    mockSettings(['08:00', '14:00', '20:00']);
+    const { rerender } = await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    mockSettings(['09:00', '14:00', '20:00']);
+    await rerender(<SettingsScreen />);
+    expect(rows()).toEqual(['09:00 sim', '14:00 sim', '20:00 sim']);
+
+    await press('switch', 'Ativar horário 2');
+    mockSettings(['10:00', '14:00', '20:00']);
+    await rerender(<SettingsScreen />);
+    expect(rows()).toEqual(['09:00 sim', '14:00 não', '20:00 sim']);
+  });
+
+  it('outra conta não herda a edição', async () => {
+    mockSettings(['08:00', '14:00', '20:00'], true, { conta: 1 });
+    const { rerender } = await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    await press('switch', 'Ativar horário 2');
+    mockSettings(['07:00', '13:00', '19:00'], true, { conta: 2 });
+    await rerender(<SettingsScreen />);
+    expect(rows()).toEqual(['07:00 sim', '13:00 sim', '19:00 sim']);
+  });
+});
+
 describe('SettingsScreen — avisar de novo', () => {
   const settings = { notificationsEnabled: true, reminderTimes: ['08:00'] };
   const toggleFollowUp = jest.fn();

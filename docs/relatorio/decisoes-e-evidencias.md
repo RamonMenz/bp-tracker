@@ -1222,3 +1222,23 @@ Branch `fix/voz-frases-comuns`, a partir da `staging`.
 | E-197 | **Uma hipótese "12x8" derrubava a fala inteira:** ao lado de "12 por 8", as interpretações divergiam e o resultado era `ambiguous-result`. *Pode* explicar parte das falhas das frases curtas no Samsung (E-042, E-090), mas **não há prova**: o app não registra as hipóteses, por privacidade | `voice-hypotheses.test.ts` |
 
 **Pendente de aparelho:** repetir F1 ("doze por oito") no APK novo e anotar quantas de 10 tentativas acertam.
+
+## Entradas de 26/12/2026 — horários dos lembretes em Ajustes
+
+Branch `fix/horarios-dos-lembretes`, a partir da `staging`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-058 | Ajustes não salva horários repetidos nem uma lista vazia; para não receber avisos, a pessoa desliga "Notificações". "Salvar horários" continua necessário, e a tela passa a dizer quando há alteração não salva. Escolha do assistente | A tela não pode mostrar avisos que não vão tocar |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-198 | **Desligar um horário embaralhava os outros ao reabrir Ajustes.** O servidor só guarda os ligados, e a tela os recolocava pela posição: com 14:00 e 20:00 salvos, mostrava 14:00, 20:00 e um segundo 20:00 desligado. Os avisos agendados estavam certos; religar o terceiro horário é que criava um repetido | `src/lib/reminder-slots.test.ts`; `__tests__/app/(app)/settings.test.tsx` |
+| E-199 | **A tela podia mostrar avisos que não tocariam:** dois horários iguais davam um aviso só, e salvar sem nenhum horário dizia "Horários salvos." e, ao reabrir, mostrava os três ligados | `reminder-lifecycle.test.tsx`, "recusa horários…"; `settings.test.tsx` |
+| E-200 | **Alteração não salva se perdia sem aviso**, e uma mudança feita em outro aparelho não aparecia com o app já aberto | `settings.test.tsx`, "horários dos lembretes" |
+
+**Limite:** o horário desligado não é guardado. Um horário personalizado que foi desligado volta ao padrão do período (08:00, 14:00 ou 20:00) quando o app é reaberto.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-201 | **E-198 conferida no emulador Android 14:** 12 de 12 testes no commit `164b776`. Com o horário da manhã desligado sem rede e o app reaberto, Ajustes mostra desligado o primeiro horário, e os avisos das 14:00 e das 20:00 continuam agendados | Execução 51890047770 de `android-e2e.yml` |
