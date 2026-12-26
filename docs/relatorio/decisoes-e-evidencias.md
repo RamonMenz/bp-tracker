@@ -1203,3 +1203,7 @@ Branch `fix/exportar-sem-rede`, a partir da `staging`.
 | E-194 | **Observação iniciada por `-`, `+`, `=` ou `@`** pode ser lida como fórmula pela planilha. O CSV passa a proteger essas observações com um apóstrofo. *Baseado no comportamento conhecido do Excel; não testado nele* | `src/lib/csv.test.ts` |
 
 **Limites:** a proteção de E-194 deixa o apóstrofo visível na planilha. A coluna `enviada_em` traz "pendente" para o que o servidor ainda não confirmou.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-195 | **E-192 confirmada no emulador Android 14:** 12 de 12 testes no commit `a4e6716`. Reaberto em modo avião com uma medição no servidor, o app mostra "Suas medições não carregaram", e a medição aparece quando a rede volta | Execução 51877380044 de `android-e2e.yml` |
