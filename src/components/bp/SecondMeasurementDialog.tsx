@@ -1,9 +1,10 @@
 import { useRef, useState, type ReactNode } from 'react';
-import { KeyboardAvoidingView, Modal, ScrollView, TextInput, View } from 'react-native';
+import { Modal, ScrollView, TextInput, View } from 'react-native';
 
 import { BpNumberInput } from '@/components/bp/BpNumberInput';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { DialogBackdrop } from '@/components/ui/DialogBackdrop';
 import { focusOnWeb } from '@/components/ui/focusOnWeb';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Text } from '@/components/ui/Text';
@@ -21,7 +22,6 @@ export interface SecondMeasurementDialogProps {
 }
 
 /** Scrim sobre a tela — mesmo tom de ConfirmDialog.tsx, para os dois pop-ups do app não divergirem. */
-const BACKDROP_COLOR = 'rgba(15, 23, 42, 0.55)';
 
 /**
  * Pop-up da SEGUNDA medição da sessão (protocolo AHA), no molde de `ConfirmDialog` — Card dentro
@@ -73,11 +73,7 @@ export function SecondMeasurementDialog({
       // nativa do app. Cai na saída segura — a primeira medição já está salva de qualquer forma.
       onRequestClose={onCancel}
     >
-      {/* O teclado não encolhe a janela do pop-up (ver Screen): sem isto, cobriria o pulso e o Salvar. */}
-      <KeyboardAvoidingView
-        behavior="padding"
-        style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24, backgroundColor: BACKDROP_COLOR }}
-      >
+      <DialogBackdrop>
         <Card accessibilityViewIsModal elevation="flat" className="w-full max-w-[420px]" style={{ maxHeight: '92%' }}>
           {/* Com zoom ou fonte ampliada o conteúdo passa da altura da tela: sem rolagem, os botões
               ficariam fora de alcance (CLAUDE.md §4.7). */}
@@ -152,7 +148,7 @@ export function SecondMeasurementDialog({
             </View>
           </ScrollView>
         </Card>
-      </KeyboardAvoidingView>
+      </DialogBackdrop>
     </Modal>
   );
 }

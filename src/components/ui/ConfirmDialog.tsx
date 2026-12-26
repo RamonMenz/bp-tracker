@@ -2,6 +2,7 @@ import { Modal, ScrollView, View } from 'react-native';
 
 import { Button } from './Button';
 import { Card } from './Card';
+import { DialogBackdrop } from './DialogBackdrop';
 import { Text } from './Text';
 
 export interface ConfirmDialogProps {
@@ -21,7 +22,6 @@ export interface ConfirmDialogProps {
 }
 
 /** Scrim sobre a tela — slate-900 translúcido, o mesmo tom da sombra dos cards. */
-const BACKDROP_COLOR = 'rgba(15, 23, 42, 0.55)';
 
 /**
  * Diálogo de confirmação sobre o `Modal` do React Native.
@@ -60,7 +60,7 @@ export function ConfirmDialog({
     >
       {/* Fundo sem toque para fechar, de propósito: reproduz o `cancelable: false` que o
           Alert.alert usava por padrão, para não dispensar por engano um aviso irreversível. */}
-      <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: BACKDROP_COLOR }}>
+      <DialogBackdrop>
         <Card
           accessibilityViewIsModal
           accessibilityRole="alert"
@@ -90,7 +90,7 @@ export function ConfirmDialog({
             </View>
           </ScrollView>
         </Card>
-      </View>
+      </DialogBackdrop>
     </Modal>
   );
 }

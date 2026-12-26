@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-n
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DateTimeField } from '@/components/ui/DateTimeField';
+import { DialogBackdrop } from '@/components/ui/DialogBackdrop';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Text } from '@/components/ui/Text';
 import { CalendarDaysIcon } from '@/components/ui/icons';
@@ -101,7 +102,7 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
       // plataforma nativa do app.
       onRequestClose={onCancel}
     >
-      <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}>
+      <DialogBackdrop>
         <Card accessibilityViewIsModal elevation="flat" className="w-full max-w-[420px]" style={{ maxHeight: '92%' }}>
           {/* Com zoom ou fonte ampliada o conteúdo passa da altura da tela: sem rolagem, "Cancelar"
               ficaria fora de alcance (CLAUDE.md §4.7). */}
@@ -223,7 +224,7 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
             </View>
           </ScrollView>
         </Card>
-      </View>
+      </DialogBackdrop>
     </Modal>
   );
 }

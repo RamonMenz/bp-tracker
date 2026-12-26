@@ -4,6 +4,7 @@ import { Modal, Pressable, ScrollView, View } from 'react-native';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DateTimeField } from '@/components/ui/DateTimeField';
+import { DialogBackdrop } from '@/components/ui/DialogBackdrop';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Text } from '@/components/ui/Text';
 import { CalendarDaysIcon } from '@/components/ui/icons';
@@ -106,7 +107,7 @@ export function ExportPdfDialog({
 
   return (
     <Modal visible={visible} aria-label="Relatório PDF" transparent animationType="fade" onRequestClose={onCancel}>
-      <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: 'rgba(15, 23, 42, 0.55)' }}>
+      <DialogBackdrop>
         <Card
           accessibilityViewIsModal
           elevation="flat"
@@ -256,7 +257,7 @@ export function ExportPdfDialog({
             )}
           </ScrollView>
         </Card>
-      </View>
+      </DialogBackdrop>
     </Modal>
   );
 }
