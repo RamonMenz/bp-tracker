@@ -412,7 +412,18 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       const role = (name, options) => page.getByRole(name, options).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
       // O idioma da página escolhe a voz do leitor de tela.
       assert.equal(await page.locator('html').getAttribute('lang'), 'pt-BR');
-      await role('heading', { name: 'Registrar medição' });
+      // O leitor de tela pula direto ao conteúdo e distingue o título da tela dos títulos das seções.
+      await page.getByRole('main').getByRole('heading', { name: 'Registrar medição', level: 1 }).waitFor();
+      await page.getByRole('main').getByRole('heading', { name: 'Nova medição', level: 2 }).waitFor();
+      const systolic = page.getByLabel('Sistólica', { exact: true });
+      await systolic.fill('500');
+      await page.getByLabel('Diastólica', { exact: true }).fill('80');
+      const error = await page.getByRole('alert').first().innerText();
+      assert.equal(await systolic.getAttribute('aria-invalid'), 'true');
+      assert.equal(await page.locator(`[id="${await systolic.getAttribute('aria-describedby')}"]`).innerText(), error);
+      await systolic.fill('');
+      await page.getByLabel('Diastólica', { exact: true }).fill('');
+      assert.equal(await systolic.getAttribute('aria-invalid'), null);
       await role('button', { name: 'Pulso e observação', expanded: false });
       await button(page, 'Pulso e observação').click();
       await role('button', { name: 'Pulso e observação', expanded: true });
@@ -422,7 +433,7 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       await button(page, 'Não, obrigado').click();
 
       await openTab(page, 'Histórico');
-      await role('heading', { name: 'Tendência' });
+      await page.getByRole('main').getByRole('heading', { name: 'Tendência', level: 2 }).waitFor();
       await role('radio', { name: /30 dias/, checked: false });
       await page.getByRole('radio', { name: /30 dias/ }).click();
       await role('radio', { name: /30 dias/, checked: true });

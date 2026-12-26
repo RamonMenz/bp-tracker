@@ -1,7 +1,8 @@
-import { forwardRef, useState } from 'react';
+import { forwardRef, useId, useState } from 'react';
 import { Platform, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
+import { invalidField } from '@/components/ui/web-semantics';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
@@ -42,6 +43,7 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
   const { fontScale } = useWindowDimensions();
   const [isFocused, setIsFocused] = useState(false);
   const hasError = Boolean(errorMessage);
+  const errorId = useId();
 
   const borderColor = hasError ? palette.danger : isFocused ? palette.primary : palette.controlBorder;
 
@@ -83,6 +85,7 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
           placeholder="—"
           placeholderTextColor={palette.numberPlaceholder}
           accessibilityLabel={label}
+          {...(hasError ? invalidField(errorId) : undefined)}
           selectionColor={palette.numberSelection}
           className="w-full text-center text-[44px] font-bold text-light-text dark:text-dark-text"
           style={{ fontVariant: ['tabular-nums'] }}
@@ -95,7 +98,7 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
       </View>
 
       {hasError ? (
-        <Text variant="caption" accessibilityRole="alert" color={palette.danger}>
+        <Text nativeID={errorId} variant="caption" accessibilityRole="alert" color={palette.danger}>
           {errorMessage}
         </Text>
       ) : null}

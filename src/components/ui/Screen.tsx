@@ -5,6 +5,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { tokens } from '@/theme/tokens';
 
+import { mainLandmark } from './web-semantics';
+
 export interface ScreenProps extends ScrollViewProps {
   ref?: Ref<ScrollView>;
 }
@@ -19,6 +21,7 @@ export function Screen({ children, contentContainerStyle, ...props }: ScreenProp
       className="flex-1 bg-light-bg dark:bg-dark-bg"
     >
       <KeyboardAvoidingView
+        {...mainLandmark()}
         style={{ flex: 1 }}
         // Também no Android: com a tela de borda a borda, que o Expo liga por padrão, o "resize" do
         // sistema não encolhe mais o app, e o teclado cobriria o campo em uso.
