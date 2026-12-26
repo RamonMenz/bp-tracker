@@ -3,6 +3,7 @@ import { Platform, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ClipboardListIcon, HeartPulseIcon, SettingsIcon } from '@/components/ui/icons';
+import { usePreloadTrendLineChart } from '@/features/readings/useTrendLineChart';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
@@ -27,6 +28,7 @@ const TAB_BAR_CONTENT_HEIGHT = 76;
 const TAB_BAR_LABEL_LINE_HEIGHT = 16;
 
 export default function AppLayout() {
+  usePreloadTrendLineChart();
   const scheme = useColorScheme();
   const palette = colors[scheme];
   // A área segura entra na altura em vez de virar padding do item: assim o conteúdo da barra

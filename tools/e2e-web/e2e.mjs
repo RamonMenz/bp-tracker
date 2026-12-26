@@ -148,6 +148,23 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       }));
   }
 
+  test('Se o gráfico não é baixado, o Histórico funciona sem ele, e tentar novamente o mostra', () =>
+    withSignedInPage('sem-grafico', async ({ context, page }) => {
+      await saveReading(page, 118, 76);
+      // Só os arquivos pedidos depois da abertura: o app em si precisa carregar.
+      const LATE_SCRIPT = /\/_expo\/static\/js\/web\/(?!entry-|__)/;
+      await context.route(LATE_SCRIPT, route => route.abort());
+      await page.reload();
+      await openTab(page, 'Histórico');
+      await visible(page, /^O gráfico não carregou/);
+      await page.getByRole('button', { name: /^118 por 76/ }).waitFor();
+
+      await context.unroute(LATE_SCRIPT);
+      await button(page, 'Tentar novamente').click();
+      await page.getByRole('image', { name: /^Tendência de pressão/ }).or(page.getByLabel(/^Tendência de pressão/)).first().waitFor();
+      await visible(page, '118/76');
+    }));
+
   test('Se o servidor se cala com o app aberto, CSV e PDF saem com a cópia do aparelho e avisam', () =>
     withSignedInPage('servidor-calado', async ({ context, page, uid }) => {
       await saveReading(page, 118, 76);
