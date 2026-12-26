@@ -129,3 +129,20 @@ não informados; não presumir R$300 disponíveis.
 Próxima tarefa recomendada: antecipar a parte isolada da TASK-15, revisão editável
 com fixtures sintéticas identificadas e confirmação demonstrativa sem writer clínico,
 mantendo a tarefa aberta até integração e verificação real.
+
+## 26/12/2026 — formas usuais acrescentadas
+
+Exigência da spec §3.3, item 5: formas novas são documentadas e testadas antes de aceitas.
+
+| Forma | Interpretação |
+|---|---|
+| `12x8`, `12 x 8`, `12×8` | Par, como `por`; só entre algarismos |
+| `máxima` / `mínima` | Rótulos de sistólica e diastólica, sem escala: `máxima 12` continua 12 e precisa de correção |
+| `pulsação`, `pulsos`, `frequência cardíaca` | O mesmo que `pulso` |
+| `70 batimentos`, `batimentos 70`, `70 bpm`, com `cardíacos` e `por minuto` opcionais | Pulso, só quando há um único número livre ao lado da unidade |
+| `com 70 de pulso` | Pulso; sem o `de`, `120 pulso` continua sem valor |
+| `a pressão está em`, `a minha pressão ficou em`, `com`, `milímetros de mercúrio` | Introdução, conectivo e unidade, sem efeito nos valores |
+
+Um número que já pertence ao par nunca vira pulso: `120 por 80 batimentos` fica incerto.
+Continuam fora da gramática, sem candidato ou incertos: `treze e meio por oito`, `12 por 8 e meio`,
+`120 a 80`, `120 sobre 80`.

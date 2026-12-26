@@ -61,7 +61,7 @@ export function AndroidVoiceRegistration({ getCurrentContext, onClose, onSaved, 
   return (
     <Card className="gap-4">
       <Text variant="sectionHeader" accessibilityRole="header">Registrar por voz</Text>
-      <Text>Diga uma medição em português, por exemplo, “doze por oito”. Confira os campos e confirme para salvar.</Text>
+      <Text>Diga uma medição em português, por exemplo, “doze por oito” ou “doze por oito, pulso setenta”. Confira os campos e confirme para salvar.</Text>
       {CAPTURE_STATUS[state.phase] ? <Text accessibilityLiveRegion="polite">{CAPTURE_STATUS[state.phase]}</Text> : null}
       {issue ? <Text accessibilityRole="alert">{issue}</Text> : null}
       {review.inputIssue ? <Text accessibilityRole="alert">{review.inputIssue}</Text> : null}

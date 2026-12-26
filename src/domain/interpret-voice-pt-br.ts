@@ -22,7 +22,10 @@ type Token = string | Numeric;
 type Reason = Extract<CandidateField, { status: 'uncertain' }>['reason'];
 const LABELS: Readonly<Record<string, ClinicalField>> = {
   sistolica: 'systolic', diastolica: 'diastolic', pulso: 'pulse',
+  maxima: 'systolic', minima: 'diastolic',
 };
+// Unidades do pulso: o número pode vir antes ("70 batimentos") ou depois ("batimentos 70").
+const PULSE_UNITS = new Set(['batimentos', 'bpm']);
 
 function integer(text: string): number | undefined {
   return /^\d{1,6}$/.test(text) ? Number(text) : NUMBERS.get(text);
@@ -44,6 +47,11 @@ function tokenize(text: string): Token[] {
     .replace(/\bcatorze\b/g, 'quatorze')
     .replace(/(\d)[,.](\d)/g, '$1 virgula $2')
     .replace(/\//g, ' por ')
+    .replace(/(\d)\s*[x\u00d7]\s*(?=\d)/g, '$1 por ')
+    .replace(/\bmilimetros? de mercurio\b/g, 'mmhg')
+    .replace(/\b(?:frequencia cardiaca|pulsacao|pulsacoes|pulsos)\b/g, 'pulso')
+    // O "por" de "por minuto" não separa um par.
+    .replace(/\b(?:batimentos?|batidas)(?: cardiac[oa]s?)?(?: por minuto)?\b/g, 'batimentos')
     .replace(/[,;:.!?]/g, ' | ')
     .trim().split(/\s+/).filter(Boolean);
   const result: Token[] = [];
@@ -113,6 +121,7 @@ export function interpretVoice(input: FinalTranscript): CandidateSet {
             : token === 'invalid-number' ? { status: 'uncertain', reason: 'unreadable' } : { status: 'missing' });
     }
   }
+  const pulseNumbers = new Set<number>();
   for (let i = 0; i < tokens.length; i++) {
     const label = tokens[i];
     const key = typeof label === 'string' ? LABELS[label] : undefined;
@@ -120,6 +129,11 @@ export function interpretVoice(input: FinalTranscript): CandidateSet {
     used.add(i);
     let next = i + 1;
     if (tokens[next] === 'de' || tokens[next] === 'e') used.add(next++);
+    // "com 70 de pulso": só com o "de", para "120 pulso" não virar pulso 120.
+    if (key === 'pulse' && !isNumber(tokens[next]) && tokens[i - 1] === 'de' && isNumber(tokens[i - 2]) && !used.has(i - 2)) {
+      used.add(i - 1);
+      next = i - 2;
+    }
     const token = tokens[next];
     // Um número não pode ser simultaneamente pulso rotulado e lado de um par.
     // Estruturas sobrepostas ficam explícitas, mesmo se os valores coincidirem.
@@ -130,17 +144,36 @@ export function interpretVoice(input: FinalTranscript): CandidateSet {
       continue;
     }
     if (isNumber(token) || token === 'invalid-number') used.add(next);
+    if (key === 'pulse') pulseNumbers.add(next);
     assign(key, isNumber(token) && !token.decimal ? { status: 'candidate', value: token.value, basis: 'label' }
       : token === 'invalid-number' || isNumber(token) ? { status: 'uncertain', reason: 'unreadable' } : { status: 'missing' });
+  }
+  for (let i = 0; i < tokens.length; i++) {
+    const unit = tokens[i];
+    if (typeof unit !== 'string' || !PULSE_UNITS.has(unit)) continue;
+    const after = tokens[i + 1] === 'de' ? i + 2 : i + 1;
+    const free = [i - 1, after].filter(index => isNumber(tokens[index]) && !used.has(index));
+    // Sem número próprio, a unidade só é aceita junto de um pulso já rotulado.
+    if (!free.length) {
+      if (pulseNumbers.has(i - 1)) used.add(i);
+      continue;
+    }
+    used.add(i);
+    if (free.includes(after) && after === i + 2) used.add(i + 1);
+    free.forEach(index => used.add(index));
+    const token = tokens[free[0]];
+    assign('pulse', free.length > 1 ? { status: 'uncertain', reason: 'ambiguous-label' }
+      : isNumber(token) && !token.decimal ? { status: 'candidate', value: token.value, basis: 'label' }
+        : { status: 'uncertain', reason: 'unreadable' });
   }
   // Não selecionar a última correção, nem interpretar uma negação como confirmação.
   const correction = tokens.some(t => typeof t === 'string'
     && ['nao', 'corrigindo', 'corrijo', 'desculpa', 'alias', 'digo', 'ou', 'correcao'].includes(t));
-  const prefix = /^(?:a |minha )?pressao(?: arterial)?(?: esta| e| foi| deu)?(?: de)?\b/;
+  const prefix = /^(?:a )?(?:minha )?pressao(?: arterial)?(?: esta| e| foi| deu| ficou)?(?: de| em)?\b/;
   const remainder = tokens.filter((_, i) => !used.has(i));
   const extraNumber = remainder.some(t => isNumber(t) || t === 'invalid-number');
   const prose = remainder.filter(t => typeof t === 'string').join(' ')
-    .replace(prefix, '').replace(/\b(?:e|mmhg|bpm)\b/g, '').trim();
+    .replace(prefix, '').replace(/\b(?:e|com|mmhg|bpm)\b/g, '').trim();
   for (const key of Object.keys(fields) as ClinicalField[]) {
     if (correction && fields[key].status !== 'missing') uncertain(key, 'multiple-pairs');
     else if (pairSeparators.length > 1 && key !== 'pulse') uncertain(key, 'multiple-pairs');
