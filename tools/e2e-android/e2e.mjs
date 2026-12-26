@@ -541,7 +541,16 @@ function keyboardTop() {
 
 async function openKeyboard(target) {
   await tap(target, screen => pick(screen, target).some(({ isField, isFocused }) => isField && isFocused));
-  await until(`o teclado abre em ${target}`, () => keyboardTop() !== null);
+  // Um campo pode estar com o foco e o teclado fechado: aí só outro toque o abre.
+  let lastTap = Date.now();
+  await until(`o teclado abre em ${target}`, () => keyboardTop() !== null, {
+    act: (screen) => {
+      const field = pick(screen, target).find(({ isField }) => isField);
+      if (!field || Date.now() - lastTap < 5000) return;
+      pressAt(field);
+      lastTap = Date.now();
+    },
+  });
   await sleep(1500);
 }
 
