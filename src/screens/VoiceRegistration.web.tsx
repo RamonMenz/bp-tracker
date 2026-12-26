@@ -61,7 +61,7 @@ export function VoiceRegistration({ getCurrentContext, onClose, onSaved }: {
     <View ref={root}>
       <Card className="gap-4">
         <Text variant="sectionHeader" accessibilityRole="header">Registrar por voz</Text>
-        <Text>Diga uma medição em português, por exemplo, “doze por oito”. Confira os campos e confirme para salvar.</Text>
+        <Text>Diga uma medição em português, por exemplo, “doze por oito” ou “doze por oito, pulso setenta”. Confira os campos e confirme para salvar.</Text>
         {/* Linha de estado com altura reservada: começar, ouvir e interpretar não movem o botão. */}
         <View style={{ minHeight: 48, justifyContent: 'center' }}>
           {CAPTURE_STATUS[state.phase] ? <Text accessibilityLiveRegion="polite">{CAPTURE_STATUS[state.phase]}</Text> : null}

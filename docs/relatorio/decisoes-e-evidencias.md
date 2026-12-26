@@ -1207,3 +1207,18 @@ Branch `fix/exportar-sem-rede`, a partir da `staging`.
 | ID | Evidência | Como reproduzir |
 |---|---|---|
 | E-195 | **E-192 confirmada no emulador Android 14:** 12 de 12 testes no commit `a4e6716`. Reaberto em modo avião com uma medição no servidor, o app mostra "Suas medições não carregaram", e a medição aparece quando a rede volta | Execução 51877380044 de `android-e2e.yml` |
+
+## Entradas de 26/12/2026 — formas usuais de dizer a medição
+
+Branch `fix/voz-frases-comuns`, a partir da `staging`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-057 | A voz aceita `12x8`, "máxima/mínima", "pulsação", "frequência cardíaca" e "70 batimentos", com a tabela em [task-14](../task-14-parser-pt-br.md#26122026--formas-usuais-acrescentadas). A revisão e a confirmação não mudam, nem a exigência de hipóteses unânimes (D-011). Escolha do assistente | A spec §3.3, item 5, exige documentar e testar formas novas |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-196 | **A voz recusava ou deixava incertas formas comuns**, como "12 por 8 com 70 batimentos" e "a pressão está em 12 por 8": 21 frases dos testes novos não eram reconhecidas por inteiro. Numa comparação com a versão anterior, em 369.869 frases sintéticas distintas (2.786 com algum valor reconhecido antes), nenhum valor já reconhecido mudou | `interpret-voice-pt-br.test.ts`; a comparação usou um roteiro temporário, não versionado |
+| E-197 | **Uma hipótese "12x8" derrubava a fala inteira:** ao lado de "12 por 8", as interpretações divergiam e o resultado era `ambiguous-result`. *Pode* explicar parte das falhas das frases curtas no Samsung (E-042, E-090), mas **não há prova**: o app não registra as hipóteses, por privacidade | `voice-hypotheses.test.ts` |
+
+**Pendente de aparelho:** repetir F1 ("doze por oito") no APK novo e anotar quantas de 10 tentativas acertam.
