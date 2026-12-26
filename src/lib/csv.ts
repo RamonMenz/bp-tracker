@@ -31,6 +31,14 @@ const CATEGORY_LABEL: Record<BpCategory, string> = {
 const dateFormatter = new Intl.DateTimeFormat('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 const timeFormatter = new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' });
 
+/**
+ * Planilhas leem como fórmula a célula que começa por um destes sinais: "- tontura" viraria #NOME?.
+ * O apóstrofo é a proteção usual para CSV; aparece no texto, mas a observação chega inteira.
+ */
+function escapeFormula(value: string): string {
+  return /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+}
+
 /** Aspas duplas escapam aspas (`"` -> `""`); campo entra entre aspas se contiver o separador, aspas ou quebra de linha. */
 function escapeCsvField(value: string): string {
   const needsQuoting = value.includes(SEPARATOR) || value.includes('"') || value.includes('\n') || value.includes('\r');
@@ -42,7 +50,10 @@ function escapeCsvField(value: string): string {
   return `"${value.replace(/"/g, '""')}"`;
 }
 
-function readingToRow(reading: Reading): string {
+/** Medição a exportar; `hasPendingWrites` marca a que o servidor ainda não confirmou. */
+export type CsvReading = Reading & { hasPendingWrites?: boolean };
+
+function readingToRow(reading: CsvReading): string {
   const category = classifyBloodPressure(reading.systolic, reading.diastolic);
 
   const fields = [
@@ -52,16 +63,18 @@ function readingToRow(reading: Reading): string {
     String(reading.diastolic),
     reading.pulse === null ? '' : String(reading.pulse),
     CATEGORY_LABEL[category],
-    reading.note === null ? '' : reading.note,
+    reading.note === null ? '' : escapeFormula(reading.note),
     reading.sessionReadings === null ? '' : formatSessionReadings(reading.sessionReadings),
     // Hora do servidor na criação, que a edição não muda: longe de data/hora, revela horário errado.
-    `${dateFormatter.format(reading.createdAt)} ${timeFormatter.format(reading.createdAt)}`,
+    reading.hasPendingWrites
+      ? 'pendente'
+      : `${dateFormatter.format(reading.createdAt)} ${timeFormatter.format(reading.createdAt)}`,
   ];
 
   return fields.map(escapeCsvField).join(SEPARATOR);
 }
 
-export function readingsToCsv(readings: Reading[]): string {
+export function readingsToCsv(readings: readonly CsvReading[]): string {
   const rows = readings.map(readingToRow);
   return BOM + [SEP_DIRECTIVE, CSV_HEADER, ...rows].join(LINE_BREAK);
 }

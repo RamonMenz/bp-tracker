@@ -3,6 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 
 import { clearReadingOutbox, clearReadingOutboxExcept } from '@/features/readings/reading-outbox';
 import { clearLocalRemindersExcept } from '@/features/reminders/localReminders';
+import { clearExportedCsvFiles } from '@/lib/file';
 import { logError } from '@/lib/logger';
 import { auth } from '@/services/firebase';
 
@@ -57,6 +58,8 @@ function useSessionState(): UseSessionResult {
       void clearLocalRemindersExcept(nextUser?.uid ?? null).catch(() => {
         logError('reminders.session', new Error('Não foi possível limpar os lembretes da sessão anterior.'));
       });
+      // Ao abrir, sair ou trocar de conta, nenhum CSV exportado continua no armazenamento do app.
+      void clearExportedCsvFiles();
       if (nextUser === null) {
         setIsLoading(false);
         return;
