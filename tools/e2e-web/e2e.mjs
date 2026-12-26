@@ -120,6 +120,34 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       await waitUntil(async () => (await listDocuments(readings)).length === 1, 'exclusão da medição no servidor');
     }));
 
+  for (const [failure, respond] of [
+    ['sem rede', route => route.abort('internetdisconnected')],
+    ['com o servidor mudo', () => undefined],
+  ]) {
+    test(`Recarregar ${failure} abre o app, com a medição pendente e pronto para registrar`, () =>
+      withSignedInPage(`recarga-${failure.length}`, async ({ context, page, uid }) => {
+        const readings = `users/${uid}/readings`;
+        await saveReading(page, 118, 76);
+        await waitUntil(async () => (await listDocuments(readings)).length === 1, 'primeira medição no servidor');
+        const backend = /^http:\/\/127\.0\.0\.1:(8080|9099)\//;
+        await context.route(backend, respond);
+        await context.setOffline(true);
+        await saveReading(page, 124, 79);
+        // Só os arquivos do app voltam a ser alcançáveis.
+        await context.setOffline(false);
+        await page.reload();
+        await button(page, 'Salvar medição').waitFor({ timeout: 8000 });
+        await saveReading(page, 131, 84);
+        await openTab(page, 'Histórico');
+        await waitUntil(async () => (await rows(page).count()) === 3, 'as três medições na lista');
+        assert.equal((await listDocuments(readings)).length, 1, 'nada novo chega ao servidor');
+
+        await context.unroute(backend);
+        await page.reload();
+        await waitUntil(async () => (await listDocuments(readings)).length === 3, 'medições pendentes no servidor');
+      }));
+  }
+
   // Como no Android, onde o cache do Firestore não sobrevive ao fechamento do app.
   test('Sem servidor nem cache, o Histórico não diz que a conta está vazia', () =>
     withSignedInPage('sem-cache', async ({ context, page, uid }) => {

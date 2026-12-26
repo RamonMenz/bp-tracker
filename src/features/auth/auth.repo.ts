@@ -123,9 +123,10 @@ export async function writePrivacyConsent(uid: string, version: string): Promise
  * Escuta o aceite gravado em `users/{uid}`, já validado pelo schema.
  *
  * Dois tipos de snapshot são ignorados de propósito — o gate fica com o último valor conhecido:
- *  - `hasPendingWrites`: o aceite ainda só existe no cache local. A prova que vale é a do
- *    servidor; liberar o app antes disso deixaria o usuário seguir com uma escrita que as rules
- *    ainda podem recusar.
+ *  - `hasPendingWrites` sem aceite válido: o aceite pode só existir no cache local, e então
+ *    `acceptedAt` vem `null`. A prova que vale é a do servidor; liberar o app antes disso deixaria
+ *    o usuário seguir com uma escrita que as rules ainda podem recusar. Com `acceptedAt`
+ *    preenchido, o servidor já o confirmou e o que está pendente é outro campo do perfil.
  *  - `fromCache` sem documento: offline e sem cache, "não existe" significa "não sei", não "não
  *    aceitou" — tratar como recusa mandaria quem já aceitou de volta para a tela de consentimento.
  */
@@ -138,7 +139,9 @@ export function subscribePrivacyConsent(
     doc(firestore, userDocPath(uid)),
     { includeMetadataChanges: true },
     (snapshot) => {
-      if (snapshot.metadata.hasPendingWrites) {
+      const consent = parsePrivacyConsent(snapshot.data());
+
+      if (snapshot.metadata.hasPendingWrites && consent === null) {
         return;
       }
 
@@ -146,7 +149,7 @@ export function subscribePrivacyConsent(
         return;
       }
 
-      onNext(parsePrivacyConsent(snapshot.data()));
+      onNext(consent);
     },
     onError,
   );

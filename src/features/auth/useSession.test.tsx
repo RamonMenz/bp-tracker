@@ -49,6 +49,37 @@ test('conta anterior some durante troca e perfil atrasado não sobrescreve a con
   await act(async () => { pending.get(bob.uid)!(); await flush(); });
   expect(result.current.user?.uid).toBe(bob.uid);
 });
+test('servidor mudo não prende a abertura do app além de alguns segundos', async () => {
+  jest.useFakeTimers();
+  try {
+    const { result } = await renderHook(useSession, { wrapper });
+    await act(() => { authChanged(alice); });
+    await act(async () => { jest.advanceTimersByTime(2_900); await flush(); });
+    expect(result.current.isLoading).toBe(true);
+    await act(async () => { jest.advanceTimersByTime(200); await flush(); });
+    expect(result.current).toMatchObject({ isLoading: false, user: alice });
+    // A resposta que chega depois não recomeça a sessão.
+    const epoch = result.current.sessionEpoch;
+    await act(async () => { pending.get(alice.uid)!(); await flush(); });
+    expect(result.current.sessionEpoch).toBe(epoch);
+  } finally {
+    jest.useRealTimers();
+  }
+});
+test('ao abrir, o tempo gasto para conferir a conta guardada conta no prazo; numa entrada nova, não', async () => {
+  jest.useFakeTimers();
+  try {
+    const { result } = await renderHook(useSession, { wrapper });
+    await act(async () => { jest.advanceTimersByTime(5_000); authChanged(alice); });
+    await act(async () => { jest.advanceTimersByTime(1); await flush(); });
+    expect(result.current.user?.uid).toBe(alice.uid);
+    await act(() => { authChanged(null); authChanged(bob); });
+    await act(async () => { jest.advanceTimersByTime(2_900); await flush(); });
+    expect(result.current.isLoading).toBe(true);
+  } finally {
+    jest.useRealTimers();
+  }
+});
 test('callbacks fora de ordem A→B não restauram A nem executam perfil após desmontar', async () => {
   const { result, unmount } = await renderHook(useSession, { wrapper });
   await act(() => { authChanged(alice); authChanged(bob); });
