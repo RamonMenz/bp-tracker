@@ -56,7 +56,10 @@ function readScreen() {
   // faria; o aviso não é escondido: sai contado no log, com o motivo dado pelo Android.
   const has = target => elements.find(({ names }) => names.some(name => matches(name, target)));
   const wait = has(ANR_DIALOG) && has('Wait');
-  if (!wait) return elements;
+  if (!wait) {
+    if (elements.length > 0) lastScreen = elements;
+    return elements;
+  }
   anrCount += 1;
   report(`# ANR ${anrCount}: ${has(ANR_DIALOG).names.join(' ')}`);
   shell('input', 'tap', String(wait.x), String(wait.y));
@@ -89,9 +92,19 @@ async function until(description, isDone, { timeout = 60_000, act = () => {} } =
   return assert.fail(`tempo esgotado: ${description}. Visível: ${seen.join(' | ')}`);
 }
 
-// Pela margem: um campo de texto sob o dedo pode ficar com o gesto.
-const scrollDown = () => shell('input', 'swipe', '20', '1400', '20', '900', '300');
-const scrollUp = () => shell('input', 'swipe', '20', '900', '20', '1400', '300');
+/** Tamanho da tela em pixels. */
+const display = { width: 1080, height: 2400 };
+/** Fora dos campos de texto da última leitura: o campo sob o dedo pode ficar com o gesto. */
+function drag(from, to) {
+  const [startY, endY] = [from, to].map(part => Math.round(part * display.height));
+  const isFree = x => !lastScreen.some(({ isField, left, top, right, bottom }) =>
+    isField && x >= left && x <= right && startY >= top && startY <= bottom);
+  const x = [0.093, 0.5, 0.907].map(part => Math.round(part * display.width)).find(isFree) ?? 20;
+  shell('input', 'swipe', String(x), String(startY), String(x), String(endY), '300');
+}
+const scrollDown = () => drag(0.58, 0.37);
+const scrollUp = () => drag(0.37, 0.58);
+let lastScreen = [];
 
 const waitFor = (target, { timeout, scroll = false } = {}) =>
   until(`aparece ${target}`, shows(target), { timeout, act: () => { if (scroll) scrollDown(); } });
@@ -543,7 +556,7 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       if (!field || top === null || field.bottom > top) problems.push(`${label} atrás do teclado (${field?.bottom} > ${top})`);
     };
     const checkSides = (where) => {
-      for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= 1080)) problems.push(`${where}: "${text}" encosta na borda`);
+      for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${where}: "${text}" encosta na borda`);
     };
     const shot = name => capture(`letra-${scale}-${name}`);
     shell('settings', 'put', 'system', 'font_scale', scale);
