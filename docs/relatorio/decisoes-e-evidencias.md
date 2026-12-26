@@ -1357,3 +1357,21 @@ Branch `fix/apresentacao-pdf`, a partir da `staging`.
 | E-239 | **Android 14:** bateria completa, 19 de 19 em `ea9c665`. O commit seguinte só tira bibliotecas da Web; nele, o teste de CSV e PDF passou de novo | Execuções 52014386882 e 52018885381 |
 
 **Fora do repositório:** o nome que o Google mostra ao entrar vem do console do Google Cloud e só o autor pode mudá-lo.
+
+## Entradas de 26/12/2026 — esperas sem prazo e gráfico à parte
+
+Branch `fix/esperas-sem-prazo`, a partir do PR #204.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-072 | **CSV e PDF esperam o servidor por 10 s e então usam a cópia do aparelho**, com o aviso de que ela pode estar incompleta. Escolha do assistente | É o prazo que o próprio SDK do Firestore usa ao conectar, mas não numa conexão já aberta que se cala |
+| D-073 | Na Web, a biblioteca do gráfico é baixada 1,5 s depois que o app abre, e não junto com ele. Se falhar ou passar de 10 s, só o lugar do gráfico avisa e oferece tentar novamente. Escolha do assistente | Quem só registra uma medição não precisa esperar por ela |
+| D-074 | A exclusão de conta continua sem prazo. Escolha do assistente | Ela já avisa depois de 10 s (E-207); interrompida no meio, o app não saberia o que já foi apagado |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-240 | **Com o app aberto e o servidor mudo, o CSV de um período girava sem fim e sem mensagem** (mais de 100 s medidos na Web); o PDF desistia em 30 s. Agora o aviso aparece em cerca de 10 s | `readings.repo.report.test.ts`; teste "Se o servidor se cala…" em `tools/e2e-web/e2e.mjs` |
+| E-241 | **No Android 14, o CSV com o servidor mudo oferece o que está no aparelho.** O PDF nessa situação só foi conferido na Web | Execução 52020128763 |
+| E-242 | **A Web baixa mais 14% a menos para abrir:** 748 para 645 KB comprimidos. A tela de entrada aparece em 4,8 s, e não em 5,3 s, simulando rede e processador lentos | `npx expo export -p web`; `useTrendLineChart.web.test.ts`; `__tests__/web-bundle.test.ts` |
+| E-243 | **Sem o arquivo do gráfico, o Histórico funciona**, e tentar novamente o mostra | Teste "Se o gráfico não é baixado…" em `tools/e2e-web/e2e.mjs` |
+| E-244 | **Android 14:** bateria completa, 20 de 20 em `22b70b5`, com o teste novo do CSV | Execução 52021404267 |
