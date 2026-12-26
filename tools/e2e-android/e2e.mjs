@@ -89,8 +89,9 @@ async function until(description, isDone, { timeout = 60_000, act = () => {} } =
   return assert.fail(`tempo esgotado: ${description}. Visível: ${seen.join(' | ')}`);
 }
 
-const scrollDown = () => shell('input', 'swipe', '500', '1400', '500', '900', '300');
-const scrollUp = () => shell('input', 'swipe', '500', '900', '500', '1400', '300');
+// Pela margem: um campo de texto sob o dedo pode ficar com o gesto.
+const scrollDown = () => shell('input', 'swipe', '20', '1400', '20', '900', '300');
+const scrollUp = () => shell('input', 'swipe', '20', '900', '20', '1400', '300');
 
 const waitFor = (target, { timeout, scroll = false } = {}) =>
   until(`aparece ${target}`, shows(target), { timeout, act: () => { if (scroll) scrollDown(); } });
@@ -551,6 +552,16 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       await restartApp();
       shot('registrar');
       checkSides('Registrar');
+      // Arrastar a página com o dedo sobre um campo de número também precisa rolá-la.
+      const heading = () => pick(readScreen(), 'Nova medição')[0]?.top;
+      const field = pick(readScreen(), 'Sistólica').find(({ isField }) => isField);
+      const before = heading();
+      shell('input', 'swipe', String(field.x), String(field.y), String(field.x), String(field.y - 400), '300');
+      await sleep(1500);
+      report(`# arrastar pela Sistólica: título de ${before} para ${heading()}`);
+      if (heading() === before) problems.push('arrastar com o dedo na Sistólica não rola a página');
+      for (let index = 0; index < 3; index += 1) scrollUp();
+      await sleep(1000);
       await openKeyboard('Sistólica');
       shot('registrar-teclado');
       checkField('Sistólica');
