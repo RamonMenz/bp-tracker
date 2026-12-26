@@ -6,7 +6,10 @@ jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 // O "disco" sobrevive ao resetModules, que faz o papel de fechar e reabrir o app.
 const mockDisk = new Map<string, string>();
 let mockFailure: 'getItem' | 'setItem' | 'removeItem' | 'getAllKeys' | null = null;
+let mockIsSlow = false;
+const mockNextEvent = () => new Promise<void>((resolve) => { setImmediate(resolve); });
 function mockAct<T>(operation: string, run: () => T): Promise<T> {
+  if (mockIsSlow) return mockNextEvent().then(run);
   return mockFailure === operation ? Promise.reject(new Error('SENTINELA-SINTETICA')) : Promise.resolve().then(run);
 }
 jest.mock('./reading-outbox-storage', () => ({
@@ -40,6 +43,7 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockDisk.clear();
   mockFailure = null;
+  mockIsSlow = false;
   restartApp();
 });
 
@@ -91,6 +95,31 @@ test('mudança feita enquanto a cópia anterior é apagada também sai quando co
     expect(mockDisk.size).toBe(1);
     await change.confirm();
     expect(mockDisk.size).toBe(0);
+  }
+});
+
+test('exclusão ou correção feita durante a leitura da fila vence a escrita antiga', async () => {
+  for (const write of [{ kind: 'update', input: AVERAGE }, { kind: 'delete' }] as const) {
+    // O toque pode chegar entre quaisquer dois acessos ao disco, inclusive depois de a cópia ter sido lida.
+    for (let step = 0; step < 6; step += 1) {
+      mockIsSlow = false;
+      mockDisk.clear();
+      restartApp();
+      await outbox.recordInOutbox('alice', 'm1', { kind: 'create', input: INPUT }).stored;
+      await outbox.recordInOutbox('alice', 'm2', { kind: 'create', input: INPUT }).stored;
+      restartApp();
+      mockIsSlow = true;
+      let isTaken = false;
+      const taking = interrupted().finally(() => { isTaken = true; });
+      for (let tick = 0; tick < step; tick += 1) await mockNextEvent();
+      const wasTaken = isTaken;
+      const change = outbox.recordInOutbox('alice', 'm1', write);
+      const ids = (await taking).map(({ readingId }) => readingId);
+      // Entregue antes da mudança, a escrita antiga entra na fila do Firestore antes dela: a ordem está certa.
+      if (!wasTaken) expect(ids).toEqual(['m2']);
+      await change.confirm();
+      expect([...mockDisk.keys()].filter((key) => key.endsWith('m1'))).toEqual([]);
+    }
   }
 });
 

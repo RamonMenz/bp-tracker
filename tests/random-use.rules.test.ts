@@ -53,6 +53,8 @@ class Phone {
   visible: { id: string; tag: Tag | null; hasPendingWrites: boolean }[] = [];
   isServerConfirmed = false;
   isAlive = true;
+  /** Já ficou sem rede: a próxima tentativa do SDK pode demorar até um minuto. */
+  hadTrouble = false;
   private readonly app = initializeApp({ projectId: 'demo-aferi-uso', apiKey: 'fixture' }, randomUUID());
   private readonly unsubscribe: () => void;
 
@@ -128,6 +130,7 @@ async function runScenario(seed: number): Promise<string[]> {
   const startedAt = Date.now();
   const note = (text: string) => log.push(`${String(Date.now() - startedAt).padStart(5)} ${text}`);
   let lastTag = 0;
+  let isDown = false;
   let phone!: Phone;
 
   function complain(who: Phone, what: string, error: unknown): void {
@@ -139,6 +142,7 @@ async function runScenario(seed: number): Promise<string[]> {
   async function open(): Promise<void> {
     phone = new Phone(uid, network, disk, () => random.below(4));
     const current = phone;
+    current.hadTrouble = isDown;
     note('abre o app');
     const resuming = current.repo.resumeInterruptedWrites(uid, () => current.isAlive, (write) => {
       if (write.status === 'pending') current.track(`retomada ${write.readingId.slice(0, 4)}`, write.sync.catch((error: unknown) => complain(current, `retomada ${write.readingId.slice(0, 4)}`, error)));
@@ -210,7 +214,10 @@ async function runScenario(seed: number): Promise<string[]> {
 
   async function reconnect(): Promise<void> {
     network.setMode('up');
-    // O SDK tentaria sozinho, em até um minuto; aqui a nova tentativa é imediata.
+    isDown = false;
+    if (!phone.hadTrouble) return;
+    phone.hadTrouble = false;
+    // Aqui a nova tentativa é imediata.
     await disableNetwork(phone.firestore);
     await enableNetwork(phone.firestore);
   }
@@ -240,7 +247,11 @@ async function runScenario(seed: number): Promise<string[]> {
         const mode = random.pick(['up', 'up', 'mute', 'down'] as const);
         note(`rede: ${mode}`);
         if (mode === 'up') await reconnect();
-        else network.setMode(mode);
+        else {
+          network.setMode(mode);
+          isDown = true;
+          phone.hadTrouble = true;
+        }
       } else {
         note('fecha o app');
         await phone.close();
