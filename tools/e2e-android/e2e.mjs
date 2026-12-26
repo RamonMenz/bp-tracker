@@ -6,12 +6,14 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, afterEach, before, test } from 'node:test';
 
-import { findUid, getDocument, listDocuments } from '../e2e-web/harness.mjs';
+import { admin, FIRESTORE, findUid, getDocument, listDocuments } from '../e2e-web/harness.mjs';
 
 const PACKAGE = 'com.ramonmenz.bptracker';
 const APK = process.env.E2E_APK;
 const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-android-evidence';
 // O travamento conhecido aparece em cerca de 1 a cada 100 aberturas: para procurá-lo, peça centenas.
+// O anexo da execução exige login no GitHub; com isto, as capturas e o PDF saem também no log, em base64.
+const PRINTS_EVIDENCE = Boolean(process.env.E2E_PRINT_EVIDENCE);
 const OPENINGS = Number(process.env.E2E_OPENINGS || 12);
 const KEYCODE_HOME = '3';
 const KEYCODE_BACK = '4';
@@ -47,7 +49,7 @@ function readScreen() {
     const attribute = name => decode(new RegExp(` ${name}="([^"]*)"`).exec(node)?.[1] ?? '');
     const [left, top, right, bottom] = (attribute('bounds').match(/-?\d+/g) ?? []).map(Number);
     if (!(right > left && bottom > top)) return [];
-    return [{ names: [attribute('content-desc'), attribute('text')].filter(Boolean), x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), text: attribute('text'), isField: attribute('class') === 'android.widget.EditText', isEnabled: attribute('enabled') !== 'false', isChecked: attribute('checked') === 'true' }];
+    return [{ names: [attribute('content-desc'), attribute('text')].filter(Boolean), x: Math.round((left + right) / 2), y: Math.round((top + bottom) / 2), text: attribute('text'), left, top, right, bottom, isFocused: attribute('focused') === 'true', isField: attribute('class') === 'android.widget.EditText', isEnabled: attribute('enabled') !== 'false', isChecked: attribute('checked') === 'true' }];
   });
 
   // Um aviso de "não está respondendo" cobre a tela até alguém escolher. Esperar é o que uma pessoa
@@ -268,10 +270,16 @@ before(async () => {
   await tap('Pular apresentação', screen => isGone('Pular apresentação')(screen) && shows('Registrar medição')(screen));
 });
 
+function keep(name, content) {
+  writeFileSync(path.join(EVIDENCE, name), content);
+  if (PRINTS_EVIDENCE) report(`# arquivo ${name}\n${content.toString('base64').replace(/.{1,4000}/g, '#64 $&\n')}# fim ${name}`);
+}
+const readBytes = (...command) => execFileSync('adb', ['exec-out', ...command], { maxBuffer: 64 * 1024 * 1024 });
+const capture = name => keep(`${name}.png`, readBytes('screencap', '-p'));
+
 afterEach(context => {
-  const name = context.name.replace(/[^a-z0-9]+/gi, '-').slice(0, 40);
   try {
-    writeFileSync(path.join(EVIDENCE, `${name}.png`), execFileSync('adb', ['exec-out', 'screencap', '-p'], { maxBuffer: 64 * 1024 * 1024 }));
+    capture(context.name.replace(/[^a-z0-9]+/gi, '-').slice(0, 40));
   } catch (error) {
     context.diagnostic(`sem captura de tela: ${error.message}`);
   }
@@ -395,6 +403,144 @@ test('Voltar na edição leva ao Histórico e descarta o que foi digitado', asyn
   shell('input', 'keyevent', KEYCODE_BACK);
   await waitFor(/^125 por 85.*medido às/);
 });
+
+/** Medições antigas, gravadas direto no servidor: longe dos lembretes que os testes seguintes conferem. */
+async function withOldReadings(run) {
+  const uid = await findUid('android@example.com');
+  const paths = [];
+  for (let index = 1; index <= 3; index += 1) {
+    const at = { timestampValue: new Date(Date.now() - (index * 3) * DAY).toISOString() };
+    const fields = {
+      systolic: { integerValue: 180 + index }, diastolic: { integerValue: 110 + index }, pulse: { integerValue: 100 + index },
+      note: { stringValue: 'Observação sintética: após café' }, source: { stringValue: 'manual' }, measuredAt: at, createdAt: at,
+    };
+    await admin(`${FIRESTORE}/users/${uid}/readings?documentId=antiga${index}`, { method: 'POST', body: JSON.stringify({ fields }) });
+    paths.push(`${FIRESTORE}/users/${uid}/readings/antiga${index}`);
+  }
+  try {
+    await run();
+  } finally {
+    for (const url of paths) await admin(url, { method: 'DELETE' });
+  }
+}
+
+const isSharing = () => /ResumedActivity.*(Chooser|Resolver)Activity/.test(shell('dumpsys', 'activity', 'activities'));
+
+test('CSV e PDF chegam à folha de compartilhamento com as medições', () => withOldReadings(async () => {
+  await becomeRoot();
+  const cache = `/data/data/${PACKAGE}/cache`;
+  await tap(/^Histórico/, shows(/^181 por 111/), { timeout: 120_000 });
+  await until('o topo do Histórico', shows('Exportar CSV'), { act: scrollUp });
+
+  await tap('Exportar CSV', shows('Período da exportação'));
+  await tap('Exportar', isSharing);
+  await sleep(2000);
+  capture('compartilhar-csv');
+  const csv = readBytes(`cat ${cache}/aferi-csv/*/*.csv`).toString();
+  const rows = csv.split('\r\n');
+  assert.equal(rows[0], '\uFEFFsep=;', 'o Excel precisa do BOM e do separador na primeira linha');
+  for (const values of ['181;111;101', '182;112;102', '183;113;103']) assert.ok(rows.some(row => row.includes(`;${values};`)), `o CSV deveria ter ${values}`);
+  assert.equal(rows.length - 2, (await serverReadings()).length, 'uma linha por medição, depois das duas de cabeçalho');
+  assert.ok(csv.includes('Observação sintética: após café'), 'os acentos devem sair certos');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await waitFor('Gerar relatório PDF');
+
+  await tap('Gerar relatório PDF', shows('Preparar relatório'));
+  await tap('Preparar relatório', shows('Salvar ou compartilhar PDF'), { timeout: 120_000 });
+  capture('revisao-pdf');
+  await tap('Salvar ou compartilhar PDF', isSharing);
+  await sleep(2000);
+  capture('compartilhar-pdf');
+  const pdf = readBytes(`cat ${cache}/aferi-relatorios/*/*.pdf`);
+  keep('relatorio.pdf', pdf);
+  assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await waitFor('Gerar relatório PDF');
+}));
+
+/** Topo do teclado na tela, ou null com ele fechado. */
+function keyboardTop() {
+  const [, top] = /type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]*visible=true/.exec(shell('dumpsys', 'window')) ?? [];
+  return top === undefined ? null : Number(top);
+}
+
+async function openKeyboard(target) {
+  await tap(target, screen => pick(screen, target).some(({ isField, isFocused }) => isField && isFocused));
+  await until(`o teclado abre em ${target}`, () => keyboardTop() !== null);
+  await sleep(1500);
+}
+
+for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
+  test(`com a letra ${size}, o teclado não cobre o campo em uso e nada sai da tela`, () => withOldReadings(async () => {
+    const problems = [];
+    const checkField = (label) => {
+      const field = pick(readScreen(), label).find(({ isField }) => isField);
+      const top = keyboardTop();
+      report(`# ${label}: campo de ${field?.top} a ${field?.bottom}, teclado em ${top}`);
+      if (!field || top === null || field.bottom > top) problems.push(`${label} atrás do teclado (${field?.bottom} > ${top})`);
+    };
+    const checkSides = (where) => {
+      for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= 1080)) problems.push(`${where}: "${text}" encosta na borda`);
+    };
+    const shot = name => capture(`letra-${scale}-${name}`);
+    shell('settings', 'put', 'system', 'font_scale', scale);
+    shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
+    try {
+      closeApp();
+      openApp();
+      await until('a tela Registrar', shows(/^Ajustes/), { timeout: 120_000 });
+      shot('registrar');
+      checkSides('Registrar');
+      await openKeyboard('Sistólica');
+      shell('input', 'text', '188');
+      await sleep(1000);
+      shell('input', 'text', '118');
+      await sleep(1000);
+      shot('registrar-teclado');
+      shell('input', 'keyevent', KEYCODE_BACK);
+      await tap('Pulso e observação', screen => pick(screen, 'Observação').some(({ isField }) => isField));
+      for (const label of ['Pulso', 'Observação']) {
+        await openKeyboard(label);
+        shot(`registrar-${label === 'Pulso' ? 'pulso' : 'observacao'}`);
+        checkField(label);
+        shell('input', 'keyevent', KEYCODE_BACK);
+      }
+
+      await tap(/^Histórico/, shows(/^18\d por 11\d/), { timeout: 120_000 });
+      await sleep(1500);
+      shot('historico');
+      checkSides('Histórico');
+      for (const [button, confirm, name] of [['Exportar CSV', 'Exportar', 'csv'], ['Gerar relatório PDF', 'Preparar relatório', 'pdf']]) {
+        await tap(button, shows('Personalizado'));
+        await tap('Personalizado', shows(/^Início do período/));
+        await sleep(1000);
+        shot(name);
+        checkSides(name);
+        await waitFor(confirm, { scroll: true });
+        await waitFor('Cancelar', { scroll: true });
+        shot(`${name}-fim`);
+        await tap('Cancelar', isGone('Personalizado'));
+      }
+      await tap(/^18\d por 11\d/, shows('Editar medição'));
+      shot('editar');
+      await openKeyboard('Observação');
+      shot('editar-observacao');
+      checkField('Observação');
+      shell('input', 'keyevent', KEYCODE_BACK);
+      shell('input', 'keyevent', KEYCODE_BACK);
+      await tap(/^Ajustes/, shows('Lembretes'));
+      await sleep(1000);
+      shot('ajustes');
+      checkSides('Ajustes');
+      assert.deepEqual(problems, []);
+    } finally {
+      shell('settings', 'put', 'system', 'font_scale', '1.0');
+      shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
+      closeApp();
+      openApp();
+    }
+  }));
+}
 
 test('Voltar depois de pular a apresentação não a reabre', async () => {
   setAirplaneMode(false);
