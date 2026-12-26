@@ -488,6 +488,21 @@ describe('SettingsScreen — exclusão de conta', () => {
     expect(screen.getByRole('button', { name: 'Tentar novamente' })).toBeVisible();
   });
 
+  it('sem resposta do servidor, diz que está demorando em vez de só pedir para aguardar', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.mocked(deleteAccount).mockReturnValue(new Promise(() => undefined));
+      await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+      await confirmDeletion();
+      expect(screen.getByText('Aguarde enquanto confirmamos a exclusão.')).toBeVisible();
+
+      await act(() => jest.advanceTimersByTime(10_000));
+      expect(screen.getByText(/Está demorando mais que o normal/)).toBeVisible();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('oferece retomar uma exclusão pendente após reiniciar o app, sem executar automaticamente', async () => {
     jest.mocked(watchPendingAccountDeletion).mockImplementationOnce((_uid, onPending) => {
       onPending();

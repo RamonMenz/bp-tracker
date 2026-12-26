@@ -103,7 +103,7 @@ function buildListItems(readings: ReadingListItem[], today: Date): { items: List
 }
 
 export default function HistoryScreen() {
-  const { readings, isLoading, error, isServerConfirmed } = useReadings();
+  const { readings, error, isServerConfirmed } = useReadings();
   const isUnconfirmed = useIsHistoryUnconfirmed(isServerConfirmed);
   const today = useToday();
   const { sessionEpoch } = useSession();
@@ -193,7 +193,7 @@ export default function HistoryScreen() {
   }
 
   // Lista vazia sem resposta do servidor não quer dizer conta sem medições.
-  if (isLoading || (error === null && readings.length === 0 && !isServerConfirmed && !isUnconfirmed)) {
+  if (error === null && readings.length === 0 && !isServerConfirmed && !isUnconfirmed) {
     return (
       <Screen contentContainerStyle={{ alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator accessibilityLabel="Carregando histórico" color={palette.primary} />
@@ -291,7 +291,7 @@ export default function HistoryScreen() {
         }
         renderItem={({ item }) =>
           item.type === 'header' ? (
-            <View className="flex-row items-baseline justify-between gap-3 bg-light-bg px-4 pb-2 pt-5 dark:bg-dark-bg">
+            <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-1 bg-light-bg px-4 pb-2 pt-5 dark:bg-dark-bg">
               <Text variant="label">{item.label}</Text>
               <Text variant="caption">
                 Média {item.averageSystolic} por {item.averageDiastolic}
