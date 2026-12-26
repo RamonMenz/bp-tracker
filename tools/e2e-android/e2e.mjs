@@ -196,9 +196,17 @@ function setAirplaneMode(isOn) {
 const closeApp = () => shell('am', 'force-stop', PACKAGE);
 /** Reabre com todas as telas no topo. Procurar um botão antes de o app abrir rolaria a tela que aparecesse. */
 async function restartApp() {
+  // Mudar a letra, o tema ou a tela faz o Android recriar o app; fechá-lo no meio disso atrapalha a reabertura.
+  await sleep(3000);
   closeApp();
   openApp();
-  await until('o app reabre', shows(/^Ajustes/), { timeout: 120_000 });
+  try {
+    await until('o app reabre', shows(/^Ajustes/), { timeout: 120_000 });
+  } catch (error) {
+    const log = shell('logcat', '-d', '-b', 'main,system,crash,events').split('\n');
+    report(log.filter(line => /Fatal signal|FATAL EXCEPTION|( am_(kill|proc|crash|anr)| wm_).*ramonmenz/.test(line)).slice(-60).join('\n'));
+    throw error;
+  }
 }
 const openApp = () => report(shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`).replace(/^/gm, '# '));
 
