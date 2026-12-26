@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { ScrollView } from 'react-native';
+import { Platform, ScrollView } from 'react-native';
 
 import { CATEGORY_LABEL } from '@/components/bp/BpCategoryBadge';
 import type { BpCategory } from '@/domain/bp-classification';
@@ -119,6 +119,27 @@ describe('OnboardingScreen — saídas da apresentação', () => {
 
     expect(onFinish).toHaveBeenCalledTimes(1);
     expect(onFinish).toHaveBeenCalledWith('settings');
+  });
+});
+
+describe('OnboardingScreen — na Web, onde não há lembretes', () => {
+  let platform: jest.ReplaceProperty<typeof Platform.OS>;
+
+  beforeEach(() => {
+    platform = jest.replaceProperty(Platform, 'OS', 'web');
+  });
+
+  afterEach(() => platform.restore());
+
+  it('não promete lembretes nem leva a uma configuração que não existe', async () => {
+    await render(<OnboardingScreen onFinish={jest.fn()} />);
+
+    expect(screen.queryByText('Receba lembretes 3x ao dia')).toBeNull();
+    expect(screen.getByText('Lembretes no app Android')).toBeTruthy();
+
+    await goToStep(4);
+    expect(screen.getByLabelText('Começar a registrar')).toBeTruthy();
+    expect(screen.queryByLabelText('Configurar lembretes')).toBeNull();
   });
 });
 

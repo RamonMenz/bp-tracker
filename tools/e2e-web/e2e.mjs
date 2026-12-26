@@ -427,6 +427,12 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       await openTab(page, 'Ajustes');
       await visible(page, 'Nesta versão, os lembretes por notificação estão disponíveis apenas no app Android. Na Web, o recurso está indisponível.');
       assert.equal(await page.getByRole('switch').count(), 0);
+      // A apresentação também não pode prometer lembretes nem levar a configurá-los.
+      await button(page, 'Como usar o app').click();
+      await visible(page, 'Lembretes no app Android');
+      for (let step = 1; step < 4; step += 1) await button(page, 'Próximo').click();
+      await button(page, 'Começar a registrar').waitFor();
+      assert.equal(await button(page, 'Configurar lembretes').count(), 0);
       assert.equal(await button(page, 'Salvar horários').count(), 0);
     }));
 
