@@ -1,11 +1,13 @@
 import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
-import { useContext } from 'react';
+import { type Ref, useContext } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, type ScrollViewProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { tokens } from '@/theme/tokens';
 
-export type ScreenProps = ScrollViewProps;
+export interface ScreenProps extends ScrollViewProps {
+  ref?: Ref<ScrollView>;
+}
 
 export function Screen({ children, contentContainerStyle, ...props }: ScreenProps) {
   // Só a barra de abas reserva espaço para os botões do sistema; sem ela, eles cobririam o fim da tela.
