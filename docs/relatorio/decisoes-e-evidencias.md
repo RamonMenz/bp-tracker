@@ -1238,3 +1238,7 @@ Branch `fix/horarios-dos-lembretes`, a partir da `staging`.
 | E-200 | **Alteração não salva se perdia sem aviso**, e uma mudança feita em outro aparelho não aparecia com o app já aberto | `settings.test.tsx`, "horários dos lembretes" |
 
 **Limite:** o horário desligado não é guardado. Um horário personalizado que foi desligado volta ao padrão do período (08:00, 14:00 ou 20:00) quando o app é reaberto.
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-201 | **E-198 conferida no emulador Android 14:** 12 de 12 testes no commit `164b776`. Com o horário da manhã desligado sem rede e o app reaberto, Ajustes mostra desligado o primeiro horário, e os avisos das 14:00 e das 20:00 continuam agendados | Execução 51890047770 de `android-e2e.yml` |
