@@ -764,7 +764,7 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
     await tap('Como usar o app', shows('Pular apresentação'));
     await show('boas-vindas');
     for (const [index, title] of ['Como medir corretamente', 'O que significa cada categoria', 'Pronto para começar'].entries()) {
-      await tap('Próximo', shows(title), { search: scrollUp });
+      await tap('Próximo', shows(title));
       await show(`boas-vindas-${index + 2}`);
     }
     await tap('Começar a registrar', shows(/^Ajustes/));
