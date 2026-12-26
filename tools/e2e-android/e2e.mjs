@@ -90,8 +90,11 @@ async function until(description, isDone, { timeout = 60_000, act = () => {} } =
 }
 
 // Pela margem: um campo de texto sob o dedo pode ficar com o gesto.
-const scrollDown = () => shell('input', 'swipe', '20', '1400', '20', '900', '300');
-const scrollUp = () => shell('input', 'swipe', '20', '900', '20', '1400', '300');
+const drag = (from, to) => shell('input', 'swipe', '20', String(Math.round(from * display.height)), '20', String(Math.round(to * display.height)), '300');
+const scrollDown = () => drag(0.58, 0.37);
+const scrollUp = () => drag(0.37, 0.58);
+/** Tamanho da tela em pixels: o do emulador, ou o do celular pequeno que um teste simula. */
+let display = { width: 1080, height: 2400 };
 
 const waitFor = (target, { timeout, scroll = false } = {}) =>
   until(`aparece ${target}`, shows(target), { timeout, act: () => { if (scroll) scrollDown(); } });
@@ -543,7 +546,7 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       if (!field || top === null || field.bottom > top) problems.push(`${label} atrás do teclado (${field?.bottom} > ${top})`);
     };
     const checkSides = (where) => {
-      for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= 1080)) problems.push(`${where}: "${text}" encosta na borda`);
+      for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${where}: "${text}" encosta na borda`);
     };
     const shot = name => capture(`letra-${scale}-${name}`);
     shell('settings', 'put', 'system', 'font_scale', scale);
@@ -671,6 +674,85 @@ test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em t
   }
   await tap('Começar a registrar', shows(/^Ajustes/));
   assert.deepEqual(themeProblems, []);
+}));
+
+test('num celular pequeno com gestos e letra no máximo, todas as telas podem ser usadas', () => withOldReadings(async () => {
+  const problems = [];
+  const show = async (name) => {
+    await sleep(1500);
+    capture(`pequeno-${name}`);
+    for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${name}: "${text}" encosta na borda`);
+  };
+  // 360 x 760 dp, a largura dos celulares de entrada.
+  display = { width: 720, height: 1520 };
+  shell('wm', 'size', '720x1520');
+  shell('wm', 'density', '320');
+  shell('settings', 'put', 'system', 'font_scale', '2.0');
+  shell('cmd', 'overlay', 'enable-exclusive', '--category', 'com.android.internal.systemui.navbar.gestural');
+  await sleep(5000);
+  try {
+    await restartApp();
+    await show('registrar');
+    await fill('Sistólica', '188');
+    await fill('Diastólica', '118');
+    await show('registrar-preenchido');
+    await tap('Pulso e observação', screen => pick(screen, 'Observação').some(({ isField }) => isField), { search: scrollDown });
+    await show('registrar-detalhes');
+    await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000 });
+    await show('convite');
+    await tap('Medir novamente', shows('Segunda medição'));
+    await show('segunda');
+    await fill('Sistólica', '184');
+    await fill('Diastólica', '114');
+    await tap('Salvar segunda medição', isGone('Salvar segunda medição'), { timeout: 120_000 });
+    await show('resumo');
+    await restartApp();
+    for (const part of [1, 2, 3, 4]) {
+      for (let index = 0; index < 2; index += 1) scrollDown();
+      await show(`registrar-parte-${part}`);
+    }
+
+    await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
+    await show('historico');
+    await tap('Gerar relatório PDF', shows('Período do relatório'));
+    await tap('Personalizado', shows(/^Início do período/), { search: scrollDown });
+    await show('pdf');
+    await tap('Preparar relatório', shows('Revisar relatório'), { timeout: 120_000 });
+    await show('pdf-revisao');
+    await waitFor('Salvar ou compartilhar PDF', { scroll: true });
+    await waitFor('Cancelar', { scroll: true });
+    await show('pdf-revisao-fim');
+    await tap('Cancelar', isGone('Cancelar'));
+    await tap(/^Excluir medição/, shows('Excluir medição?'));
+    await show('excluir');
+    await tap('Cancelar', isGone('Excluir medição?'));
+    await show('historico-lista');
+    await tap(/^18\d por 11\d/, shows('Editar medição'));
+    await show('editar');
+    shell('input', 'keyevent', KEYCODE_BACK);
+
+    await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+    await show('ajustes');
+    for (const part of [1, 2, 3, 4, 5]) {
+      for (let index = 0; index < 2; index += 1) scrollDown();
+      await show(`ajustes-parte-${part}`);
+    }
+    await tap('Como usar o app', shows('Pular apresentação'));
+    await show('boas-vindas');
+    for (const [index, title] of ['Como medir corretamente', 'O que significa cada categoria', 'Pronto para começar'].entries()) {
+      await tap('Próximo', shows(title), { search: scrollUp });
+      await show(`boas-vindas-${index + 2}`);
+    }
+    await tap('Começar a registrar', shows(/^Ajustes/));
+    assert.deepEqual(problems, []);
+  } finally {
+    display = { width: 1080, height: 2400 };
+    shell('wm', 'size', 'reset');
+    shell('wm', 'density', 'reset');
+    shell('settings', 'put', 'system', 'font_scale', '1.0');
+    shell('cmd', 'overlay', 'enable-exclusive', '--category', 'com.android.internal.systemui.navbar.threebutton');
+    await sleep(5000);
+  }
 }));
 
 test('Voltar depois de pular a apresentação não a reabre', async () => {
