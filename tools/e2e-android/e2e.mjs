@@ -267,10 +267,14 @@ before(async () => {
   await sleep(20_000);
   adb('install', '-r', APK);
   openApp();
+  await waitFor('Entrar com Google', { timeout: 180_000 });
+  await captureThemes('entrada');
   await tap('Entrar com Google', shows(/^Autorizo o tratamento/), { timeout: 180_000 });
+  await captureThemes('aceite');
   // O botão e o texto dentro dele têm o mesmo nome; só o botão informa que está desabilitado.
   await tap(/^Autorizo o tratamento/, screen => shows('Continuar')(screen) && pick(screen, 'Continuar').every(({ isEnabled }) => isEnabled));
   await tap('Continuar', shows('Pular apresentação'));
+  await captureThemes('boas-vindas');
   await tap('Pular apresentação', screen => isGone('Pular apresentação')(screen) && shows('Registrar medição')(screen));
 });
 
@@ -280,6 +284,44 @@ function keep(name, content) {
 }
 const readBytes = (...command) => execFileSync('adb', ['exec-out', ...command], { maxBuffer: 64 * 1024 * 1024 });
 const capture = name => keep(`${name}.png`, readBytes('screencap', '-p'));
+
+const luminance = rgb => rgb
+  .map(value => value / 255)
+  .map(value => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
+  .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
+
+/** Contraste entre a cor de fundo de um retângulo da tela e o ponto que mais se destaca dela. */
+function contrastIn(pixels, [left, top, right, bottom]) {
+  const width = pixels.readUInt32LE(0);
+  const counts = new Map();
+  for (let y = top; y < bottom; y += 1) {
+    for (let x = left; x < right; x += 1) {
+      const color = pixels.subarray(16 + (y * width + x) * 4).readUIntBE(0, 3);
+      counts.set(color, (counts.get(color) ?? 0) + 1);
+    }
+  }
+  const [[background]] = [...counts].sort((a, b) => b[1] - a[1]);
+  const [base, ...others] = [background, ...counts.keys()].map(color => luminance([color >> 16, (color >> 8) & 255, color & 255]));
+  return Math.max(...others.map(other => (Math.max(base, other) + 0.05) / (Math.min(base, other) + 0.05)));
+}
+
+/** Captura a tela aberta nos dois temas do Android e confere o relógio e os botões do sistema. */
+async function captureThemes(name) {
+  for (const [theme, isNight] of [['claro', 'no'], ['escuro', 'yes']]) {
+    shell('cmd', 'uimode', 'night', isNight);
+    await sleep(2500);
+    capture(`${name}-${theme}`);
+    const pixels = readBytes('screencap');
+    for (const [bar, area] of [['relógio', [40, 30, 170, 105]], ['botões do sistema', [180, 2290, 900, 2385]]]) {
+      const contrast = contrastIn(pixels, area);
+      report(`# ${name}, tema ${theme}: ${bar} com contraste ${contrast.toFixed(1)}`);
+      if (contrast < 3) themeProblems.push(`${name}, tema ${theme}: ${bar} com contraste ${contrast.toFixed(1)}`);
+    }
+  }
+  shell('cmd', 'uimode', 'night', 'no');
+  await sleep(1500);
+}
+const themeProblems = [];
 
 afterEach(context => {
   try {
@@ -560,6 +602,54 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
     }
   }));
 }
+
+test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas', () => withOldReadings(async () => {
+  closeApp();
+  openApp();
+  await until('a tela Registrar', shows(/^Ajustes/), { timeout: 120_000 });
+  await captureThemes('registrar');
+  await fill('Sistólica', '188');
+  await fill('Diastólica', '118');
+  await captureThemes('registrar-preenchido');
+  await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000 });
+  await captureThemes('convite');
+  await tap('Medir novamente', shows('Salvar segunda medição'));
+  await captureThemes('segunda');
+  await tap('Cancelar', isGone('Salvar segunda medição'));
+  for (let index = 0; index < 4; index += 1) scrollDown();
+  await sleep(1500);
+  await captureThemes('registrar-fim');
+
+  await tap(/^Histórico/, shows(/^18\d por 11\d/), { timeout: 120_000 });
+  await captureThemes('historico');
+  await tap('Exportar CSV', shows('Personalizado'));
+  await tap('Personalizado', shows(/^Início do período/));
+  await captureThemes('csv');
+  await tap(/^Início do período/, shows(/^OK$/i));
+  await captureThemes('calendario');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await tap('Cancelar', isGone('Personalizado'));
+  await tap(/^Excluir medição/, shows('Cancelar'));
+  await captureThemes('excluir');
+  await tap('Cancelar', isGone('Cancelar'));
+  await tap(/^18\d por 11\d/, shows('Editar medição'));
+  await captureThemes('editar');
+  shell('input', 'keyevent', KEYCODE_BACK);
+
+  await tap(/^Ajustes/, shows('Lembretes'));
+  await captureThemes('ajustes');
+  for (let index = 0; index < 5; index += 1) scrollDown();
+  await sleep(1500);
+  await captureThemes('ajustes-fim');
+  await until('o topo de Ajustes', shows('Como usar o app'), { act: scrollUp });
+  await tap('Como usar o app', shows('Pular apresentação'));
+  for (const step of [2, 3, 4]) {
+    await tap('Próximo', shows(`Passo ${step} de 4`));
+    await captureThemes(`boas-vindas-${step}`);
+  }
+  await tap('Começar a registrar', shows(/^Ajustes/));
+  assert.deepEqual(themeProblems, []);
+}));
 
 test('Voltar depois de pular a apresentação não a reabre', async () => {
   setAirplaneMode(false);
