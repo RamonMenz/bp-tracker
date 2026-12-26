@@ -207,6 +207,10 @@ export function useReportPdf(): UseReportPdfResult {
     const preparedAt = new Date();
     const deadline = Date.now() + REPORT_PREPARATION_TIMEOUT_MS;
     let next: Omit<ReportPdfState, 'owner'> = { ...IDLE };
+    let step = 'modulo';
+    const startedAt = Date.now();
+    const times: string[] = [];
+    const enter = (name: string) => { times.push(`${step} ${Date.now() - startedAt}`); step = name; };
 
     setState({ owner: uid, stage: 'preparing', error: null, review: null });
 
@@ -225,6 +229,7 @@ export function useReportPdf(): UseReportPdfResult {
       }
 
       const { startInclusive, endExclusive } = periodResult.period;
+      enter('leitura');
       const snapshot = await withDeadline(getReadingsForReport(uid, { startInclusive, endExclusive }), deadline);
 
       if (!isCurrent()) {
@@ -246,6 +251,7 @@ export function useReportPdf(): UseReportPdfResult {
 
       // O prazo cobre o import de jsPDF/AutoTable dentro de `render`. Um desenho que termina resolve
       // num microtask, antes do timer: só o carregamento travado é descartado.
+      enter('desenho');
       const rendering = pipeline.render(built.model);
       let pdf: ReportPdfArtifact;
 
@@ -295,7 +301,7 @@ export function useReportPdf(): UseReportPdfResult {
         // A etapa que estourou o prazo fica sem ninguém esperando por ela: o resultado tardio é
         // descartado e uma nova preparação pode começar.
         logError('report.timeout', new Error('report-preparation-timeout'), { uid });
-        next = { ...IDLE, error: TIMEOUT_MESSAGE };
+        next = { ...IDLE, error: `${TIMEOUT_MESSAGE} ETAPA ${step} (${times.join(', ')})` };
       } else if (caught instanceof ReadingsQueryError) {
         // O repositório já registrou a falha (sem conteúdo); aqui só a mensagem amigável.
         next = { ...IDLE, error: QUERY_MESSAGES[caught.reason] };

@@ -735,6 +735,42 @@ test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em t
   assert.deepEqual(themeProblems, []);
 }));
 
+for (const [turn, isRestarting] of [['um', true], ['dois', true], ['tres', false]]) {
+  test(`repetepdf ${turn}`, () => withOldReadings(async () => {
+    display = { width: 720, height: 1520 };
+    shell('wm', 'size', '720x1520');
+    shell('wm', 'density', '320');
+    shell('settings', 'put', 'system', 'font_scale', '2.0');
+    shell('cmd', 'overlay', 'enable-exclusive', '--category', 'com.android.internal.systemui.navbar.gestural');
+    await sleep(5000);
+    await restartApp();
+    const start = Date.now();
+    const slow = [];
+    const times = [];
+    for (let index = 0; Date.now() - start < 38 * 60_000; index += 1) {
+      if (isRestarting || index === 0) await restartApp();
+      await tap(/^Histórico/, shows('Gerar relatório PDF'), { timeout: 120_000, search: scrollDown });
+      await tap('Gerar relatório PDF', shows('Período do relatório'));
+      await tap('Personalizado', shows(/^Início do período/), { search: scrollDown });
+      await waitFor('Preparar relatório', { scroll: true });
+      shell('logcat', '-c');
+      const begin = Date.now();
+      const screen = await tap('Preparar relatório', current => shows('Revisar relatório')(current) || shows(/demorou demais/)(current), { timeout: 120_000 });
+      times.push(Math.round((Date.now() - begin) / 1000));
+      const [late] = pick(screen, /demorou demais/);
+      if (late) {
+        slow.push(index);
+        report(`# DEMOROU na volta ${index}: ${late.names.join(' ')}`);
+        report(shell('logcat', '-d', '-v', 'time').split('\n').filter(line => /chromium|cr_|WebView|webview|Print|sandboxed|ReactNative|lowmemory|am_|Zygote|ActivityManager|libc|DEBUG|firestore|OkHttp/i.test(line)).slice(0, 250).join('\n'));
+        report(shell('cat', '/proc/loadavg'));
+        report(shell('ps', '-A', '-o', 'PID,PPID,S,PCPU,NAME').split('\n').filter(line => /webview|bptracker|chrom/i.test(line)).join('\n'));
+      }
+      await cancelDialog();
+    }
+    report(`# RESUMO ${turn}: ${times.length} voltas, demorou em ${JSON.stringify(slow)}; segundos ${times.join(' ')}`);
+  }));
+}
+
 test('num celular pequeno com gestos e letra no máximo, todas as telas podem ser usadas', () => withOldReadings(async () => {
   const problems = [];
   const show = async (name) => {
