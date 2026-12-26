@@ -612,10 +612,12 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       }
       await cancelDialog();
 
-      await tap(/^Histórico/, shows(/^18\d por 11\d/), { timeout: 120_000 });
+      await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
       await sleep(1500);
       shot('historico');
       checkSides('Histórico');
+      await waitFor(/^18\d por 11\d/, { timeout: 120_000, scroll: true });
+      checkSides('Lista do Histórico');
       for (const [button, confirm, name] of [['Exportar CSV', 'Exportar', 'csv'], ['Gerar relatório PDF', 'Preparar relatório', 'pdf']]) {
         await tap(button, shows('Personalizado'));
         await tap('Personalizado', shows(/^Início do período/), { search: scrollDown });
