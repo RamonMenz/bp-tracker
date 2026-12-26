@@ -1,7 +1,7 @@
 // E2E do APK release num emulador Android, contra os emuladores de Auth e Firestore. Dados sintéticos.
 // Uso: ver README.md. A tela é lida e tocada só com adb (uiautomator), sem framework adicional.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, afterEach, before, test } from 'node:test';
@@ -735,7 +735,7 @@ test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em t
   assert.deepEqual(themeProblems, []);
 }));
 
-for (const [turn, isRestarting] of [['um', true], ['dois', true], ['tres', false]]) {
+for (const [turn, isRestarting, isCleaning, minutes] of [['um', true, false, 25], ['dois', false, true, 8], ['tres', false, false, 12]]) {
   test(`repetepdf ${turn}`, () => withOldReadings(async () => {
     display = { width: 720, height: 1520 };
     shell('wm', 'size', '720x1520');
@@ -743,19 +743,21 @@ for (const [turn, isRestarting] of [['um', true], ['dois', true], ['tres', false
     shell('settings', 'put', 'system', 'font_scale', '2.0');
     shell('cmd', 'overlay', 'enable-exclusive', '--category', 'com.android.internal.systemui.navbar.gestural');
     await sleep(5000);
+    await becomeRoot();
     await restartApp();
     const start = Date.now();
     const slow = [];
     const times = [];
-    for (let index = 0; Date.now() - start < 38 * 60_000; index += 1) {
+    for (let index = 0; Date.now() - start < minutes * 60_000; index += 1) {
       if (isRestarting || index === 0) await restartApp();
       await tap(/^Histórico/, shows('Gerar relatório PDF'), { timeout: 120_000, search: scrollDown });
       await tap('Gerar relatório PDF', shows('Período do relatório'));
-      await tap('Personalizado', shows(/^Início do período/), { search: scrollDown });
       await waitFor('Preparar relatório', { scroll: true });
       shell('logcat', '-c');
       const begin = Date.now();
-      const screen = await tap('Preparar relatório', current => shows('Revisar relatório')(current) || shows(/demorou demais/)(current), { timeout: 120_000 });
+      // SIGUSR1 pede ao Android que limpe a memória do app.
+      if (isCleaning) spawn('adb', ['shell', `P=$(pidof ${PACKAGE}); for i in $(seq 1 100); do kill -10 $P; sleep 0.1; done`], { stdio: 'ignore' });
+      const screen = await tap('Preparar relatório', current => shows('Revisar relatório')(current) || shows(/demorou demais/)(current), { timeout: 60_000 });
       times.push(Math.round((Date.now() - begin) / 1000));
       const [late] = pick(screen, /demorou demais/);
       if (late) {
