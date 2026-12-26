@@ -1,3 +1,5 @@
+import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
+import { useContext } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, type ScrollViewProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -6,8 +8,14 @@ import { tokens } from '@/theme/tokens';
 export type ScreenProps = ScrollViewProps;
 
 export function Screen({ children, contentContainerStyle, ...props }: ScreenProps) {
+  // Só a barra de abas reserva espaço para os botões do sistema; sem ela, eles cobririam o fim da tela.
+  const isInsideTabs = useContext(BottomTabBarHeightContext) !== undefined;
+
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-light-bg dark:bg-dark-bg">
+    <SafeAreaView
+      edges={isInsideTabs ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']}
+      className="flex-1 bg-light-bg dark:bg-dark-bg"
+    >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         // Também no Android: com a tela de borda a borda, que o Expo liga por padrão, o "resize" do
