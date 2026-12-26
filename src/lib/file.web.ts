@@ -17,3 +17,6 @@ export async function saveAndShareCsv(filename: string, csv: string): Promise<vo
     throw new Error(DOWNLOAD_FAILED_MESSAGE);
   }
 }
+
+/** Na Web o arquivo vai direto para os downloads do navegador: o app não guarda cópia. */
+export async function clearExportedCsvFiles(): Promise<void> {}

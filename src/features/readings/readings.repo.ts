@@ -17,6 +17,7 @@ import {
   type DocumentReference,
   type FirestoreError,
   type QueryConstraint,
+  type QuerySnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
 
@@ -284,13 +285,35 @@ export async function deleteReading(uid: string, readingId: string): Promise<voi
   }
 }
 
+/** Um documento fora do formato não derruba a leitura inteira, mas é contado: quem exporta avisa. */
+function toSourceSnapshot(uid: string, snapshot: QuerySnapshot): ReportSourceSnapshot {
+  const readings: ReportSourceReading[] = [];
+  let omittedCount = 0;
+
+  for (const docSnapshot of snapshot.docs) {
+    try {
+      readings.push({
+        // Sem a estimativa, a medição que ainda não subiu tem createdAt null e ficaria de fora.
+        ...parseReading(docSnapshot.data({ serverTimestamps: 'estimate' })),
+        id: docSnapshot.id,
+        hasPendingWrites: docSnapshot.metadata.hasPendingWrites,
+      });
+    } catch {
+      omittedCount += 1;
+      logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: docSnapshot.id });
+    }
+  }
+
+  return { readings, fromCache: snapshot.metadata.fromCache, omittedCount };
+}
+
 /**
  * Leitura única (não é um listener) — usada pelo export, que só precisa de uma fotografia do
  * histórico. `range`, quando informado, filtra por `measuredAt` — o MESMO campo do `orderBy`, o
  * que não exige índice composto novo em firestore.indexes.json (o índice de campo único em
  * `measuredAt` já existe e cobre filtro + ordenação nele).
  */
-export async function getAllReadings(uid: string, range?: ReadingDateRange): Promise<Reading[]> {
+export async function getAllReadings(uid: string, range?: ReadingDateRange): Promise<ReportSourceSnapshot> {
   try {
     const constraints: QueryConstraint[] = [orderBy('measuredAt', 'desc')];
 
@@ -300,18 +323,7 @@ export async function getAllReadings(uid: string, range?: ReadingDateRange): Pro
 
     const snapshot = await getDocs(query(collection(firestore, readingsCollectionPath(uid)), ...constraints));
 
-    const readings: Reading[] = [];
-
-    for (const docSnapshot of snapshot.docs) {
-      try {
-        readings.push(parseReading(docSnapshot.data()));
-      } catch {
-        // Mesma política do useReadings: um documento fora do formato não derruba o export inteiro.
-        logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: docSnapshot.id });
-      }
-    }
-
-    return readings;
+    return toSourceSnapshot(uid, snapshot);
   } catch (error) {
     const code = getErrorCode(error);
 
@@ -328,11 +340,7 @@ export async function getAllReadings(uid: string, range?: ReadingDateRange): Pro
 }
 
 /**
- * Leitura única para o relatório PDF (spec-relatorio-pdf §4). NÃO substitui `getAllReadings`, que
- * segue intacta para o CSV: aqui o retorno precisa de mais do que os registros — o id (desempate
- * estável), `hasPendingWrites` por registro, `fromCache` do conjunto e QUANTOS documentos foram
- * omitidos por não passarem no schema. Sem isso, o PDF apresentaria um subconjunto como se fosse o
- * histórico completo.
+ * Leitura única para o relatório PDF (spec-relatorio-pdf §4), do registro mais antigo ao mais novo.
  *
  * Filtra e ordena por `measuredAt` (nunca `createdAt`), o mesmo campo do índice de campo único já
  * existente — nenhum índice novo. Fim exclusivo (`<`), como o período civil do relatório.
@@ -349,23 +357,7 @@ export async function getReadingsForReport(uid: string, range: ReportReadingsRan
 
     const snapshot = await getDocs(query(collection(firestore, readingsCollectionPath(uid)), ...constraints));
 
-    const readings: ReportSourceReading[] = [];
-    let omittedCount = 0;
-
-    for (const docSnapshot of snapshot.docs) {
-      try {
-        readings.push({
-          ...parseReading(docSnapshot.data()),
-          id: docSnapshot.id,
-          hasPendingWrites: docSnapshot.metadata.hasPendingWrites,
-        });
-      } catch {
-        omittedCount += 1;
-        logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: docSnapshot.id });
-      }
-    }
-
-    return { readings, fromCache: snapshot.metadata.fromCache, omittedCount };
+    return toSourceSnapshot(uid, snapshot);
   } catch (error) {
     // Erro do SDK pode carregar conteúdo da consulta: só o código decide o motivo, nada é repassado.
     logError('readings.report-query', new Error('report-query-failed'), { uid });

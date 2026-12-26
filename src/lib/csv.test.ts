@@ -160,4 +160,16 @@ describe('readingsToCsv', () => {
 
     expect(dataRow?.endsWith(';150/95 e 120/80 (70);05/01/2026 08:07')).toBe(true);
   });
+
+  it.each(['- tontura', '+ café', '=1+1', '@casa'])('impede que a planilha leia a observação "%s" como fórmula', (note) => {
+    const [, , dataRow] = readingsToCsv([makeReading({ note })]).split('\r\n');
+
+    expect(dataRow.split(';')[6]).toBe(`'${note}`);
+  });
+
+  it('marca como pendente a medição que o servidor ainda não confirmou, sem inventar a hora do envio', () => {
+    const [, , dataRow] = readingsToCsv([{ ...makeReading(), hasPendingWrites: true }]).split('\r\n');
+
+    expect(dataRow.split(';')[8]).toBe('pendente');
+  });
 });

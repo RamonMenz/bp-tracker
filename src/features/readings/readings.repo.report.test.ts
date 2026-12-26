@@ -109,15 +109,27 @@ describe('getReadingsForReport', () => {
   });
 });
 
-describe('getAllReadings permanece com o contrato legado do CSV', () => {
-  it('continua devolvendo só os registros válidos, sem id nem metadados', async () => {
-    resolveDocs([docSnap('good-1', GOOD), docSnap('bad-1', { ...GOOD, systolic: 'x' })]);
+describe('getAllReadings (CSV)', () => {
+  it('devolve do mais novo ao mais antigo, com a contagem dos omitidos e a origem da lista', async () => {
+    resolveDocs([docSnap('good-1', GOOD), docSnap('bad-1', { ...GOOD, systolic: 'x' })], true);
 
-    const readings = await getAllReadings('alice');
+    const snapshot = await getAllReadings('alice');
 
-    expect(readings).toHaveLength(1);
-    expect(readings[0]).not.toHaveProperty('id');
-    expect(readings[0]).not.toHaveProperty('hasPendingWrites');
+    expect(snapshot).toMatchObject({ readings: [{ id: 'good-1' }], fromCache: true, omittedCount: 1 });
     expect(orderBy).toHaveBeenCalledWith('measuredAt', 'desc');
+  });
+});
+
+it('a medição salva sem rede, ainda sem hora do servidor, entra no CSV e no PDF', async () => {
+  const pending = {
+    ...docSnap('pending-1', GOOD, true),
+    // Como o SDK: sem a estimativa, serverTimestamp() ainda não confirmado é null.
+    data: (options?: { serverTimestamps?: string }) => ({ ...GOOD, createdAt: options?.serverTimestamps === 'estimate' ? new Date() : null }),
+  };
+  resolveDocs([pending], true);
+
+  expect(await getAllReadings('alice')).toMatchObject({ readings: [{ id: 'pending-1', hasPendingWrites: true }], omittedCount: 0 });
+  expect(await getReadingsForReport('alice', { startInclusive: null, endExclusive: new Date() })).toMatchObject({
+    readings: [{ id: 'pending-1', hasPendingWrites: true }], omittedCount: 0,
   });
 });
