@@ -427,7 +427,9 @@ test('reabrir sem rede, várias vezes seguidas, não trava o app', async () => {
 test('com o servidor mudo, como em sinal fraco, o app abre em segundos', async () => {
   await becomeRoot();
   // O Android continua com rede, mas os pedidos aos emuladores somem sem resposta nem erro.
-  const muteServer = isOn => shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '-m', 'multiport', '--dports', '8080,9099', '-j', 'DROP');
+  const muteServer = (isOn) => {
+    for (const port of ['8080', '9099']) shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '--dport', port, '-j', 'DROP');
+  };
   closeApp();
   muteServer(true);
   try {
@@ -739,7 +741,7 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
     await show('registrar-preenchido');
     await tap('Pulso e observação', screen => pick(screen, 'Observação').some(({ isField }) => isField), { search: scrollDown });
     await show('registrar-detalhes');
-    await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000 });
+    await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000, search: scrollDown });
     await show('convite');
     await tap('Medir novamente', shows('Segunda medição'));
     await show('segunda');
