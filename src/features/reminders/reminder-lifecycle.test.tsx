@@ -172,6 +172,24 @@ it('só agenda horários salvos com notificações ativas e pede permissão sem 
   await waitFor(() => expect(stored.size).toBe(0));
 });
 
+it('recusa horários que não tocariam: nenhum ou repetidos', async () => {
+  const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
+  await openSession(ALICE);
+  await act(() => setReminderSettings(ALICE.uid, ['08:00', '20:00']));
+
+  await act(async () => { expect(await result.current.updateReminderTimes([])).toBe(false); });
+  expect(result.current.error).toBe('Ative pelo menos um horário. Para não receber avisos, desligue “Notificações”.');
+  await act(async () => { expect(await result.current.updateReminderTimes(['20:00', '20:00'])).toBe(false); });
+  expect(result.current.error).toBe('Há dois horários iguais. Escolha horários diferentes.');
+  await act(async () => { expect(await result.current.toggleNotifications(true, ['20:00', '20:00'])).toBe(false); });
+  expect(writeReminderSettings).not.toHaveBeenCalled();
+  expect([...stored.keys()].sort()).toEqual(['reminder-08:00', 'reminder-20:00']);
+
+  // Desligar nunca é recusado.
+  await act(async () => { expect(await result.current.toggleNotifications(false, [])).toBe(true); });
+  expect(result.current.error).toBeNull();
+});
+
 describe('sem internet', () => {
   /** O app fechado e aberto de novo, sem que o servidor responda. */
   async function reopen(current: { unmount: () => Promise<void> }) {

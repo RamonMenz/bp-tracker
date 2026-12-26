@@ -426,32 +426,33 @@ test('a permissão de alarmes aberta por Ajustes torna os avisos exatos', async 
 
 test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app e sobe depois', async () => {
   const times = () => [...scheduledReminders().keys()].map(alarm => alarm.slice(-5));
-  const isWithoutEvening = () => times().includes('08:00') && times().includes('14:00') && !times().includes('20:00');
+  const isWithoutMorning = () => !times().includes('08:00') && times().includes('14:00') && times().includes('20:00');
   setAirplaneMode(true);
   await sleep(3000);
   await tap(/^Ajustes/, shows('Lembretes'));
-  await tap('Ativar horário 3', isSwitchOff('Ativar horário 3'));
+  await tap('Ativar horário 1', isSwitchOff('Ativar horário 1'));
   await tap('Salvar horários', shows(/^Sem resposta do servidor\. A mudança já vale neste aparelho/));
-  await until('a agenda perde as 20:00 sem rede', isWithoutEvening);
+  await until('a agenda perde as 08:00 sem rede', isWithoutMorning);
 
   // Forçar a parada também apaga os alarmes do Android: só a cópia no aparelho os refaz sem rede.
   closeApp();
   openApp();
-  await until('a agenda volta sem rede, com a mudança', isWithoutEvening, { timeout: 180_000 });
-  await tap(/^Ajustes/, screen => isSwitchOn('Ativar notificações de lembrete')(screen) && isSwitchOff('Ativar horário 3')(screen));
+  await until('a agenda volta sem rede, com a mudança', isWithoutMorning, { timeout: 180_000 });
+  // Pela posição na lista, 14:00 e 20:00 ocupariam os dois primeiros horários.
+  await tap(/^Ajustes/, screen => isSwitchOn('Ativar notificações de lembrete')(screen) && isSwitchOff('Ativar horário 1')(screen));
 
   setAirplaneMode(false);
   const uid = await findUid('android@example.com');
   const serverTimes = async () => (await getDocument(`users/${uid}`)).fields.reminderTimes.arrayValue.values.map(({ stringValue }) => stringValue).join();
   const deadline = Date.now() + 120_000;
-  while (await serverTimes() !== '08:00,14:00') {
+  while (await serverTimes() !== '14:00,20:00') {
     assert.ok(Date.now() < deadline, 'a mudança deveria chegar ao servidor');
     await sleep(2000);
   }
   await until('o aviso de envio pendente some', isGone(/^Sem resposta do servidor/));
 
-  await tap('Ativar horário 3', isSwitchOn('Ativar horário 3'));
-  await tap('Salvar horários', () => times().includes('20:00'));
+  await tap('Ativar horário 1', isSwitchOn('Ativar horário 1'));
+  await tap('Salvar horários', () => times().includes('08:00'));
   await waitForReminders('os três horários voltaram', WITHOUT_NEXT);
 });
 
