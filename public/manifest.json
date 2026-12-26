@@ -1,6 +1,6 @@
 {
-  "name": "BP Tracker",
-  "short_name": "BP Tracker",
+  "name": "Aferi",
+  "short_name": "Aferi",
   "description": "Registro de pressão arterial — meça e acompanhe 3x ao dia.",
   "start_url": "/",
   "display": "standalone",

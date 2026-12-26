@@ -266,7 +266,7 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
       {step === 1 ? (
         <View style={{ gap: tokens.spacing.lg }}>
           <View style={{ gap: tokens.spacing.sm }}>
-            <Text variant="title">Bem-vindo(a) ao BP Tracker</Text>
+            <Text variant="title">Boas-vindas ao Aferi</Text>
             <Text variant="body" color={palette.muted}>
               Registre sua pressão em poucos segundos, sem esquecer — 3 vezes ao dia.
             </Text>
@@ -283,7 +283,7 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
       {step === 2 ? (
         <View style={{ gap: tokens.spacing.lg }}>
           <View style={{ gap: tokens.spacing.sm }}>
-            <Text variant="title">Como medir corretamente</Text>
+            <Text variant="title">Como medir do jeito certo</Text>
             <Text variant="body" color={palette.muted}>
               Medir sempre do mesmo jeito deixa seus registros comparáveis entre si.
             </Text>

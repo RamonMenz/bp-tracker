@@ -12,7 +12,7 @@ export interface DisclaimerProps extends ViewProps {
 }
 
 const DISCLAIMER_TEXT =
-  'O BP Tracker registra suas medições de pressão arterial e não substitui avaliação médica. ' +
+  'O Aferi registra suas medições de pressão arterial e não substitui avaliação médica. ' +
   'Converse com seu médico sobre os resultados.';
 
 /**

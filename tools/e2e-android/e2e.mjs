@@ -727,7 +727,7 @@ test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em t
   await captureThemes('ajustes-fim');
   await until('o topo de Ajustes', shows('Como usar o app'), { act: scrollUp });
   await tap('Como usar o app', shows('Pular apresentação'));
-  for (const [index, title] of ['Como medir corretamente', 'O que significa cada categoria', 'Pronto para começar'].entries()) {
+  for (const [index, title] of ['Como medir do jeito certo', 'O que significa cada categoria', 'Pronto para começar'].entries()) {
     await tap('Próximo', shows(title));
     await captureThemes(`boas-vindas-${index + 2}`);
   }
@@ -803,7 +803,7 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
     }
     await tap('Como usar o app', shows('Pular apresentação'));
     await show('boas-vindas');
-    for (const [index, title] of ['Como medir corretamente', 'O que significa cada categoria', 'Pronto para começar'].entries()) {
+    for (const [index, title] of ['Como medir do jeito certo', 'O que significa cada categoria', 'Pronto para começar'].entries()) {
       await tap('Próximo', shows(title));
       await show(`boas-vindas-${index + 2}`);
     }
@@ -922,7 +922,7 @@ test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', asyn
 test('a permissão de alarmes aberta por Ajustes torna os avisos exatos', async () => {
   if (SDK < ANDROID_12) return assert.ok(isGone('Permitir avisos na hora certa')(readScreen()), 'não há o que permitir nesta versão');
   await tap('Permitir avisos na hora certa', shows(/^Alarms & reminders$/i));
-  await tap('BP Tracker', shows(/^Allow setting alarms and reminders/i));
+  await tap('Aferi', shows(/^Allow setting alarms and reminders/i));
   await tap(/^Allow setting alarms and reminders/i, () => /allow/.test(shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM')));
   openApp();
   return waitForReminders('os avisos são exatos', WITHOUT_NEXT, { timing: 'exato' });

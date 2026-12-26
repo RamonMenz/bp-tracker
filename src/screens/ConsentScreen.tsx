@@ -67,7 +67,7 @@ export function ConsentScreen({
 
       <Card className="gap-3">
         <Text variant="body">
-          O BP Tracker guarda os valores de pressão e pulso que você registra, com data, hora e
+          O Aferi guarda os valores de pressão e pulso que você registra, com data, hora e
           observações, junto com o nome e o e-mail da sua conta Google.
         </Text>
         <Text variant="body">
@@ -136,7 +136,7 @@ export function ConsentScreen({
       <ConfirmDialog
         visible={isDeclineDialogOpen}
         title="Sem autorização, o app não funciona"
-        message="O BP Tracker precisa dessa autorização para guardar suas medições. Sem ela, não há como usar o app. Você pode sair agora e voltar quando quiser."
+        message="O Aferi precisa dessa autorização para guardar suas medições. Sem ela, não há como usar o app. Você pode sair agora e voltar quando quiser."
         confirmLabel="Sair"
         cancelLabel="Voltar"
         onConfirm={handleConfirmSignOut}
