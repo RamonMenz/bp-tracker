@@ -113,7 +113,8 @@ export function ExportPdfDialog({
           className={`w-full ${isReviewing ? 'max-w-[720px]' : 'max-w-[420px]'}`}
           style={{ maxHeight: '92%' }}
         >
-          <ScrollView contentContainerStyle={{ gap: 16 }}>
+          {/* A troca de `key` abre cada etapa no começo, e não na posição em que a outra foi deixada. */}
+          <ScrollView key={isReviewing ? 'review' : 'period'} contentContainerStyle={{ gap: 16 }}>
             {isReviewing ? (
               <ReportReviewPanel
                 review={review}
