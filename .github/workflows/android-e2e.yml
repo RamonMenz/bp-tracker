@@ -12,6 +12,10 @@ on:
       testes:
         description: Só os testes com esta palavra no nome; as capturas saem também no log (vazio = todos os testes)
         required: false
+      android:
+        description: Versão da API do Android (29 = Android 10, 34 = Android 14)
+        default: '34'
+        required: false
   push:
     branches: [main]
     paths:
@@ -29,7 +33,7 @@ permissions:
 
 concurrency:
   # Buscas com números diferentes de aberturas podem correr ao lado da bateria completa.
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.aberturas }}-${{ inputs.testes }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ inputs.aberturas }}-${{ inputs.testes }}-${{ inputs.android }}
   cancel-in-progress: true
 
 jobs:
@@ -136,7 +140,7 @@ jobs:
           E2E_TESTS: ${{ inputs.testes }}
           E2E_PRINT_EVIDENCE: ${{ inputs.testes }}
         with:
-          api-level: 34
+          api-level: ${{ inputs.android || '34' }}
           # Sem o Pixel Launcher e os serviços do Google, que travavam num emulador recém-criado.
           target: default
           arch: x86_64

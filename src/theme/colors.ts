@@ -38,8 +38,8 @@ export const colors = {
     disabledFg: '#475569',
     numberPlaceholder: '#7D8BA0',
     numberSelection: '#3B82F6',
-    switchThumbOff: '#FFFFFF',
-    switchThumbOn: '#FFFFFF',
+    switchThumb: '#FFFFFF',
+    switchTrackOn: '#2563EB',
   },
   dark: {
     // Blue-400: o 600 sobre fundo escuro cai para ~2.9:1.
@@ -62,8 +62,9 @@ export const colors = {
     disabledFg: '#94A3B8',
     numberPlaceholder: '#64748B',
     numberSelection: '#2563EB',
-    switchThumbOff: '#E2E8F0',
-    switchThumbOn: '#0B1220',
+    switchThumb: '#E2E8F0',
+    // Não é a primária: no Android a bolinha passa da faixa, então precisa destacar dela e do fundo.
+    switchTrackOn: '#2563EB',
   },
 } as const;
 

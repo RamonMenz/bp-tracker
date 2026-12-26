@@ -1,4 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { ScrollView } from 'react-native';
 
 import { CATEGORY_LABEL } from '@/components/bp/BpCategoryBadge';
 import type { BpCategory } from '@/domain/bp-classification';
@@ -191,4 +192,15 @@ describe('OnboardingScreen — passo das categorias', () => {
 
     expect(screen.getByText(/não substitui avaliação médica/)).toBeTruthy();
   });
+});
+
+it('volta ao começo da tela a cada passo, mesmo para quem rolou até "Próximo"', async () => {
+  const scrollTo = jest.spyOn(ScrollView.prototype as unknown as { scrollTo: () => void }, 'scrollTo');
+  await render(<OnboardingScreen onFinish={jest.fn()} />);
+  expect(scrollTo).not.toHaveBeenCalled();
+
+  await goToStep(2);
+  expect(scrollTo).toHaveBeenLastCalledWith({ y: 0, animated: false });
+  await fireEvent.press(screen.getByLabelText('Voltar'));
+  expect(scrollTo).toHaveBeenCalledTimes(2);
 });

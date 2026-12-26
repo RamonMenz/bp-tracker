@@ -3,6 +3,7 @@ import { Modal, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { DialogBackdrop } from '@/components/ui/DialogBackdrop';
 import { Text } from '@/components/ui/Text';
 
 export interface SecondMeasurementOfferDialogProps {
@@ -14,7 +15,6 @@ export interface SecondMeasurementOfferDialogProps {
 }
 
 /** Scrim sobre a tela — mesmo tom de ConfirmDialog.tsx, para os pop-ups do app não divergirem. */
-const BACKDROP_COLOR = 'rgba(15, 23, 42, 0.55)';
 
 /**
  * Texto de apoio do contador. Nunca é "Aguarde..." sozinho: o app não bloqueia nada aqui — o
@@ -56,7 +56,7 @@ export function SecondMeasurementOfferDialog({
       // nativa do app. Cai na saída segura — a primeira medição já está salva de qualquer forma.
       onRequestClose={onDecline}
     >
-      <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: BACKDROP_COLOR }}>
+      <DialogBackdrop>
         <Card accessibilityViewIsModal elevation="flat" className="w-full max-w-[420px]" style={{ maxHeight: '92%' }}>
           {/* Com zoom ou fonte ampliada o conteúdo passa da altura da tela: sem rolagem, os botões
               ficariam fora de alcance (CLAUDE.md §4.7). */}
@@ -83,7 +83,7 @@ export function SecondMeasurementOfferDialog({
             </View>
           </ScrollView>
         </Card>
-      </View>
+      </DialogBackdrop>
     </Modal>
   );
 }

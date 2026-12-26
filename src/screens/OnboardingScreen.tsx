@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { View } from 'react-native';
+import { useRef, useState } from 'react';
+import { type ScrollView, View } from 'react-native';
 
 import { BpCategoryBadge, CATEGORY_LABEL } from '@/components/bp/BpCategoryBadge';
 import { Button } from '@/components/ui/Button';
@@ -192,13 +192,20 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
   const scheme = useColorScheme();
   const palette = colors[scheme];
   const [step, setStep] = useState<number>(1);
+  const scrollRef = useRef<ScrollView>(null);
+
+  function goTo(nextStep: number): void {
+    // Quem rolou até "Próximo" começaria o passo seguinte pelo meio.
+    scrollRef.current?.scrollTo({ y: 0, animated: false });
+    setStep(nextStep);
+  }
 
   function handleNext(): void {
-    setStep((current) => Math.min(current + 1, TOTAL_STEPS));
+    goTo(Math.min(step + 1, TOTAL_STEPS));
   }
 
   function handleBack(): void {
-    setStep((current) => Math.max(current - 1, 1));
+    goTo(Math.max(step - 1, 1));
   }
 
   function handleConfigureReminders(): void {
@@ -206,7 +213,7 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
   }
 
   return (
-    <Screen>
+    <Screen ref={scrollRef}>
       <View className="flex-row items-center justify-between gap-3">
         <View
           accessibilityRole="progressbar"

@@ -1300,3 +1300,33 @@ Branch `test/android-telas-e-tema-escuro`, a partir da `staging` (contém a `tes
 **Limites:** no emulador, a faixa dos botões do Android ficou clara no tema escuro, que foi ligado com o app aberto; corrigir exige a dependência `expo-navigation-bar`. Além disso, o calendário e o relógio do sistema usam a cor padrão (verde). O emulador usa a navegação por três botões; a navegação por gestos e as fontes próprias de cada fabricante não foram conferidas.
 
 **Pendente de aparelho:** repetir A6 e A7 no próximo APK, com o teclado aberto.
+
+## Entradas de 26/12/2026 — celular pequeno, deitado e com Android 10
+
+Branch `test/celular-pequeno`, a partir da `staging`. O e2e do Android passou a percorrer o app em três condições não conferidas antes: tela de 360 dp com gestos e a letra no máximo, celular deitado e Android 10. A entrada `android` do workflow escolhe a versão.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-065 | Os seis diálogos dividem um fundo único (`DialogBackdrop`), que respeita o relógio, os botões do sistema e o teclado. Escolha do assistente | Cada diálogo repetia o próprio fundo, e nenhum descontava o relógio |
+| D-066 | No tema escuro, o interruptor ligado usa o azul `#2563EB` com a bolinha clara, e não a primária do tema. Escolha do assistente | No Android a bolinha passa da faixa: precisa de 3:1 sobre ela e sobre o fundo. Com a primária do tema escuro, nem o branco atinge isso |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-221 | **Deitado, a segunda medição era digitada às cegas:** o Android trocava o app por um editor em branco, sem dizer se o número era a sistólica ou a diastólica. Agora o formulário continua à vista | Antes: capturas da execução 51977506843 de `android-e2e.yml`. Depois: execução 51986864609; `__tests__/app/(app)/index.test.tsx` |
+| E-222 | **Virar o celular não apaga o que foi digitado,** e o caminho até salvar, o Histórico, o PDF e os Ajustes funcionam deitado | execução 51986864609 |
+| E-223 | **Os diálogos altos cobriam o relógio no Android** | Antes: execução 51971946128. Depois: 51974916679; `ConfirmDialog.test.tsx` |
+| E-224 | **Na apresentação, quem rolava até "Próximo" começava o passo seguinte pelo meio** | Antes: captura do passo 3 na execução 51971946128. Depois: 51974916679; `OnboardingScreen.test.tsx` |
+| E-225 | **Com 360 dp, gestos e a letra no máximo, o app pode ser usado de ponta a ponta,** sem texto cortado de lado | Execução 51974916679 |
+| E-226 | **No tema escuro, os interruptores ligados pareciam cortados ao meio:** no Android, a bolinha era da cor do fundo. O defeito já estava em capturas dadas como conferidas | `ajustes-escuro` na execução 51979745704; `__tests__/theme/contrast.test.ts` |
+| E-227 | **Android 10:** 17 de 19 em `2af97f2`, sem defeito do app nas duas falhas: o CSV abriu direto no único app de e-mail do emulador, e o roteiro não rolou até "Como usar o app". Por isso, nessa versão, o PDF compartilhado e a apresentação no celular pequeno ficaram sem conferir. Medição sem rede, lembretes, teclado e celular deitado passaram | Primeira: execução 51980893541. Final: 51986882772 |
+| E-228 | **Uma reprovação na bateria do Android 14 não foi atribuída ao app:** numa reabertura, ele não voltou à tela. O sinal dela (abertura `WARM`) reapareceu 3 vezes em 36 ao fechar o app enquanto o Android recriava a tela, e nenhuma em 12 com pausa; o sumiço em si não se repetiu. O roteiro passou a esperar e a registrar o motivo se voltar a ocorrer | Falha: execução 51979745704. Repetição: 51985216516 |
+| E-229 | **Bateria completa no emulador Android 14:** 19 de 19 em `2af97f2`. Depois dele só mudou documentação | Execução 51986864609 |
+
+| ID | Situação | Fonte |
+|---|---|---|
+| Q-031 | B5 encerrado por leitura do código: cada etapa da voz tem prazo de 5, 10 ou 30 s, e a captura para quando o app sai de cena; o microfone só fica bloqueado até reiniciar se a própria limpeza falhar, o que é proposital. T4 (teste executável do Kotlin) segue aberto | `LocalSpeech.kt`; `AferiVoiceModule.kt` |
+| Q-070 | **(autor)** Adicionar `expo-navigation-bar`, para a faixa dos botões do Android acompanhar o tema escuro? É só aparência e exige APK novo | Limites da seção anterior |
+
+**Limites:** o emulador não reproduz os teclados e as fontes de cada fabricante.
+
+**Pendente de aparelho:** uma medição com a segunda leitura, com o celular deitado.
