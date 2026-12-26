@@ -1330,3 +1330,30 @@ Branch `test/celular-pequeno`, a partir da `staging`. O e2e do Android passou a 
 **Limites:** o emulador não reproduz os teclados e as fontes de cada fabricante.
 
 **Pendente de aparelho:** uma medição com a segunda leitura, com o celular deitado.
+
+## Entradas de 26/12/2026 — nome único e telas largas
+
+Branch `fix/apresentacao-pdf`, a partir da `staging`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-067 | **O app se chama Aferi em todas as telas** (escolha do autor em 26/12/2026). Não mudam o pacote `com.ramonmenz.bptracker`, o link `bptracker://`, o slug do Expo, o projeto do Firebase nem as chaves salvas no aparelho | O relatório em PDF dizia Aferi e o resto, BP Tracker. Mudar o pacote criaria outro app no celular; mudar as chaves apagaria preferências |
+| D-068 | A troca de nome não muda `PRIVACY_POLICY_VERSION`, então não pede a autorização de novo. Escolha do assistente | Os dados tratados e as finalidades são os mesmos |
+| D-069 | O conteúdo tem no máximo 720 px de largura, no centro. Escolha do assistente | Na Web em janela larga, os cartões ocupavam a tela inteira |
+| D-070 | Se o PDF não fica pronto em 8 s, o app começa outra tentativa, até três, e usa a primeira que terminar. Escolha do assistente | O defeito está no `expo-print` e não tem correção publicada; refazer dispensa dependência nova |
+| D-071 | Na Web, saem do pacote as bibliotecas de gestos e animações e o `re2js` do Firestore. Escolha do assistente | O app não usa nenhum deles na Web |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-230 | **Nenhum texto do app, da Web ou da política usa o nome antigo** | `__tests__/app-name.test.ts`, que apontava 10 arquivos antes da troca |
+| E-231 | **Na Web em janela larga, o conteúdo ocupava até 1.300 px.** Agora fica numa coluna de 720 px. No celular deitado, sobram margens pequenas | Teste "Numa janela larga…" de `tools/e2e-web/e2e.mjs`; execução 51991680197 de `android-e2e.yml` |
+| E-232 | **A apresentação prometia o que não existe na Web:** lembretes, com botão para configurá-los. Agora a Web diz que eles são do app Android. O texto também passou a citar o relatório em PDF, e não só a planilha | `OnboardingScreen.test.tsx`; fluxo W4 do e2e da Web |
+| E-233 | **Com a letra no máximo, dois títulos da apresentação quebravam no meio da palavra e botões de duas linhas ficavam alinhados à esquerda** | Títulos: antes, capturas do Android 10 na execução 51994782599; depois, capturas da 52014404302. Botões corrigidos na mesma 51994782599 |
+| E-234 | **O ícone tinha uma moldura branca de 2 px com falhas.** Aparecia na Web instalada; o Android 8 ou mais novo usa outro arquivo, que já estava limpo | `assets/icon.png`, `public/icons/icon-*.png` e favicons |
+| E-235 | **O PDF podia nunca ficar pronto no Android.** O `expo-print` 57.0.2 não guarda referência à WebView que monta o arquivo; se o Android limpa a memória do app nesse meio-tempo, a resposta não chega e o relatório para no prazo de 30 s. Forçando a limpeza, travou em 5 de 9 tentativas, sempre na montagem; sem forçar, em nenhuma de 38. A versão 58.0.9 tem o mesmo código | Forçado: execução 52012562360. Sem forçar: 52012545457 e 52012577943. Apareceu na bateria 51999583261, cuja causa exata não foi provada |
+| E-236 | **Com a correção (D-070), a mesma limpeza forçada:** 8 de 8 relatórios prontos, alguns só na segunda ou na terceira tentativa | Execução 52014371362; `report-pdf-platform.native.test.ts`; o teste de compartilhamento do e2e passou a forçar a limpeza |
+| E-237 | **A Web baixa 25% menos para abrir:** o arquivo principal foi de 4,3 MB para 3,1 MB (998 para 748 KB comprimido). A tela de entrada aparece em 5,2 s, e não em 6,8 s, simulando 1,6 Mb/s e processador 4 vezes mais lento | Roteiro temporário, não versionado; `__tests__/web-bundle.test.ts` impede a volta das bibliotecas |
+| E-238 | **Android 10:** bateria completa, 19 de 19 em `ea9c665` | Execução 52014404302 |
+| E-239 | **Android 14:** bateria completa, 19 de 19 em `ea9c665`. O commit seguinte só tira bibliotecas da Web; nele, o teste de CSV e PDF passou de novo | Execuções 52014386882 e 52018885381 |
+
+**Fora do repositório:** o nome que o Google mostra ao entrar vem do console do Google Cloud e só o autor pode mudá-lo.

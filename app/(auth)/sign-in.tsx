@@ -36,7 +36,7 @@ export default function SignInScreen() {
         <View className="h-20 w-20 items-center justify-center rounded-3xl bg-light-primaryTint dark:bg-dark-primaryTint">
           <HeartPulseIcon size={38} color={palette.primary} strokeWidth={2} />
         </View>
-        <Text variant="title">BP Tracker</Text>
+        <Text variant="title">Aferi</Text>
         <Text variant="body" className="text-center">
           Registre sua pressão arterial em segundos e acompanhe a evolução ao longo do tempo.
         </Text>

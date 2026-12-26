@@ -1,5 +1,5 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
-import { ScrollView } from 'react-native';
+import { Platform, ScrollView } from 'react-native';
 
 import { CATEGORY_LABEL } from '@/components/bp/BpCategoryBadge';
 import type { BpCategory } from '@/domain/bp-classification';
@@ -29,10 +29,10 @@ describe('OnboardingScreen — navegação entre passos', () => {
   it('avança do passo 1 ao 4 tocando "Próximo" três vezes', async () => {
     await render(<OnboardingScreen onFinish={jest.fn()} />);
 
-    expect(screen.getByText('Bem-vindo(a) ao BP Tracker')).toBeTruthy();
+    expect(screen.getByText('Boas-vindas ao Aferi')).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Próximo'));
-    expect(screen.getByText('Como medir corretamente')).toBeTruthy();
+    expect(screen.getByText('Como medir do jeito certo')).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Próximo'));
     expect(screen.getByText('O que significa cada categoria')).toBeTruthy();
@@ -51,12 +51,12 @@ describe('OnboardingScreen — navegação entre passos', () => {
     await render(<OnboardingScreen onFinish={jest.fn()} />);
 
     await goToStep(2);
-    expect(screen.getByText('Como medir corretamente')).toBeTruthy();
+    expect(screen.getByText('Como medir do jeito certo')).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Voltar'));
 
-    expect(screen.getByText('Bem-vindo(a) ao BP Tracker')).toBeTruthy();
-    expect(screen.queryByText('Como medir corretamente')).toBeNull();
+    expect(screen.getByText('Boas-vindas ao Aferi')).toBeTruthy();
+    expect(screen.queryByText('Como medir do jeito certo')).toBeNull();
   });
 
   /** Não há passo anterior ao primeiro — oferecer "Voltar" ali seria um botão que não faz nada. */
@@ -122,6 +122,27 @@ describe('OnboardingScreen — saídas da apresentação', () => {
   });
 });
 
+describe('OnboardingScreen — na Web, onde não há lembretes', () => {
+  let platform: jest.ReplaceProperty<typeof Platform.OS>;
+
+  beforeEach(() => {
+    platform = jest.replaceProperty(Platform, 'OS', 'web');
+  });
+
+  afterEach(() => platform.restore());
+
+  it('não promete lembretes nem leva a uma configuração que não existe', async () => {
+    await render(<OnboardingScreen onFinish={jest.fn()} />);
+
+    expect(screen.queryByText('Receba lembretes 3x ao dia')).toBeNull();
+    expect(screen.getByText('Lembretes no app Android')).toBeTruthy();
+
+    await goToStep(4);
+    expect(screen.getByLabelText('Começar a registrar')).toBeTruthy();
+    expect(screen.queryByLabelText('Configurar lembretes')).toBeNull();
+  });
+});
+
 /**
  * Passo que deu nome à Sugestão de Produto #7 do roadmap: como medir, não o que o valor significa.
  * Vem antes das categorias de propósito — a orientação de manuseio é o que o usuário precisa ANTES
@@ -133,7 +154,7 @@ describe('OnboardingScreen — passo da técnica de medição', () => {
 
     await goToStep(2);
 
-    expect(screen.getByText('Como medir corretamente')).toBeTruthy();
+    expect(screen.getByText('Como medir do jeito certo')).toBeTruthy();
     expect(screen.getByText(/Descanse 5 minutos sentado\(a\) e em silêncio/)).toBeTruthy();
     expect(screen.getByText(/Apoie o braço na altura do coração/)).toBeTruthy();
     expect(screen.getByText(/Mantenha os pés apoiados no chão/)).toBeTruthy();
@@ -156,17 +177,17 @@ describe('OnboardingScreen — passo da técnica de medição', () => {
     await render(<OnboardingScreen onFinish={jest.fn()} />);
 
     // Passo 1: ainda não apareceu.
-    expect(screen.queryByText('Como medir corretamente')).toBeNull();
+    expect(screen.queryByText('Como medir do jeito certo')).toBeNull();
 
     await goToStep(2);
-    expect(screen.getByText('Como medir corretamente')).toBeTruthy();
+    expect(screen.getByText('Como medir do jeito certo')).toBeTruthy();
     // E não divide a tela com o passo seguinte.
     expect(screen.queryByText('O que significa cada categoria')).toBeNull();
 
     // Um toque a mais a partir daqui — `goToStep` conta sempre do passo 1.
     await fireEvent.press(screen.getByLabelText('Próximo'));
     expect(screen.getByText('O que significa cada categoria')).toBeTruthy();
-    expect(screen.queryByText('Como medir corretamente')).toBeNull();
+    expect(screen.queryByText('Como medir do jeito certo')).toBeNull();
   });
 });
 

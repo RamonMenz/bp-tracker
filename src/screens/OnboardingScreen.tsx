@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { type ScrollView, View } from 'react-native';
+import { Platform, type ScrollView, View } from 'react-native';
 
 import { BpCategoryBadge, CATEGORY_LABEL } from '@/components/bp/BpCategoryBadge';
 import { Button } from '@/components/ui/Button';
@@ -71,9 +71,17 @@ const FEATURES: OnboardingListEntry[] = [
     id: 'export',
     icon: DownloadIcon,
     title: 'Exporte para o médico',
-    description: 'Baixe suas medições em CSV pelo Histórico e leve na próxima consulta.',
+    description: 'Gere um relatório em PDF pelo Histórico e leve na próxima consulta.',
   },
 ];
+
+/** Na Web não há lembretes (o mesmo aviso está em Ajustes): prometê-los levaria a um recurso que não existe. */
+const WEB_REMINDERS: OnboardingListEntry = {
+  id: 'reminders',
+  icon: BellIcon,
+  title: 'Lembretes no app Android',
+  description: 'Os avisos para medir tocam no celular. Na Web, este recurso não está disponível.',
+};
 
 /**
  * Orientações práticas de uso do aparelho, na ordem em que acontecem: preparar → posicionar o
@@ -212,6 +220,11 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
     onFinish('settings');
   }
 
+  const hasReminders = Platform.OS !== 'web';
+  const features = hasReminders
+    ? FEATURES
+    : FEATURES.map((feature) => (feature.id === WEB_REMINDERS.id ? WEB_REMINDERS : feature));
+
   return (
     <Screen ref={scrollRef}>
       <View className="flex-row items-center justify-between gap-3">
@@ -253,14 +266,14 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
       {step === 1 ? (
         <View style={{ gap: tokens.spacing.lg }}>
           <View style={{ gap: tokens.spacing.sm }}>
-            <Text variant="title">Bem-vindo(a) ao BP Tracker</Text>
+            <Text variant="title">Boas-vindas ao Aferi</Text>
             <Text variant="body" color={palette.muted}>
               Registre sua pressão em poucos segundos, sem esquecer — 3 vezes ao dia.
             </Text>
           </View>
 
           <Card style={{ gap: tokens.spacing.lg }}>
-            {FEATURES.map((feature) => (
+            {features.map((feature) => (
               <OnboardingListRow key={feature.id} entry={feature} iconColor={palette.primary} />
             ))}
           </Card>
@@ -270,7 +283,7 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
       {step === 2 ? (
         <View style={{ gap: tokens.spacing.lg }}>
           <View style={{ gap: tokens.spacing.sm }}>
-            <Text variant="title">Como medir corretamente</Text>
+            <Text variant="title">Como medir do jeito certo</Text>
             <Text variant="body" color={palette.muted}>
               Medir sempre do mesmo jeito deixa seus registros comparáveis entre si.
             </Text>
@@ -324,7 +337,9 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
       {step === TOTAL_STEPS ? (
         <View style={{ gap: tokens.spacing.sm }}>
           <Button label="Começar a registrar" size="lg" onPress={() => onFinish()} />
-          <Button label="Configurar lembretes" variant="secondary" onPress={handleConfigureReminders} />
+          {hasReminders ? (
+            <Button label="Configurar lembretes" variant="secondary" onPress={handleConfigureReminders} />
+          ) : null}
         </View>
       ) : (
         <View className="flex-row items-center" style={{ gap: tokens.spacing.sm }}>

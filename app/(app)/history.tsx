@@ -256,7 +256,7 @@ export default function HistoryScreen() {
         stickyHeaderIndices={stickyHeaderIndices}
         contentContainerStyle={{ paddingBottom: 24 }}
         ListHeaderComponent={
-          <View className="gap-4 px-4 pb-1 pt-4">
+          <View style={tokens.page} className="gap-4 px-4 pb-1 pt-4">
             <Text variant="title">Histórico</Text>
 
             {isUnconfirmed ? (
@@ -291,22 +291,27 @@ export default function HistoryScreen() {
         }
         renderItem={({ item }) =>
           item.type === 'header' ? (
-            <View className="flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-1 bg-light-bg px-4 pb-2 pt-5 dark:bg-dark-bg">
+            <View
+              style={tokens.page}
+              className="flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-1 bg-light-bg px-4 pb-2 pt-5 dark:bg-dark-bg"
+            >
               <Text variant="label">{item.label}</Text>
               <Text variant="caption">
                 Média {item.averageSystolic} por {item.averageDiastolic}
               </Text>
             </View>
           ) : (
-            <ReadingRow
-              id={item.reading.id}
-              reading={item.reading}
-              hasPendingWrites={item.reading.hasPendingWrites}
-              position={item.position}
-              isDeleting={deletingIds.has(item.reading.id)}
-              onRequestDelete={handleRequestDelete}
-              onRequestEdit={handleRequestEdit}
-            />
+            <View style={tokens.page}>
+              <ReadingRow
+                id={item.reading.id}
+                reading={item.reading}
+                hasPendingWrites={item.reading.hasPendingWrites}
+                position={item.position}
+                isDeleting={deletingIds.has(item.reading.id)}
+                onRequestDelete={handleRequestDelete}
+                onRequestEdit={handleRequestEdit}
+              />
+            </View>
           )
         }
       />

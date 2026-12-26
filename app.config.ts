@@ -71,7 +71,7 @@ const sentry = {
 
 const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
   ...config,
-  name: 'BP Tracker',
+  name: 'Aferi',
   slug: 'bp-tracker',
   scheme: 'bptracker',
   icon: './assets/icon.png',

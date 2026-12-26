@@ -1,7 +1,7 @@
 // E2E do APK release num emulador Android, contra os emuladores de Auth e Firestore. Dados sintéticos.
 // Uso: ver README.md. A tela é lida e tocada só com adb (uiautomator), sem framework adicional.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, afterEach, before, test } from 'node:test';
@@ -109,7 +109,9 @@ const waitFor = (target, { timeout, scroll = false } = {}) =>
  */
 function tap(target, isDone, { timeout = 90_000, search } = {}) {
   let lastTap = 0;
-  let searches = 0;
+  let isSearchingDown = true;
+  let turnLength = 6;
+  let turnSteps = 0;
   return until(`toque em ${target}`, isDone, {
     timeout,
     act: (screen) => {
@@ -122,9 +124,14 @@ function tap(target, isDone, { timeout = 90_000, search } = {}) {
         pressAt(element);
         lastTap = Date.now();
       } else if (!element && lastTap === 0) {
-        // Se não estava abaixo, está acima.
-        if (Math.floor(searches / 6) % 2 === 0) scrollDown(); else scrollUp();
-        searches += 1;
+        // Se não estava abaixo, está acima. Cada volta é maior, para passar do ponto de partida.
+        if (isSearchingDown) scrollDown(); else scrollUp();
+        turnSteps += 1;
+        if (turnSteps === turnLength) {
+          isSearchingDown = !isSearchingDown;
+          turnLength += 6;
+          turnSteps = 0;
+        }
       } else if (search && lastTap > 0 && Date.now() - lastTap > 3000) {
         search();
       }
@@ -518,7 +525,8 @@ async function withOldReadings(run) {
   }
 }
 
-const isSharing = () => /ResumedActivity.*(Chooser|Resolver)Activity/.test(shell('dumpsys', 'activity', 'activities'));
+// No Android 10 só o e-mail recebe arquivos: o sistema o abre direto, sem a lista de opções.
+const isSharing = () => /ResumedActivity.*((Chooser|Resolver)Activity|com\.android\.email)/.test(shell('dumpsys', 'activity', 'activities'));
 
 test('CSV e PDF chegam à folha de compartilhamento com as medições', () => withOldReadings(async () => {
   await becomeRoot();
@@ -540,6 +548,8 @@ test('CSV e PDF chegam à folha de compartilhamento com as medições', () => wi
   await waitFor('Gerar relatório PDF');
 
   await tap('Gerar relatório PDF', shows('Preparar relatório'));
+  // SIGUSR1 pede ao Android que limpe a memória do app: o expo-print perde o PDF que está montando.
+  spawn('adb', ['shell', `P=$(pidof ${PACKAGE}); for i in $(seq 1 70); do kill -10 $P; sleep 0.1; done`], { stdio: 'ignore' });
   await tap('Preparar relatório', shows('Salvar ou compartilhar PDF'), { timeout: 120_000 });
   capture('revisao-pdf');
   await tap('Salvar ou compartilhar PDF', isSharing);
@@ -719,7 +729,7 @@ test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em t
   await captureThemes('ajustes-fim');
   await until('o topo de Ajustes', shows('Como usar o app'), { act: scrollUp });
   await tap('Como usar o app', shows('Pular apresentação'));
-  for (const [index, title] of ['Como medir corretamente', 'O que significa cada categoria', 'Pronto para começar'].entries()) {
+  for (const [index, title] of ['Como medir do jeito certo', 'O que significa cada categoria', 'Pronto para começar'].entries()) {
     await tap('Próximo', shows(title));
     await captureThemes(`boas-vindas-${index + 2}`);
   }
@@ -795,7 +805,7 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
     }
     await tap('Como usar o app', shows('Pular apresentação'));
     await show('boas-vindas');
-    for (const [index, title] of ['Como medir corretamente', 'O que significa cada categoria', 'Pronto para começar'].entries()) {
+    for (const [index, title] of ['Como medir do jeito certo', 'O que significa cada categoria', 'Pronto para começar'].entries()) {
       await tap('Próximo', shows(title));
       await show(`boas-vindas-${index + 2}`);
     }
@@ -914,7 +924,7 @@ test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', asyn
 test('a permissão de alarmes aberta por Ajustes torna os avisos exatos', async () => {
   if (SDK < ANDROID_12) return assert.ok(isGone('Permitir avisos na hora certa')(readScreen()), 'não há o que permitir nesta versão');
   await tap('Permitir avisos na hora certa', shows(/^Alarms & reminders$/i));
-  await tap('BP Tracker', shows(/^Allow setting alarms and reminders/i));
+  await tap('Aferi', shows(/^Allow setting alarms and reminders/i));
   await tap(/^Allow setting alarms and reminders/i, () => /allow/.test(shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM')));
   openApp();
   return waitForReminders('os avisos são exatos', WITHOUT_NEXT, { timing: 'exato' });

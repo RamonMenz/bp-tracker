@@ -7,7 +7,7 @@
 
 ## 1. Visão Geral do Projeto
 
-**BP Tracker** — aplicativo de registro de pressão arterial cujo objetivo central é **fazer o usuário medir 3x ao dia sem esquecer**.
+**Aferi** (antes BP Tracker) — aplicativo de registro de pressão arterial cujo objetivo central é **fazer o usuário medir 3x ao dia sem esquecer**.
 
 | Camada | Tecnologia |
 |---|---|

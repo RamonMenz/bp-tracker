@@ -296,7 +296,7 @@ export default function SettingsScreen() {
               <View className="gap-2">
                 <Text variant="caption">
                   Para economizar bateria, o Android pode atrasar os avisos. Para recebê-los na hora certa, permita
-                  “Alarmes e lembretes” para o BP Tracker.
+                  “Alarmes e lembretes” para o Aferi.
                 </Text>
                 <Button
                   label="Permitir avisos na hora certa"

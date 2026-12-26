@@ -112,7 +112,7 @@ export function Button({
               <Icon size={20} color={foreground} strokeWidth={2.25} />
             </View>
           ) : null}
-          <Text variant="body" color={foreground} style={{ fontWeight: '600' }}>
+          <Text variant="body" color={foreground} className="shrink text-center" style={{ fontWeight: '600' }}>
             {label}
           </Text>
         </>

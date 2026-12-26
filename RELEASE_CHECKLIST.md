@@ -1,4 +1,4 @@
-# Checklist de Release — BP Tracker
+# Checklist de Release — Aferi
 
 > Verificado contra o commit 5b1969a em 2026-10-08. Se o repositório mudou desde então, reconfira
 > antes de confiar.
