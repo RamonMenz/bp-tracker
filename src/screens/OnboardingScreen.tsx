@@ -71,7 +71,7 @@ const FEATURES: OnboardingListEntry[] = [
     id: 'export',
     icon: DownloadIcon,
     title: 'Exporte para o médico',
-    description: 'Baixe suas medições em CSV pelo Histórico e leve na próxima consulta.',
+    description: 'Gere um relatório em PDF pelo Histórico e leve na próxima consulta.',
   },
 ];
 
