@@ -56,10 +56,7 @@ function readScreen() {
   // faria; o aviso não é escondido: sai contado no log, com o motivo dado pelo Android.
   const has = target => elements.find(({ names }) => names.some(name => matches(name, target)));
   const wait = has(ANR_DIALOG) && has('Wait');
-  if (!wait) {
-    if (elements.length > 0) lastScreen = elements;
-    return elements;
-  }
+  if (!wait) return elements;
   anrCount += 1;
   report(`# ANR ${anrCount}: ${has(ANR_DIALOG).names.join(' ')}`);
   shell('input', 'tap', String(wait.x), String(wait.y));
@@ -94,17 +91,13 @@ async function until(description, isDone, { timeout = 60_000, act = () => {} } =
 
 /** Tamanho da tela em pixels: o do emulador, ou o do celular pequeno que um teste simula. */
 let display = { width: 1080, height: 2400 };
-/** Fora dos campos de texto da última leitura: o campo sob o dedo pode ficar com o gesto. */
+/** Pelo meio da tela: num diálogo, a margem do cartão fica fora da área que rola. */
 function drag(from, to) {
-  const [startY, endY] = [from, to].map(part => Math.round(part * display.height));
-  const isFree = x => !lastScreen.some(({ isField, left, top, right, bottom }) =>
-    isField && x >= left && x <= right && startY >= top && startY <= bottom);
-  const x = [0.093, 0.5, 0.907].map(part => Math.round(part * display.width)).find(isFree) ?? 20;
-  shell('input', 'swipe', String(x), String(startY), String(x), String(endY), '300');
+  const x = String(Math.round(display.width / 2));
+  shell('input', 'swipe', x, String(Math.round(from * display.height)), x, String(Math.round(to * display.height)), '300');
 }
 const scrollDown = () => drag(0.58, 0.37);
 const scrollUp = () => drag(0.37, 0.58);
-let lastScreen = [];
 
 const waitFor = (target, { timeout, scroll = false } = {}) =>
   until(`aparece ${target}`, shows(target), { timeout, act: () => { if (scroll) scrollDown(); } });
@@ -137,6 +130,12 @@ function tap(target, isDone, { timeout = 90_000, search } = {}) {
       }
     },
   });
+}
+
+/** O botão pode estar abaixo da vista: só depois de achá-lo o sumiço dele prova que o diálogo fechou. */
+async function cancelDialog() {
+  await waitFor('Cancelar', { scroll: true });
+  await tap('Cancelar', isGone('Cancelar'));
 }
 
 const isKeyboardOpen = () => /mInputShown=true/.test(shell('dumpsys', 'input_method'));
@@ -578,6 +577,14 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       await openKeyboard('Sistólica');
       shot('registrar-teclado');
       checkField('Sistólica');
+      // Com dois dígitos o avanço não é automático: quem leva à diastólica é a tecla de avançar do teclado.
+      shell('input', 'text', '99');
+      pressAt({ x: 970, y: 2178 });
+      await until('a tecla de avançar leva à Diastólica', screen => pick(screen, 'Sistólica').some(({ text }) => text === '99')
+        && pick(screen, 'Diastólica').some(({ isField, isFocused }) => isField && isFocused), { timeout: 10_000 });
+      await openKeyboard('Sistólica');
+      shell('input', 'keyevent', KEYCODE_MOVE_END);
+      for (let index = 0; index < 2; index += 1) shell('input', 'keyevent', KEYCODE_DELETE);
       shell('input', 'text', '188');
       await sleep(1500);
       checkField('Diastólica');
@@ -596,14 +603,14 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       shot('registrar-teclado-fechado');
 
       await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000 });
-      await tap('Medir novamente', shows('Salvar segunda medição'));
+      await tap('Medir novamente', shows('Segunda medição'));
       for (const label of ['Diastólica', 'Pulso']) {
         await openKeyboard(label);
         shot(`segunda-${label === 'Pulso' ? 'pulso' : 'diastolica'}`);
         checkField(label);
         shell('input', 'keyevent', KEYCODE_BACK);
       }
-      await tap('Cancelar', isGone('Salvar segunda medição'));
+      await cancelDialog();
 
       await tap(/^Histórico/, shows(/^18\d por 11\d/), { timeout: 120_000 });
       await sleep(1500);
@@ -611,14 +618,14 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       checkSides('Histórico');
       for (const [button, confirm, name] of [['Exportar CSV', 'Exportar', 'csv'], ['Gerar relatório PDF', 'Preparar relatório', 'pdf']]) {
         await tap(button, shows('Personalizado'));
-        await tap('Personalizado', shows(/^Início do período/));
+        await tap('Personalizado', shows(/^Início do período/), { search: scrollDown });
         await sleep(1000);
         shot(name);
         checkSides(name);
         await waitFor(confirm, { scroll: true });
         await waitFor('Cancelar', { scroll: true });
         shot(`${name}-fim`);
-        await tap('Cancelar', isGone('Personalizado'));
+        await cancelDialog();
       }
       // Uma das antigas: a observação já vem aberta.
       await tap(/^181 por 111/, shows('Editar medição'));
@@ -714,8 +721,13 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
     await show('segunda');
     await fill('Sistólica', '184');
     await fill('Diastólica', '114');
-    await tap('Salvar segunda medição', isGone('Salvar segunda medição'), { timeout: 120_000 });
+    await waitFor('Salvar segunda medição', { scroll: true });
+    await show('segunda-fim');
+    await tap('Salvar segunda medição', shows('Média das duas medições'), { timeout: 120_000 });
     await show('resumo');
+    await waitFor('Concluir', { scroll: true });
+    await show('resumo-fim');
+    await tap('Concluir', isGone('Concluir'));
     await restartApp();
     for (const part of [1, 2, 3, 4]) {
       for (let index = 0; index < 2; index += 1) scrollDown();
@@ -732,10 +744,10 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
     await waitFor('Salvar ou compartilhar PDF', { scroll: true });
     await waitFor('Cancelar', { scroll: true });
     await show('pdf-revisao-fim');
-    await tap('Cancelar', isGone('Cancelar'));
+    await cancelDialog();
     await tap(/^Excluir medição/, shows('Excluir medição?'));
     await show('excluir');
-    await tap('Cancelar', isGone('Excluir medição?'));
+    await cancelDialog();
     await show('historico-lista');
     await tap(/^18\d por 11\d/, shows('Editar medição'));
     await show('editar');

@@ -282,17 +282,28 @@ export function subscribeReadings(
   onReadings: (readings: ReadingListItem[], isServerConfirmed: boolean) => void,
   onError: (error: FirestoreError) => void,
 ): Unsubscribe {
+  // Cada aviso do SDK traz a lista inteira: com anos de medições, validar tudo de novo a cada registro trava a tela.
+  const known = new Map<string, ReadingListItem>();
   return onSnapshot(
     query(collection(firestore, readingsCollectionPath(uid)), orderBy('measuredAt', 'desc')),
     { includeMetadataChanges: true },
     snapshot => {
+      for (const { doc: changed } of snapshot.docChanges({ includeMetadataChanges: true })) known.delete(changed.id);
       const readings: ReadingListItem[] = [];
       for (const document of snapshot.docs) {
+        const unchanged = known.get(document.id);
+        if (unchanged !== undefined) {
+          readings.push(unchanged);
+          continue;
+        }
         try {
           // Sem a estimativa, serverTimestamp() vira null até o ACK e o schema omite a linha.
           const reading = parseReading(document.data({ serverTimestamps: 'estimate' }));
-          readings.push({ ...reading, id: document.id, hasPendingWrites: document.metadata.hasPendingWrites });
+          const item = { ...reading, id: document.id, hasPendingWrites: document.metadata.hasPendingWrites };
+          known.set(document.id, item);
+          readings.push(item);
         } catch {
+          // Fora de `known`: a causa pode ser passageira (relógio do aparelho atrasado, por exemplo).
           logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: document.id });
         }
       }

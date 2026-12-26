@@ -1,5 +1,5 @@
 import { forwardRef, useState } from 'react';
-import { TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
+import { Platform, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
 import { colors } from '@/theme/colors';
@@ -70,6 +70,10 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
           onBlur={() => setIsFocused(false)}
           keyboardType="number-pad"
           maxLength={maxLength}
+          // O Android acha que um campo centralizado de uma linha tem conteúdo escondido ao lado e fica com o
+          // gesto: arrastar com o dedo nele não rolava a página. `submitBehavior` mantém a tecla de avançar.
+          multiline={Platform.OS === 'android'}
+          submitBehavior="blurAndSubmit"
           returnKeyType={returnKeyType}
           onSubmitEditing={onSubmitEditing}
           editable={editable}

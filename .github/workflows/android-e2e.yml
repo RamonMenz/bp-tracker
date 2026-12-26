@@ -17,6 +17,7 @@ on:
     paths:
       - .github/workflows/android-e2e.yml
       - tools/e2e-android/**
+      - src/components/**
       - src/features/readings/**
       - src/services/firebase/**
       - src/features/onboarding/**
