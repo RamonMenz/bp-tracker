@@ -16,6 +16,8 @@ const JSPDF_ORIGIN = /[\\/]node_modules[\\/]jspdf[\\/]/;
 // o inglês, que é o padrão do Zod, vem de outro import.
 const ZOD_LOCALES_INDEX = /^\.\.\/locales\/index\.c?js$/;
 const ZOD_ORIGIN = /[\\/]node_modules[\\/]zod[\\/]/;
+// O Firestore só usa o re2js (~150 KB) em buscas por expressão regular nas consultas "pipeline", que o app não faz.
+const FIRESTORE_ORIGIN = /[\\/]node_modules[\\/]@firebase[\\/]firestore[\\/]/;
 const CRASHLYTICS_ENTRY = /[\\/]@react-native-firebase[\\/]crashlytics[\\/](?:dist[\\/]module[\\/]index\.js|lib[\\/]index\.ts)$/;
 const upstreamResolveRequest = config.resolver.resolveRequest;
 
@@ -45,6 +47,10 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
   }
 
   if (ZOD_LOCALES_INDEX.test(moduleName) && ZOD_ORIGIN.test(context.originModulePath)) {
+    return { type: 'empty' };
+  }
+
+  if (platform === 'web' && moduleName === 're2js' && FIRESTORE_ORIGIN.test(context.originModulePath)) {
     return { type: 'empty' };
   }
 
