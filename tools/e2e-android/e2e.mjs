@@ -578,6 +578,14 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       await openKeyboard('Sistólica');
       shot('registrar-teclado');
       checkField('Sistólica');
+      // Com dois dígitos o avanço não é automático: quem leva à diastólica é a tecla de avançar do teclado.
+      shell('input', 'text', '99');
+      pressAt({ x: 970, y: 2178 });
+      await until('a tecla de avançar leva à Diastólica', screen => pick(screen, 'Sistólica').some(({ text }) => text === '99')
+        && pick(screen, 'Diastólica').some(({ isField, isFocused }) => isField && isFocused), { timeout: 10_000 });
+      await openKeyboard('Sistólica');
+      shell('input', 'keyevent', KEYCODE_MOVE_END);
+      for (let index = 0; index < 2; index += 1) shell('input', 'keyevent', KEYCODE_DELETE);
       shell('input', 'text', '188');
       await sleep(1500);
       checkField('Diastólica');
@@ -596,14 +604,14 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       shot('registrar-teclado-fechado');
 
       await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000 });
-      await tap('Medir novamente', shows('Salvar segunda medição'));
+      await tap('Medir novamente', shows('Segunda medição'));
       for (const label of ['Diastólica', 'Pulso']) {
         await openKeyboard(label);
         shot(`segunda-${label === 'Pulso' ? 'pulso' : 'diastolica'}`);
         checkField(label);
         shell('input', 'keyevent', KEYCODE_BACK);
       }
-      await tap('Cancelar', isGone('Salvar segunda medição'));
+      await tap('Cancelar', isGone('Segunda medição'));
 
       await tap(/^Histórico/, shows(/^18\d por 11\d/), { timeout: 120_000 });
       await sleep(1500);
