@@ -102,6 +102,7 @@ const waitFor = (target, { timeout, scroll = false } = {}) =>
  */
 function tap(target, isDone, { timeout = 90_000, search } = {}) {
   let lastTap = 0;
+  let searches = 0;
   return until(`toque em ${target}`, isDone, {
     timeout,
     act: (screen) => {
@@ -114,7 +115,9 @@ function tap(target, isDone, { timeout = 90_000, search } = {}) {
         pressAt(element);
         lastTap = Date.now();
       } else if (!element && lastTap === 0) {
-        scrollDown();
+        // Se não estava abaixo, está acima.
+        if (Math.floor(searches / 6) % 2 === 0) scrollDown(); else scrollUp();
+        searches += 1;
       } else if (search && lastTap > 0 && Date.now() - lastTap > 3000) {
         search();
       }
@@ -557,7 +560,8 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       shell('input', 'text', '118');
       await sleep(1000);
       shell('input', 'keyevent', KEYCODE_BACK);
-      await tap('Pulso e observação', screen => pick(screen, 'Observação').some(({ isField }) => isField));
+      // Com a letra no máximo, os campos abrem um abaixo do outro, fora da vista.
+      await tap('Pulso e observação', screen => pick(screen, 'Observação').some(({ isField }) => isField), { search: scrollDown });
       for (const label of ['Pulso', 'Observação']) {
         await openKeyboard(label);
         shot(`registrar-${label === 'Pulso' ? 'pulso' : 'observacao'}`);
