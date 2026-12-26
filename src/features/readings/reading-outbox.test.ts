@@ -78,6 +78,22 @@ test('média gravada por cima preserva a origem e sobrevive à confirmação da 
   await create.confirm();
 });
 
+test('mudança feita enquanto a cópia anterior é apagada também sai quando confirmada', async () => {
+  for (const write of [{ kind: 'update', input: AVERAGE }, { kind: 'delete' }] as const) {
+    const create = outbox.recordInOutbox('alice', 'm1', { kind: 'create', input: INPUT });
+    await create.stored;
+    const confirmed = create.confirm();
+    // O disco começa a apagar a cópia, e só então vem a mudança.
+    await Promise.resolve();
+    const change = outbox.recordInOutbox('alice', 'm1', write);
+    await confirmed;
+    await change.stored;
+    expect(mockDisk.size).toBe(1);
+    await change.confirm();
+    expect(mockDisk.size).toBe(0);
+  }
+});
+
 test('exclusão é guardada, haja ou não algo pendente, e vence uma alteração atrasada', async () => {
   await outbox.recordInOutbox('alice', 'm1', { kind: 'delete' }).stored;
   await outbox.recordInOutbox('alice', 'm2', { kind: 'create', input: INPUT }).stored;

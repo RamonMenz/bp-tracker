@@ -3,7 +3,6 @@ import {
   deleteDoc,
   doc,
   getDocFromCache,
-  getDocFromServer,
   getDocs,
   onSnapshot,
   orderBy,
@@ -145,13 +144,52 @@ function writeReadingChanges(reference: DocumentReference, input: ReadingInput):
   return updateDoc(reference, changes);
 }
 
+/** Medições que esta execução do app mandou excluir: a resposta das escritas anteriores não interessa mais. */
+const deletedPaths = new Set<string>();
+
+/** Resposta do servidor. Sem rede, espera a conexão voltar, como a própria escrita esperaria. */
+function existsOnServer(reference: DocumentReference): Promise<boolean> {
+  return new Promise((resolve, reject) => {
+    const unsubscribe = onSnapshot(reference, { includeMetadataChanges: true }, (snapshot) => {
+      if (snapshot.metadata.fromCache) return;
+      unsubscribe();
+      resolve(snapshot.exists());
+    }, reject);
+  });
+}
+
+/**
+ * A conexão pode cair (ou o app fechar) depois de o servidor gravar e antes de ele responder. A escrita
+ * é então repetida, e as rules recusam a segunda criação, porque `createdAt` não muda. A medição está
+ * salva: dizer que falhou faria o usuário registrá-la de novo.
+ */
+async function settleCreation(reference: DocumentReference, write: Promise<void>): Promise<void> {
+  try {
+    await write;
+  } catch (error) {
+    const isSaved = await existsOnServer(reference).catch(() => false);
+    // Conferido por último: a exclusão pode ter sido pedida durante a consulta.
+    if (isSaved || deletedPaths.has(reference.path)) return;
+    throw error;
+  }
+}
+
+/** A repetição de uma alteração chega tarde se a exclusão seguinte também já foi gravada. */
+async function settleChanges(reference: DocumentReference, write: Promise<void>): Promise<void> {
+  try {
+    await write;
+  } catch (error) {
+    if (!deletedPaths.has(reference.path)) throw error;
+  }
+}
+
 export async function addReading(uid: string, input: ReadingInput): Promise<ReadingWrite> {
   try {
     // Validação também na fronteira do repositório. Campos extras são rejeitados,
     // inclusive mídia/transcrição/confiança; createdAt continua exclusivo do servidor.
     const validated = parseReadingInput(input);
     const reference = doc(collection(firestore, readingsCollectionPath(uid)));
-    const write = writeNewReading(reference, validated);
+    const write = settleCreation(reference, writeNewReading(reference, validated));
     const ticket = recordInOutbox(uid, reference.id, { kind: 'create', input: validated });
     return await waitForLocalWrite(reference, write, ticket);
   } catch (error) {
@@ -161,19 +199,19 @@ export async function addReading(uid: string, input: ReadingInput): Promise<Read
 
 async function repeatWrite(reference: DocumentReference, entry: OutboxEntry): Promise<void> {
   if (entry.kind === 'delete') return deleteDoc(reference);
+  if (entry.kind === 'create') {
+    // Se a criação já estava no servidor, a repetição é recusada e resta a alteração. As duas entram
+    // na fila juntas: aplicada só depois da recusa, a alteração desfaria outra feita nesse intervalo.
+    const creation = settleCreation(reference, writeNewReading(reference, entry.input));
+    const changes = entry.amended ? settleChanges(reference, writeReadingChanges(reference, entry.input)) : undefined;
+    await Promise.all([creation, changes]);
+    return;
+  }
   try {
-    await (entry.kind === 'create' ? writeNewReading : writeReadingChanges)(reference, entry.input);
+    await settleChanges(reference, writeReadingChanges(reference, entry.input));
   } catch (error) {
-    // O app pode ter fechado entre a gravação no servidor e a confirmação. Nesse caso as rules
-    // recusam a repetição (`createdAt` não muda) e a medição já está lá: nada a repetir. E uma
-    // alteração de medição que não existe mais no servidor não tem o que alterar.
-    const exists = (await getDocFromServer(reference)).exists();
-    if (entry.kind === 'create' && exists) {
-      if (entry.amended) await writeReadingChanges(reference, entry.input);
-      return;
-    }
-    if (entry.kind === 'update' && !exists) return;
-    throw error;
+    // Uma medição que não existe mais no servidor não tem o que alterar.
+    if (await existsOnServer(reference)) throw error;
   }
 }
 
@@ -227,7 +265,7 @@ export async function updateReading(
   try {
     const validated = parseReadingInput(input);
     const reference = doc(firestore, readingDocPath(uid, readingId));
-    const write = writeReadingChanges(reference, validated);
+    const write = settleChanges(reference, writeReadingChanges(reference, validated));
     const ticket = recordInOutbox(uid, readingId, { kind: 'update', input: validated });
     onQueued(await waitForLocalWrite(reference, write, ticket));
   } catch (error) {
@@ -266,9 +304,11 @@ export function subscribeReadings(
 
 export async function deleteReading(uid: string, readingId: string): Promise<void> {
   try {
-    const write = deleteDoc(doc(firestore, readingDocPath(uid, readingId)));
-    await settleWithServer(write, recordInOutbox(uid, readingId, { kind: 'delete' }));
+    const reference = doc(firestore, readingDocPath(uid, readingId));
+    deletedPaths.add(reference.path);
+    await settleWithServer(deleteDoc(reference), recordInOutbox(uid, readingId, { kind: 'delete' }));
   } catch (error) {
+    deletedPaths.delete(readingDocPath(uid, readingId));
     logError('readings.delete', new Error('reading-delete-failed'), { uid });
 
     const code = getErrorCode(error);

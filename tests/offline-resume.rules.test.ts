@@ -157,6 +157,25 @@ test('média da segunda medição feita sem rede também sobrevive ao fechamento
   expect(await serverReadings()).toEqual([{ id: first.readingId, systolic: 130 }]);
 });
 
+test('correção feita logo ao reabrir não é desfeita pela correção anterior, repetida do aparelho', async () => {
+  await openApp({ online: false });
+  const first = await repo.addReading(ALICE, INPUT);
+  await repo.updateReading(ALICE, first.readingId, AVERAGE, () => undefined);
+  const copy = new Map(mockDisk);
+  await openApp({ online: true });
+  await synchronize(await resume());
+
+  // O servidor já tem a média, mas o app fechou antes de saber.
+  copy.forEach((value, key) => mockDisk.set(key, value));
+  await openApp({ online: true });
+  const resumed = await resume();
+  const edits: ReadingWrite[] = [];
+  await repo.updateReading(ALICE, first.readingId, { ...INPUT, systolic: 142 }, (write) => edits.push(write));
+  await synchronize([...resumed, ...edits]);
+  await waitForPendingWrites(phone);
+  expect(await serverReadings()).toEqual([{ id: first.readingId, systolic: 142 }]);
+});
+
 test('recusa mantém a cópia para a próxima abertura; com a conta em exclusão nada é recriado', async () => {
   await openApp({ online: false });
   await repo.addReading(ALICE, INPUT);

@@ -120,11 +120,16 @@ function claim(key: string): number {
   return lastRevision;
 }
 
+/** A revisão sai antes: enquanto o disco apaga, uma mudança nova pode registrar a dela. */
+function release(storage: ReadingOutboxStorage, key: string): Promise<void> {
+  revisions.delete(key);
+  return storage.removeItem(key);
+}
+
 function confirmRevision(storage: ReadingOutboxStorage, uid: string, key: string, revision: number): Promise<void> {
   return enqueueSafely('readings.outbox.confirm', uid, async () => {
     if (revisions.get(key) === revision) {
-      await storage.removeItem(key);
-      revisions.delete(key);
+      await release(storage, key);
       return;
     }
     // Há alteração mais nova em trânsito. Se a criação já foi aceita, resta só a alteração.
@@ -156,8 +161,7 @@ export function recordInOutbox(uid: string, readingId: string, write: OutboxWrit
       if (revisions.get(key) !== revision) return;
       // Recusar a alteração não descarta a criação que ainda aguarda o servidor.
       if (write.kind === 'update' && (await readEntry(storage, uid, key))?.kind === 'create') return;
-      await storage.removeItem(key);
-      revisions.delete(key);
+      if (revisions.get(key) === revision) await release(storage, key);
     }),
   };
 }
@@ -205,8 +209,7 @@ async function removeMatching(shouldRemove: (key: string) => boolean): Promise<v
   await enqueue(async () => {
     for (const key of await storage.getAllKeys()) {
       if (!key.startsWith(KEY_PREFIX) || !shouldRemove(key)) continue;
-      await storage.removeItem(key);
-      revisions.delete(key);
+      await release(storage, key);
     }
   });
 }
