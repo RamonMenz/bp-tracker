@@ -97,9 +97,10 @@ const waitFor = (target, { timeout, scroll = false } = {}) =>
 
 /**
  * Toca em `target` e só segue quando `isDone` vale. Um aviso do Android pode aparecer entre a leitura
- * da tela e o toque e ficar com ele; por isso o toque é repetido se nada mudar em 10 s.
+ * da tela e o toque e ficar com ele; por isso o toque é repetido se nada mudar em 10 s. `search` rola a
+ * tela que o toque abriu: uma aba reabre na posição em que foi deixada.
  */
-function tap(target, isDone, { timeout = 90_000 } = {}) {
+function tap(target, isDone, { timeout = 90_000, search } = {}) {
   let lastTap = 0;
   return until(`toque em ${target}`, isDone, {
     timeout,
@@ -114,6 +115,8 @@ function tap(target, isDone, { timeout = 90_000 } = {}) {
         lastTap = Date.now();
       } else if (!element && lastTap === 0) {
         scrollDown();
+      } else if (search && lastTap > 0 && Date.now() - lastTap > 3000) {
+        search();
       }
     },
   });
@@ -166,6 +169,12 @@ let hasStuckReport = false;
 
 const setAirplaneMode = isOn => shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
 const closeApp = () => shell('am', 'force-stop', PACKAGE);
+/** Reabre com todas as telas no topo. Procurar um botão antes de o app abrir rolaria a tela que aparecesse. */
+async function restartApp() {
+  closeApp();
+  openApp();
+  await until('o app reabre', shows(/^Ajustes/), { timeout: 120_000 });
+}
 const openApp = () => report(shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`).replace(/^/gm, '# '));
 
 /**
@@ -465,9 +474,12 @@ async function withOldReadings(run) {
   try {
     await run();
   } finally {
+    shell('cmd', 'uimode', 'night', 'no');
     // Também as que o teste salvou pela tela.
     const added = (await listDocuments(`users/${uid}/readings`)).filter(({ name }) => !existing.has(name));
     for (const { name } of added) await admin(`${FIRESTORE}/${name.split('/documents/')[1]}`, { method: 'DELETE' });
+    // Uma falha no meio de um diálogo não pode derrubar os testes seguintes.
+    await restartApp();
   }
 }
 
@@ -476,7 +488,7 @@ const isSharing = () => /ResumedActivity.*(Chooser|Resolver)Activity/.test(shell
 test('CSV e PDF chegam à folha de compartilhamento com as medições', () => withOldReadings(async () => {
   await becomeRoot();
   const cache = `/data/data/${PACKAGE}/cache`;
-  await tap(/^Histórico/, shows(/^181 por 111/), { timeout: 120_000 });
+  await tap(/^Histórico/, shows(/^181 por 111/), { timeout: 120_000, search: scrollDown });
   await until('o topo do Histórico', shows('Exportar CSV'), { act: scrollUp });
 
   await tap('Exportar CSV', shows('Período da exportação'));
@@ -533,9 +545,7 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
     shell('settings', 'put', 'system', 'font_scale', scale);
     shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
     try {
-      closeApp();
-      openApp();
-      await until('a tela Registrar', shows(/^Ajustes/), { timeout: 120_000 });
+      await restartApp();
       shot('registrar');
       checkSides('Registrar');
       await openKeyboard('Sistólica');
@@ -590,7 +600,7 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       checkField('Observação');
       shell('input', 'keyevent', KEYCODE_BACK);
       shell('input', 'keyevent', KEYCODE_BACK);
-      await tap(/^Ajustes/, shows('Lembretes'));
+      await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
       await sleep(1000);
       shot('ajustes');
       checkSides('Ajustes');
@@ -598,16 +608,12 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
     } finally {
       shell('settings', 'put', 'system', 'font_scale', '1.0');
       shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
-      closeApp();
-      openApp();
     }
   }));
 }
 
 test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas', () => withOldReadings(async () => {
-  closeApp();
-  openApp();
-  await until('a tela Registrar', shows(/^Ajustes/), { timeout: 120_000 });
+  await restartApp();
   await captureThemes('registrar');
   await fill('Sistólica', '188');
   await fill('Diastólica', '118');
@@ -637,7 +643,7 @@ test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em t
   await captureThemes('editar');
   shell('input', 'keyevent', KEYCODE_BACK);
 
-  await tap(/^Ajustes/, shows('Lembretes'));
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
   await captureThemes('ajustes');
   for (let index = 0; index < 5; index += 1) scrollDown();
   await sleep(1500);
@@ -654,7 +660,7 @@ test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em t
 
 test('Voltar depois de pular a apresentação não a reabre', async () => {
   setAirplaneMode(false);
-  await tap(/^Ajustes/, shows('Lembretes'));
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
   await tap('Como usar o app', shows('Pular apresentação'));
   await tap('Pular apresentação', screen => isGone('Pular apresentação')(screen) && shows('Registrar medição')(screen));
   shell('input', 'keyevent', KEYCODE_BACK);
@@ -676,7 +682,7 @@ const ALLOW = /^Allow$/i;
 test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', async () => {
   assertTimezone();
   openApp(); // o teste anterior sai do app com Voltar
-  await tap(/^Ajustes/, shows('Lembretes'));
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
   // Sem salvar nada antes: ligar já vale para os três horários que a tela mostra ativos.
   const permission = () => /POST_NOTIFICATIONS: granted=\w+/.exec(shell('dumpsys', 'package', PACKAGE))?.[0] ?? 'POST_NOTIFICATIONS ausente';
   report(`# antes de ligar: ${permission()}`);
@@ -705,7 +711,7 @@ test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app 
   const isWithoutMorning = () => !times().includes('08:00') && times().includes('14:00') && times().includes('20:00');
   setAirplaneMode(true);
   await sleep(3000);
-  await tap(/^Ajustes/, shows('Lembretes'));
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
   await tap('Ativar horário 1', isSwitchOff('Ativar horário 1'));
   await tap('Salvar horários', shows(/^Sem resposta do servidor\. A mudança já vale neste aparelho/));
   await until('a agenda perde as 08:00 sem rede', isWithoutMorning);
@@ -715,7 +721,7 @@ test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app 
   openApp();
   await until('a agenda volta sem rede, com a mudança', isWithoutMorning, { timeout: 180_000 });
   // Pela posição na lista, 14:00 e 20:00 ocupariam os dois primeiros horários.
-  await tap(/^Ajustes/, screen => isSwitchOn('Ativar notificações de lembrete')(screen) && isSwitchOff('Ativar horário 1')(screen));
+  await tap(/^Ajustes/, screen => isSwitchOn('Ativar notificações de lembrete')(screen) && isSwitchOff('Ativar horário 1')(screen), { search: scrollUp });
 
   setAirplaneMode(false);
   const uid = await findUid('android@example.com');
