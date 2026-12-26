@@ -105,7 +105,11 @@ function tap(target, isDone, { timeout = 90_000 } = {}) {
     timeout,
     act: (screen) => {
       const [element] = pick(screen, target);
-      if (element && Date.now() - lastTap > 10_000) {
+      // Meio escondido atrás da barra de abas, o toque cairia nela.
+      const [tab] = pick(screen, /^Ajustes/);
+      if (element && tab && element.top < tab.top && element.bottom > tab.top - 20) {
+        scrollDown();
+      } else if (element && Date.now() - lastTap > 10_000) {
         pressAt(element);
         lastTap = Date.now();
       } else if (!element && lastTap === 0) {
@@ -407,7 +411,7 @@ test('Voltar na edição leva ao Histórico e descarta o que foi digitado', asyn
 /** Medições antigas, gravadas direto no servidor: longe dos lembretes que os testes seguintes conferem. */
 async function withOldReadings(run) {
   const uid = await findUid('android@example.com');
-  const paths = [];
+  const existing = new Set((await listDocuments(`users/${uid}/readings`)).map(({ name }) => name));
   for (let index = 1; index <= 3; index += 1) {
     const at = { timestampValue: new Date(Date.now() - (index * 3) * DAY).toISOString() };
     const fields = {
@@ -415,12 +419,13 @@ async function withOldReadings(run) {
       note: { stringValue: 'Observação sintética: após café' }, source: { stringValue: 'manual' }, measuredAt: at, createdAt: at,
     };
     await admin(`${FIRESTORE}/users/${uid}/readings?documentId=antiga${index}`, { method: 'POST', body: JSON.stringify({ fields }) });
-    paths.push(`${FIRESTORE}/users/${uid}/readings/antiga${index}`);
   }
   try {
     await run();
   } finally {
-    for (const url of paths) await admin(url, { method: 'DELETE' });
+    // Também as que o teste salvou pela tela.
+    const added = (await listDocuments(`users/${uid}/readings`)).filter(({ name }) => !existing.has(name));
+    for (const { name } of added) await admin(`${FIRESTORE}/${name.split('/documents/')[1]}`, { method: 'DELETE' });
   }
 }
 
@@ -492,11 +497,13 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       shot('registrar');
       checkSides('Registrar');
       await openKeyboard('Sistólica');
+      shot('registrar-teclado');
+      checkField('Sistólica');
       shell('input', 'text', '188');
-      await sleep(1000);
+      await sleep(1500);
+      checkField('Diastólica');
       shell('input', 'text', '118');
       await sleep(1000);
-      shot('registrar-teclado');
       shell('input', 'keyevent', KEYCODE_BACK);
       await tap('Pulso e observação', screen => pick(screen, 'Observação').some(({ isField }) => isField));
       for (const label of ['Pulso', 'Observação']) {
@@ -505,6 +512,18 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
         checkField(label);
         shell('input', 'keyevent', KEYCODE_BACK);
       }
+      await sleep(1000);
+      shot('registrar-teclado-fechado');
+
+      await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000 });
+      await tap('Medir novamente', shows('Salvar segunda medição'));
+      for (const label of ['Diastólica', 'Pulso']) {
+        await openKeyboard(label);
+        shot(`segunda-${label === 'Pulso' ? 'pulso' : 'diastolica'}`);
+        checkField(label);
+        shell('input', 'keyevent', KEYCODE_BACK);
+      }
+      await tap('Cancelar', isGone('Salvar segunda medição'));
 
       await tap(/^Histórico/, shows(/^18\d por 11\d/), { timeout: 120_000 });
       await sleep(1500);
