@@ -56,7 +56,10 @@ function readScreen() {
   // faria; o aviso não é escondido: sai contado no log, com o motivo dado pelo Android.
   const has = target => elements.find(({ names }) => names.some(name => matches(name, target)));
   const wait = has(ANR_DIALOG) && has('Wait');
-  if (!wait) return elements;
+  if (!wait) {
+    if (elements.length > 0) lastScreen = elements;
+    return elements;
+  }
   anrCount += 1;
   report(`# ANR ${anrCount}: ${has(ANR_DIALOG).names.join(' ')}`);
   shell('input', 'tap', String(wait.x), String(wait.y));
@@ -89,12 +92,19 @@ async function until(description, isDone, { timeout = 60_000, act = () => {} } =
   return assert.fail(`tempo esgotado: ${description}. Visível: ${seen.join(' | ')}`);
 }
 
-// Pela margem: um campo de texto sob o dedo pode ficar com o gesto.
-const drag = (from, to) => shell('input', 'swipe', '20', String(Math.round(from * display.height)), '20', String(Math.round(to * display.height)), '300');
-const scrollDown = () => drag(0.58, 0.37);
-const scrollUp = () => drag(0.37, 0.58);
 /** Tamanho da tela em pixels: o do emulador, ou o do celular pequeno que um teste simula. */
 let display = { width: 1080, height: 2400 };
+/** Fora dos campos de texto da última leitura: o campo sob o dedo pode ficar com o gesto. */
+function drag(from, to) {
+  const [startY, endY] = [from, to].map(part => Math.round(part * display.height));
+  const isFree = x => !lastScreen.some(({ isField, left, top, right, bottom }) =>
+    isField && x >= left && x <= right && startY >= top && startY <= bottom);
+  const x = [0.093, 0.5, 0.907].map(part => Math.round(part * display.width)).find(isFree) ?? 20;
+  shell('input', 'swipe', String(x), String(startY), String(x), String(endY), '300');
+}
+const scrollDown = () => drag(0.58, 0.37);
+const scrollUp = () => drag(0.37, 0.58);
+let lastScreen = [];
 
 const waitFor = (target, { timeout, scroll = false } = {}) =>
   until(`aparece ${target}`, shows(target), { timeout, act: () => { if (scroll) scrollDown(); } });
