@@ -582,7 +582,8 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
         shot(`${name}-fim`);
         await tap('Cancelar', isGone('Personalizado'));
       }
-      await tap(/^18\d por 11\d/, shows('Editar medição'));
+      // Uma das antigas: a observação já vem aberta.
+      await tap(/^181 por 111/, shows('Editar medição'));
       shot('editar');
       await openKeyboard('Observação');
       shot('editar-observacao');
