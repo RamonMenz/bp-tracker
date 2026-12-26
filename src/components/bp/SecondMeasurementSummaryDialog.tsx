@@ -3,6 +3,7 @@ import { Modal, ScrollView, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { DialogBackdrop } from '@/components/ui/DialogBackdrop';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import { ActivityIcon } from '@/components/ui/icons';
@@ -19,7 +20,6 @@ export interface SecondMeasurementSummaryDialogProps {
 }
 
 /** Scrim sobre a tela — mesmo tom de ConfirmDialog.tsx, para os pop-ups do app não divergirem. */
-const BACKDROP_COLOR = 'rgba(15, 23, 42, 0.55)';
 
 /**
  * Pop-up do RESUMO da segunda medição (protocolo AHA), no molde de `ConfirmDialog` e dos outros
@@ -52,7 +52,7 @@ export function SecondMeasurementSummaryDialog({ visible, average, feedback, onD
       // nativa do app. Cai na mesma saída do "Concluir" — não há ação a cancelar, a média já está salva.
       onRequestClose={onDismiss}
     >
-      <View className="flex-1 items-center justify-center px-6" style={{ backgroundColor: BACKDROP_COLOR }}>
+      <DialogBackdrop>
         <Card accessibilityViewIsModal elevation="flat" className="w-full max-w-[420px]" style={{ maxHeight: '92%' }}>
           {/* Com zoom ou fonte ampliada o conteúdo passa da altura da tela: sem rolagem, os botões
               ficariam fora de alcance (CLAUDE.md §4.7). */}
@@ -96,7 +96,7 @@ export function SecondMeasurementSummaryDialog({ visible, average, feedback, onD
             <Button label="Concluir" onPress={onDismiss} />
           </ScrollView>
         </Card>
-      </View>
+      </DialogBackdrop>
     </Modal>
   );
 }

@@ -74,6 +74,8 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
           // gesto: arrastar com o dedo nele não rolava a página. `submitBehavior` mantém a tecla de avançar.
           multiline={Platform.OS === 'android'}
           submitBehavior="blurAndSubmit"
+          // Deitado, o Android trocaria o app por um editor em branco, sem dizer qual número está sendo digitado.
+          disableFullscreenUI
           returnKeyType={returnKeyType}
           onSubmitEditing={onSubmitEditing}
           editable={editable}

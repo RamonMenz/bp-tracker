@@ -89,8 +89,8 @@ async function until(description, isDone, { timeout = 60_000, act = () => {} } =
   return assert.fail(`tempo esgotado: ${description}. Visível: ${seen.join(' | ')}`);
 }
 
-/** Tamanho da tela em pixels. */
-const display = { width: 1080, height: 2400 };
+/** Tamanho da tela em pixels: o do emulador, ou o do celular pequeno que um teste simula. */
+let display = { width: 1080, height: 2400 };
 /** Pelo meio da tela: num diálogo, a margem do cartão fica fora da área que rola. */
 function drag(from, to) {
   const x = String(Math.round(display.width / 2));
@@ -183,13 +183,30 @@ let hasStuckReport = false;
 
 // ---------- Aparelho ----------
 
-const setAirplaneMode = isOn => shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
+const SDK = Number(shell('getprop', 'ro.build.version.sdk'));
+const ANDROID_11 = 30;
+const ANDROID_12 = 31;
+
+function setAirplaneMode(isOn) {
+  if (SDK >= ANDROID_11) return shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
+  // Antes do Android 11 não há comando para o modo avião: desligar as duas redes tem o mesmo efeito no app.
+  for (const network of ['wifi', 'data']) shell('svc', network, isOn ? 'disable' : 'enable');
+  return undefined;
+}
 const closeApp = () => shell('am', 'force-stop', PACKAGE);
 /** Reabre com todas as telas no topo. Procurar um botão antes de o app abrir rolaria a tela que aparecesse. */
 async function restartApp() {
+  // Mudar a letra, o tema ou a tela faz o Android recriar o app; fechá-lo no meio disso atrapalha a reabertura.
+  await sleep(3000);
   closeApp();
   openApp();
-  await until('o app reabre', shows(/^Ajustes/), { timeout: 120_000 });
+  try {
+    await until('o app reabre', shows(/^Ajustes/), { timeout: 120_000 });
+  } catch (error) {
+    const log = shell('logcat', '-d', '-b', 'main,system,crash,events').split('\n');
+    report(log.filter(line => /Fatal signal|FATAL EXCEPTION|( am_(kill|proc|crash|anr)| wm_).*ramonmenz/.test(line)).slice(-60).join('\n'));
+    throw error;
+  }
 }
 const openApp = () => report(shell('am', 'start', '-W', '-n', `${PACKAGE}/.MainActivity`).replace(/^/gm, '# '));
 
@@ -220,7 +237,7 @@ function scheduledReminders() {
   const today = Math.floor((Date.now() + offsetHours * HOUR) / DAY);
   const alarms = new Map();
   for (const block of shell('dumpsys', 'alarm').split(/(?=Alarm\{)/)) {
-    const when = new RegExp(`^Alarm\\{[^}]* origWhen (\\d+) [^}]*${PACKAGE}\\}`).exec(block)?.[1];
+    const when = new RegExp(`^Alarm\\{[^}]* (?:origWhen|when) (\\d+) [^}]*${PACKAGE}\\}`).exec(block)?.[1];
     if (when === undefined || !/^.*\n\s*tag=.*expo\.modules\.notifications/.test(block)) continue;
     const local = Number(when) + offsetHours * HOUR;
     const time = new Date(local).toISOString().slice(11, 16);
@@ -418,7 +435,9 @@ test('reabrir sem rede, várias vezes seguidas, não trava o app', async () => {
 test('com o servidor mudo, como em sinal fraco, o app abre em segundos', async () => {
   await becomeRoot();
   // O Android continua com rede, mas os pedidos aos emuladores somem sem resposta nem erro.
-  const muteServer = isOn => shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '-m', 'multiport', '--dports', '8080,9099', '-j', 'DROP');
+  const muteServer = (isOn) => {
+    for (const port of ['8080', '9099']) shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '--dport', port, '-j', 'DROP');
+  };
   closeApp();
   muteServer(true);
   try {
@@ -536,12 +555,25 @@ test('CSV e PDF chegam à folha de compartilhamento com as medições', () => wi
 /** Topo do teclado na tela, ou null com ele fechado. */
 function keyboardTop() {
   const [, top] = /type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]*visible=true/.exec(shell('dumpsys', 'window')) ?? [];
-  return top === undefined ? null : Number(top);
+  if (top !== undefined) return Number(top);
+  if (SDK >= ANDROID_12 || !isKeyboardOpen()) return null;
+  // Antes do Android 12 o formato é outro: vale a área em que o teclado recebe toques.
+  const [, area] = /touchable region=SkRegion\(\(\d+,(\d+),/.exec(shell('dumpsys', 'window', 'InputMethod')) ?? [];
+  return area === undefined ? null : Number(area);
 }
 
 async function openKeyboard(target) {
   await tap(target, screen => pick(screen, target).some(({ isField, isFocused }) => isField && isFocused));
-  await until(`o teclado abre em ${target}`, () => keyboardTop() !== null);
+  // Um campo pode estar com o foco e o teclado fechado: aí só outro toque o abre.
+  let lastTap = Date.now();
+  await until(`o teclado abre em ${target}`, () => keyboardTop() !== null, {
+    act: (screen) => {
+      const field = pick(screen, target).find(({ isField }) => isField);
+      if (!field || Date.now() - lastTap < 5000) return;
+      pressAt(field);
+      lastTap = Date.now();
+    },
+  });
   await sleep(1500);
 }
 
@@ -695,6 +727,149 @@ test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em t
   assert.deepEqual(themeProblems, []);
 }));
 
+test('num celular pequeno com gestos e letra no máximo, todas as telas podem ser usadas', () => withOldReadings(async () => {
+  const problems = [];
+  const show = async (name) => {
+    await sleep(1500);
+    capture(`pequeno-${name}`);
+    for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${name}: "${text}" encosta na borda`);
+  };
+  // 360 x 760 dp, a largura dos celulares de entrada.
+  display = { width: 720, height: 1520 };
+  shell('wm', 'size', '720x1520');
+  shell('wm', 'density', '320');
+  shell('settings', 'put', 'system', 'font_scale', '2.0');
+  shell('cmd', 'overlay', 'enable-exclusive', '--category', 'com.android.internal.systemui.navbar.gestural');
+  await sleep(5000);
+  try {
+    await restartApp();
+    await show('registrar');
+    await fill('Sistólica', '188');
+    await fill('Diastólica', '118');
+    await show('registrar-preenchido');
+    await tap('Pulso e observação', screen => pick(screen, 'Observação').some(({ isField }) => isField), { search: scrollDown });
+    await show('registrar-detalhes');
+    await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000, search: scrollDown });
+    await show('convite');
+    await tap('Medir novamente', shows('Segunda medição'));
+    await show('segunda');
+    await fill('Sistólica', '184');
+    await fill('Diastólica', '114');
+    await waitFor('Salvar segunda medição', { scroll: true });
+    await show('segunda-fim');
+    await tap('Salvar segunda medição', shows('Média das duas medições'), { timeout: 120_000 });
+    await show('resumo');
+    await waitFor('Concluir', { scroll: true });
+    await show('resumo-fim');
+    await tap('Concluir', isGone('Concluir'));
+    await restartApp();
+    for (const part of [1, 2, 3, 4]) {
+      for (let index = 0; index < 2; index += 1) scrollDown();
+      await show(`registrar-parte-${part}`);
+    }
+
+    await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
+    await show('historico');
+    await tap('Gerar relatório PDF', shows('Período do relatório'));
+    await tap('Personalizado', shows(/^Início do período/), { search: scrollDown });
+    await show('pdf');
+    await tap('Preparar relatório', shows('Revisar relatório'), { timeout: 120_000 });
+    await show('pdf-revisao');
+    await waitFor('Salvar ou compartilhar PDF', { scroll: true });
+    await waitFor('Cancelar', { scroll: true });
+    await show('pdf-revisao-fim');
+    await cancelDialog();
+    await tap(/^Excluir medição/, shows('Excluir medição?'));
+    await show('excluir');
+    await cancelDialog();
+    await show('historico-lista');
+    await tap(/^18\d por 11\d/, shows('Editar medição'));
+    await show('editar');
+    shell('input', 'keyevent', KEYCODE_BACK);
+
+    await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+    await show('ajustes');
+    for (const part of [1, 2, 3, 4, 5]) {
+      for (let index = 0; index < 2; index += 1) scrollDown();
+      await show(`ajustes-parte-${part}`);
+    }
+    await tap('Como usar o app', shows('Pular apresentação'));
+    await show('boas-vindas');
+    for (const [index, title] of ['Como medir corretamente', 'O que significa cada categoria', 'Pronto para começar'].entries()) {
+      await tap('Próximo', shows(title));
+      await show(`boas-vindas-${index + 2}`);
+    }
+    await tap('Começar a registrar', shows(/^Ajustes/));
+    assert.deepEqual(problems, []);
+  } finally {
+    display = { width: 1080, height: 2400 };
+    shell('wm', 'size', 'reset');
+    shell('wm', 'density', 'reset');
+    shell('settings', 'put', 'system', 'font_scale', '1.0');
+    shell('cmd', 'overlay', 'enable-exclusive', '--category', 'com.android.internal.systemui.navbar.threebutton');
+    await sleep(5000);
+  }
+}));
+
+test('com o celular deitado, o que foi digitado continua e dá para terminar a medição', () => withOldReadings(async () => {
+  const problems = [];
+  const show = async (name) => {
+    await sleep(1500);
+    capture(`deitado-${name}`);
+    for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${name}: "${text}" encosta na borda`);
+  };
+  // Um teclado de tela cheia esconderia o rótulo, e daria para trocar um número pelo outro.
+  const checkField = (where) => {
+    const field = pick(readScreen(), 'Diastólica').find(({ isField }) => isField);
+    report(`# deitado, ${where}: Diastólica de ${field?.top} a ${field?.bottom}, teclado em ${keyboardTop()}`);
+    if (!field || field.bottom > keyboardTop()) problems.push(`${where}: Diastólica atrás do teclado`);
+  };
+  const turn = async (rotation) => {
+    shell('settings', 'put', 'system', 'accelerometer_rotation', '0');
+    shell('settings', 'put', 'system', 'user_rotation', rotation);
+    display = rotation === '1' ? { width: 2400, height: 1080 } : { width: 1080, height: 2400 };
+    await sleep(3000);
+  };
+  shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
+  try {
+    await restartApp();
+    await fill('Sistólica', '187');
+    await turn('1');
+    await until('a Sistólica continua preenchida', screen => pick(screen, 'Sistólica').some(({ text }) => text === '187'), { act: scrollDown });
+    await show('registrar');
+    await openKeyboard('Diastólica');
+    capture('deitado-teclado');
+    checkField('Registrar');
+    shell('input', 'text', '117');
+    await sleep(1000);
+    if (isKeyboardOpen()) shell('input', 'keyevent', KEYCODE_BACK);
+    await waitFor('Salvar medição', { scroll: true });
+    await show('registrar-salvar');
+    await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000 });
+    await show('convite');
+    await tap('Medir novamente', shows('Segunda medição'));
+    await show('segunda');
+    await openKeyboard('Diastólica');
+    capture('deitado-segunda-teclado');
+    checkField('Segunda medição');
+    shell('input', 'keyevent', KEYCODE_BACK);
+    await cancelDialog();
+    await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
+    await show('historico');
+    await tap('Gerar relatório PDF', shows('Período do relatório'));
+    await show('pdf');
+    await cancelDialog();
+    await waitFor(/^187 por 117/, { scroll: true });
+    await show('historico-lista');
+    await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+    await show('ajustes');
+    assert.deepEqual(problems, []);
+  } finally {
+    await turn('0');
+    shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
+  }
+}));
+
 test('Voltar depois de pular a apresentação não a reabre', async () => {
   setAirplaneMode(false);
   await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
@@ -728,7 +903,8 @@ test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', asyn
   const screen = await tap('Ativar notificações de lembrete', current => shows(ALLOW)(current) || isOn(current));
   if (shows(ALLOW)(screen)) await tap(ALLOW, isOn);
   report(`# depois de ligar: ${permission()}`);
-  await waitForReminders('o aviso das 14:00 de hoje não está agendado', WITHOUT_NEXT, { timing: 'pode atrasar' });
+  // Antes do Android 12 não há permissão a pedir: os avisos já nascem exatos.
+  await waitForReminders('o aviso das 14:00 de hoje não está agendado', WITHOUT_NEXT, { timing: SDK >= ANDROID_12 ? 'pode atrasar' : 'exato' });
 
   await tap('Ativar o segundo aviso', () => scheduledReminders().has('0 20:30'));
   await waitForReminders('o segundo aviso das 14:00 também não', [...WITHOUT_NEXT, ...withFollowUp(WITHOUT_NEXT)]);
@@ -736,11 +912,12 @@ test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', asyn
 });
 
 test('a permissão de alarmes aberta por Ajustes torna os avisos exatos', async () => {
+  if (SDK < ANDROID_12) return assert.ok(isGone('Permitir avisos na hora certa')(readScreen()), 'não há o que permitir nesta versão');
   await tap('Permitir avisos na hora certa', shows(/^Alarms & reminders$/i));
   await tap('BP Tracker', shows(/^Allow setting alarms and reminders/i));
   await tap(/^Allow setting alarms and reminders/i, () => /allow/.test(shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM')));
   openApp();
-  await waitForReminders('os avisos são exatos', WITHOUT_NEXT, { timing: 'exato' });
+  return waitForReminders('os avisos são exatos', WITHOUT_NEXT, { timing: 'exato' });
 });
 
 test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app e sobe depois', async () => {

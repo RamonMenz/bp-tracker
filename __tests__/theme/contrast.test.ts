@@ -95,8 +95,13 @@ for (const scheme of schemes) {
   themed('dangerFg / danger (botão)', palette.dangerFg, palette.danger, NORMAL_TEXT);
   themed('disabledFg / disabledBg (texto)', palette.disabledFg, palette.disabledBg, NORMAL_TEXT);
   themed('disabledFg / disabledBg (indicador)', palette.disabledFg, palette.disabledBg, NON_TEXT);
-  themed('switchThumbOn / primary', palette.switchThumbOn, palette.primary, NON_TEXT);
-  themed('switchThumbOff / controlBorder', palette.switchThumbOff, palette.controlBorder, NON_TEXT);
+  themed('switchThumb / switchTrackOn', palette.switchThumb, palette.switchTrackOn, NON_TEXT);
+  // No Android, a bolinha passa da faixa e cai sobre o fundo. No claro, quem a separa dele é a sombra.
+  if (scheme === 'dark') {
+    for (const surface of surfaces) themed(`switchThumb / ${surface}`, palette.switchThumb, palette[surface], NON_TEXT);
+  }
+  for (const surface of surfaces) themed(`switchTrackOn / ${surface}`, palette.switchTrackOn, palette[surface], NON_TEXT);
+  themed('switchThumb / controlBorder', palette.switchThumb, palette.controlBorder, NON_TEXT);
 
   themed('numberPlaceholder / surface (texto grande)', palette.numberPlaceholder, palette.surface, LARGE_TEXT);
   themed('text / numberSelection (texto grande)', palette.text, palette.numberSelection, LARGE_TEXT);

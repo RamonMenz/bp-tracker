@@ -35,8 +35,8 @@ export function Toggle({ accessibilityLabel, accessibilityHint, value, onChange,
         <Switch
           value={value}
           disabled={disabled}
-          trackColor={{ false: palette.controlBorder, true: palette.primary }}
-          thumbColor={value ? palette.switchThumbOn : palette.switchThumbOff}
+          trackColor={{ false: palette.controlBorder, true: palette.switchTrackOn }}
+          thumbColor={palette.switchThumb}
           ios_backgroundColor={palette.controlBorder}
           importantForAccessibility="no-hide-descendants"
         />

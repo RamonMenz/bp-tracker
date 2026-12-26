@@ -285,6 +285,14 @@ describe('RecordScreen — sugestão de segunda medição', () => {
 });
 
 describe('RecordScreen — teclado do registro manual', () => {
+  it('com o celular deitado, não troca o formulário pelo editor de tela cheia do Android', async () => {
+    await render(<RecordScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Pulso e observação' }));
+    for (const label of ['Sistólica', 'Diastólica', 'Pulso', 'Observação']) {
+      expect(screen.getByLabelText(label).props.disableFullscreenUI).toBe(true);
+    }
+  });
+
   it('oferece "próximo" na sistólica e "concluído" na diastólica (ou "próximo" com o pulso aberto)', async () => {
     await render(<RecordScreen />);
     expect(screen.getByLabelText('Sistólica').props.returnKeyType).toBe('next');
