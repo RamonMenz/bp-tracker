@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
+import { Pressable, ScrollView, useWindowDimensions, View } from 'react-native';
 
+import { AppModal } from '@/components/ui/AppModal';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DateTimeField } from '@/components/ui/DateTimeField';
@@ -93,7 +94,7 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
   }
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       aria-label="Período da exportação"
       transparent
@@ -225,6 +226,6 @@ export function ExportCsvDialog({ visible, isExporting, error, onExport, onCance
           </ScrollView>
         </Card>
       </DialogBackdrop>
-    </Modal>
+    </AppModal>
   );
 }

@@ -1,9 +1,10 @@
 import type { FirestoreError } from 'firebase/firestore';
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { useSession } from '@/features/auth/useSession';
 import { logError } from '@/lib/logger';
 
+import type { OlderReadings } from './history-windows';
 import { subscribeReadings, type ReadingListItem } from './readings.repo';
 
 export type { ReadingListItem } from './readings.repo';
@@ -14,6 +15,10 @@ export interface UseReadingsResult {
   error: string | null;
   /** O servidor já confirmou a lista desde que esta parte da tela abriu; perder a rede depois não a invalida. */
   isServerConfirmed: boolean;
+  /** `readings` começa só com as medições recentes, ou com as últimas que houver: o que falta antes delas. */
+  older: OlderReadings;
+  /** Traz mais um trecho, para todas as partes da tela. Pode ser chamado à vontade. */
+  loadOlder: () => void;
 }
 
 const PERMISSION_MESSAGE = 'Sem permissão para ver seu histórico. Faça login novamente.';
@@ -34,15 +39,18 @@ function mapFirestoreError(firestoreError: FirestoreError): string {
 
 type User = NonNullable<ReturnType<typeof useSession>['user']>;
 
+type ReadingsState = Omit<UseReadingsResult, 'loadOlder'>;
+
 interface SharedReadings {
   /** Aqui, `isServerConfirmed` é o do último aviso; cada parte da tela guarda a sua confirmação. */
-  state: UseReadingsResult;
+  state: ReadingsState;
   listeners: Set<() => void>;
   close: () => void;
+  loadOlder: () => void;
 }
 
-const SIGNED_OUT: UseReadingsResult = { readings: [], isLoading: false, error: null, isServerConfirmed: false };
-const LOADING: UseReadingsResult = { ...SIGNED_OUT, isLoading: true };
+const SIGNED_OUT: ReadingsState = { readings: [], isLoading: false, error: null, isServerConfirmed: false, older: 'none' };
+const LOADING: ReadingsState = { ...SIGNED_OUT, isLoading: true };
 
 /**
  * Uma escuta por sessão, dividida por todas as partes da tela que usam o histórico: cada escuta a mais
@@ -53,29 +61,31 @@ const shared = new Map<User, SharedReadings>();
 
 function open(user: User, target: SharedReadings): void {
   let isOpen = true;
-  const update = (state: UseReadingsResult): void => {
+  const update = (state: ReadingsState): void => {
     target.state = state;
     target.listeners.forEach((notify) => notify());
   };
-  const unsubscribe = subscribeReadings(
+  const subscription = subscribeReadings(
     user.uid,
-    (readings, isServerConfirmed) => {
+    (readings, isServerConfirmed, older) => {
       if (!isOpen) return;
-      update({ readings, error: null, isLoading: false, isServerConfirmed });
+      // Sem medição recente, as antigas já estão a caminho.
+      update({ readings, error: null, isLoading: readings.length === 0 && older === 'more', isServerConfirmed, older });
     },
     (snapshotError) => {
       if (!isOpen) return;
       logError('readings.snapshot', new Error('reading-snapshot-failed'), { uid: user.uid });
-      update({ ...target.state, error: mapFirestoreError(snapshotError), isLoading: false });
+      update({ ...target.state, error: mapFirestoreError(snapshotError), isLoading: false, older: 'none' });
     },
   );
-  target.close = () => { isOpen = false; unsubscribe(); };
+  target.close = () => { isOpen = false; subscription.close(); };
+  target.loadOlder = subscription.loadOlder;
 }
 
 function subscribe(user: User, notify: () => void): () => void {
   let target = shared.get(user);
   if (target === undefined) {
-    target = { state: LOADING, listeners: new Set(), close: () => undefined };
+    target = { state: LOADING, listeners: new Set(), close: () => undefined, loadOlder: () => undefined };
     shared.set(user, target);
     open(user, target);
   } else if (target.state.error !== null) {
@@ -95,14 +105,26 @@ function subscribe(user: User, notify: () => void): () => void {
   };
 }
 
-export function useReadings(): UseReadingsResult {
+/**
+ * `isPaused`: para a tela que está atrás de outra. As mudanças não a redesenham, e a lista em dia aparece quando
+ * ela volta; redesenhar o Histórico escondido somava uma travada a cada medição salva em Registrar.
+ */
+export function useReadings({ isPaused = false }: { isPaused?: boolean } = {}): UseReadingsResult {
   const { user } = useSession();
+  const [confirmedFor, setConfirmedFor] = useState<User | null>(null);
+  // Sem a confirmação, continua acompanhando: se a rede cair depois, a tela precisa saber que ela veio.
+  const shouldSkip = isPaused && confirmedFor === user;
+  const shouldSkipNow = useRef(shouldSkip);
+  // No próprio commit: um aviso que chegasse antes do efeito comum se perderia.
+  useLayoutEffect(() => { shouldSkipNow.current = shouldSkip; }, [shouldSkip]);
   const state = useSyncExternalStore(
-    useCallback((notify: () => void) => (user === null ? () => undefined : subscribe(user, notify)), [user]),
+    useCallback((notify: () => void) => (user === null ? () => undefined : subscribe(user, () => {
+      if (!shouldSkipNow.current) notify();
+    })), [user]),
     () => (user === null ? SIGNED_OUT : shared.get(user)?.state ?? LOADING),
     () => (user === null ? SIGNED_OUT : LOADING),
   );
-  const [confirmedFor, setConfirmedFor] = useState<User | null>(null);
   if (state.isServerConfirmed && confirmedFor !== user) setConfirmedFor(user);
-  return { ...state, isServerConfirmed: state.isServerConfirmed || (user !== null && confirmedFor === user) };
+  const loadOlder = useCallback(() => { if (user !== null) shared.get(user)?.loadOlder(); }, [user]);
+  return { ...state, isServerConfirmed: state.isServerConfirmed || (user !== null && confirmedFor === user), loadOlder };
 }

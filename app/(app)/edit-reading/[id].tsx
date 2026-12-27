@@ -8,7 +8,7 @@ import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { TriangleAlertIcon } from '@/components/ui/icons';
 import { useReadingForm, type EditableReading } from '@/features/readings/useReadingForm';
-import { useReadings } from '@/features/readings/useReadings';
+import { useReading } from '@/features/readings/useReading';
 import { useReturnToHistory } from '@/features/readings/useReturnToHistory';
 import { formatShortDateTime } from '@/lib/datetime';
 import { colors } from '@/theme/colors';
@@ -57,15 +57,11 @@ function EditReadingFormCard({ reading, onDone }: { reading: EditableReading; on
 
 export default function EditReadingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { readings, isLoading, error } = useReadings();
   const scheme = useColorScheme();
   const palette = colors[scheme];
   const returnToHistory = useReturnToHistory();
   const isFocused = useIsFocused();
-
-  // A medição vem do mesmo listener que alimenta o histórico: já está em cache (funciona offline),
-  // é a mesma fonte de verdade da lista de onde o usuário veio, e não custa uma leitura extra.
-  const reading = readings.find((item) => item.id === id);
+  const { reading, isLoading, error } = useReading(id, isFocused);
 
   if (isLoading) {
     return (

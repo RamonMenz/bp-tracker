@@ -198,6 +198,14 @@ describe('EditReadingScreen — medição indisponível', () => {
     expect(screen.queryByLabelText('Sistólica')).toBeNull();
   });
 
+  it('não diz que a medição sumiu enquanto as mais antigas ainda estão chegando', async () => {
+    useReadings.mockReturnValue({ readings: [], isLoading: false, older: 'more', loadOlder: jest.fn(), error: null });
+
+    await render(<EditReadingScreen />);
+
+    expect(screen.getByLabelText('Carregando medição')).toBeTruthy();
+  });
+
   it('mostra o erro amigável do histórico quando a leitura falha', async () => {
     const message = 'Sem conexão com a internet. Verifique sua rede e tente novamente.';
     useReadings.mockReturnValue({ readings: [], isLoading: false, error: message });

@@ -13,6 +13,8 @@ export interface PlannedAlarm {
   /** Estável entre sincronizações, para restaurar a agenda sem duplicar avisos. */
   key: string;
   isFollowUp: boolean;
+  /** Ausente: nenhum outro aviso virá para este horário. */
+  hasFollowUp?: true;
   hour: number;
   minute: number;
   /** Ausente: todos os dias. */
@@ -102,9 +104,12 @@ export function planReminders(
   return times.flatMap((time) => {
     const skipped = answered.get(time);
     const minutes = minuteOfDay(time);
-    const reminder = { key: time, isFollowUp: false, hour: Math.floor(minutes / 60), minute: minutes % 60 };
+    const isFollowedUp = hasFollowUp && !hasReminderBeforeFollowUp(times, time);
+    const reminder = {
+      key: time, isFollowUp: false, hasFollowUp: isFollowedUp || undefined, hour: Math.floor(minutes / 60), minute: minutes % 60,
+    };
     const alarms = repeat(reminder, skipped, now);
-    if (!hasFollowUp || hasReminderBeforeFollowUp(times, time)) return alarms;
+    if (!isFollowedUp) return alarms;
 
     const later = (minutes + FOLLOW_UP_MINUTES) % MINUTES_PER_DAY;
     const followUp = { key: `${time}-again`, isFollowUp: true, hour: Math.floor(later / 60), minute: later % 60 };

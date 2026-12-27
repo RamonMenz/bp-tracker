@@ -5,11 +5,12 @@
 // Uso, a partir da raiz:  npm run test:e2e:web   (sobe os emuladores e chama este arquivo)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { after, before, describe, test } from 'node:test';
 
 import {
   admin, button, fakeCamera, findUid, FIRESTORE, getDocument, listDocuments, openTab, registerForms, startApp, stopApp,
-  visible, waitUntil, withSignedInPage,
+  visible, waitUntil, withEmptyContext, withSignedInPage,
 } from './harness.mjs';
 
 const PENDING = 'Pendente de sincronização';
@@ -23,8 +24,9 @@ async function saveReading(page, systolic, diastolic) {
   await button(page, 'Não, obrigado').click();
 }
 
-// Em paralelo: cada teste tem perfil de navegador e conta próprios.
-describe('App Web nos emuladores', { concurrency: true }, () => {
+// Em paralelo: cada teste tem perfil de navegador e conta próprios. Todos de uma vez, a abertura do app
+// passava do prazo numa máquina de 4 núcleos.
+describe('App Web nos emuladores', { concurrency: 8 }, () => {
   before(startApp);
   after(stopApp);
 
@@ -148,6 +150,87 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       }));
   }
 
+  test('Fechada e reaberta sem internet, a Web abre, registra e envia quando a rede volta', () =>
+    withSignedInPage('reabrir-sem-rede', async ({ context, page, uid }) => {
+      await saveReading(page, 118, 76);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      // A cópia dos arquivos do app começa 10 s depois da primeira abertura.
+      await waitUntil(() => page.evaluate(async () => Boolean(await caches.match('/'))), 'cópia do app no navegador', 30_000);
+      const saved = await page.evaluate(async () => {
+        const cache = await caches.open((await caches.keys())[0]);
+        return (await cache.keys()).map(({ url }) => new URL(url).pathname);
+      });
+      assert.deepEqual(saved.filter(file => file !== '/' && !file.startsWith('/_expo/static/')), [], 'só arquivos do app ficam guardados');
+      const url = page.url();
+      await page.close();
+
+      await context.setOffline(true);
+      const reopened = await context.newPage();
+      await reopened.goto(url);
+      await button(reopened, 'Salvar medição').waitFor({ timeout: 30_000 });
+      await openTab(reopened, 'Histórico');
+      await reopened.getByRole('button', { name: /^118 por 76/ }).waitFor();
+      await openTab(reopened, 'Registrar');
+      await saveReading(reopened, 122, 79);
+
+      await context.setOffline(false);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 2, 'a medição sem rede sobe depois', 60_000);
+    }));
+
+  test('O app guardado no navegador nunca prende ninguém numa versão antiga ou quebrada', () => withEmptyContext(async (context) => {
+    const worker = readFileSync(new URL('../../public/app-sw.js', import.meta.url));
+    const site = { version: 1, isBroken: false, isMute: false };
+    const page = () => `<!doctype html><p id="v"></p><script src="/_expo/static/js/v${site.version}.js"></script>`;
+    const server = createServer((request, response) => {
+      if (site.isMute) return; // conexão aceita e nunca respondida, como em sinal fraco
+      const send = (status, type, body) => response.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' }).end(body);
+      const script = /^\/_expo\/static\/js\/v(\d)\.js$/.exec(request.url)?.[1];
+      if (request.url === '/app-sw.js') send(200, 'text/javascript', worker);
+      else if (request.url === '/privacidade.html') send(200, 'text/html', 'política');
+      else if (!script) send(200, 'text/html', page());
+      else if (Number(script) !== site.version || site.isBroken) send(404, 'text/plain', '');
+      else send(200, 'text/javascript', `document.getElementById('v').textContent = 'versão ${script}'; navigator.serviceWorker.register('/app-sw.js');`);
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    try {
+      const origin = `http://127.0.0.1:${server.address().port}`;
+      const tab = await context.newPage();
+      const open = async (path = '/history') => { await tab.goto(origin + path); return tab.textContent('body'); };
+      const kept = () => tab.evaluate(async () => {
+        const cache = await caches.open('aferi-app');
+        return (await cache.keys()).map(({ url }) => new URL(url).pathname).sort();
+      });
+      const keeps = (...files) => waitUntil(async () => (await kept()).join() === files.join(), `arquivos guardados: ${files.join(', ')}`);
+
+      assert.match(await open(), /versão 1/);
+      await keeps('/', '/_expo/static/js/v1.js');
+
+      site.version = 2;
+      assert.match(await open(), /versão 2/, 'a versão nova vale já na primeira abertura');
+      await keeps('/', '/_expo/static/js/v2.js');
+
+      // Publicação pela metade: a página nova chega antes do arquivo dela.
+      site.version = 3;
+      site.isBroken = true;
+      await open();
+      await context.setOffline(true);
+      assert.match(await open(), /versão 2/, 'sem rede, abre a última versão completa');
+      await context.setOffline(false);
+      site.isBroken = false;
+      assert.match(await open(), /versão 3/);
+      await keeps('/', '/_expo/static/js/v3.js');
+
+      assert.equal(await open('/privacidade.html'), 'política', 'arquivo do site não vira tela do app');
+      site.isMute = true;
+      const start = Date.now();
+      assert.match(await open(), /versão 3/, 'com o servidor mudo, abre a guardada');
+      assert.ok(Date.now() - start < 8000, 'em poucos segundos');
+    } finally {
+      server.closeAllConnections();
+      server.close();
+    }
+  }));
+
   test('Se o gráfico não é baixado, o Histórico funciona sem ele, e tentar novamente o mostra', () =>
     withSignedInPage('sem-grafico', async ({ context, page }) => {
       await saveReading(page, 118, 76);
@@ -205,6 +288,58 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       await context.unroute(/127\.0\.0\.1:8080/);
       await page.reload();
       await page.getByRole('button', { name: /^118 por 76/ }).waitFor();
+    }));
+
+  test('O Histórico traz as medições antigas conforme se desce a lista, e as guarda no navegador', () =>
+    withSignedInPage('rolagem', async ({ context, page, uid }) => {
+      const total = 400;
+      const integer = value => ({ integerValue: String(value) });
+      const writes = Array.from({ length: total }, (_, index) => {
+        const isOldest = index === total - 1;
+        const at = { timestampValue: new Date(Date.now() - (index + 1) * 8 * 3_600_000).toISOString() };
+        return { update: { name: `projects/demo-aferi-e2e/databases/(default)/documents/users/${uid}/readings/longa${index}`, fields: {
+          systolic: integer(isOldest ? 199 : 110 + (index % 40)), diastolic: integer(isOldest ? 119 : 70 + (index % 20)), pulse: { nullValue: null },
+          note: { nullValue: null }, source: { stringValue: 'manual' }, measuredAt: at, createdAt: at } } };
+      });
+      await admin(`${FIRESTORE}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
+
+      // Com a conta ainda vazia, o app já escuta o histórico inteiro.
+      await page.reload();
+      const oldest = page.getByRole('button', { name: /^199 por 119/ });
+      const scrollUntil = async target => {
+        // Depois da volta da internet, o SDK levou até 9,6 s para reconectar (72 repetições).
+        const deadline = Date.now() + 30_000;
+        while (Date.now() < deadline && (await target.count()) === 0) {
+          await page.mouse.wheel(0, 1500);
+          await page.waitForTimeout(50);
+        }
+        assert.equal(await target.count(), 1, `depois de descer a lista, aparece ${target}`);
+      };
+      await openTab(page, 'Histórico');
+      await rows(page).first().waitFor();
+      // Depois de recarregar, o gráfico vem no lugar do "carregando" e já ficou em branco por isso.
+      await page.getByRole('img', { name: /^Tendência de pressão/ }).locator('circle').first().waitFor({ state: 'attached' });
+      const box = page.viewportSize();
+      await page.mouse.move(box.width / 2, box.height / 2);
+
+      // Nada além do recente foi pedido: sem rede, a lista acaba antes e diz por quê.
+      await context.setOffline(true);
+      await context.route(/127\.0\.0\.1:8080/, route => route.abort('internetdisconnected'));
+      await scrollUntil(page.getByText('elas aparecem aqui quando a conexão voltar'));
+      assert.equal(await oldest.count(), 0);
+
+      await context.unroute(/127\.0\.0\.1:8080/);
+      await context.setOffline(false);
+      await scrollUntil(oldest);
+      await page.mouse.wheel(0, 1500);
+      await page.getByText(/medições mais antigas/).waitFor({ state: 'detached' });
+
+      // Reaberto sem servidor, desce até o fim com o que ficou no navegador.
+      await context.route(/127\.0\.0\.1:8080/, route => route.abort('internetdisconnected'));
+      await page.reload();
+      await rows(page).first().waitFor();
+      await page.mouse.move(box.width / 2, box.height / 2);
+      await scrollUntil(oldest);
     }));
 
   test('Corrigir uma medição não leva os valores da que foi aberta antes', () =>
@@ -412,7 +547,25 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       const role = (name, options) => page.getByRole(name, options).filter({ visible: true }).first().waitFor({ timeout: 10_000 });
       // O idioma da página escolhe a voz do leitor de tela.
       assert.equal(await page.locator('html').getAttribute('lang'), 'pt-BR');
-      await role('heading', { name: 'Registrar medição' });
+      // O leitor de tela pula direto ao conteúdo e distingue o título da tela dos títulos das seções.
+      await page.getByRole('main').getByRole('heading', { name: 'Registrar medição', level: 1 }).waitFor();
+      await page.getByRole('main').getByRole('heading', { name: 'Nova medição', level: 2 }).waitFor();
+      const systolic = page.getByLabel('Sistólica', { exact: true });
+      // "12" é o começo de "120": só é erro para quem sai do campo e o deixa assim.
+      const alerts = page.getByRole('alert').filter({ visible: true });
+      await systolic.pressSequentially('12');
+      assert.equal(await systolic.inputValue(), '12');
+      assert.equal(await alerts.count(), 0, 'nada é acusado no meio da digitação');
+      await systolic.press('Tab');
+      await alerts.waitFor();
+      await systolic.fill('500');
+      await page.getByLabel('Diastólica', { exact: true }).fill('80');
+      const error = await page.getByRole('alert').first().innerText();
+      assert.equal(await systolic.getAttribute('aria-invalid'), 'true');
+      assert.equal(await page.locator(`[id="${await systolic.getAttribute('aria-describedby')}"]`).innerText(), error);
+      await systolic.fill('');
+      await page.getByLabel('Diastólica', { exact: true }).fill('');
+      assert.equal(await systolic.getAttribute('aria-invalid'), null);
       await role('button', { name: 'Pulso e observação', expanded: false });
       await button(page, 'Pulso e observação').click();
       await role('button', { name: 'Pulso e observação', expanded: true });
@@ -422,13 +575,15 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       await button(page, 'Não, obrigado').click();
 
       await openTab(page, 'Histórico');
-      await role('heading', { name: 'Tendência' });
+      await page.getByRole('main').getByRole('heading', { name: 'Tendência', level: 2 }).waitFor();
       await role('radio', { name: /30 dias/, checked: false });
       await page.getByRole('radio', { name: /30 dias/ }).click();
       await role('radio', { name: /30 dias/, checked: true });
+      // O gráfico é uma imagem: a média do período chega em texto.
+      await visible(page, 'Média do período: 118/76 mmHg');
       await page.getByRole('button', { name: /^Excluir medição de 118 por 76, às / }).click();
       await role('dialog', { name: 'Excluir medição?' });
-      await visible(page, /^118 por 76 mmHg, Hoje às /);
+      await visible(page, /^118 por 76 mmHg, hoje às /);
       await button(page, 'Cancelar').click();
 
       await openTab(page, 'Ajustes');
@@ -488,7 +643,6 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       for (let step = 1; step < 4; step += 1) await button(page, 'Próximo').click();
       await button(page, 'Começar a registrar').waitFor();
       assert.equal(await button(page, 'Configurar lembretes').count(), 0);
-      assert.equal(await button(page, 'Salvar horários').count(), 0);
     }));
 
   test('W6: primeira abertura da fotografia sem rede avisa e abre quando a rede volta', () =>

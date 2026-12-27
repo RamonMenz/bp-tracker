@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
+import { Keyboard, Platform } from 'react-native';
 
 import { SecondMeasurementDialog } from './SecondMeasurementDialog';
 
@@ -73,6 +74,55 @@ describe('SecondMeasurementDialog — validação bloqueia o salvar', () => {
     expect(
       screen.getByRole('button', { name: 'Salvar segunda medição' }).props.accessibilityState?.disabled,
     ).toBe(true);
+  });
+
+  it('não acusa erro no meio da digitação: "1" e "12" são o começo de "120"', async () => {
+    await renderDialog();
+    const systolic = screen.getByLabelText('Sistólica');
+
+    for (const text of ['1', '12', '120']) {
+      await fireEvent.changeText(systolic, text);
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+  });
+
+  it.each([
+    ['ao sair do campo', async () => fireEvent(screen.getByLabelText('Sistólica'), 'blur')],
+    ['ao fechar o teclado', async () => act(() => {
+      const [, onHide] = jest.mocked(Keyboard.addListener).mock.calls.filter(([event]) => event === 'keyboardDidHide').at(-1)!;
+      onHide({} as never);
+    })],
+  ])('número deixado pela metade é acusado %s, e o campo passa a lê-lo', async (_name, leave) => {
+    jest.spyOn(Keyboard, 'addListener');
+    await renderDialog();
+    await fireEvent.changeText(screen.getByLabelText('Sistólica'), '12');
+
+    await leave();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Informe um valor entre 50 e 300.');
+    expect(screen.getByLabelText('Sistólica').props.accessibilityHint).toBe('Informe um valor entre 50 e 300.');
+  });
+
+  it.each([[29, 1], [30, 0]])('Android %s: parado com o número pela metade, sem o aviso de que o teclado fechou', async (version, alerts) => {
+    jest.useFakeTimers();
+    const system = jest.replaceProperty(Platform, 'OS', 'android');
+    const release = jest.spyOn(Platform, 'Version', 'get').mockReturnValue(version);
+    try {
+      await renderDialog();
+      await fireEvent.changeText(screen.getByLabelText('Sistólica'), '1');
+      await act(() => jest.advanceTimersByTime(3000));
+      await fireEvent.changeText(screen.getByLabelText('Sistólica'), '12');
+      await act(() => jest.advanceTimersByTime(3000));
+      // Cada dígito recomeça a espera.
+      expect(screen.queryAllByRole('alert')).toHaveLength(0);
+      await act(() => jest.advanceTimersByTime(1500));
+      expect(screen.queryAllByRole('alert')).toHaveLength(alerts);
+    } finally {
+      await cleanup();
+      jest.useRealTimers();
+      system.restore();
+      release.mockRestore();
+    }
   });
 
   /** Mesma regra do formulário grande (reading-field-errors.ts) — não uma segunda cópia dela. */

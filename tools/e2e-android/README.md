@@ -6,11 +6,15 @@ passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
 | Teste | Confere |
 |---|---|
 | A3/A3b | Medição salva em modo avião, app encerrado e reaberto ainda sem rede: continua no Histórico como pendente e sobe uma única vez quando a rede volta |
+| — | Depois da primeira medição, Registrar convida a ligar os lembretes; um toque agenda os três horários, e o convite não volta |
 | — | Sem rede, mudar os horários vale na hora, sobrevive a forçar a parada do app e sobe quando a rede volta |
 | — | O convite da segunda medição, sem resposta, some com o tempo: a medição seguinte é um registro novo |
 | — | Tocar no lembrete abre o formulário com o teclado, no primeiro do dia e nos seguintes |
 | A4/A5 | Lembretes: o aviso seguinte a uma medição não toca e volta se ela for apagada; o segundo aviso segue a mesma regra; a permissão de alarmes torna os avisos exatos; o aviso chega no horário e abre o formulário; medir com o app aberto pelo ícone o tira da barra |
-| Q-057 | Reabrir o app 12 vezes seguidas sem rede não o trava, e o Histórico não diz que a conta está vazia |
+| — | Depois de atualizar o app por cima e de reiniciar o celular, a agenda continua a mesma e o lembrete seguinte chega sem abrir o app |
+| — | Mudar o fuso do celular põe os lembretes no horário novo sem abrir o app |
+| — | Com as notificações do app bloqueadas no Android, Registrar avisa que os lembretes não vão tocar e leva à tela que os libera |
+| Q-057 | Reabrir o app 12 vezes seguidas sem rede não o trava, e o Histórico mostra as medições já enviadas, com aviso de que pode estar incompleto |
 | — | Com o servidor mudo (sinal fraco), o app abre em segundos, com a conta mantida |
 | — | A hora de uma medição salva pode ser corrigida pelo celular, e a correção chega ao servidor |
 | — | Voltar na edição leva ao Histórico, e reabrir a medição não traz o que foi digitado |
@@ -22,14 +26,18 @@ passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
 | A8 | Voltar do Android depois de pular a apresentação não a reabre |
 
 Roda no GitHub, em `.github/workflows/android-e2e.yml`: na `main`, depois de um release que mexa nessas
-partes, ou à mão pela aba Actions, em qualquer branch. Não roda em PR, porque leva mais de 20 minutos (cerca de 10 quando só o teste mudou, porque o APK fica em cache). Não
-usa a EAS nem segredos. Capturas de tela e log, só com dados sintéticos, ficam anexados à execução.
+partes, ou à mão pela aba Actions, em qualquer branch. Não roda em PR, porque leva mais de 20 minutos (menos quando só
+o teste mudou, porque o APK fica em cache). Não usa a EAS nem segredos.
+
+A bateria completa corre em três emuladores ao mesmo tempo: as telas, mais demoradas, em dois, e o resto em outro. Em
+`e2e.mjs`, `test` põe um teste na parte 1, e `inPart('2')` ou `inPart('3')` nas outras. Capturas de tela e log, só com
+dados sintéticos, ficam anexados à execução.
 
 Para procurar um travamento raro na abertura, preencha `aberturas` (por exemplo, 300) na execução manual: só
 rodam o login com a primeira medição e as reaberturas sem rede, e o app travado tem as pilhas gravadas no log.
 
-Para testar outra versão do Android, preencha `android` com o número da API (29 é o Android 10; o padrão, 34, é o
-Android 14).
+Para testar outra versão do Android, preencha `android` com o número da API (29 é o Android 10, 36 o 16 e `37.0` o 17;
+o padrão, 34, é o Android 14).
 
 Para rodar só parte dos testes, preencha `testes` com uma palavra do nome (por exemplo, `teclado`). As capturas
 de tela e os arquivos exportados saem também no log, em base64.

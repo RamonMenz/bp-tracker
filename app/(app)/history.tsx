@@ -1,5 +1,5 @@
 import { FlashList } from '@shopify/flash-list';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -14,10 +14,11 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
+import { mainLandmark } from '@/components/ui/web-semantics';
 import { ClipboardListIcon, DownloadIcon, FileTextIcon, HeartPulseIcon, TriangleAlertIcon } from '@/components/ui/icons';
 import { useSession } from '@/features/auth/useSession';
 import { useExportCsv } from '@/features/export/useExportCsv';
-import { useReadingSyncStatus } from '@/features/readings/reading-sync-status';
+import { useReadingSyncError } from '@/features/readings/reading-sync-status';
 import { useDeleteReading } from '@/features/readings/useDeleteReading';
 import type { ReadingListItem } from '@/features/readings/useReadings';
 import { useIsHistoryUnconfirmed } from '@/features/readings/useIsHistoryUnconfirmed';
@@ -103,12 +104,13 @@ function buildListItems(readings: ReadingListItem[], today: Date): { items: List
 }
 
 export default function HistoryScreen() {
-  const { readings, error, isServerConfirmed } = useReadings();
+  const isPaused = !useIsFocused();
+  const { readings, error, isServerConfirmed, older, loadOlder } = useReadings({ isPaused });
   const isUnconfirmed = useIsHistoryUnconfirmed(isServerConfirmed);
   const today = useToday();
   const { sessionEpoch } = useSession();
-  const { error: syncError } = useReadingSyncStatus(sessionEpoch);
-  const { trend7d, trend30d, isLoading: isTrendLoading } = useReadingsTrend();
+  const syncError = useReadingSyncError(sessionEpoch);
+  const { trend7d, trend30d, average7d, average30d, isLoading: isTrendLoading } = useReadingsTrend({ isPaused });
   const { deleteReading, deletingIds, error: deleteError } = useDeleteReading();
   const { exportCsv, isExporting, error: exportError, incompleteWarning, confirmExport, cancelExport } = useExportCsv();
   const {
@@ -177,7 +179,7 @@ export default function HistoryScreen() {
     const reading = readings.find((candidate) => candidate.id === readingId);
     setDeleteMessage(
       reading
-        ? `${reading.systolic} por ${reading.diastolic} mmHg, ${formatDayAndTime(reading.measuredAt)}. Essa ação não pode ser desfeita.`
+        ? `${reading.systolic} por ${reading.diastolic} mmHg, ${formatDayAndTime(reading.measuredAt).toLowerCase()}. Essa ação não pode ser desfeita.`
         : 'Essa ação não pode ser desfeita.',
     );
     setPendingDeleteId(readingId);
@@ -243,7 +245,7 @@ export default function HistoryScreen() {
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-light-bg dark:bg-dark-bg">
+    <SafeAreaView {...mainLandmark()} edges={['top', 'left', 'right']} className="flex-1 bg-light-bg dark:bg-dark-bg">
       {/* Âncora de foco do diálogo de exclusão (ver handleRequestDelete). Vazia, sem tamanho e
           absoluta: não desenha nada nem ocupa espaço. Vem ANTES da lista para que o próximo Tab,
           depois de o diálogo fechar, entre no histórico em vez de sair da tela. */}
@@ -267,7 +269,7 @@ export default function HistoryScreen() {
               </Card>
             ) : null}
 
-            <TrendChart trend7d={trend7d} trend30d={trend30d} isLoading={isTrendLoading} />
+            <TrendChart trend7d={trend7d} trend30d={trend30d} average7d={average7d} average30d={average30d} isLoading={isTrendLoading} />
 
             <Button
               label="Exportar CSV"
@@ -289,6 +291,18 @@ export default function HistoryScreen() {
             ) : null}
           </View>
         }
+        ListFooterComponent={
+          older === 'more' || older === 'stalled' ? (
+            <Text variant="caption" className="px-4 pt-5 text-center">
+              {older === 'more'
+                ? 'Carregando medições mais antigas…'
+                : 'Se houver medições mais antigas, elas aparecem aqui quando a conexão voltar.'}
+            </Text>
+          ) : null
+        }
+        // Pede o trecho seguinte antes de a lista acabar na tela.
+        onEndReached={loadOlder}
+        onEndReachedThreshold={1.5}
         renderItem={({ item }) =>
           item.type === 'header' ? (
             <View

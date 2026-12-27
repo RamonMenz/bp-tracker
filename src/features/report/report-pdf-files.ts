@@ -5,7 +5,7 @@ import { logError } from '@/lib/logger';
 
 /**
  * Ciclo de vida do PDF temporário do Android (spec-relatorio-pdf §3.5.3–3.5.5, PDF-17). Só o
- * adaptador nativo e o pipeline do `expo-print` usam este módulo.
+ * adaptador nativo e o pipeline de impressão usam este módulo.
  *
  * - O PDF nasce no cache privado do app (`cacheDirectory`), numa pasta por geração:
  *   `aferi-relatorios/<geração>/aferi-relatorio-AAAA-MM-DD_a_AAAA-MM-DD.pdf`. Nunca em
@@ -18,7 +18,7 @@ import { logError } from '@/lib/logger';
  *   lendo (ex.: diálogo de upload aberto). Com o app em segundo plano o Android pode adiar o
  *   timer; a remoção então acontece depois, nunca antes.
  * - Resíduos de interrupção (app encerrado no meio): varredura limitada no início da geração
- *   seguinte, só de pastas de geração e de PDFs do `expo-print` mais velhos que
+ *   seguinte, só de pastas de geração e de PDFs de `Print/` mais velhos que
  *   `RESIDUE_MIN_AGE_MS` e que não estejam em uso neste processo.
  *
  * Logs sem caminho, nome de arquivo, valores ou identificadores: só o escopo e um código fixo.
@@ -75,7 +75,7 @@ function generationDirectoryOf(uri: string): string | null {
 }
 
 /**
- * Move o PDF recém-gerado pelo `expo-print` (nome aleatório em `cache/Print/`) para uma pasta de
+ * Move o PDF recém-gerado pelo módulo de impressão (nome aleatório em `cache/Print/`) para uma pasta de
  * geração própria, com o nome sem identificador pessoal que o destino do compartilhamento mostra.
  * Se algo falhar, o arquivo original é apagado: não fica cópia clínica órfã.
  */
@@ -100,11 +100,6 @@ export async function adoptPrintedFile(printedUri: string, fileName: string): Pr
 
   inUse.add(target);
   return target;
-}
-
-/** Apaga a saída do `expo-print` que chegou tarde demais para ser usada. */
-export async function discardPrintedFile(printedUri: string): Promise<void> {
-  await deleteQuietly(printedUri);
 }
 
 async function deleteQuietly(uri: string): Promise<boolean> {
@@ -147,7 +142,7 @@ function isOldEnough(modificationTimeSeconds: number | undefined, now: number): 
 /**
  * Varredura limitada de resíduos de interrupção. Examina no máximo `MAX_SWEEP_ENTRIES` entradas e
  * só apaga o que reconhece como do relatório: pastas de geração em `aferi-relatorios/` e PDFs com
- * nome de UUID em `Print/` (saída do `expo-print`, usado só pelo relatório). Devolve quantos itens
+ * nome de UUID em `Print/` (saída da impressão, usada só pelo relatório). Devolve quantos itens
  * apagou. Falhas não interrompem a geração.
  */
 export async function sweepReportResidues(now: number = Date.now()): Promise<number> {

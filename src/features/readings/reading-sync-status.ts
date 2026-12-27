@@ -32,6 +32,11 @@ export function trackReadingSync(epoch: object, write: ReadingWrite): void {
   );
 }
 
+/** Só o erro: quem não mostra o andamento não precisa redesenhar a cada etapa do envio. */
+export function useReadingSyncError(epoch: object | null): string | null {
+  return useSyncExternalStore(subscribe, () => (epoch && statusByEpoch.get(epoch)?.error) || null, () => null);
+}
+
 export function useReadingSyncStatus(epoch: object | null): ReadingSyncStatus {
   return useSyncExternalStore(subscribe, () => (epoch && statusByEpoch.get(epoch)) || initial, () => initial);
 }

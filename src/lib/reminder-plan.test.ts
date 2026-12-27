@@ -54,7 +54,7 @@ describe('avisar de novo', () => {
 
   test('30 minutos depois de cada lembrete, inclusive na virada do dia', () => {
     expect(planReminders(['23:45'], [], at(13), { hasFollowUp: true })).toEqual([
-      { key: '23:45', isFollowUp: false, hour: 23, minute: 45 },
+      { key: '23:45', isFollowUp: false, hasFollowUp: true, hour: 23, minute: 45 },
       { key: '23:45-again', isFollowUp: true, hour: 0, minute: 15 },
     ]);
   });

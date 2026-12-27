@@ -1,7 +1,9 @@
-import { forwardRef, useState } from 'react';
-import { Platform, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
+import { forwardRef, useEffect, useId, useState } from 'react';
+import { Keyboard, Platform, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
+import { invalidField } from '@/components/ui/web-semantics';
+import { isUnfinishedNumber } from '@/features/readings/reading-field-errors';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
@@ -10,12 +12,16 @@ export interface BpNumberInputProps {
   value: string;
   onChangeText: (text: string) => void;
   maxLength: number;
+  /** Faixa aceita: diz se o número digitado até aqui está errado ou só incompleto. */
+  min: number;
+  max: number;
   /** Reserva 148 dp úteis para três dígitos de 44 px ampliados a 200%. */
   reserveThreeDigits?: boolean;
   /** Unidade exibida sob o número — contexto clínico sem custar um toque a mais. */
   unit?: string;
   /** Disparado quando o texto atinge `maxLength` — usado para focar o próximo campo. */
   onDigitsComplete?: () => void;
+  /** Aparece na hora, menos enquanto o número está sendo digitado e ainda pode ficar certo. */
   errorMessage?: string;
   returnKeyType?: TextInputProps['returnKeyType'];
   onSubmitEditing?: TextInputProps['onSubmitEditing'];
@@ -25,6 +31,9 @@ export interface BpNumberInputProps {
 
 /** Largura de "DIASTÓLICA" na fonte padrão: sem ela, a letra grande parte a palavra em duas linhas. */
 const LABEL_WIDTH = 85;
+const FIRST_ANDROID_WITH_KEYBOARD_INSETS = 30;
+/** Sem digitar por este tempo, o número pela metade já pode ser acusado. */
+const IDLE_MS = 4000;
 
 /**
  * Campo numérico grande de pressão: rótulo, caixa tocável inteira e unidade.
@@ -34,18 +43,35 @@ const LABEL_WIDTH = 85;
  * a borda vermelha sozinha não comunicaria nada a quem não distingue a cor (CLAUDE.md §4.7).
  */
 export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function BpNumberInput(
-  { label, value, onChangeText, maxLength, reserveThreeDigits = false, unit, onDigitsComplete, errorMessage, returnKeyType, onSubmitEditing, editable = true, autoComplete },
+  { label, value, onChangeText, maxLength, min, max, reserveThreeDigits = false, unit, onDigitsComplete, errorMessage, returnKeyType, onSubmitEditing, editable = true, autoComplete },
   ref,
 ) {
   const scheme = useColorScheme();
   const palette = colors[scheme];
   const { fontScale } = useWindowDimensions();
   const [isFocused, setIsFocused] = useState(false);
-  const hasError = Boolean(errorMessage);
+  const [isTyping, setIsTyping] = useState(false);
+  const hasError = Boolean(errorMessage) && !(isTyping && isUnfinishedNumber(value, { min, max, maxLength }));
+  const errorId = useId();
 
   const borderColor = hasError ? palette.danger : isFocused ? palette.primary : palette.controlBorder;
 
+  // No Android, fechar o teclado não tira o foco do campo.
+  useEffect(() => {
+    if (!isTyping) return undefined;
+    const stopTyping = () => setIsTyping(false);
+    const subscription = Keyboard.addListener('keyboardDidHide', stopTyping);
+    // Até o Android 10, esse aviso só chega quando a pessoa mexe de novo na tela.
+    const isHideLate = Platform.OS === 'android' && Number(Platform.Version) < FIRST_ANDROID_WITH_KEYBOARD_INSETS;
+    const idle = isHideLate ? setTimeout(stopTyping, IDLE_MS) : undefined;
+    return () => {
+      subscription.remove();
+      clearTimeout(idle);
+    };
+  }, [isTyping, value]);
+
   function handleChangeText(text: string): void {
+    setIsTyping(true);
     const digitsOnly = text.replace(/[^0-9]/g, '');
     onChangeText(digitsOnly);
 
@@ -67,7 +93,10 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
           value={value}
           onChangeText={handleChangeText}
           onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
+          onBlur={() => {
+            setIsFocused(false);
+            setIsTyping(false);
+          }}
           keyboardType="number-pad"
           maxLength={maxLength}
           // O Android acha que um campo centralizado de uma linha tem conteúdo escondido ao lado e fica com o
@@ -83,6 +112,7 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
           placeholder="—"
           placeholderTextColor={palette.numberPlaceholder}
           accessibilityLabel={label}
+          {...(hasError ? invalidField(errorId, errorMessage) : undefined)}
           selectionColor={palette.numberSelection}
           className="w-full text-center text-[44px] font-bold text-light-text dark:text-dark-text"
           style={{ fontVariant: ['tabular-nums'] }}
@@ -95,7 +125,7 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
       </View>
 
       {hasError ? (
-        <Text variant="caption" accessibilityRole="alert" color={palette.danger}>
+        <Text nativeID={errorId} variant="caption" accessibilityRole="alert" color={palette.danger}>
           {errorMessage}
         </Text>
       ) : null}

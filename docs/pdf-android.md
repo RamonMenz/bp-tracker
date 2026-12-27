@@ -4,6 +4,8 @@
 **Spec:** [`specs/spec-relatorio-pdf.md`](../specs/spec-relatorio-pdf.md) (§2, §3.3–3.5, §4, §5, §7). Web: [`pdf-relatorio.md`](pdf-relatorio.md) (P1, P2 e P4).
 **Estado:** implementado e coberto por testes automatizados, mas **NÃO validado em aparelho**. É preciso um build novo de Dev Client pela EAS, porque o `expo-print` é módulo nativo. O build e a validação no Samsung são do autor (§9). Nenhum critério da P3 está "validado em aparelho".
 
+> **Desde 27/12/2026**, o PDF é montado por `native-modules/aferi-report-print`, e o `expo-print` saiu do projeto (D-083 em [`decisoes-e-evidencias.md`](relatorio/decisoes-e-evidencias.md)). O texto abaixo registra a etapa P3 como foi entregue.
+
 ## 1. O que a P3 entrega
 
 No Android, em Histórico, o botão **“Gerar relatório PDF”** abre o mesmo diálogo de período da Web e usa o mesmo hook (`useReportPdf`). O fluxo é:

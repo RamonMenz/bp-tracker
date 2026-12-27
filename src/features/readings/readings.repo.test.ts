@@ -8,7 +8,7 @@ import { addReading, updateReading, deleteReading, getAllReadings } from './read
 jest.mock('@/services/firebase', () => ({ firestore: {} }));
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 jest.mock('firebase/firestore', () => ({
-  setDoc: jest.fn(), getDocFromCache: jest.fn(), updateDoc: jest.fn(), deleteDoc: jest.fn(), getDocs: jest.fn(), query: jest.fn(), orderBy: jest.fn(), serverTimestamp: () => 'SERVER-TIME',
+  setDoc: jest.fn(), getDocFromCache: jest.fn(), updateDoc: jest.fn(), deleteDoc: jest.fn(), getDocs: jest.fn(), limit: jest.fn(), query: jest.fn(), orderBy: jest.fn(), where: jest.fn(), Timestamp: class {}, serverTimestamp: () => 'SERVER-TIME',
   collection: (_db: unknown, path: string) => path, doc: (parent: unknown, path?: string) => path ?? { id: 'synthetic-id', path: `${parent}/synthetic-id` },
 }));
 const mockAdd = jest.mocked(setDoc);
@@ -58,7 +58,8 @@ test('exclusão não encaminha mensagem potencialmente clínica do SDK ao logger
 test('export descarta documento inválido sem logar conteúdo do erro e preserva os válidos', async () => {
   const good = { ...INPUT, createdAt: INPUT.measuredAt };
   const bad = { ...good, measuredAt: { toDate: () => { throw new Error('SENTINELA-SINTETICA'); } } };
-  jest.mocked(getDocs).mockResolvedValue({ docs: [
+  jest.mocked(getDocs).mockResolvedValue({ docs: [], metadata: { fromCache: false } } as unknown as Awaited<ReturnType<typeof getDocs>>);
+  jest.mocked(getDocs).mockResolvedValueOnce({ docs: [
     { id: 'bad-synthetic', data: () => bad }, { id: 'good-synthetic', data: () => good, metadata: { hasPendingWrites: false } },
   ], metadata: { fromCache: false } } as unknown as Awaited<ReturnType<typeof getDocs>>);
   expect(await getAllReadings('alice')).toMatchObject({ readings: [{ systolic: expect.any(Number) }], omittedCount: 1 });

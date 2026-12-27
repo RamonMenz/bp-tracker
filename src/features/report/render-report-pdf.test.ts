@@ -301,7 +301,11 @@ describeWithPoppler('renderReportPdf — gráfico de tendência e continuidade (
     expect(flat).toMatch(/20\/11 .*26\/11/);
     expect(flat).toContain('não equivalem a pressão zero');
     // Ordem do documento: médias → gráfico → tabela → notas.
-    expect(flat.indexOf('Médias do intervalo')).toBeLessThan(flat.indexOf('Tendência (médias diárias)'));
+    expect(flat).toContain('Manhã (04:00 às 11:59): 133,0/87,0 mmHg (N = 4 registros)');
+    expect(flat).toContain('Tarde (12:00 às 17:59): sem registros');
+    expect(flat).toContain('Noite (18:00 às 03:59): 132,0/86,0 mmHg (N = 1 registro)');
+    expect(flat.indexOf('Médias do intervalo')).toBeLessThan(flat.indexOf('Médias por parte do dia'));
+    expect(flat.indexOf('Médias por parte do dia')).toBeLessThan(flat.indexOf('Tendência (médias diárias)'));
     const tableStart = flat.search(/Registros Data Hora/);
     expect(tableStart).toBeGreaterThan(-1);
     expect(flat.indexOf('Tendência (médias diárias)')).toBeLessThan(tableStart);

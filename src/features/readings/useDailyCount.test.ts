@@ -13,7 +13,7 @@ const remove = jest.fn();
 
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date(2026, 11, 24, 23, 0) });
-  mockReadings = { readings: [reading], isLoading: false, error: null, isServerConfirmed: true };
+  mockReadings = { readings: [reading], isLoading: false, error: null, isServerConfirmed: true, older: 'none', loadOlder: jest.fn() };
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
     changeAppState = listener as (state: AppStateStatus) => void;
     return { remove } as unknown as ReturnType<typeof AppState.addEventListener>;

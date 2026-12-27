@@ -63,6 +63,58 @@ const SPEC_EXAMPLE = [
   { systolic: 140, diastolic: 100, pulse: 80 },
 ];
 
+describe('médias por parte do dia', () => {
+  // Horários de São Paulo (UTC-3).
+  const at = (localTime: string, day = '20') => new Date(`2026-11-${day}T${localTime}:00.000-03:00`);
+
+  it('separa manhã, tarde e noite pelo horário da medição, com o N de cada uma', () => {
+    const model = buildOk([
+      reading({ systolic: 120, diastolic: 80, measuredAt: at('08:00') }),
+      reading({ systolic: 131, diastolic: 84, measuredAt: at('08:00', '21') }),
+      reading({ systolic: 140, diastolic: 90, measuredAt: at('14:00') }),
+      reading({ systolic: 150, diastolic: 95, measuredAt: at('20:00') }),
+    ]);
+
+    expect(model.dayPartAverages).toEqual([
+      'Manhã (04:00 às 11:59): 125,5/82,0 mmHg (N = 2 registros)',
+      'Tarde (12:00 às 17:59): 140,0/90,0 mmHg (N = 1 registro)',
+      'Noite (18:00 às 03:59): 150,0/95,0 mmHg (N = 1 registro)',
+    ]);
+  });
+
+  it.each([
+    ['03:59', 2],
+    ['04:00', 0],
+    ['11:59', 0],
+    ['12:00', 1],
+    ['17:59', 1],
+    ['18:00', 2],
+    ['00:00', 2],
+  ])('%s fica só na parte %i, e as outras dizem que não há registros', (time, expected) => {
+    const { dayPartAverages } = buildOk([reading({ measuredAt: at(time) })]);
+
+    expect(dayPartAverages.map((line) => line.includes('N = 1 registro'))).toEqual([0, 1, 2].map((index) => index === expected));
+    expect(dayPartAverages.filter((line) => line.endsWith(': sem registros'))).toHaveLength(2);
+  });
+
+  it('usa o fuso do relatório, não o do processo', () => {
+    // 01:00 UTC ainda é 22:00 da véspera em São Paulo.
+    const { dayPartAverages } = buildOk([reading({ measuredAt: new Date('2026-11-21T01:00:00.000Z') })]);
+
+    expect(dayPartAverages[2]).toContain('N = 1 registro');
+  });
+
+  it('a sessão de duas leituras conta uma vez, pela média salva', () => {
+    const sessionReadings: SessionReadings = [
+      { systolic: 150, diastolic: 100, pulse: null },
+      { systolic: 130, diastolic: 80, pulse: null },
+    ];
+    const { dayPartAverages } = buildOk([reading({ systolic: 140, diastolic: 90, sessionReadings, measuredAt: at('08:00') })]);
+
+    expect(dayPartAverages[0]).toBe('Manhã (04:00 às 11:59): 140,0/90,0 mmHg (N = 1 registro)');
+  });
+});
+
 describe('médias do relatório — exemplo da spec §3.3.5', () => {
   it('três registros em dias distintos: 130,0/90,0 mmHg (N=3) e pulso 70,0 bpm (N=2)', () => {
     const model = buildOk(

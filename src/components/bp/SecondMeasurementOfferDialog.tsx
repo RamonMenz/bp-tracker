@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
+import { AppModal } from '@/components/ui/AppModal';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DialogBackdrop } from '@/components/ui/DialogBackdrop';
@@ -47,7 +48,7 @@ export function SecondMeasurementOfferDialog({
   onDecline,
 }: SecondMeasurementOfferDialogProps) {
   return (
-    <Modal
+    <AppModal
       visible={visible}
       aria-label="Quer confirmar com uma segunda medição?"
       transparent
@@ -84,6 +85,6 @@ export function SecondMeasurementOfferDialog({
           </ScrollView>
         </Card>
       </DialogBackdrop>
-    </Modal>
+    </AppModal>
   );
 }

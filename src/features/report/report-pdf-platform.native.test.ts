@@ -1,5 +1,4 @@
 import * as FileSystem from 'expo-file-system/legacy';
-import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
 
 import { logError } from '@/lib/logger';
@@ -16,10 +15,11 @@ import {
 import { reportPdfPipeline as webPipeline } from './report-pdf-pipeline';
 import { reportPdfPlatform } from './report-pdf-platform.native';
 import type { PrintedReportPdf, ReportPeriodRequest } from './report-pdf-platform.types';
-import { MAX_PRINT_ATTEMPTS, PRINT_RETRY_MS, reportPrintPipeline } from './report-print-pipeline';
+import { reportPrintPipeline } from './report-print-pipeline';
+import { printHtmlToFile } from './report-printer';
 
 /**
- * Adaptador Android com `expo-print`, `expo-sharing` e `expo-file-system` SIMULADOS: o sistema de
+ * Adaptador Android com o módulo de impressão, `expo-sharing` e `expo-file-system` SIMULADOS: o sistema de
  * arquivos é um mapa em memória. Prova o ciclo do temporário (PDF-15/16/17); o comportamento real
  * do WebView, do FileProvider e dos apps de destino só se vê no aparelho (docs/pdf-android.md).
  */
@@ -37,7 +37,7 @@ const fs = new Map<string, FakeEntry>();
 let printCount = 0;
 
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
-jest.mock('expo-print', () => ({ printToFileAsync: jest.fn() }));
+jest.mock('./report-printer', () => ({ printHtmlToFile: jest.fn() }));
 jest.mock('expo-sharing', () => ({ shareAsync: jest.fn() }));
 jest.mock('expo-file-system/legacy', () => ({
   cacheDirectory: 'file:///data/user/0/app.aferi/cache/',
@@ -49,7 +49,7 @@ jest.mock('expo-file-system/legacy', () => ({
   getInfoAsync: jest.fn(),
 }));
 
-const mockPrint = jest.mocked(Print.printToFileAsync);
+const mockPrint = jest.mocked(printHtmlToFile);
 const mockShare = jest.mocked(Sharing.shareAsync);
 const mockFs = jest.mocked(FileSystem);
 
@@ -96,7 +96,7 @@ function installFakeFileSystem(): void {
     printCount += 1;
     const uri = `${CACHE}Print/0000000${printCount}-aaaa-bbbb-cccc-dddddddddddd.pdf`;
     fs.set(uri, { isDirectory: false, modificationTime: nowSeconds() });
-    return { uri, numberOfPages: 1 };
+    return uri;
   });
 }
 
@@ -184,21 +184,21 @@ afterEach(() => {
   jest.useRealTimers();
 });
 
-describe('adaptador Android — geração (expo-print simulado)', () => {
+describe('adaptador Android — geração (impressão simulada)', () => {
   it('está disponível, entrega por compartilhamento e não tem prévia embutida', () => {
     expect(reportPdfPlatform.isAvailable).toBe(true);
     expect(reportPdfPlatform.deliveryMode).toBe('share');
   });
 
-  it('o pipeline do expo-print gera A4 a partir do template, com textZoom fixo', async () => {
+  it('o pipeline gera A4 em pontos a partir do template', async () => {
     await render(model('<script>alert(1)</script>'));
 
     expect(mockPrint).toHaveBeenCalledTimes(1);
-    const [options] = mockPrint.mock.calls[0];
-    expect(options).toMatchObject({ width: 595, height: 842, textZoom: 100, base64: false });
-    expect(options?.html).toContain('Aferi — Relatório de pressão arterial');
-    expect(options?.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
-    expect(options?.html).not.toMatch(/<script/);
+    const [html, width, height] = mockPrint.mock.calls[0];
+    expect([width, height]).toEqual([595, 842]);
+    expect(html).toContain('Aferi — Relatório de pressão arterial');
+    expect(html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(html).not.toMatch(/<script/);
   });
 
   it('o PDF vai para uma pasta de geração no cache, com nome sem identificador pessoal; nada em documentDirectory', async () => {
@@ -208,58 +208,17 @@ describe('adaptador Android — geração (expo-print simulado)', () => {
       /^file:\/\/\/data\/user\/0\/app\.aferi\/cache\/aferi-relatorios\/\d{13}-[a-z0-9]{6,}\/aferi-relatorio-2026-11-20_a_2026-11-22\.pdf$/,
     );
     expect(filesUnder(`${CACHE}aferi-relatorios/`)).toEqual([artifact.uri]);
-    // O original de nome aleatório do expo-print não fica para trás.
+    // O original de nome aleatório não fica para trás.
     expect(filesUnder(`${CACHE}Print/`)).toEqual([]);
     expectNoDocumentDirectory();
   });
 
-  it('falha do expo-print: erro com código fixo, sem a mensagem do SDK, e nenhum arquivo', async () => {
+  it('falha da impressão: erro com código fixo, sem a mensagem nativa, e nenhum arquivo', async () => {
     mockPrint.mockRejectedValueOnce(new Error(SENSITIVE_SDK_MESSAGE));
 
     await expect(render()).rejects.toThrow(/^report-print-failed$/);
     expect(filesUnder(CACHE)).toEqual([]);
     expectLogsWithoutContent();
-  });
-
-  it('expo-print que nunca responde: outra tentativa começa sozinha e entrega o PDF', async () => {
-    mockPrint.mockImplementationOnce(() => new Promise(() => undefined));
-
-    const rendering = render();
-    await jest.advanceTimersByTimeAsync(PRINT_RETRY_MS - 1);
-    expect(mockPrint).toHaveBeenCalledTimes(1);
-    await jest.advanceTimersByTimeAsync(1);
-
-    const pdf = await rendering;
-    expect(mockPrint).toHaveBeenCalledTimes(2);
-    expect(filesUnder(CACHE)).toEqual([pdf.uri]);
-    await jest.advanceTimersByTimeAsync(PRINT_RETRY_MS * MAX_PRINT_ATTEMPTS);
-    expect(mockPrint).toHaveBeenCalledTimes(2);
-  });
-
-  it('a tentativa lenta que termina depois da outra não deixa cópia no cache', async () => {
-    const printed = mockPrint.getMockImplementation();
-    if (!printed) throw new Error('esperava o expo-print simulado');
-    mockPrint.mockImplementationOnce(async (options) => {
-      await new Promise((resolve) => setTimeout(resolve, PRINT_RETRY_MS + 1000));
-      return printed(options);
-    });
-
-    const rendering = render();
-    await jest.advanceTimersByTimeAsync(PRINT_RETRY_MS);
-    const pdf = await rendering;
-    await jest.advanceTimersByTimeAsync(2000);
-
-    expect(printCount).toBeGreaterThan(1);
-    expect(filesUnder(CACHE)).toEqual([pdf.uri]);
-  });
-
-  it('se nenhuma tentativa responde, o número delas é limitado', async () => {
-    mockPrint.mockImplementation(() => new Promise(() => undefined));
-
-    void render();
-    await jest.advanceTimersByTimeAsync(PRINT_RETRY_MS * (MAX_PRINT_ATTEMPTS + 3));
-
-    expect(mockPrint).toHaveBeenCalledTimes(MAX_PRINT_ATTEMPTS);
   });
 
   it('falha ao mover: apaga o original e a pasta, sem deixar cópia clínica órfã', async () => {
@@ -391,7 +350,7 @@ describe('adaptador Android — varredura de resíduos na geração seguinte (PD
     fs.set(path, { isDirectory: path.endsWith('/'), modificationTime: (Date.now() - ageMs) / 1000 });
   }
 
-  it('apaga gerações e saídas do expo-print antigas; mantém recentes, em uso e nomes desconhecidos', async () => {
+  it('apaga gerações e saídas de impressão antigas; mantém recentes, em uso e nomes desconhecidos', async () => {
     const inUse = await render();
     const old = RESIDUE_MIN_AGE_MS + 1;
     residue(`${CACHE}aferi-relatorios/1700000000000-abc123/`, old);

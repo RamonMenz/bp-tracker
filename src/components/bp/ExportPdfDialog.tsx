@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Modal, Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
+import { AppModal } from '@/components/ui/AppModal';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DateTimeField } from '@/components/ui/DateTimeField';
@@ -106,7 +107,7 @@ export function ExportPdfDialog({
   }
 
   return (
-    <Modal visible={visible} aria-label="Relatório PDF" transparent animationType="fade" onRequestClose={onCancel}>
+    <AppModal visible={visible} aria-label="Relatório PDF" transparent animationType="fade" onRequestClose={onCancel}>
       <DialogBackdrop>
         <Card
           accessibilityViewIsModal
@@ -258,6 +259,6 @@ export function ExportPdfDialog({
           </ScrollView>
         </Card>
       </DialogBackdrop>
-    </Modal>
+    </AppModal>
   );
 }

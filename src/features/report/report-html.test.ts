@@ -8,7 +8,7 @@ import { CONTINUATION_MARK, CONTINUES_MARK } from '@/lib/report/report-table';
 import { buildReportHtml, escapeHtml } from './report-html';
 
 /**
- * Template HTML do Android (expo-print). Os testes conferem o TEXTO do HTML gerado a partir do
+ * Template HTML do Android (módulo de impressão). Os testes conferem o TEXTO do HTML gerado a partir do
  * modelo real; a renderização real no WebView do aparelho não é exercitada aqui (ver
  * report-html.chromium.test.ts, aproximação em Chromium, e docs/pdf-android.md).
  */
@@ -92,6 +92,8 @@ describe('buildReportHtml — conteúdo do mesmo modelo da Web (PDF-03/04/05)', 
       'Registros incluídos: 3',
       'Dias com registro: 2',
       'Médias do intervalo',
+      'Médias por parte do dia',
+      'Manhã (04:00 às 11:59)',
       'Tendência (médias diárias)',
       'Registros Data Hora',
       'Notas metodológicas',

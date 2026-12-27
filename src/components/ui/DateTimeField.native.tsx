@@ -1,6 +1,10 @@
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform } from 'react-native';
+
+import { useColorScheme } from '@/theme/useColorScheme';
+
+import { applyWindowTheme } from './window-theme';
 
 /**
  * Intervalo de minutos aceito pelo seletor. O @react-native-community/datetimepicker não exporta
@@ -49,7 +53,17 @@ export function DateTimeField({
   accessibilityLabel,
 }: DateTimeFieldProps) {
   const [chosenDay, setChosenDay] = useState<Date | null>(null);
+  const isDark = useColorScheme() === 'dark';
+  // O Android desenha o diálogo com o tema em que a tela estiver quando ele abre.
+  const [isThemeReady, setIsThemeReady] = useState(Platform.OS !== 'android');
   const isChained = Platform.OS === 'android' && mode === 'datetime';
+
+  useEffect(() => {
+    if (isThemeReady) return;
+    let isCurrent = true;
+    void applyWindowTheme(isDark).then(() => { if (isCurrent) setIsThemeReady(true); });
+    return () => { isCurrent = false; };
+  }, [isDark, isThemeReady]);
 
   function handleValueChange(_event: unknown, date: Date): void {
     if (isChained && chosenDay === null) {
@@ -70,6 +84,8 @@ export function DateTimeField({
       onClose();
     }
   }
+
+  if (!isThemeReady) return null;
 
   const step = isChained ? (chosenDay === null ? 'date' : 'time') : mode;
 

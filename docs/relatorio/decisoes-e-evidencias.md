@@ -1375,3 +1375,136 @@ Branch `fix/esperas-sem-prazo`, a partir do PR #204.
 | E-242 | **A Web baixa mais 14% a menos para abrir:** 748 para 645 KB comprimidos. A tela de entrada aparece em 4,8 s, e não em 5,3 s, simulando rede e processador lentos | `npx expo export -p web`; `useTrendLineChart.web.test.ts`; `__tests__/web-bundle.test.ts` |
 | E-243 | **Sem o arquivo do gráfico, o Histórico funciona**, e tentar novamente o mostra | Teste "Se o gráfico não é baixado…" em `tools/e2e-web/e2e.mjs` |
 | E-244 | **Android 14:** bateria completa, 20 de 20 em `22b70b5`, com o teste novo do CSV | Execução 52021404267 |
+
+## Entradas de 27/12/2026 — Web sem internet, relatório longo e lembretes após reiniciar
+
+Branch `fix/proxima-leva`, a partir da `staging`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-075 | **A Web guarda no navegador os arquivos do app, e só eles** (`public/app-sw.js`), 10 s depois da abertura. A rede tem prioridade, com espera de 3 s; uma página nova só substitui a guardada depois que os arquivos dela chegam inteiros. Escolha do assistente | As medições já ficavam no navegador, mas a página não abria sem internet. Guardar logo na abertura a deixava mais lenta |
+| D-076 | **Os prazos do relatório crescem com o tamanho dele** acima de 500 medições (`src/lib/report/report-wait.ts`): com 2.990, a preparação espera até 92 s, e não 30 s. Escolha do assistente | Num aparelho lento, o relatório era descartado quase pronto |
+| D-077 | **CSV e PDF esperam até 25 s, e não 10 s, quando o servidor está respondendo**; um pedido mínimo, feito antes do grande, mostra isso. Complementa D-072. Escolha do assistente | Uma lista longa ainda baixando era tratada como servidor mudo |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-245 | **Leitor de tela na Web:** os títulos não tinham nível, a página não tinha região principal e a mensagem de erro não era ligada ao campo. Conferido na árvore de acessibilidade e com o axe em 11 telas, **não com um leitor de tela real** | Teste "Leitor de tela…" em `tools/e2e-web/e2e.mjs` |
+| E-246 | **Fechada e reaberta sem internet, a Web abre com as medições, registra e envia quando a rede volta.** Só no Chromium; **Safari não testado** | Testes "Fechada e reaberta…" e "O app guardado no navegador…" em `tools/e2e-web/e2e.mjs` |
+| E-247 | **Os lembretes sobrevivem à atualização por cima e ao reinício:** a agenda volta igual, em horário exato, e o aviso seguinte chega sem abrir o app. Android 14 | Execução 52055583866; teste "depois de atualizar o app e de reiniciar…" em `tools/e2e-android/e2e.mjs` |
+| E-248 | **Relatório de 2.990 medições no Android:** pronto em cerca de 14 s numa máquina; em outra, mais lenta e sem as tentativas de D-070, não ficou pronto nas duas vezes. Com 1.095, de 7 a 11 s | Execuções 52053274513 e 52053289566; `useReportPdf.test.ts` e `report-pdf-platform.native.test.ts` |
+| E-249 | **O relatório dizia "Cobertura não confirmada" com o servidor respondendo**, quando a leitura passava dos 10 s de D-072. O PDF saía completo. Corrigido em D-077 | Capturas da execução 52055620844, com aparelho sobrecarregado; `readings.repo.report.test.ts` |
+
+**Limites:** os lembretes ficam no horário do fuso anterior até o app ser aberto depois de uma viagem; o `expo-notifications` não trata a mudança de fuso. Remover `public/app-sw.js` não o desliga em quem já abriu a Web: é preciso publicar no mesmo endereço um que se apague.
+
+## Entradas de 27/12/2026 — Travadas com histórico longo no Android
+
+Branch `perf/historico-em-partes`, a partir de `fix/proxima-leva`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-078 | **No Android, o app escuta primeiro os últimos 35 dias; as medições mais antigas só chegam quando o Histórico é aberto**, ou se não houver recentes. Chegam em partes de 30 dias, com pausa entre elas (`src/features/readings/history-windows.ts`). A Web continua com uma escuta só. Escolha do assistente | O Firestore processa sem interrupção tudo o que recebe, e a cada gravação confere de novo tudo o que está sob escuta |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-250 | **O app congelava ao abrir com rede:** com 1.095 medições, de 2,5 a 4,8 s; com 2.990, de 6,9 a 13,2 s, conforme a máquina do emulador. Em partes, a maior travada foi de 0,3 a 0,8 s | Execuções 52060790574 e 52066641096 (antes), 52063491451 e 52066609262 (depois), nas branches `diag/pulso-*` |
+| E-251 | **Salvar também travava:** 1,2 s e 1,1 s com 1.095 medições; 3,3 s e 2,7 s com 2.990. Com o Histórico ainda não aberto, a maior travada passou a 0,3 s nos dois casos | Execuções 52066641096 (antes) e 52066609262 (depois) |
+| E-252 | **Nenhuma medição perdida, duplicada ou fora da lista** em 300 roteiros de uso ao acaso com quedas de rede, medições de até quatro meses atrás e mudança de data entre partes | `tests/random-use.rules.test.ts` com `USO_RODADAS=100` e `USO_SEMENTE` 1000, 3000 e 5000 |
+
+**Limites:** medido no emulador, não em aparelho. Depois de abrir o Histórico, salvar ainda trava como antes até o app ser fechado (cerca de 1 s com 1.095 medições). Fechar as escutas ao sair da tela resolveria, mas baixaria o histórico de novo a cada visita. A lista completa demora mais para terminar de chegar, com o aviso "Carregando medições mais antigas…" no fim dela. O CSV e o PDF continuam lendo tudo de uma vez.
+
+## Entradas de 27/12/2026 — Erro acusado no meio da digitação
+
+Branch `fix/erro-no-leitor-de-tela`, a partir da `staging`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-079 | **O campo de pressão ou pulso só acusa erro na hora se o número já não tem como dar certo.** Enquanto mais um dígito ainda pode pô-lo na faixa, a mensagem espera a pessoa sair do campo ou fechar o teclado; Salvar continua bloqueado. Escolha do assistente | "1" e "12" são o começo de "120": o app acusava erro em toda medição |
+| D-080 | **No Android, toda mensagem com papel de alerta é também marcada para ser lida sozinha** (`accessibilityLiveRegion`), e o campo com erro leva a mensagem como dica. Escolha do assistente | No React Native, o papel de alerta é só um rótulo no Android: não faz o leitor de tela falar |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-253 | **O campo ficava vermelho no meio da digitação:** com "1" e "12" a caminho de "120", e com o primeiro dígito de "80". Agora só com o número deixado pela metade | `SecondMeasurementDialog.test.tsx`, `reading-field-errors.test.ts`; testes "Leitor de tela…" em `tools/e2e-web/e2e.mjs` e "o número pela metade…" em `tools/e2e-android/e2e.mjs` |
+| E-254 | **Quando o erro aparece, o Android emite um evento de mudança vindo do próprio texto**, o que o leitor de tela usa para ler o que está marcado. O evento já existia antes; faltava a marca. **Não prova a fala:** o emulador não tem o TalkBack | Execuções 52123069890 (antes) e 52123077901 (depois), branches `diag/falado-*`; `Text.test.tsx` |
+
+**Limite:** falta ouvir com o TalkBack em aparelho.
+
+## Entradas de 27/12/2026 — Histórico ao descer a tela, PDF sem espera, horários na hora, Salvar à vista, relógio, fuso e permissões dos lembretes
+
+Branch `feat/proxima-leva`, a partir de `fix/erro-no-leitor-de-tela`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-081 | **O Histórico chega conforme a pessoa desce a tela**, também na Web, e **no Android o que já foi visto fica guardado no aparelho** (`history-windows.ts`, `history-copy.repo.ts`). A cópia é apagada ao sair e ao excluir a conta. Substitui a chegada automática das partes de D-078. Pedido do autor | O autor aceitou guardar o histórico inteiro no aparelho se isso não afetasse desempenho nem usabilidade; o que falta deve chegar aos poucos |
+| D-082 | **CSV e PDF leem o histórico por períodos**, com pausa entre eles. Escolha do assistente | Lido de uma vez, o histórico longo congelava o app |
+| D-083 | **O PDF do Android é montado por um módulo próprio** (`native-modules/aferi-report-print`), que segura a página até o fim. `expo-print` sai do projeto, e as novas tentativas de D-070 também. Substitui D-070. Escolha do assistente | O `expo-print` deixa o Android descartar a página no meio; esperar e tentar de novo custava cerca de 14 s |
+| D-084 | **Cada mudança de horário dos lembretes vale na hora, sem o botão "Salvar horários"**; se o servidor recusar, volta o horário anterior. Mudar horário sem internet continua como em D-054. Substitui essa parte de D-058; repetidos e lista vazia continuam recusados. Escolha do assistente, a confirmar pelo autor | Era possível mudar o horário, sair da tela e continuar com o antigo |
+| D-085 | **Com o teclado aberto e a medição completa, a tela sobe até o botão Salvar aparecer**, sem esconder o campo em uso (`useRevealAboveKeyboard.ts`). Escolha do assistente | Era preciso fechar o teclado para achar o botão |
+| D-086 | **Um segundo depois de trocar o tema, o app pede ao Android a cor contrária do relógio e, em seguida, a certa** (`AppStatusBar.tsx`). Escolha do assistente | O Android às vezes perde o pedido feito durante a troca e ignora a repetição do mesmo pedido |
+| D-087 | **Quando o fuso do celular muda, o app refaz a agenda dos lembretes sozinho, mesmo fechado** (`native-modules/aferi-reminders`). Resolve o limite registrado depois de E-249. Escolha do assistente | O Android guarda cada aviso como um instante fixo, e o `expo-notifications` só o recalcula ao reiniciar o celular ou atualizar o app |
+| D-088 | **Se os lembretes estão ligados e o Android bloqueia as notificações do app, Registrar avisa que eles não vão tocar** e oferece "Permitir notificações", acima do formulário (`RemindersBlockedNotice.tsx`). O aviso some quando a permissão é dada ou os lembretes são desligados. Escolha do assistente | Num celular novo, os lembretes apareciam ligados e nenhum tocava; só Ajustes mostrava o erro |
+| D-089 | **"Permitir avisos na hora certa" só aparece enquanto falta a permissão de alarmes** (`native-modules/aferi-reminders`). Responde Q-059. Escolha do assistente | O app não sabia consultar a permissão, e o pedido ficava na tela depois de atendido |
+| D-090 | **Até o Android 10, o número pela metade também é acusado depois de 4 s sem digitar.** Completa D-079. Escolha do assistente | Nessas versões, o React Native só avisa que o teclado fechou quando a pessoa mexe de novo na tela |
+| D-091 | **Depois da primeira medição, Registrar convida a ligar os lembretes** (08:00, 14:00 e 20:00) com um toque; "Agora não" encerra o convite naquele aparelho. Não aparece na Web, para quem já ligou nem para quem já desligou. Sem resposta, o aviso de que o app não substitui avaliação médica espera, para haver um só cartão acima do formulário. Escolha do assistente | Quem pulava a apresentação só descobria os lembretes em Ajustes, e eles são o objetivo do app |
+| D-092 | **A bateria completa do Android corre em três emuladores ao mesmo tempo:** as telas em dois, o resto em um (`android-e2e.yml`, `inPart` em `e2e.mjs`). Nenhum teste saiu. Escolha do assistente | Num emulador só, levava cerca de uma hora e segurava os PRs |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-255 | **Histórico guardado com 2.990 medições:** arquivo de 2 MB, lido em até 0,07 s; a maior travada ao abrir foi de 0,6 s, e sem rede a lista aparece na hora. Salvar com o Histórico aberto ainda trava 0,7 s | Execução 52120890679, branch `diag/copia-cheia`; `offline-resume.rules.test.ts`, `history-windows.test.ts` |
+| E-256 | **PDF de 1.095 medições, do toque ao arquivo pronto:** 18,8 s quando a primeira tentativa do `expo-print` se perdia; 4,0 s com o módulo próprio. Com 2.990, 9,9 s | Execuções 52120790594 (antes) e 52128783756 (depois), uma medição de cada |
+| E-257 | **10 de 10 relatórios prontos na primeira tentativa**, em cerca de 5 s cada, com a limpeza de memória forçada o tempo todo. O arquivo ficou com o mesmo aspecto do anterior | Execução 52126352979, branch `diag/pdf-seguro`; teste de compartilhamento do e2e |
+| E-258 | **Relógio com a cor errada depois de trocar o tema:** 10 vezes em 240 trocas, e repetir o pedido não corrigiu nenhuma. Em outras 240, 7 erros, todos corrigidos ao passar pela cor contrária. Com a correção no app, nenhum em 240 | Execuções 52120788282, 52125467966 e 52125470652; `AppStatusBar.test.tsx` |
+| E-259 | **Mudar o fuso com o app fechado:** sem a correção, os avisos seguiram no horário antigo por 60 s, até o fim da espera; com ela, voltaram a 08:00, 14:00 e 20:00 em até 2 s, ainda exatos. Androids 14 e 10 | Execuções 52132762838 (antes), 52132782051 e 52132801171 (depois); teste "depois de mudar o fuso…" em `tools/e2e-android/e2e.mjs` |
+| E-260 | **Bloquear as notificações nas configurações do Android:** o aviso aparece em Registrar, o botão leva à pergunta do sistema (Android 14) ou à tela de notificações do app (Android 10), e o aviso some depois de permitir, com os lembretes agendados | Execuções 52138200849 e 52138220745; teste "com as notificações bloqueadas…" em `tools/e2e-android/e2e.mjs`; `reminder-lifecycle.test.tsx` |
+| E-261 | **No Android 10, fechar o teclado com "12" no campo não mostrava erro:** Salvar ficava desabilitado sem explicação até a pessoa rolar a tela. Defeito que entrou com D-079, conferido até então só no Android 14, onde 8 de 8 repetições mostraram o erro | Execuções 52130200223, 52137744721 (Android 10) e 52137763617 (Android 14); `SecondMeasurementDialog.test.tsx` |
+| E-262 | **Convite para ligar os lembretes:** um toque agenda os três horários, e o convite não volta depois de desligá-los | Execuções 52141858691 (Android 14, 25 de 25) e 52141873994 (Android 10, 24 de 25: o teste do convite passou, e o de letra no máximo falhou por defeito do roteiro, E-263); `__tests__/app/(app)/index.test.tsx` |
+| E-263 | **O Histórico não para de rolar: o defeito era do roteiro de teste.** Duas baterias falharam com o alvo aparecendo só por uma nesga acima da barra de abas: o roteiro tocava nela, errava e nunca mais rolava. Com 1 pixel à vista, 5 de 5 toques erraram, e depois de rolar o mesmo alvo abriu; com 2 ou mais, 48 de 48 acertaram (Androids 14 e 10). Em 59 aberturas do Histórico, a lista rolou até o fim; em outras 59, com o celular deitado, até o botão do PDF, que abriu. O roteiro agora rola até mostrar o alvo | Falhas: 52140323567 e 52141873994. Provas: 52153102747, 52153119300, 52146850736, 52146867039, 52146883051, 52148706698, 52148722637, 52148739228 e 52148755339 |
+| E-264 | **Bateria completa em três partes:** de cerca de uma hora para uns 20 minutos, sem contar a compilação. Androids 14 e 10: 25 de 25 testes em cada um | Execuções 52157524494 (Android 14) e 52160863664 (Android 10) |
+| E-265 | **Primeira bateria nos Androids 16 e 17.** 25 de 25 testes em cada um. As primeiras rodadas falharam por defeitos do roteiro, corrigidos: esses Androids mostram outra tela de notificações, a tela inicial do emulador trava e cobre o app, e um segundo Voltar rápido só fechava o teclado reaberto pelo avanço de campo | Execuções 52160875293 (Android 17) e 52163348892 (Android 16), branch `diag/android-novo`, igual à do PR a não ser pelas capturas no log. Rodadas anteriores: 52152803709, 52152821793, 52157553632, 52157570260 e 52160886667 |
+| E-266 | **Com a letra no máximo, os botões lado a lado partiam palavras** ("Ligar lembre-tes"), no convite e na revisão de uma leitura. Agora o segundo botão desce para a linha de baixo. O teste novo falha com o botão antigo e passa com o novo | Execução 52157587235 (botão antigo); `ReminderOfferCard.tsx`, `CandidateReadingReview.tsx`; captura `convite-letra-2.0` em `tools/e2e-android/e2e.mjs` |
+| E-267 | **O emulador do Firestore entrega fora de ordem as respostas de escutas simultâneas.** Só com o SDK, sem o app: 0 de 667 ficaram presas com uma escuta, 11 de 234 com três e 17 de 154 com seis. Por isso o teste de uso ao acaso das rules aceita mais casos que só sincronizam ao reabrir (até um quarto). Nenhuma medição se perdeu ou se duplicou. Não foi medido na produção, que não usa esse emulador | `tests/random-use.rules.test.ts` |
+
+**Limites:** medido no emulador, não em aparelho. Num celular novo, as medições antigas só ficam guardadas depois de vistas. A correção do relógio pode causar uma piscada rápida. Os módulos do PDF e dos lembretes exigem APK novo.
+
+## Entradas de 27/12/2026 — tema nas janelas do Android, gráfico e médias
+
+Branch `feat/grafico-no-tempo-certo`, a partir da `staging` com o PR #210.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-093 | **A faixa dos botões do Android segue o tema do app**, também com um diálogo aberto, por um módulo próprio (`native-modules/aferi-system-bars`, `AppModal.tsx`). Responde Q-070 sem dependência nova. Vale a partir do Android 10. Escolha do assistente | O React Native só escolhe a cor da faixa ao criar cada janela; ela ficava clara no tema escuro |
+| D-094 | **O calendário e o relógio do Android usam o azul do app** (`tools/with-picker-colors.js`) **e abrem sempre no tema do app**, conferido logo antes de abrir (`applyWindowTheme`). Escolha do assistente | A cor era a padrão do Android, e no Android 17 eles às vezes abriam claros com o escuro escolhido só no app (E-269) |
+| D-095 | **O gráfico do Histórico mostra os 7 ou 30 dias inteiros:** o dia sem medição ocupa lugar no eixo, sem ponto. **As linhas são retas e a diastólica é tracejada**, como no PDF. Diferente dele, a linha liga os dias medidos por cima dos dias sem medição. Escolha do assistente | Uma semana sem medir parecia um dia só; a curva passava dos pontos e mostrava pressões que ninguém mediu; só a cor separava as duas linhas |
+| D-096 | **O Histórico mostra a média dos últimos 7 ou 30 dias**, com o número de medições. É a média de todas as medições do período, não a dos dias. Escolha do assistente | O gráfico não dizia nenhum número, e quem usa leitor de tela não tinha como saber |
+| D-097 | **O PDF traz a média da manhã (04:00 às 11:59), da tarde (12:00 às 17:59) e da noite (18:00 às 03:59)**. Escolha do assistente, horários a confirmar pelo autor | O app pede três medições ao dia, e o relatório não as separava |
+| D-098 | **O Histórico escondido não se redesenha a cada medição salva**; atualiza ao ser aberto. Escolha do assistente | Com histórico longo, salvar travava a tela |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-268 | **Salvar com histórico longo e o Histórico já aberto antes:** a maior travada caiu de cerca de 0,45 s para 0,26 s | Execução 52151385164 |
+| E-269 | **No Android 17, com o escuro escolhido só no app, o relógio às vezes abria claro:** 2 de 20 aberturas sem a correção, 0 de 20 com ela. Em outras 40, com registro, a tela estava no tema errado em 10, a correção agiu nas 10 e todas abriram escuras. Também explica o diálogo com a faixa clara visto na execução 52159873859 | Execuções 52168829572 (antes), 52168817384 e 52172252716 (depois), branches `diag/relogio-tema-antes` e `diag/relogio-tema`; `DateTimeField.native.test.tsx` |
+| E-270 | **Na Web, o gráfico do Histórico ficava em branco depois de recarregar a página.** Aconteceu em 4 de 4 aberturas, também com o código anterior ao desta branch. O react-native-web só mede a largura de uma View que já nasce com `onLayout`, e o React reaproveitava a de "carregando". O defeito está na `main` | Teste "O Histórico traz as medições antigas…" em `tools/e2e-web/e2e.mjs`: falha sem a correção e passa com ela |
+| E-271 | **O mesmo teste da Web falhou uma vez por prazo curto do roteiro.** Em 72 repetições a medição mais antiga sempre apareceu, entre 2 e 9,6 s depois da volta da internet; o roteiro desistia em cerca de 10 s. Agora espera 30 s | `tools/e2e-web/e2e.mjs`; o tempo é igual com e sem as mudanças do gráfico |
+| E-272 | **O tema "Automático" no escuro nunca tinha sido testado no Android 10:** o emulador ignorava o pedido e o teste não percebia. O roteiro agora confere a resposta | `setSystemTheme` em `tools/e2e-android/e2e.mjs` |
+| E-273 | **Bateria completa nos Androids 17, 14 e 10:** 25 de 25 testes em cada um. Web: 26 de 26. Regras: 136 de 136 | Execuções 52172263317 (Android 17), 52172273818 (Android 14) e 52172283785 (Android 10) |
+
+**Limites:** medido no emulador, não em aparelho; a aparência do calendário e do relógio no Samsung pode ser outra. O que é do Android exige APK novo.
+
+## Entradas de 27/12/2026 — adiar o lembrete
+
+Branch `feat/lembrar-em-30-min`, a partir de `feat/grafico-no-tempo-certo`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-099 | **O lembrete traz o botão "Lembrar em 30 min"**, que troca o aviso por outro 30 minutos depois sem abrir o app e pode ser usado de novo. Medir depois do toque cancela o adiado; abrir o app sem medir, não. Com "Avisar de novo" ligado, o botão fica só no segundo aviso. Feito no módulo dos lembretes (`ReminderNotificationsService.kt`), sem dependência nova. Escolha do assistente | Quem não podia medir na hora só tinha como dispensar o aviso, e esquecia. O `expo-notifications` entrega o toque ao JavaScript, que não roda com o app fechado |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-274 | **O botão funciona com o app fechado:** o aviso sai da barra, outro é agendado para 30 minutos depois, no horário exato, e chega; adiado de novo, é cancelado ao medir. Androids 17, 14 e 10, com 26 de 26 testes da bateria em cada um | Execuções 52178703392 (Android 17), 52174272642 (Android 14) e 52178717089 (Android 10); teste "Lembrar em 30 min" em `tools/e2e-android/e2e.mjs`; `reminder-lifecycle.test.tsx` |
+
+**Limites:** medido no emulador e só chega com APK novo. Pela leitura do código, sem medição: na primeira vez depois dessa atualização, cada horário pode tocar duas vezes seguidas, porque o alarme antigo aponta para o receptor da biblioteca e o novo, para o do app.
+
+## Entradas de 27/12/2026 — publicação na Vercel
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-100 | **A Vercel publica só a `main` e a `staging`** (`git.deploymentEnabled` em `vercel.json`). Aprovado pelo autor. As branches criadas antes desta mudança seguem a regra antiga até recebê-la | O limite gratuito de 100 publicações por dia estourou em 27/12, e com ele estourado uma atualização da `main` pode não ir ao ar |

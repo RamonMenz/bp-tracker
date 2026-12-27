@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from 'react';
+import { useContext, useRef, useState, type RefObject } from 'react';
 import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { BpCategoryBadge } from '@/components/bp/BpCategoryBadge';
@@ -8,8 +8,10 @@ import { Card } from '@/components/ui/Card';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { Field } from '@/components/ui/Field';
 import { focusOnWeb } from '@/components/ui/focusOnWeb';
+import { ScrollAreaContext } from '@/components/ui/revealAboveKeyboard';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
+import { useRevealAboveKeyboard } from '@/components/ui/useRevealAboveKeyboard';
 import {
   ActivityIcon,
   CalendarDaysIcon,
@@ -17,7 +19,15 @@ import {
   ChevronDownIcon,
   TriangleAlertIcon,
 } from '@/components/ui/icons';
-import { NOTE_MAX_LENGTH } from '@/features/readings/reading.schema';
+import {
+  DIASTOLIC_MAX,
+  DIASTOLIC_MIN,
+  NOTE_MAX_LENGTH,
+  PULSE_MAX,
+  PULSE_MIN,
+  SYSTOLIC_MAX,
+  SYSTOLIC_MIN,
+} from '@/features/readings/reading.schema';
 import type { UseReadingFormResult } from '@/features/readings/useReadingForm';
 import { formatShortDateTime } from '@/lib/datetime';
 import { colors } from '@/theme/colors';
@@ -66,6 +76,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
   const diastolicRef = useRef<TextInput>(null);
   const pulseRef = useRef<TextInput>(null);
   const saveRef = useRef<View>(null);
+  useRevealAboveKeyboard(useContext(ScrollAreaContext), saveRef, form.canSubmit);
 
   return (
     <Card className="gap-4">
@@ -80,6 +91,8 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
           value={form.systolic}
           onChangeText={form.setSystolic}
           maxLength={3}
+          min={SYSTOLIC_MIN}
+          max={SYSTOLIC_MAX}
           reserveThreeDigits
           errorMessage={form.fieldErrors.systolic ?? undefined}
           onDigitsComplete={() => diastolicRef.current?.focus()}
@@ -95,6 +108,8 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
           value={form.diastolic}
           onChangeText={form.setDiastolic}
           maxLength={3}
+          min={DIASTOLIC_MIN}
+          max={DIASTOLIC_MAX}
           reserveThreeDigits
           errorMessage={form.fieldErrors.diastolic ?? undefined}
           onDigitsComplete={() => pulseRef.current?.focus()}
@@ -132,6 +147,8 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
             value={form.pulse}
             onChangeText={form.setPulse}
             maxLength={3}
+            min={PULSE_MIN}
+            max={PULSE_MAX}
             errorMessage={form.fieldErrors.pulse ?? undefined}
             returnKeyType="done"
             onSubmitEditing={() => focusOnWeb(saveRef)}

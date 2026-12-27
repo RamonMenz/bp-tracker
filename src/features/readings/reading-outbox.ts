@@ -167,7 +167,11 @@ export function recordInOutbox(uid: string, readingId: string, write: OutboxWrit
 }
 
 /** Escritas de uma execução anterior do app. Cada uma é entregue uma única vez por processo. */
-export async function takeInterruptedWrites(uid: string): Promise<InterruptedWrite[]> {
+export async function takeInterruptedWrites(
+  uid: string,
+  /** Chamado antes da entrega, com as medições corrigidas: uma correção só se aplica ao que o Firestore já conhece. */
+  prepareUpdates: (readingIds: ReadonlySet<string>) => Promise<void> = async () => undefined,
+): Promise<InterruptedWrite[]> {
   const storage = readingOutboxStorage;
   if (storage === null) return [];
   return enqueue(async () => {
@@ -186,6 +190,8 @@ export async function takeInterruptedWrites(uid: string): Promise<InterruptedWri
         confirm: () => confirmRevision(storage, uid, key, revision),
       });
     }
+    const updated = interrupted.filter(({ entry }) => entry.kind === 'update').map(({ readingId }) => readingId);
+    if (updated.length > 0) await prepareUpdates(new Set(updated));
     // O Histórico já pode mostrar a medição, vinda do servidor, durante esta leitura. Corrigida ou excluída
     // nesse meio-tempo, repetir a escrita antiga agora a poria depois da mudança e a desfaria.
     return interrupted.filter(({ key, revision }) => revisions.get(key) === revision);

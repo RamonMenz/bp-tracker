@@ -4,7 +4,7 @@ import { splitDetailLines, wrapTextByChars } from '@/lib/report/report-table';
 
 /**
  * Template do relatório para o Android (spec-relatorio-pdf §7.1/§7.2): HTML/CSS autocontido que o
- * `expo-print` converte em PDF pelo WebView do sistema. Só desenha o `ReportModel` — o mesmo
+ * módulo de impressão converte em PDF pelo WebView do sistema. Só desenha o `ReportModel` — o mesmo
  * modelo do jsPDF na Web —, sem nenhum cálculo clínico.
  *
  * Regras de segurança do template (PDF-11/12):
@@ -258,7 +258,7 @@ td.details { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-w
  * margem do `@page`, quando o motor as suporta (validar no WebView do aparelho).
  */
 export function buildReportHtml(model: ReportModel): string {
-  const { header, coverage, averages, warnings, chart, table, notes } = model;
+  const { header, coverage, averages, dayPartAverages, warnings, chart, table, notes } = model;
   const footerLeft = `Aferi — gerado em ${header.generatedAt} (${header.timeZone})`;
 
   const body = [
@@ -277,6 +277,9 @@ export function buildReportHtml(model: ReportModel): string {
 
     `<h2>Médias do intervalo</h2>`,
     ...averages.map((line) => paragraph(`${line.label}: ${line.value} (${line.denominator})`)),
+
+    `<h2>Médias por parte do dia</h2>`,
+    ...dayPartAverages.map((line) => paragraph(line)),
 
     `<h2>Tendência (médias diárias)</h2>`,
     chartSection(chart),

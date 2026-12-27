@@ -1,9 +1,11 @@
+import { useId } from 'react';
 import { TextInput, View, type TextInputProps } from 'react-native';
 
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
 import { Text } from './Text';
+import { invalidField } from './web-semantics';
 
 export interface FieldProps extends TextInputProps {
   label: string;
@@ -13,12 +15,14 @@ export interface FieldProps extends TextInputProps {
 export function Field({ label, errorMessage, className, ...inputProps }: FieldProps) {
   const scheme = useColorScheme();
   const hasError = Boolean(errorMessage);
+  const errorId = useId();
 
   return (
     <View className="gap-1.5">
       <Text variant="label">{label}</Text>
       <TextInput
         accessibilityLabel={label}
+        {...(hasError ? invalidField(errorId, errorMessage) : undefined)}
         // Deitado, o Android trocaria o app por um editor em branco, sem o rótulo do campo.
         disableFullscreenUI
         placeholderTextColor={colors[scheme].muted}
@@ -32,7 +36,7 @@ export function Field({ label, errorMessage, className, ...inputProps }: FieldPr
         {...inputProps}
       />
       {hasError ? (
-        <Text variant="caption" accessibilityRole="alert" color={colors[scheme].danger}>
+        <Text nativeID={errorId} variant="caption" accessibilityRole="alert" color={colors[scheme].danger}>
           {errorMessage}
         </Text>
       ) : null}

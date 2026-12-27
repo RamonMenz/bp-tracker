@@ -87,6 +87,8 @@ export interface ReportModel {
   stats: ReportStats;
   chart: ReportChart;
   averages: ReportAverageLine[];
+  /** Uma linha pronta para manhã, tarde e noite, sempre as três. */
+  dayPartAverages: string[];
   warnings: string[];
   table: {
     columns: readonly string[];
@@ -240,9 +242,38 @@ function buildAverages(stats: ReportStats, readingCount: number): ReportAverageL
   ];
 }
 
+const DAY_PARTS = ['Manhã (04:00 às 11:59)', 'Tarde (12:00 às 17:59)', 'Noite (18:00 às 03:59)'] as const;
+
+function dayPartOf(measuredAt: Date, timeZone: string): (typeof DAY_PARTS)[number] {
+  const time = formatTimeInZone(measuredAt, timeZone);
+
+  // A noite atravessa a meia-noite: fica também com o que vem antes das 04:00.
+  if (time < '04:00' || time >= '18:00') {
+    return DAY_PARTS[2];
+  }
+
+  return time < '12:00' ? DAY_PARTS[0] : DAY_PARTS[1];
+}
+
+/** Mesma regra das médias do intervalo (por registro), só que separada pelo horário da medição. */
+function buildDayPartAverages(readings: readonly Reading[], timeZone: string): string[] {
+  return DAY_PARTS.map((label) => {
+    const { systolic, diastolic } = computeReportStats(
+      readings.filter((reading) => dayPartOf(reading.measuredAt, timeZone) === label),
+    );
+
+    if (systolic.mean === null || diastolic.mean === null) {
+      return `${label}: sem registros`;
+    }
+
+    return `${label}: ${formatOneDecimal(systolic.mean)}/${formatOneDecimal(diastolic.mean)} mmHg (N = ${plural(systolic.n, 'registro', 'registros')})`;
+  });
+}
+
 function buildNotes(timeZone: string): string[] {
   return [
     'Médias do intervalo: média aritmética dos valores principais de cada registro; todos os registros têm o mesmo peso (não é média de médias diárias).',
+    'Médias por parte do dia: mesma regra, separando os registros pelo horário da medição.',
     'Sessão de duas leituras: o registro salvo (média da sessão) conta uma vez nas contagens e médias; as leituras individuais aparecem só como detalhe.',
     `Pulso ausente aparece como “${MISSING_VALUE}” e não entra no denominador da média de pulso.`,
     'Gráfico: cada ponto é a média diária dos valores principais dos registros do dia; dias sem medição não têm ponto (não equivalem a pressão zero) e as linhas só ligam dias consecutivos.',
@@ -311,6 +342,7 @@ export function buildReportModel(snapshot: ReportSourceSnapshot, period: ReportP
       stats,
       chart,
       averages: buildAverages(stats, readings.length),
+      dayPartAverages: buildDayPartAverages(readings, timeZone),
       warnings,
       table: {
         columns: REPORT_TABLE_COLUMNS,

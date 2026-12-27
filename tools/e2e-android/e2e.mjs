@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { after, afterEach, before, test } from 'node:test';
+import { after, afterEach, before, test as nodeTest } from 'node:test';
 
 import { admin, FIRESTORE, findUid, getDocument, listDocuments } from '../e2e-web/harness.mjs';
 
@@ -15,6 +15,11 @@ const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-android-evidence';
 // O anexo da execução exige login no GitHub; com isto, as capturas e o PDF saem também no log, em base64.
 const PRINTS_EVIDENCE = Boolean(process.env.E2E_PRINT_EVIDENCE);
 const OPENINGS = Number(process.env.E2E_OPENINGS || 12);
+// A bateria completa corre em três emuladores (E2E_PART de 1 a 3); sem E2E_PART, tudo corre num só. As telas, mais
+// demoradas, não dependem dos outros testes, que ficam juntos na parte 1 porque um aproveita o que o anterior deixou.
+const PART = process.env.E2E_PART;
+const inPart = part => (!PART || PART === part ? nodeTest : () => {});
+const test = inPart('1');
 const KEYCODE_HOME = '3';
 const KEYCODE_BACK = '4';
 const KEYCODE_DELETE = '67';
@@ -32,6 +37,7 @@ const decode = value => value
   .replaceAll('&quot;', '"').replaceAll('&apos;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 
 const ANR_DIALOG = /isn't responding$/;
+const APP_ANR_DIALOG = /^Aferi isn't responding$/;
 let anrCount = 0;
 // O uiautomator só lê a tela depois de 1 s sem mudança.
 let busyReads = 0;
@@ -55,12 +61,24 @@ function readScreen() {
   // Um aviso de "não está respondendo" cobre a tela até alguém escolher. Esperar é o que uma pessoa
   // faria; o aviso não é escondido: sai contado no log, com o motivo dado pelo Android.
   const has = target => elements.find(({ names }) => names.some(name => matches(name, target)));
-  const wait = has(ANR_DIALOG) && has('Wait');
-  if (!wait) return elements;
-  anrCount += 1;
-  report(`# ANR ${anrCount}: ${has(ANR_DIALOG).names.join(' ')}`);
-  shell('input', 'tap', String(wait.x), String(wait.y));
+  const isFromApp = has(APP_ANR_DIALOG) !== undefined;
+  // Nos Androids mais novos, quem trava é a tela inicial do emulador: não conta, e só fechá-la acaba com o aviso.
+  const answer = has(ANR_DIALOG) && has(isFromApp ? 'Wait' : 'Close app');
+  if (!answer) return elements;
+  if (isFromApp) anrCount += 1;
+  report(`# ANR ${isFromApp ? anrCount : 'de fora do app'}: ${has(ANR_DIALOG).names.join(' ')}`);
+  shell('input', 'tap', String(answer.x), String(answer.y));
   return [];
+}
+
+/** Para uma leitura avulsa, fora de `until`: o Android às vezes devolve a tela vazia. */
+function readSettledScreen() {
+  for (let attempt = 1; attempt <= 10; attempt += 1) {
+    const screen = readScreen();
+    if (screen.length > 0) return screen;
+    shell('sleep', '1');
+  }
+  return assert.fail('a leitura da tela voltou vazia dez vezes seguidas');
 }
 
 const matches = (name, target) => (typeof target === 'string' ? name === target : target.test(name));
@@ -102,6 +120,9 @@ const scrollUp = () => drag(0.37, 0.58);
 const waitFor = (target, { timeout, scroll = false } = {}) =>
   until(`aparece ${target}`, shows(target), { timeout, act: () => { if (scroll) scrollDown(); } });
 
+/** Nenhum alvo do app é tão baixo: com menos que isto à vista, está cortado. */
+const MIN_VISIBLE_PX = 24;
+
 /**
  * Toca em `target` e só segue quando `isDone` vale. Um aviso do Android pode aparecer entre a leitura
  * da tela e o toque e ficar com ele; por isso o toque é repetido se nada mudar em 10 s. `search` rola a
@@ -116,10 +137,11 @@ function tap(target, isDone, { timeout = 90_000, search } = {}) {
     timeout,
     act: (screen) => {
       const [element] = pick(screen, target);
-      // Meio escondido atrás da barra de abas, o toque cairia nela.
+      // Meio escondido atrás da barra de abas, o toque cairia nela; numa nesga de poucos pixels, cairia na borda.
       const [tab] = pick(screen, /^Ajustes/);
-      if (element && tab && element.top < tab.top && element.bottom > tab.top - 20) {
-        scrollDown();
+      const isSliver = element && element.bottom - element.top < MIN_VISIBLE_PX;
+      if (element && tab && element.top < tab.top && (isSliver || element.bottom > tab.top - 20)) {
+        if (element.y > display.height / 2) scrollDown(); else scrollUp();
       } else if (element && Date.now() - lastTap > 10_000) {
         pressAt(element);
         lastTap = Date.now();
@@ -165,8 +187,12 @@ async function fill(label, value) {
       return undefined;
     },
   });
-  // Só fecha o teclado; sem ele aberto, Voltar sairia do app.
-  if (isKeyboardOpen()) shell('input', 'keyevent', KEYCODE_BACK);
+  // Só fecha o teclado; sem ele aberto, Voltar sairia do app. O avanço para o campo seguinte pode
+  // chegar depois do primeiro Voltar e abri-lo de novo.
+  for (let attempt = 0; attempt < 5 && isKeyboardOpen(); attempt += 1) {
+    shell('input', 'keyevent', KEYCODE_BACK);
+    await sleep(700);
+  }
 }
 
 /**
@@ -193,6 +219,7 @@ let hasStuckReport = false;
 const SDK = Number(shell('getprop', 'ro.build.version.sdk'));
 const ANDROID_11 = 30;
 const ANDROID_12 = 31;
+const ANDROID_13 = 33;
 
 function setAirplaneMode(isOn) {
   if (SDK >= ANDROID_11) return shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
@@ -343,7 +370,7 @@ const luminance = rgb => rgb
   .map(value => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
   .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
 
-/** Contraste entre a cor de fundo de um retângulo da tela e o ponto que mais se destaca dela. */
+/** Cor de fundo de um retângulo da tela (0 é preto, 1 é branco) e o contraste do ponto que mais se destaca dela. */
 function contrastIn(pixels, [left, top, right, bottom]) {
   const width = pixels.readUInt32LE(0);
   const counts = new Map();
@@ -355,23 +382,49 @@ function contrastIn(pixels, [left, top, right, bottom]) {
   }
   const [[background]] = [...counts].sort((a, b) => b[1] - a[1]);
   const [base, ...others] = [background, ...counts.keys()].map(color => luminance([color >> 16, (color >> 8) & 255, color & 255]));
-  return Math.max(...others.map(other => (Math.max(base, other) + 0.05) / (Math.min(base, other) + 0.05)));
+  return { base, contrast: Math.max(...others.map(other => (Math.max(base, other) + 0.05) / (Math.min(base, other) + 0.05))) };
+}
+
+/** Relógio e botões do sistema: legíveis e, no tema escuro, sobre fundo escuro. */
+function checkSystemBars(name, theme) {
+  const pixels = readBytes('screencap');
+  for (const [bar, area] of [['relógio', [40, 30, 170, 105]], ['botões do sistema', [180, 2290, 900, 2385]]]) {
+    const { base, contrast } = contrastIn(pixels, area);
+    const result = `${name}, tema ${theme}: ${bar} com contraste ${contrast.toFixed(1)}, fundo ${base.toFixed(2)}`;
+    report(`# ${result}`);
+    if (contrast < 3 || (theme === 'escuro' && base > 0.2)) themeProblems.push(result);
+  }
+}
+
+/** `primary` de src/theme/colors.ts. */
+const PRIMARY = { claro: 0x2563eb, escuro: 0x60a5fa };
+
+/** Calendário e relógio do Android no azul do app; a tela atrás deles está escurecida, com outros tons. */
+function checkPickerColor(name, theme) {
+  capture(`${name}-aberto-${theme}`);
+  const pixels = readBytes('screencap');
+  let count = 0;
+  for (let offset = 16; offset + 3 < pixels.length; offset += 4) if (pixels.readUIntBE(offset, 3) === PRIMARY[theme]) count += 1;
+  const result = `${name}, tema ${theme}: ${count} pontos no azul do app`;
+  report(`# ${result}`);
+  if (count < 1000) themeProblems.push(result);
+}
+
+/** No Android 10, o emulador só obedece ao administrador: sem isso, respondia "no" e tudo era conferido no claro. */
+function setSystemTheme(isNight) {
+  const answer = shell('su', '0', 'cmd', 'uimode', 'night', isNight);
+  assert.match(answer, new RegExp(`Night mode: ${isNight}`), 'o Android troca o tema');
 }
 
 /** Captura a tela aberta nos dois temas do Android e confere o relógio e os botões do sistema. */
 async function captureThemes(name) {
   for (const [theme, isNight] of [['claro', 'no'], ['escuro', 'yes']]) {
-    shell('cmd', 'uimode', 'night', isNight);
+    setSystemTheme(isNight);
     await sleep(2500);
     capture(`${name}-${theme}`);
-    const pixels = readBytes('screencap');
-    for (const [bar, area] of [['relógio', [40, 30, 170, 105]], ['botões do sistema', [180, 2290, 900, 2385]]]) {
-      const contrast = contrastIn(pixels, area);
-      report(`# ${name}, tema ${theme}: ${bar} com contraste ${contrast.toFixed(1)}`);
-      if (contrast < 3) themeProblems.push(`${name}, tema ${theme}: ${bar} com contraste ${contrast.toFixed(1)}`);
-    }
+    checkSystemBars(name, theme);
   }
-  shell('cmd', 'uimode', 'night', 'no');
+  setSystemTheme('no');
   await sleep(1500);
 }
 const themeProblems = [];
@@ -423,6 +476,22 @@ test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma �
   await waitFor(/^125 por 85(?!.*pendente)/i);
 });
 
+test('depois da primeira medição, Registrar convida a ligar os lembretes com um toque', async () => {
+  openApp();
+  await tap(/^Registrar/, screen => shows('Registrar medição')(screen) && shows('Ligar lembretes')(screen), { search: scrollUp });
+  capture('convite-lembretes');
+  const answer = await tap('Ligar lembretes', screen => shows(ALLOW)(screen) || isGone('Ligar lembretes')(screen));
+  if (shows(ALLOW)(answer)) await tap(ALLOW, screen => isGone(ALLOW)(screen) && isGone('Ligar lembretes')(screen));
+  const times = () => [...new Set([...scheduledReminders().keys()].map(alarm => alarm.slice(-5)))].sort().join();
+  await until('os três horários estão agendados', () => times() === '08:00,14:00,20:00');
+
+  // Desligados de propósito, o convite não volta; os testes seguintes começam sem lembretes.
+  await tap(/^Ajustes/, isSwitchOn('Ativar notificações de lembrete'), { search: scrollUp });
+  await tap('Ativar notificações de lembrete', isSwitchOff('Ativar notificações de lembrete'));
+  await until('nada fica agendado', () => scheduledReminders().size === 0);
+  await tap(/^Registrar/, screen => shows('Registrar medição')(screen) && isGone('Ligar lembretes')(screen), { search: scrollUp });
+});
+
 test('reabrir sem rede, várias vezes seguidas, não trava o app', async () => {
   setAirplaneMode(true);
   await sleep(3000);
@@ -437,8 +506,9 @@ test('reabrir sem rede, várias vezes seguidas, não trava o app', async () => {
     }
   }
   assert.equal(anrCount, 0, 'nenhum aviso de "não está respondendo"');
-  // O cache do Firestore não sobrevive ao fechamento: sem rede, a lista vazia não é conta vazia.
-  await tap(/^Histórico/, shows(/^Suas medições não carregaram/i), { timeout: 180_000 });
+  // O Firestore esquece tudo ao fechar; a lista vem da cópia do aparelho, com o aviso de que pode faltar algo.
+  await tap(/^Histórico/, shows(/^125 por 85(?!.*pendente)/i), { timeout: 180_000 });
+  await waitFor(/^Sem resposta do servidor/, { scroll: true });
   setAirplaneMode(false);
   await waitFor(/^125 por 85(?!.*pendente)/i);
 });
@@ -502,6 +572,21 @@ test('Voltar na edição leva ao Histórico e descarta o que foi digitado', asyn
   await waitFor(/^125 por 85.*medido às/);
 });
 
+test('o número pela metade só é acusado depois de fechar o teclado', async () => {
+  await restartApp();
+  const field = screen => pick(screen, 'Sistólica').find(({ isField }) => isField);
+  pressAt(field(await until('o campo', field)));
+  await until('o teclado', isKeyboardOpen);
+  shell('input', 'text', '12');
+  const typed = await until('digitado', screen => field(screen)?.text === '12');
+  assert.ok(isGone(/^Informe um valor/)(typed), 'nada é acusado no meio da digitação');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await waitFor(/^Informe um valor/);
+  await restartApp();
+});
+
+let isOfferAnswered = PART !== '2' && PART !== '3';
+
 /** Medições antigas, gravadas direto no servidor: longe dos lembretes que os testes seguintes conferem. */
 async function withOldReadings(run) {
   const uid = await findUid('android@example.com');
@@ -515,9 +600,28 @@ async function withOldReadings(run) {
     await admin(`${FIRESTORE}/users/${uid}/readings?documentId=antiga${index}`, { method: 'POST', body: JSON.stringify({ fields }) });
   }
   try {
+    // Na parte 1, o teste do convite já o respondeu; nas outras, ele empurraria o formulário para fora da tela.
+    if (!isOfferAnswered) {
+      shell('settings', 'put', 'system', 'font_scale', '2.0');
+      try {
+        await restartApp();
+        const screen = await waitFor('Ligar lembretes');
+        capture('convite-letra-2.0');
+        const heightOf = label => Math.max(0, ...pick(screen, label).filter(({ text }) => text).map(({ top, bottom }) => bottom - top));
+        const [line, offer] = [heightOf('Agora não'), heightOf('Ligar lembretes')];
+        report(`# convite com a letra no máximo: ${offer} px de texto, em linhas de ${line} px`);
+        assert.ok(line > 0 && offer > 0, 'os dois textos do convite são lidos');
+        assert.ok(offer < line * 1.5, 'com a letra no máximo, "Ligar lembretes" cabe numa linha, sem partir a palavra');
+      } finally {
+        shell('settings', 'put', 'system', 'font_scale', '1.0');
+      }
+      await restartApp();
+      await tap('Agora não', isGone('Agora não'));
+      isOfferAnswered = true;
+    }
     await run();
   } finally {
-    shell('cmd', 'uimode', 'night', 'no');
+    setSystemTheme('no');
     // Também as que o teste salvou pela tela.
     const added = (await listDocuments(`users/${uid}/readings`)).filter(({ name }) => !existing.has(name));
     for (const { name } of added) await admin(`${FIRESTORE}/${name.split('/documents/')[1]}`, { method: 'DELETE' });
@@ -549,7 +653,7 @@ test('CSV e PDF chegam à folha de compartilhamento com as medições', () => wi
   await waitFor('Gerar relatório PDF');
 
   await tap('Gerar relatório PDF', shows('Preparar relatório'));
-  // SIGUSR1 pede ao Android que limpe a memória do app: o expo-print perde o PDF que está montando.
+  // SIGUSR1 pede ao Android que limpe a memória do app: sem quem a segure, a página que monta o PDF se perde.
   spawn('adb', ['shell', `P=$(pidof ${PACKAGE}); for i in $(seq 1 70); do kill -10 $P; sleep 0.1; done`], { stdio: 'ignore' });
   await tap('Preparar relatório', shows('Salvar ou compartilhar PDF'), { timeout: 120_000 });
   capture('revisao-pdf');
@@ -606,16 +710,25 @@ async function openKeyboard(target) {
 }
 
 for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
-  test(`com a letra ${size}, o teclado não cobre o campo em uso e nada sai da tela`, () => withOldReadings(async () => {
+  inPart(size === 'normal' ? '2' : '3')(`com a letra ${size}, o teclado não cobre o campo em uso e nada sai da tela`, () => withOldReadings(async () => {
     const problems = [];
     const checkField = (label) => {
-      const field = pick(readScreen(), label).find(({ isField }) => isField);
+      const field = pick(readSettledScreen(), label).find(({ isField }) => isField);
       const top = keyboardTop();
       report(`# ${label}: campo de ${field?.top} a ${field?.bottom}, teclado em ${top}`);
       if (!field || top === null || field.bottom > top) problems.push(`${label} atrás do teclado (${field?.bottom} > ${top})`);
     };
+    // Só na letra normal: com ela no máximo, o campo e o botão não cabem juntos acima do teclado.
+    const checkSave = async (label, name) => {
+      await sleep(2000);
+      shot(`${name}-salvar`);
+      const button = pick(readSettledScreen(), label)[0];
+      const top = keyboardTop();
+      report(`# ${label}: de ${button?.top} a ${button?.bottom}, teclado em ${top}`);
+      if (scale === '1.0' && (!button || top === null || button.bottom > top)) problems.push(`${label} atrás do teclado (${button?.bottom} > ${top})`);
+    };
     const checkSides = (where) => {
-      for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${where}: "${text}" encosta na borda`);
+      for (const { text, left, right } of readSettledScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${where}: "${text}" encosta na borda`);
     };
     const shot = name => capture(`letra-${scale}-${name}`);
     shell('settings', 'put', 'system', 'font_scale', scale);
@@ -625,8 +738,8 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       shot('registrar');
       checkSides('Registrar');
       // Arrastar a página com o dedo sobre um campo de número também precisa rolá-la.
-      const heading = () => pick(readScreen(), 'Nova medição')[0]?.top;
-      const field = pick(readScreen(), 'Sistólica').find(({ isField }) => isField);
+      const heading = () => pick(readSettledScreen(), 'Nova medição')[0]?.top;
+      const field = pick(readSettledScreen(), 'Sistólica').find(({ isField }) => isField);
       const before = heading();
       shell('input', 'swipe', String(field.x), String(field.y), String(field.x), String(field.y - 400), '300');
       await sleep(1500);
@@ -649,7 +762,8 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       await sleep(1500);
       checkField('Diastólica');
       shell('input', 'text', '118');
-      await sleep(1000);
+      await checkSave('Salvar medição', 'registrar');
+      checkField('Diastólica');
       shell('input', 'keyevent', KEYCODE_BACK);
       // Com a letra no máximo, os campos abrem um abaixo do outro, fora da vista.
       await tap('Pulso e observação', screen => pick(screen, 'Observação').some(({ isField }) => isField), { search: scrollDown });
@@ -670,6 +784,12 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
         checkField(label);
         shell('input', 'keyevent', KEYCODE_BACK);
       }
+      await openKeyboard('Sistólica');
+      shell('input', 'text', '178');
+      await sleep(1000);
+      shell('input', 'text', '98');
+      await checkSave('Salvar segunda medição', 'segunda');
+      shell('input', 'keyevent', KEYCODE_BACK);
       await cancelDialog();
 
       await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
@@ -709,7 +829,7 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
   }));
 }
 
-test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas', () => withOldReadings(async () => {
+inPart('3')('nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas', () => withOldReadings(async () => {
   await restartApp();
   await captureThemes('registrar');
   await fill('Sistólica', '188');
@@ -730,6 +850,8 @@ test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em t
   await tap('Personalizado', shows(/^Início do período/));
   await captureThemes('csv');
   await tap(/^Início do período/, shows(/^OK$/i));
+  await sleep(1500);
+  checkPickerColor('calendário', 'claro');
   await captureThemes('calendario');
   shell('input', 'keyevent', KEYCODE_BACK);
   await tap('Cancelar', isGone('Personalizado'));
@@ -752,15 +874,57 @@ test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em t
     await captureThemes(`boas-vindas-${index + 2}`);
   }
   await tap('Começar a registrar', shows(/^Ajustes/));
+
+  const checkClock = async (theme) => {
+    await tap(/^Horário 1/, shows(/^OK$/i));
+    await sleep(1500);
+    checkPickerColor('relógio de Ajustes', theme);
+    shell('input', 'keyevent', KEYCODE_BACK);
+    await waitFor(/^Horário 1/);
+  };
+
+  // O escuro escolhido no app, com o Android no claro: na hora, ao reabrir, nos diálogos e no calendário.
+  const chooseTheme = async (label) => {
+    await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+    await waitFor(label, { scroll: true });
+    await tap(label, screen => pick(screen, label).some(({ isChecked }) => isChecked));
+    await sleep(2500);
+  };
+  await chooseTheme('Escuro');
+  try {
+    const check = async (name) => {
+      await sleep(2500);
+      capture(`${name}-escuro`);
+      checkSystemBars(name, 'escuro');
+    };
+    await check('so-no-app');
+    await restartApp();
+    await check('so-no-app-ao-abrir');
+    await tap(/^Histórico/, shows(/^18\d por 11\d/), { timeout: 120_000 });
+    await tap('Exportar CSV', shows('Personalizado'));
+    await check('so-no-app-dialogo');
+    await tap('Personalizado', shows(/^Início do período/));
+    await tap(/^Início do período/, shows(/^OK$/i));
+    await sleep(1500);
+    checkPickerColor('calendário', 'escuro');
+    shell('input', 'keyevent', KEYCODE_BACK);
+    await cancelDialog();
+    await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+    await checkClock('escuro');
+  } finally {
+    await chooseTheme('Automático');
+  }
+  await until('o topo de Ajustes', shows(/^Horário 1/), { act: scrollUp });
+  await checkClock('claro');
   assert.deepEqual(themeProblems, []);
 }));
 
-test('num celular pequeno com gestos e letra no máximo, todas as telas podem ser usadas', () => withOldReadings(async () => {
+inPart('2')('num celular pequeno com gestos e letra no máximo, todas as telas podem ser usadas', () => withOldReadings(async () => {
   const problems = [];
   const show = async (name) => {
     await sleep(1500);
     capture(`pequeno-${name}`);
-    for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${name}: "${text}" encosta na borda`);
+    for (const { text, left, right } of readSettledScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${name}: "${text}" encosta na borda`);
   };
   // 360 x 760 dp, a largura dos celulares de entrada.
   display = { width: 720, height: 1520 };
@@ -839,16 +1003,16 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
   }
 }));
 
-test('com o celular deitado, o que foi digitado continua e dá para terminar a medição', () => withOldReadings(async () => {
+inPart('3')('com o celular deitado, o que foi digitado continua e dá para terminar a medição', () => withOldReadings(async () => {
   const problems = [];
   const show = async (name) => {
     await sleep(1500);
     capture(`deitado-${name}`);
-    for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${name}: "${text}" encosta na borda`);
+    for (const { text, left, right } of readSettledScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${name}: "${text}" encosta na borda`);
   };
   // Um teclado de tela cheia esconderia o rótulo, e daria para trocar um número pelo outro.
   const checkField = (where) => {
-    const field = pick(readScreen(), 'Diastólica').find(({ isField }) => isField);
+    const field = pick(readSettledScreen(), 'Diastólica').find(({ isField }) => isField);
     report(`# deitado, ${where}: Diastólica de ${field?.top} a ${field?.bottom}, teclado em ${keyboardTop()}`);
     if (!field || field.bottom > keyboardTop()) problems.push(`${where}: Diastólica atrás do teclado`);
   };
@@ -919,18 +1083,24 @@ const isSwitchOff = label => screen => shows(label)(screen) && !isSwitchOn(label
 // O tema do Android decide se o botão sai em maiúsculas.
 const ALLOW = /^Allow$/i;
 
-test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', async () => {
-  assertTimezone();
-  openApp(); // o teste anterior sai do app com Voltar
-  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+/** Em Ajustes. Não faz nada se os lembretes já estiverem ligados. */
+async function turnRemindersOn() {
   // Sem salvar nada antes: ligar já vale para os três horários que a tela mostra ativos.
   const permission = () => /POST_NOTIFICATIONS: granted=\w+/.exec(shell('dumpsys', 'package', PACKAGE))?.[0] ?? 'POST_NOTIFICATIONS ausente';
   report(`# antes de ligar: ${permission()}`);
+  if (isSwitchOn('Ativar notificações de lembrete')(readSettledScreen())) return;
   // Com a permissão já dada, o Android não pergunta: insistir no toque desligaria os lembretes.
   const isOn = isSwitchOn('Ativar notificações de lembrete');
   const screen = await tap('Ativar notificações de lembrete', current => shows(ALLOW)(current) || isOn(current));
   if (shows(ALLOW)(screen)) await tap(ALLOW, isOn);
   report(`# depois de ligar: ${permission()}`);
+}
+
+test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', async () => {
+  assertTimezone();
+  openApp(); // o teste anterior sai do app com Voltar
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+  await turnRemindersOn();
   // Antes do Android 12 não há permissão a pedir: os avisos já nascem exatos.
   await waitForReminders('o aviso das 14:00 de hoje não está agendado', WITHOUT_NEXT, { timing: SDK >= ANDROID_12 ? 'pode atrasar' : 'exato' });
 
@@ -940,11 +1110,12 @@ test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', asyn
 });
 
 test('a permissão de alarmes aberta por Ajustes torna os avisos exatos', async () => {
-  if (SDK < ANDROID_12) return assert.ok(isGone('Permitir avisos na hora certa')(readScreen()), 'não há o que permitir nesta versão');
+  if (SDK < ANDROID_12) return assert.ok(isGone('Permitir avisos na hora certa')(readSettledScreen()), 'não há o que permitir nesta versão');
   await tap('Permitir avisos na hora certa', shows(/^Alarms & reminders$/i));
   await tap('Aferi', shows(/^Allow setting alarms and reminders/i));
   await tap(/^Allow setting alarms and reminders/i, () => /allow/.test(shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM')));
   openApp();
+  await until('o pedido some depois de permitir', screen => isSwitchOn('Ativar notificações de lembrete')(screen) && isGone('Permitir avisos na hora certa')(screen));
   return waitForReminders('os avisos são exatos', WITHOUT_NEXT, { timing: 'exato' });
 });
 
@@ -955,7 +1126,7 @@ test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app 
   await sleep(3000);
   await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
   await tap('Ativar horário 1', isSwitchOff('Ativar horário 1'));
-  await tap('Salvar horários', shows(/^Sem resposta do servidor\. A mudança já vale neste aparelho/));
+  await waitFor(/^Sem resposta do servidor\. A mudança já vale neste aparelho/);
   await until('a agenda perde as 08:00 sem rede', isWithoutMorning);
 
   // Forçar a parada também apaga os alarmes do Android: só a cópia no aparelho os refaz sem rede.
@@ -976,8 +1147,38 @@ test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app 
   await until('o aviso de envio pendente some', isGone(/^Sem resposta do servidor/));
 
   await tap('Ativar horário 1', isSwitchOn('Ativar horário 1'));
-  await tap('Salvar horários', () => times().includes('08:00'));
   await waitForReminders('os três horários voltaram', WITHOUT_NEXT);
+});
+
+test('com as notificações bloqueadas no Android, Registrar avisa e leva a permitir', async () => {
+  const MASTER = /^(All Aferi notifications|Show notifications)/i;
+  // Até o Android 12, bloquear esconde os canais do app. Depois há uma permissão, e a tela do 16 nem lista os canais ao abrir.
+  const isAllowed = screen => (SDK >= ANDROID_13
+    ? /POST_NOTIFICATIONS: granted=true/.test(shell('dumpsys', 'package', PACKAGE))
+    : shows(/^Lembretes de medição/)(screen));
+  openApp();
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+  await turnRemindersOn();
+  await sleep(3000);
+  const planned = [...scheduledReminders().keys()];
+  shell('am', 'start', '-a', 'android.settings.APP_NOTIFICATION_SETTINGS', '--es', 'android.provider.extra.APP_PACKAGE', PACKAGE);
+  await waitFor(MASTER);
+  await tap(MASTER, screen => shows(MASTER)(screen) && !isAllowed(screen));
+
+  openApp();
+  // Ajustes mostra o mesmo aviso: só o título diz em que tela se está.
+  await tap(/^Registrar/, screen => shows('Registrar medição')(screen) && shows('Permitir notificações')(screen), { search: scrollUp });
+  capture('lembretes-bloqueados');
+  // O Android 13+ ainda pode perguntar; antes disso, só a tela de notificações do app libera.
+  const answer = await tap('Permitir notificações', screen => shows(ALLOW)(screen) || shows(MASTER)(screen));
+  if (shows(ALLOW)(answer)) {
+    await tap(ALLOW, isGone(ALLOW));
+  } else {
+    await tap(MASTER, isAllowed);
+    shell('input', 'keyevent', KEYCODE_BACK);
+  }
+  await until('o aviso some ao voltar', screen => isGone('Permitir notificações')(screen) && shows('Registrar medição')(screen));
+  await waitForReminders('os lembretes continuam agendados', planned);
 });
 
 /** Toca no aviso que está na barra: o formulário abre já com o teclado. */
@@ -1042,4 +1243,110 @@ test('o lembrete seguinte, com o app ainda aberto, também abre com o teclado', 
   await waitForTray('o aviso das 08:00 do dia seguinte está na barra', () => isInTray('reminder-08:00'));
   assert.equal(isKeyboardOpen(), false, 'fora do app, o teclado está fechado');
   await openReminder();
+});
+
+test('"Lembrar em 30 min" adia o aviso com o app fechado, e medir antes cancela o adiado', async () => {
+  const snooze = async (identifier, name) => {
+    shell('cmd', 'statusbar', 'expand-notifications');
+    await waitFor(/^Lembrar em 30 min$/i);
+    capture(name);
+    await tap(/^Lembrar em 30 min$/i, () => !isInTray(identifier));
+  };
+  const extra = () => [...scheduledReminders().keys()].filter(alarm => !/(08|14|20):00$/.test(alarm));
+
+  shell('cmd', 'statusbar', 'collapse');
+  shell('input', 'keyevent', KEYCODE_HOME);
+  await sleep(2000);
+  // Como o Android faz para liberar memória; o `force-stop` apagaria os avisos.
+  shell('am', 'kill', PACKAGE);
+  await advanceClockTo(24 + 14);
+  await waitForTray('o aviso das 14:00 está na barra', () => isInTray('reminder-14:00'));
+  await snooze('reminder-14:00', 'lembrete-na-barra');
+  await until('há um aviso para 30 minutos depois', () => /^1 14:3\d$/.test(extra().join()));
+  assert.equal(scheduledReminders().get(extra()[0]), 'exato');
+  assert.doesNotMatch(shell('dumpsys', 'activity', 'activities'), new RegExp(`Resumed.*${PACKAGE}/`), 'o app não abriu');
+
+  await advanceClockTo(24 + 14.6);
+  await waitForTray('o aviso adiado está na barra', () => isInTray('reminder-snoozed'));
+  await snooze('reminder-snoozed', 'lembrete-adiado');
+  await until('pode ser adiado de novo', () => /^1 15:0\d$/.test(extra().join()));
+
+  shell('cmd', 'statusbar', 'collapse');
+  openApp();
+  await waitFor(/^Ajustes/, { search: scrollUp });
+  assert.equal(extra().length, 1, 'abrir o app sem medir mantém o aviso adiado');
+  await fill('Sistólica', '121');
+  await fill('Diastólica', '79');
+  await tap('Salvar medição', shows('Não, obrigado'), { timeout: 180_000 });
+  await until('medir cancela o aviso adiado', () => extra().length === 0);
+  await tap('Não, obrigado', isGone('Não, obrigado'));
+});
+
+// Por último: reiniciar o aparelho zera o relógio adiantado e as notificações dos testes anteriores.
+test('depois de atualizar o app e de reiniciar o celular, os lembretes chegam sem abrir o app', async () => {
+  shell('cmd', 'statusbar', 'collapse');
+  await becomeRoot();
+  shell('date', `@${Math.floor(Date.now() / 1000)}`);
+  // O emulador volta a UTC ao reiniciar; um celular guarda o fuso.
+  shell('cmd', 'alarm', 'set-timezone', 'Etc/GMT');
+  offsetHours = 0;
+  if (SDK >= ANDROID_12) shell('appops', 'set', PACKAGE, 'SCHEDULE_EXACT_ALARM', 'allow');
+  closeApp();
+  openApp();
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+  await turnRemindersOn();
+  // A agenda é refeita ao abrir: espera ela parar de mudar.
+  await sleep(5000);
+  const planned = [...scheduledReminders().keys()];
+  report(`# agenda antes: ${planned.sort().join(', ')}`);
+  assert.ok(['08:00', '14:00', '20:00'].every(time => planned.some(alarm => alarm.endsWith(time))), 'os três horários estão agendados');
+  shell('input', 'keyevent', KEYCODE_HOME);
+
+  adb('install', '-r', APK);
+  await waitForReminders('a agenda sobrevive à atualização do app', planned, { timing: 'exato' });
+
+  // Como no menu do celular: o `adb reboot` não espera o Android gravar as permissões.
+  try {
+    shell('svc', 'power', 'reboot');
+  } catch {
+    report('# a conexão caiu com o reinício, como esperado');
+  }
+  await sleep(10_000);
+  adb('wait-for-device');
+  const deadline = Date.now() + 240_000;
+  const hasBooted = () => {
+    try {
+      return shell('getprop', 'sys.boot_completed').trim() === '1';
+    } catch {
+      return false; // o adb ainda está voltando
+    }
+  };
+  while (!hasBooted()) {
+    assert.ok(Date.now() < deadline, 'o Android deveria terminar de reiniciar');
+    await sleep(3000);
+  }
+  // O Android avisa os apps aos poucos depois de ligar.
+  await sleep(45_000);
+  assertTimezone();
+  if (SDK >= ANDROID_12) report(`# alarmes exatos depois de reiniciar: ${shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM').trim()}`);
+  await waitForReminders('a agenda volta depois de reiniciar o celular', planned, { timing: 'exato' });
+
+  // Chaves "dia HH:MM", na ordem em que os avisos tocam.
+  const [day, hour] = planned.sort()[0].split(/[ :]/).map(Number);
+  await advanceClockTo(day * 24 + hour);
+  await waitForTray('o aviso seguinte chega sem ninguém abrir o app', () =>
+    new RegExp(`NotificationRecord\\(.*pkg=${PACKAGE} .*tag=reminder-`).test(shell('dumpsys', 'notification', '--noredact')));
+  assert.doesNotMatch(shell('dumpsys', 'activity', 'activities'), new RegExp(`${PACKAGE}/\\.MainActivity`), 'nenhuma tela do app foi aberta');
+});
+
+test('depois de mudar o fuso, os lembretes seguem o horário novo sem abrir o app', async () => {
+  const times = () => [...new Set([...scheduledReminders().keys()].map(alarm => alarm.slice(-5)))].sort().join();
+  assert.equal(times(), '08:00,14:00,20:00', 'antes de mudar, os três horários estão certos');
+  // Cinco horas à frente: sem refazer a agenda, os avisos passariam a 13:00, 19:00 e 01:00.
+  offsetHours = 5;
+  shell('cmd', 'alarm', 'set-timezone', 'Etc/GMT-5');
+  assertTimezone();
+  await until('os três horários valem no fuso novo', () => times() === '08:00,14:00,20:00', { timeout: 60_000 });
+  assert.ok([...scheduledReminders().values()].every(timing => timing === 'exato'), 'os avisos continuam exatos');
+  assert.doesNotMatch(shell('dumpsys', 'activity', 'activities'), new RegExp(`${PACKAGE}/\\.MainActivity`), 'nenhuma tela do app foi aberta');
 });

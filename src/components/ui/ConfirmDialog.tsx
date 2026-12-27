@@ -1,5 +1,6 @@
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
+import { AppModal } from './AppModal';
 import { Button } from './Button';
 import { Card } from './Card';
 import { DialogBackdrop } from './DialogBackdrop';
@@ -49,7 +50,7 @@ export function ConfirmDialog({
   const handleDismiss = isBusy ? () => undefined : (onCancel ?? onConfirm);
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       aria-label={title}
       transparent
@@ -91,6 +92,6 @@ export function ConfirmDialog({
           </ScrollView>
         </Card>
       </DialogBackdrop>
-    </Modal>
+    </AppModal>
   );
 }

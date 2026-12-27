@@ -17,7 +17,9 @@ const mockPush = jest.fn();
 
 jest.mock('@/features/auth/useSession', () => ({ useSession: () => ({ sessionEpoch: null }) }));
 
+let mockIsFocused = true;
 jest.mock('expo-router', () => ({
+  useIsFocused: () => mockIsFocused,
   useRouter: () => ({ push: mockPush }),
 }));
 
@@ -115,9 +117,10 @@ const READING: ReadingListItem = {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockIsFocused = true;
 
   useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: true });
-  useReadingsTrend.mockReturnValue({ trend7d: [], trend30d: [], isLoading: false, error: null });
+  useReadingsTrend.mockReturnValue({ trend7d: [], trend30d: [], average7d: null, average30d: null, isLoading: false, error: null });
   useExportCsv.mockReturnValue({ exportCsv: jest.fn(), isExporting: false, error: null, incompleteWarning: null });
   useDeleteReading.mockReturnValue({ deleteReading: deleteReadingMock, deletingIds: new Set(), error: null });
   prepareReportMock.mockResolvedValue(true);
@@ -400,6 +403,13 @@ it('à meia-noite, "Hoje" vira "Ontem" sem precisar de outra medição', async (
   }
 });
 
+it.each([true, false])('com a aba aberta (%s), o Histórico só pausa quando está atrás de outra', async (isFocused) => {
+  mockIsFocused = isFocused;
+  await render(<HistoryScreen />);
+  expect(useReadings).toHaveBeenCalledWith({ isPaused: !isFocused });
+  expect(useReadingsTrend).toHaveBeenCalledWith({ isPaused: !isFocused });
+});
+
 describe('HistoryScreen — sem resposta do servidor', () => {
   beforeEach(() => jest.useFakeTimers());
   afterEach(() => jest.useRealTimers());
@@ -435,6 +445,24 @@ describe('HistoryScreen — sem resposta do servidor', () => {
     useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: true });
     await rerender(<HistoryScreen />);
     expect(screen.queryByText(/pode estar incompleta/)).toBeNull();
+  });
+
+  it('perto do fim da lista, traz as mais antigas, e o rodapé diz o que falta', async () => {
+    const loadOlder = jest.fn();
+    const history = { readings: [READING], isLoading: false, error: null, isServerConfirmed: true, loadOlder };
+    useReadings.mockReturnValue({ ...history, older: 'more' });
+    const { rerender } = await render(<HistoryScreen />);
+    expect(screen.getByText('Carregando medições mais antigas…')).toBeOnTheScreen();
+    await fireEvent(screen.getByTestId('lista'), 'touchEnd');
+    expect(loadOlder).toHaveBeenCalled();
+
+    useReadings.mockReturnValue({ ...history, older: 'stalled' });
+    await rerender(<HistoryScreen />);
+    expect(screen.getByText(/aparecem aqui quando a conexão voltar/)).toBeOnTheScreen();
+
+    useReadings.mockReturnValue({ ...history, older: 'none' });
+    await rerender(<HistoryScreen />);
+    expect(screen.queryByText(/mais antigas/)).toBeNull();
   });
 
   it('pede confirmação antes de exportar um CSV que pode ficar incompleto', async () => {

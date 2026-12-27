@@ -10,7 +10,15 @@ import { Text } from '@/components/ui/Text';
 import { CheckIcon } from '@/components/ui/icons';
 import type { CandidateField } from '@/domain/assisted-entry';
 import type { CandidateReviewView } from '@/features/assisted-entry/useCandidateReview';
-import { NOTE_MAX_LENGTH } from '@/features/readings/reading.schema';
+import {
+  DIASTOLIC_MAX,
+  DIASTOLIC_MIN,
+  NOTE_MAX_LENGTH,
+  PULSE_MAX,
+  PULSE_MIN,
+  SYSTOLIC_MAX,
+  SYSTOLIC_MIN,
+} from '@/features/readings/reading.schema';
 import { formatShortDate, formatShortDateTime, formatTime } from '@/lib/datetime';
 
 const REASONS: Record<Extract<CandidateField, { status: 'uncertain' }>['reason'], string> = {
@@ -21,6 +29,11 @@ const REASONS: Record<Extract<CandidateField, { status: 'uncertain' }>['reason']
   unreadable: 'leitura incompleta ou ilegível',
 };
 const LABELS = { systolic: 'Sistólica', diastolic: 'Diastólica', pulse: 'Pulso' };
+const RANGES = {
+  systolic: { min: SYSTOLIC_MIN, max: SYSTOLIC_MAX },
+  diastolic: { min: DIASTOLIC_MIN, max: DIASTOLIC_MAX },
+  pulse: { min: PULSE_MIN, max: PULSE_MAX },
+};
 const REVIEW_LABELS = { ...LABELS, note: 'Observação', measuredAt: 'Data e hora' };
 
 export function CandidateReadingReview({ review, onDatePickerVisibilityChange, separateDateAndTime = false }: {
@@ -75,7 +88,7 @@ export function CandidateReadingReview({ review, onDatePickerVisibilityChange, s
   }
   function numberField(key: 'systolic' | 'diastolic' | 'pulse') {
     return <BpNumberInput key={key} label={LABELS[key]} unit={key === 'pulse' ? 'bpm' : 'mmHg'}
-      value={draft?.[key] ?? ''} onChangeText={value => review.edit(key, value, state.attempt)} maxLength={3}
+      value={draft?.[key] ?? ''} onChangeText={value => review.edit(key, value, state.attempt)} maxLength={3} {...RANGES[key]}
       editable={state.phase !== 'confirming'} autoComplete="off"
       errorMessage={errors[key]} />;
   }
@@ -145,12 +158,12 @@ export function CandidateReadingReview({ review, onDatePickerVisibilityChange, s
       {review.confirmationError ? <Text accessibilityRole="alert">{review.confirmationError}</Text> : null}
       {/* Ações secundárias depois da primária, lado a lado quando cabem; nenhuma compete com Confirmar. */}
       <View className="flex-row flex-wrap gap-3">
-        <Button className="min-w-[160px] flex-1"
+        <Button className="max-w-full grow"
           label={isVoice ? (review.isSimulation ? "Falar novamente (simulação)" : "Falar novamente") : review.isSimulation ? "Tirar outra fotografia (simulação)" : "Tirar outra fotografia"} variant="secondary" disabled={review.recaptureDisabled} onPress={() => {
             setPicker(null);
             review.recapture();
           }} />
-        <Button className="min-w-[120px] flex-1" label="Cancelar" variant="ghost" disabled={review.cancelDisabled}
+        <Button className="max-w-full grow" label="Cancelar" variant="ghost" disabled={review.cancelDisabled}
           onPress={() => { setPicker(null); review.cancel(); }} />
       </View>
     </Card>

@@ -101,6 +101,7 @@ function sanitizeForStandardFont(model: ReportModel): SanitizedReport {
       value: safe(line.value),
       denominator: safe(line.denominator),
     })),
+    dayPartAverages: model.dayPartAverages.map(safe),
     warnings: model.warnings.map(safe),
     table: {
       columns: model.table.columns.map(safe),
@@ -340,6 +341,9 @@ export function renderReportPdf(source: ReportModel, { jsPDF, autoTable }: PdfLi
 
   section('Médias do intervalo');
   model.averages.forEach((line) => write(`${line.label}: ${line.value} (${line.denominator})`, BODY_PT));
+
+  section('Médias por parte do dia');
+  model.dayPartAverages.forEach((line) => write(line, BODY_PT));
 
   // 3. Gráfico de tendência: primitivas vetoriais, mesmo retrato dos dados.
   section('Tendência (médias diárias)');
