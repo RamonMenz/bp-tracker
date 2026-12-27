@@ -1106,3 +1106,18 @@ test('depois de atualizar o app e de reiniciar o celular, os lembretes chegam se
     new RegExp(`NotificationRecord\\(.*pkg=${PACKAGE} .*tag=reminder-`).test(shell('dumpsys', 'notification', '--noredact')));
   assert.doesNotMatch(shell('dumpsys', 'activity', 'activities'), new RegExp(`${PACKAGE}/\\.MainActivity`), 'nenhuma tela do app foi aberta');
 });
+
+test('PDFSEGURO relatórios seguidos com a memória do app sendo limpa', () => withOldReadings(async () => {
+  await tap(/^Histórico/, shows(/^181 por 111/), { timeout: 120_000, search: scrollDown });
+  await until('o topo do Histórico', shows('Exportar CSV'), { act: scrollUp });
+  for (let index = 1; index <= 10; index += 1) {
+    await tap('Gerar relatório PDF', shows('Preparar relatório'));
+    const kills = spawn('adb', ['shell', `P=$(pidof ${PACKAGE}); for i in $(seq 1 200); do kill -10 $P; sleep 0.1; done`], { stdio: 'ignore' });
+    const start = Date.now();
+    await tap('Preparar relatório', shows('Salvar ou compartilhar PDF'), { timeout: 60_000 });
+    report(`# PDFSEGURO ${index}: pronto em ${((Date.now() - start) / 1000).toFixed(1)} s, com a leitura da tela`);
+    kills.kill();
+    await cancelDialog();
+    await waitFor('Gerar relatório PDF');
+  }
+}));
