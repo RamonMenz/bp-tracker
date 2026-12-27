@@ -5,6 +5,8 @@ import {
   getDocFromCache,
   getDocs,
   getDocsFromCache,
+  getDocsFromServer,
+  limit,
   onSnapshot,
   orderBy,
   query,
@@ -381,15 +383,25 @@ function toSourceSnapshot(uid: string, snapshot: QuerySnapshot): ReportSourceSna
 
 /** O mesmo prazo do SDK para se dar por sem rede. Ele só o aplica ao conectar, não a uma conexão que se cala. */
 export const SERVER_READ_WAIT_MS = 10_000;
+/** Com o servidor respondendo: anos de medições numa rede lenta passam do prazo acima. Cabe no prazo do PDF. */
+export const SLOW_READ_WAIT_MS = 25_000;
 
 /** Pergunta ao servidor e, se ele não responde, lê a cópia do aparelho (`metadata.fromCache`). */
 async function readServerOrCache(source: Query<DocumentData>): Promise<QuerySnapshot<DocumentData>> {
+  // Um pedido mínimo, antes do grande: a resposta dele distingue o servidor mudo de uma lista ainda baixando.
+  let isServerAnswering = false;
+  getDocsFromServer(query(source, limit(1))).then(() => { isServerAnswering = true; }, () => undefined);
+
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
       getDocs(source),
       new Promise<QuerySnapshot<DocumentData>>((resolve, reject) => {
-        timer = setTimeout(() => getDocsFromCache(source).then(resolve, reject), SERVER_READ_WAIT_MS);
+        const readCopy = () => getDocsFromCache(source).then(resolve, reject);
+        timer = setTimeout(() => {
+          if (isServerAnswering) timer = setTimeout(readCopy, SLOW_READ_WAIT_MS - SERVER_READ_WAIT_MS);
+          else void readCopy();
+        }, SERVER_READ_WAIT_MS);
       }),
     ]);
   } finally {
