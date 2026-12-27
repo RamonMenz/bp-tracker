@@ -148,6 +148,42 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       }));
   }
 
+  test('Se o gráfico não é baixado, o Histórico funciona sem ele, e tentar novamente o mostra', () =>
+    withSignedInPage('sem-grafico', async ({ context, page }) => {
+      await saveReading(page, 118, 76);
+      // Só os arquivos pedidos depois da abertura: o app em si precisa carregar.
+      const LATE_SCRIPT = /\/_expo\/static\/js\/web\/(?!entry-|__)/;
+      await context.route(LATE_SCRIPT, route => route.abort());
+      await page.reload();
+      await openTab(page, 'Histórico');
+      await visible(page, /^O gráfico não carregou/);
+      await page.getByRole('button', { name: /^118 por 76/ }).waitFor();
+
+      await context.unroute(LATE_SCRIPT);
+      await button(page, 'Tentar novamente').click();
+      await page.getByRole('image', { name: /^Tendência de pressão/ }).or(page.getByLabel(/^Tendência de pressão/)).first().waitFor();
+      await visible(page, '118/76');
+    }));
+
+  test('Se o servidor se cala com o app aberto, CSV e PDF saem com a cópia do aparelho e avisam', () =>
+    withSignedInPage('servidor-calado', async ({ context, page, uid }) => {
+      await saveReading(page, 118, 76);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      await openTab(page, 'Histórico');
+      await context.route(/^http:\/\/127\.0\.0\.1:(8080|9099)\//, () => undefined);
+
+      // "Tudo" é a lista que o Histórico já escuta; outro período precisa perguntar ao servidor.
+      await button(page, 'Exportar CSV').click();
+      await page.getByRole('radio', { name: 'Últimos 7 dias', exact: true }).click();
+      await button(page, 'Exportar').click();
+      await page.getByText(/^Sem resposta do servidor/).waitFor({ timeout: 20_000 });
+      await button(page, 'Cancelar').last().click();
+
+      await button(page, 'Gerar relatório PDF').click();
+      await button(page, 'Preparar relatório').click();
+      await page.getByText('Revisar relatório').waitFor({ timeout: 25_000 });
+    }));
+
   // Como no Android, onde o cache do Firestore não sobrevive ao fechamento do app.
   test('Sem servidor nem cache, o Histórico não diz que a conta está vazia', () =>
     withSignedInPage('sem-cache', async ({ context, page, uid }) => {
@@ -422,11 +458,36 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       assert.deepEqual(await listDocuments(`users/${uid}/readings`), []);
     }));
 
+  test('Numa janela larga, o conteúdo fica numa coluna no centro, sem se esticar', () =>
+    withSignedInPage('janela-larga', async ({ page }) => {
+      const assertColumn = async (locator, where) => {
+        const { x, width } = await locator.first().boundingBox();
+        assert.ok(width <= 720, `${where}: ${width} px de largura`);
+        assert.ok(Math.abs(x + width / 2 - 683) <= 8, `${where}: centro em ${x + width / 2}`);
+      };
+      await assertColumn(button(page, 'Salvar medição'), 'Registrar');
+      await page.getByLabel('Sistólica', { exact: true }).fill('118');
+      await page.getByLabel('Diastólica', { exact: true }).fill('76');
+      await button(page, 'Salvar medição').click();
+      await button(page, 'Não, obrigado').click();
+      await openTab(page, 'Histórico');
+      await assertColumn(button(page, 'Exportar CSV'), 'Histórico');
+      const row = await page.getByRole('button', { name: /^118 por 76/ }).boundingBox();
+      const trash = await button(page, /^Excluir medição/).boundingBox();
+      assert.ok(row.x >= 323 && trash.x + trash.width <= 1043, `linha de ${row.x} a ${trash.x + trash.width}`);
+    }, { viewport: { width: 1366, height: 768 } }));
+
   test('W4: Ajustes avisa que a Web não tem lembretes por notificação', () =>
     withSignedInPage('lembretes', async ({ page }) => {
       await openTab(page, 'Ajustes');
       await visible(page, 'Nesta versão, os lembretes por notificação estão disponíveis apenas no app Android. Na Web, o recurso está indisponível.');
       assert.equal(await page.getByRole('switch').count(), 0);
+      // A apresentação também não pode prometer lembretes nem levar a configurá-los.
+      await button(page, 'Como usar o app').click();
+      await visible(page, 'Lembretes no app Android');
+      for (let step = 1; step < 4; step += 1) await button(page, 'Próximo').click();
+      await button(page, 'Começar a registrar').waitFor();
+      assert.equal(await button(page, 'Configurar lembretes').count(), 0);
       assert.equal(await button(page, 'Salvar horários').count(), 0);
     }));
 

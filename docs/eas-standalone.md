@@ -87,7 +87,7 @@ Pré-requisito: o secret **`EXPO_TOKEN`** em *Settings → Secrets and variables
 ## 4. No celular (o que o autor faz)
 
 1. Abra a **página do build**: a URL está no fim do log do job e no resumo da execução. Toque em **Install** ou baixe o `.apk`.
-2. Instale **por cima** do BP Tracker atual. O pacote é o mesmo (`com.ramonmenz.bptracker`) e os perfis usam a mesma keystore da EAS, então a atualização mantém os dados locais. Se o Android disser "pacote em conflito" ou "app não instalado", a assinatura é diferente. Nesse caso, é preciso desinstalar antes, e escritas offline ainda não sincronizadas se perdem.
+2. Instale **por cima** do app atual. O pacote é o mesmo (`com.ramonmenz.bptracker`) e os perfis usam a mesma keystore da EAS, então a atualização mantém os dados locais. Se o Android disser "pacote em conflito" ou "app não instalado", a assinatura é diferente. Nesse caso, é preciso desinstalar antes, e escritas offline ainda não sincronizadas se perdem.
 3. O APK abre **sem Metro**. Se aparecer a tela do Dev Client pedindo servidor, você instalou o APK errado.
 4. ⚠️ **A voz está LIGADA neste APK.** Use a **conta de TESTE** e frases sintéticas para a voz, conforme o roteiro de [voz-android-produto.md](voz-android-produto.md) a partir do passo 3. Os passos com Metro não se aplicam. A leitura confirmada grava `source: 'voice'` de verdade no Firestore dessa conta.
 5. O roteiro do PDF Android está em [pdf-android.md §9](pdf-android.md). O passo 14, que inspeciona temporários com `run-as`, **não funciona** neste APK, porque o build release não é *debuggable*.

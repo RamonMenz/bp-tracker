@@ -1,8 +1,8 @@
-import { getDocs, orderBy, where } from 'firebase/firestore';
+import { getDocs, getDocsFromCache, orderBy, where } from 'firebase/firestore';
 
 import { logError } from '@/lib/logger';
 
-import { getAllReadings, getReadingsForReport, ReadingsQueryError } from './readings.repo';
+import { getAllReadings, getReadingsForReport, ReadingsQueryError, SERVER_READ_WAIT_MS } from './readings.repo';
 
 jest.mock('@/services/firebase', () => ({ firestore: {} }));
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
@@ -11,6 +11,7 @@ jest.mock('firebase/firestore', () => ({
   updateDoc: jest.fn(),
   deleteDoc: jest.fn(),
   getDocs: jest.fn(),
+  getDocsFromCache: jest.fn(),
   query: jest.fn((path: string, ...constraints: unknown[]) => ({ path, constraints })),
   orderBy: jest.fn((field: string, direction: string) => ({ orderBy: [field, direction] })),
   where: jest.fn((field: string, op: string, value: unknown) => ({ where: [field, op, value] })),
@@ -131,5 +132,38 @@ it('a medição salva sem rede, ainda sem hora do servidor, entra no CSV e no PD
   expect(await getAllReadings('alice')).toMatchObject({ readings: [{ id: 'pending-1', hasPendingWrites: true }], omittedCount: 0 });
   expect(await getReadingsForReport('alice', { startInclusive: null, endExclusive: new Date() })).toMatchObject({
     readings: [{ id: 'pending-1', hasPendingWrites: true }], omittedCount: 0,
+  });
+});
+
+describe('servidor que não responde', () => {
+  const cached = { docs: [docSnap('local-1', GOOD)], metadata: { fromCache: true, hasPendingWrites: false } } as unknown as Awaited<
+    ReturnType<typeof getDocs>
+  >;
+
+  beforeEach(() => jest.useFakeTimers());
+  afterEach(() => jest.useRealTimers());
+
+  it.each([
+    ['o CSV', () => getAllReadings('alice')],
+    ['o PDF', () => getReadingsForReport('alice', { startInclusive: null, endExclusive: new Date() })],
+  ])('depois do prazo, %s usa a cópia do aparelho e diz a origem', async (_name, read) => {
+    mockGetDocs.mockReturnValue(new Promise(() => undefined));
+    jest.mocked(getDocsFromCache).mockResolvedValue(cached);
+
+    const reading = read();
+    await jest.advanceTimersByTimeAsync(SERVER_READ_WAIT_MS - 1);
+    expect(getDocsFromCache).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+
+    expect(await reading).toMatchObject({ readings: [{ id: 'local-1' }], fromCache: true });
+  });
+
+  it('com resposta a tempo, a cópia do aparelho nem é lida', async () => {
+    resolveDocs([docSnap('good-1', GOOD)]);
+
+    expect(await getAllReadings('alice')).toMatchObject({ readings: [{ id: 'good-1' }], fromCache: false });
+    await jest.advanceTimersByTimeAsync(SERVER_READ_WAIT_MS * 2);
+
+    expect(getDocsFromCache).not.toHaveBeenCalled();
   });
 });

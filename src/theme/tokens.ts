@@ -61,6 +61,9 @@ const shadow = {
 /** Mínimo de alvo de toque em dp — critério de aceite, não polimento (CLAUDE.md §4.7). */
 const MIN_TOUCH_TARGET = 48;
 
+/** Em telas largas (computador, tablet), o conteúdo fica numa coluna no centro em vez de se esticar. */
+const page = { width: '100%', maxWidth: 720, alignSelf: 'center' } as const;
+
 export const tokens = {
   colors,
   fontSize,
@@ -68,6 +71,7 @@ export const tokens = {
   spacing,
   radius,
   shadow,
+  page,
   opacity: { pressedButton: 0.95, deletingReading: 0.95 },
   minTouchTarget: MIN_TOUCH_TARGET,
 } as const;

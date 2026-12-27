@@ -102,6 +102,11 @@ export async function adoptPrintedFile(printedUri: string, fileName: string): Pr
   return target;
 }
 
+/** Apaga a saída do `expo-print` que chegou tarde demais para ser usada. */
+export async function discardPrintedFile(printedUri: string): Promise<void> {
+  await deleteQuietly(printedUri);
+}
+
 async function deleteQuietly(uri: string): Promise<boolean> {
   try {
     await FileSystem.deleteAsync(uri, { idempotent: true });

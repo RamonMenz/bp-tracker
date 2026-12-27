@@ -32,6 +32,7 @@ export function Screen({ children, contentContainerStyle, ...props }: ScreenProp
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
           contentContainerStyle={[
+            tokens.page,
             { flexGrow: 1, padding: tokens.spacing.lg, gap: tokens.spacing.lg },
             contentContainerStyle,
           ]}

@@ -1330,3 +1330,48 @@ Branch `test/celular-pequeno`, a partir da `staging`. O e2e do Android passou a 
 **Limites:** o emulador não reproduz os teclados e as fontes de cada fabricante.
 
 **Pendente de aparelho:** uma medição com a segunda leitura, com o celular deitado.
+
+## Entradas de 26/12/2026 — nome único e telas largas
+
+Branch `fix/apresentacao-pdf`, a partir da `staging`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-067 | **O app se chama Aferi em todas as telas** (escolha do autor em 26/12/2026). Não mudam o pacote `com.ramonmenz.bptracker`, o link `bptracker://`, o slug do Expo, o projeto do Firebase nem as chaves salvas no aparelho | O relatório em PDF dizia Aferi e o resto, BP Tracker. Mudar o pacote criaria outro app no celular; mudar as chaves apagaria preferências |
+| D-068 | A troca de nome não muda `PRIVACY_POLICY_VERSION`, então não pede a autorização de novo. Escolha do assistente | Os dados tratados e as finalidades são os mesmos |
+| D-069 | O conteúdo tem no máximo 720 px de largura, no centro. Escolha do assistente | Na Web em janela larga, os cartões ocupavam a tela inteira |
+| D-070 | Se o PDF não fica pronto em 8 s, o app começa outra tentativa, até três, e usa a primeira que terminar. Escolha do assistente | O defeito está no `expo-print` e não tem correção publicada; refazer dispensa dependência nova |
+| D-071 | Na Web, saem do pacote as bibliotecas de gestos e animações e o `re2js` do Firestore. Escolha do assistente | O app não usa nenhum deles na Web |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-230 | **Nenhum texto do app, da Web ou da política usa o nome antigo** | `__tests__/app-name.test.ts`, que apontava 10 arquivos antes da troca |
+| E-231 | **Na Web em janela larga, o conteúdo ocupava até 1.300 px.** Agora fica numa coluna de 720 px. No celular deitado, sobram margens pequenas | Teste "Numa janela larga…" de `tools/e2e-web/e2e.mjs`; execução 51991680197 de `android-e2e.yml` |
+| E-232 | **A apresentação prometia o que não existe na Web:** lembretes, com botão para configurá-los. Agora a Web diz que eles são do app Android. O texto também passou a citar o relatório em PDF, e não só a planilha | `OnboardingScreen.test.tsx`; fluxo W4 do e2e da Web |
+| E-233 | **Com a letra no máximo, dois títulos da apresentação quebravam no meio da palavra e botões de duas linhas ficavam alinhados à esquerda** | Títulos: antes, capturas do Android 10 na execução 51994782599; depois, capturas da 52014404302. Botões corrigidos na mesma 51994782599 |
+| E-234 | **O ícone tinha uma moldura branca de 2 px com falhas.** Aparecia na Web instalada; o Android 8 ou mais novo usa outro arquivo, que já estava limpo | `assets/icon.png`, `public/icons/icon-*.png` e favicons |
+| E-235 | **O PDF podia nunca ficar pronto no Android.** O `expo-print` 57.0.2 não guarda referência à WebView que monta o arquivo; se o Android limpa a memória do app nesse meio-tempo, a resposta não chega e o relatório para no prazo de 30 s. Forçando a limpeza, travou em 5 de 9 tentativas, sempre na montagem; sem forçar, em nenhuma de 38. A versão 58.0.9 tem o mesmo código | Forçado: execução 52012562360. Sem forçar: 52012545457 e 52012577943. Apareceu na bateria 51999583261, cuja causa exata não foi provada |
+| E-236 | **Com a correção (D-070), a mesma limpeza forçada:** 8 de 8 relatórios prontos, alguns só na segunda ou na terceira tentativa | Execução 52014371362; `report-pdf-platform.native.test.ts`; o teste de compartilhamento do e2e passou a forçar a limpeza |
+| E-237 | **A Web baixa 25% menos para abrir:** o arquivo principal foi de 4,3 MB para 3,1 MB (998 para 748 KB comprimido). A tela de entrada aparece em 5,2 s, e não em 6,8 s, simulando 1,6 Mb/s e processador 4 vezes mais lento | Roteiro temporário, não versionado; `__tests__/web-bundle.test.ts` impede a volta das bibliotecas |
+| E-238 | **Android 10:** bateria completa, 19 de 19 em `ea9c665` | Execução 52014404302 |
+| E-239 | **Android 14:** bateria completa, 19 de 19 em `ea9c665`. O commit seguinte só tira bibliotecas da Web; nele, o teste de CSV e PDF passou de novo | Execuções 52014386882 e 52018885381 |
+
+**Fora do repositório:** o nome que o Google mostra ao entrar vem do console do Google Cloud e só o autor pode mudá-lo.
+
+## Entradas de 26/12/2026 — esperas sem prazo e gráfico à parte
+
+Branch `fix/esperas-sem-prazo`, a partir do PR #204.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-072 | **CSV e PDF esperam o servidor por 10 s e então usam a cópia do aparelho**, com o aviso de que ela pode estar incompleta. Escolha do assistente | É o prazo que o próprio SDK do Firestore usa ao conectar, mas não numa conexão já aberta que se cala |
+| D-073 | Na Web, a biblioteca do gráfico é baixada 1,5 s depois que o app abre, e não junto com ele. Se falhar ou passar de 10 s, só o lugar do gráfico avisa e oferece tentar novamente. Escolha do assistente | Quem só registra uma medição não precisa esperar por ela |
+| D-074 | A exclusão de conta continua sem prazo. Escolha do assistente | Ela já avisa depois de 10 s (E-207); interrompida no meio, o app não saberia o que já foi apagado |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-240 | **Com o app aberto e o servidor mudo, o CSV de um período girava sem fim e sem mensagem** (mais de 100 s medidos na Web); o PDF desistia em 30 s. Agora o aviso aparece em cerca de 10 s | `readings.repo.report.test.ts`; teste "Se o servidor se cala…" em `tools/e2e-web/e2e.mjs` |
+| E-241 | **No Android 14, o CSV com o servidor mudo oferece o que está no aparelho.** O PDF nessa situação só foi conferido na Web | Execução 52020128763 |
+| E-242 | **A Web baixa mais 14% a menos para abrir:** 748 para 645 KB comprimidos. A tela de entrada aparece em 4,8 s, e não em 5,3 s, simulando rede e processador lentos | `npx expo export -p web`; `useTrendLineChart.web.test.ts`; `__tests__/web-bundle.test.ts` |
+| E-243 | **Sem o arquivo do gráfico, o Histórico funciona**, e tentar novamente o mostra | Teste "Se o gráfico não é baixado…" em `tools/e2e-web/e2e.mjs` |
+| E-244 | **Android 14:** bateria completa, 20 de 20 em `22b70b5`, com o teste novo do CSV | Execução 52021404267 |
