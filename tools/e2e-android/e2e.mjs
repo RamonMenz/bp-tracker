@@ -410,15 +410,21 @@ function checkPickerColor(name, theme) {
   if (count < 1000) themeProblems.push(result);
 }
 
+/** No Android 10, o emulador só obedece ao administrador: sem isso, respondia "no" e tudo era conferido no claro. */
+function setSystemTheme(isNight) {
+  const answer = shell('su', '0', 'cmd', 'uimode', 'night', isNight);
+  assert.match(answer, new RegExp(`Night mode: ${isNight}`), 'o Android troca o tema');
+}
+
 /** Captura a tela aberta nos dois temas do Android e confere o relógio e os botões do sistema. */
 async function captureThemes(name) {
   for (const [theme, isNight] of [['claro', 'no'], ['escuro', 'yes']]) {
-    shell('cmd', 'uimode', 'night', isNight);
+    setSystemTheme(isNight);
     await sleep(2500);
     capture(`${name}-${theme}`);
     checkSystemBars(name, theme);
   }
-  shell('cmd', 'uimode', 'night', 'no');
+  setSystemTheme('no');
   await sleep(1500);
 }
 const themeProblems = [];
@@ -615,7 +621,7 @@ async function withOldReadings(run) {
     }
     await run();
   } finally {
-    shell('cmd', 'uimode', 'night', 'no');
+    setSystemTheme('no');
     // Também as que o teste salvou pela tela.
     const added = (await listDocuments(`users/${uid}/readings`)).filter(({ name }) => !existing.has(name));
     for (const { name } of added) await admin(`${FIRESTORE}/${name.split('/documents/')[1]}`, { method: 'DELETE' });
