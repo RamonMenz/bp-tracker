@@ -141,7 +141,9 @@ function openCopy(storage: HistoryCopyStorage, uid: string): OpenCopy {
   };
 
   const fileRead = enqueue(() => storage.read(uid)).then((content) => {
+    const at = Date.now();
     if (content !== null && !isClosed) entries = parseFile(content);
+    console.warn(`TEMPO copia lida n=${entries.size} interpretar=${Date.now() - at}`);
   }).catch(forgetFile);
   const isReady = new Promise<void>((resolve) => {
     const timer = setTimeout(resolve, READ_WAIT_MS);
@@ -150,7 +152,14 @@ function openCopy(storage: HistoryCopyStorage, uid: string): OpenCopy {
 
   const save = () => {
     void enqueue(async () => {
-      if (!isClosed) await storage.write(uid, formatFile(entries));
+      if (isClosed) return;
+      const at = Date.now();
+      const content = formatFile(entries);
+      const formatted = Date.now();
+      const writing = storage.write(uid, content);
+      const handed = Date.now();
+      await writing;
+      console.warn(`TEMPO copia gravada n=${entries.size} montar=${formatted - at} entregar=${handed - formatted} gravar=${Date.now() - handed}`);
     }).catch(() => {
       // O erro pode citar conteúdo: registra-se só que falhou. O arquivo anterior continua valendo.
       logError('readings.copy.save', new Error('history-copy-save-failed'), { uid });

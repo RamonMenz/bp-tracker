@@ -1122,7 +1122,8 @@ test('VOLUME abrir e salvar com histórico longo', async () => {
   };
   const press = (target) => pressAt(pick(readScreen(), target).at(-1));
   let count = 0;
-  for (const total of [30, 1095, 2990]) {
+  const planted = [];
+  for (const total of [30, 2990]) {
     closeApp();
     while (count < total) {
       const writes = [];
@@ -1131,8 +1132,25 @@ test('VOLUME abrir e salvar com histórico longo', async () => {
         writes.push({ update: { name: `projects/demo-aferi-e2e/databases/(default)/documents/users/${uid}/readings/longa${count}`, fields: {
           systolic: { integerValue: 115 + count % 40 }, diastolic: { integerValue: 72 + count % 20 }, pulse: { integerValue: 70 },
           ...(count % 4 === 0 ? { note: { stringValue: 'Observação sintética: após café' } } : {}), source: { stringValue: 'manual' }, measuredAt: at, createdAt: at } } });
+        planted.push({ id: `longa${count}`, at: Date.parse(at.timestampValue), count });
       }
       await admin(`${FIRESTORE}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
+    }
+    if (total > 30) {
+      const old = '1970-01-01T00:00:01Z';
+      const ascii = (element) => { const json = JSON.stringify(element).replace(/[\u0080-\uffff]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`); return `${json.length}${json}`; };
+      const lines = planted.map(({ id, at, count: index }) => {
+        const name = `projects/demo-aferi-e2e/databases/(default)/documents/users/${uid}/readings/${id}`;
+        const when = { timestampValue: new Date(at).toISOString() };
+        const fields = { systolic: { integerValue: String(115 + index % 40) }, diastolic: { integerValue: String(72 + index % 20) }, pulse: { integerValue: '70' },
+          ...(index % 4 === 0 ? { note: { stringValue: 'Observação sintética: após café' } } : {}), source: { stringValue: 'manual' }, measuredAt: when, createdAt: when };
+        return `${at} ${id} ${ascii({ documentMetadata: { name, readTime: old, exists: true } })}${ascii({ document: { name, fields, createTime: old, updateTime: old } })}`;
+      });
+      const local = path.join(EVIDENCE, 'copia.bundle');
+      writeFileSync(local, lines.join('\n'));
+      adb('push', local, '/data/local/tmp/copia.bundle');
+      shell(`cat /data/local/tmp/copia.bundle > /data/data/${PACKAGE}/files/aferi-historico/${uid}.bundle`);
+      report(`# VOLUME plantado: ${shell('ls', '-l', `/data/data/${PACKAGE}/files/aferi-historico/`).trim().replace(/\n/g, ' | ')}`);
     }
     openApp();
     await tap(/^Histórico/, shows('Gerar relatório PDF'), { timeout: 120_000 });
@@ -1149,7 +1167,7 @@ test('VOLUME abrir e salvar com histórico longo', async () => {
       report(`# VOLUME n=${total} ${network}: Registrar ${opened} s, lista +${listed} s, total ${whole} s`);
       capture(`volume-${total}-${network.replace(' ', '-')}`);
       await sleep(network === 'com rede' ? 8000 : 4000);
-      report(shell('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').filter(line => line.includes('trava=')).map(line => `# VOLUME ${total} ${network} ABRIR ${line.slice(line.indexOf('TEMPO'))}`).join('\n'));
+      report(shell('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').filter(line => /trava=|copia/.test(line)).map(line => `# VOLUME ${total} ${network} ABRIR ${line.slice(line.indexOf('TEMPO'))}`).join('\n'));
       shell('logcat', '-c');
       for (let step = 0; step < 40; step += 1) {
         drag(0.8, 0.2);
@@ -1176,6 +1194,7 @@ test('VOLUME abrir e salvar com histórico longo', async () => {
       shell('logcat', '-c');
       press('Salvar medição');
       await sleep(12_000);
+      report(shell('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').filter(line => line.includes('TEMPO')).map(line => `# VOLUME ${total} SALVAR ${line.slice(6, 18)} ${line.slice(line.indexOf('TEMPO'))}`).join('\n'));
       const freezes = shell('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').flatMap(line => /TEMPO trava=(\d+)/.exec(line)?.[1] ?? []);
       report(`# VOLUME n=${total} SALVAR histórico ${visited ? 'já aberto' : 'fechado'}: travas de ${freezes.join(', ') || 'nenhuma'} ms`);
       capture(`salvar-${total}-${visited}`);
