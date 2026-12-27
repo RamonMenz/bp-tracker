@@ -1055,6 +1055,9 @@ test('depois de atualizar o app e de reiniciar o celular, os lembretes chegam se
   shell('cmd', 'statusbar', 'collapse');
   await becomeRoot();
   shell('date', `@${Math.floor(Date.now() / 1000)}`);
+  // O emulador volta a UTC ao reiniciar; um celular guarda o fuso.
+  shell('cmd', 'alarm', 'set-timezone', 'Etc/GMT');
+  offsetHours = 0;
   if (SDK >= ANDROID_12) shell('appops', 'set', PACKAGE, 'SCHEDULE_EXACT_ALARM', 'allow');
   closeApp();
   openApp();
