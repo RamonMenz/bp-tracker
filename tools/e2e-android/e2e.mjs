@@ -974,7 +974,7 @@ test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app 
   await sleep(3000);
   await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
   await tap('Ativar horário 1', isSwitchOff('Ativar horário 1'));
-  await tap('Salvar horários', shows(/^Sem resposta do servidor\. A mudança já vale neste aparelho/));
+  await waitFor(/^Sem resposta do servidor\. A mudança já vale neste aparelho/);
   await until('a agenda perde as 08:00 sem rede', isWithoutMorning);
 
   // Forçar a parada também apaga os alarmes do Android: só a cópia no aparelho os refaz sem rede.
@@ -995,7 +995,6 @@ test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app 
   await until('o aviso de envio pendente some', isGone(/^Sem resposta do servidor/));
 
   await tap('Ativar horário 1', isSwitchOn('Ativar horário 1'));
-  await tap('Salvar horários', () => times().includes('08:00'));
   await waitForReminders('os três horários voltaram', WITHOUT_NEXT);
 });
 
