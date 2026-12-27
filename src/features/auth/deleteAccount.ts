@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { deleteUser } from 'firebase/auth';
 
+import { clearHistoryCopy } from '@/features/readings/history-copy.repo';
 import { clearReadingOutbox } from '@/features/readings/reading-outbox';
 import { syncLocalReminders } from '@/features/reminders/localReminders';
 import { clearStoredReminderSettings } from '@/features/reminders/reminder-settings.storage';
@@ -135,6 +136,7 @@ async function performDeletion(uid: string, shouldReauthenticate: boolean): Prom
   }
   try {
     await clearReadingOutbox(uid);
+    await clearHistoryCopy(uid);
     await clearStoredReminderSettings();
   } catch {
     logError('auth.deleteAccount.outbox', new Error('Limpeza da fila local não concluída'), { uid });

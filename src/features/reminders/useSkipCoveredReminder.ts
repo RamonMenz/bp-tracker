@@ -1,6 +1,6 @@
 import { useEffect } from 'react';
 
-import { useRecentReadings } from '@/features/readings/useReadings';
+import { useReadings } from '@/features/readings/useReadings';
 
 import { useReminderSettings } from './useReminderSettings';
 
@@ -9,7 +9,7 @@ import { useReminderSettings } from './useReminderSettings';
  * não subiram e acompanha a exclusão: apagar a medição devolve o aviso.
  */
 export function useSkipCoveredReminder(): void {
-  const { readings, isLoading, error } = useRecentReadings();
+  const { readings, isLoading, error } = useReadings();
   const { reportMeasurements } = useReminderSettings();
 
   useEffect(() => {

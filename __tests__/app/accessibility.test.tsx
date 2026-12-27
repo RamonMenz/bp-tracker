@@ -55,7 +55,6 @@ jest.mock('@/features/readings/useLastReading', () => ({
 }));
 jest.mock('@/features/readings/useReadings', () => ({
   useReadings: () => ({ readings: [mockReading], isLoading: false, error: null, isServerConfirmed: true }),
-  useRecentReadings: () => ({ readings: [mockReading], isLoading: false, error: null, isServerConfirmed: true }),
 }));
 jest.mock('@/features/readings/useReadingsTrend', () => ({
   useReadingsTrend: () => ({ trend7d: [], trend30d: [], isLoading: false }),

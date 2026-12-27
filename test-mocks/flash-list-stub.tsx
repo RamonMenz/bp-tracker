@@ -1,4 +1,5 @@
 import { Fragment, type ComponentType, type ReactNode } from 'react';
+import { View } from 'react-native';
 
 /**
  * Substituto mínimo do FlashList para testes: mesmo contrato (data/renderItem/ListHeaderComponent
@@ -15,20 +16,22 @@ interface FlashListStubProps<TItem> {
   renderItem: (info: { item: TItem; index: number }) => ReactNode;
   ListHeaderComponent?: ComponentType | ReactNode;
   ListFooterComponent?: ReactNode;
+  /** No teste, soltar o toque na lista (`touchEnd`) equivale a chegar perto do fim dela. */
+  onEndReached?: () => void;
   keyExtractor?: (item: TItem, index: number) => string;
 }
 
-export function FlashListStub<TItem>({ data, renderItem, ListHeaderComponent, ListFooterComponent, keyExtractor }: FlashListStubProps<TItem>) {
+export function FlashListStub<TItem>({ data, renderItem, ListHeaderComponent, ListFooterComponent, onEndReached, keyExtractor }: FlashListStubProps<TItem>) {
   const header =
     typeof ListHeaderComponent === 'function' ? <ListHeaderComponent /> : (ListHeaderComponent ?? null);
 
   return (
-    <Fragment>
+    <View testID="lista" onTouchEnd={onEndReached}>
       {header}
       {data.map((item, index) => (
         <Fragment key={keyExtractor ? keyExtractor(item, index) : index}>{renderItem({ item, index })}</Fragment>
       ))}
       {ListFooterComponent}
-    </Fragment>
+    </View>
   );
 }

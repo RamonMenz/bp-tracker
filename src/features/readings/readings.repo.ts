@@ -12,6 +12,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  Timestamp,
   updateDoc,
   waitForPendingWrites,
   where,
@@ -31,12 +32,12 @@ import type { ReportSourceReading, ReportSourceSnapshot } from '@/lib/report/rep
 import { firestore } from '@/services/firebase';
 import type { Reading, ReadingInput } from '@/types/models';
 
-import { subscribeInWindows, type ReadingsSubscription } from './history-windows';
+import { openHistoryCopy } from './history-copy.repo';
+import { subscribeInWindows, type HistoryWindow, type OlderReadings, type ReadingsSubscription } from './history-windows';
 import {
   hasUnsyncedReadings, isOutboxEnabled, recordInOutbox, takeInterruptedWrites, type OutboxEntry, type OutboxTicket,
 } from './reading-outbox';
 import { parseReading, parseReadingInput } from './reading.schema';
-import { RECENT_DAYS } from './recent-days';
 
 type ReadingWritePayload = ReadingInput & { createdAt: FieldValue };
 
@@ -233,7 +234,8 @@ export async function resumeInterruptedWrites(
   onWrite: (write: ReadingWrite) => void,
 ): Promise<void> {
   try {
-    for (const { readingId, entry, confirm } of await takeInterruptedWrites(uid)) {
+    const interrupted = await takeInterruptedWrites(uid, async (ids) => openHistoryCopy(uid)?.load(ids).done);
+    for (const { readingId, entry, confirm } of interrupted) {
       // Outra sessão não pode enviar (nem ter recusada) a escrita desta conta.
       if (!isCurrentSession()) return;
       const sync = repeatWrite(doc(firestore, readingDocPath(uid, readingId)), entry).then(confirm, () => {
@@ -283,73 +285,104 @@ export async function updateReading(
   }
 }
 
+function periodConstraints({ from, before }: HistoryWindow): QueryConstraint[] {
+  return [
+    ...(from === null ? [] : [where('measuredAt', '>=', from)]),
+    ...(before === null ? [] : [where('measuredAt', '<', before)]),
+  ];
+}
+
 function listenToReadings(
   uid: string,
-  period: QueryConstraint[],
+  period: HistoryWindow,
   onList: (readings: ReadingListItem[], isServerConfirmed: boolean) => void,
   onError: (error: FirestoreError) => void,
 ): Unsubscribe {
   // Cada aviso do SDK traz a lista inteira: com anos de medições, validar tudo de novo a cada registro trava a tela.
   const known = new Map<string, ReadingListItem>();
-  return onSnapshot(
-    query(collection(firestore, readingsCollectionPath(uid)), ...period, orderBy('measuredAt', 'desc')),
+  const copy = openHistoryCopy(uid);
+  const keepCopy = copy?.follow(period);
+  const copyLoad = copy?.load(period);
+  /** Aviso retido: com a cópia do aparelho pela metade, a lista e as médias estariam erradas. */
+  let held: QuerySnapshot<DocumentData> | null = null;
+  let isClosed = false;
+
+  const publish = (snapshot: QuerySnapshot<DocumentData>) => {
+    const readings: ReadingListItem[] = [];
+    for (const document of snapshot.docs) {
+      const unchanged = known.get(document.id);
+      if (unchanged !== undefined) {
+        readings.push(unchanged);
+        continue;
+      }
+      try {
+        // Sem a estimativa, serverTimestamp() vira null até o ACK e o schema omite a linha.
+        const reading = parseReading(document.data({ serverTimestamps: 'estimate' }));
+        const item = { ...reading, id: document.id, hasPendingWrites: document.metadata.hasPendingWrites };
+        known.set(document.id, item);
+        readings.push(item);
+      } catch {
+        // Fora de `known`: a causa pode ser passageira (relógio do aparelho atrasado, por exemplo).
+        logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: document.id });
+      }
+    }
+    onList(readings, !snapshot.metadata.fromCache);
+  };
+
+  // A escuta não espera a cópia: com rede, quem responde primeiro é o servidor.
+  const unsubscribe = onSnapshot(
+    query(collection(firestore, readingsCollectionPath(uid)), ...periodConstraints(period), orderBy('measuredAt', 'desc')),
     { includeMetadataChanges: true },
     snapshot => {
       for (const { doc: changed } of snapshot.docChanges({ includeMetadataChanges: true })) known.delete(changed.id);
-      const readings: ReadingListItem[] = [];
-      for (const document of snapshot.docs) {
-        const unchanged = known.get(document.id);
-        if (unchanged !== undefined) {
-          readings.push(unchanged);
-          continue;
-        }
-        try {
-          // Sem a estimativa, serverTimestamp() vira null até o ACK e o schema omite a linha.
-          const reading = parseReading(document.data({ serverTimestamps: 'estimate' }));
-          const item = { ...reading, id: document.id, hasPendingWrites: document.metadata.hasPendingWrites };
-          known.set(document.id, item);
-          readings.push(item);
-        } catch {
-          // Fora de `known`: a causa pode ser passageira (relógio do aparelho atrasado, por exemplo).
-          logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: document.id });
-        }
-      }
-      onList(readings, !snapshot.metadata.fromCache);
+      keepCopy?.(snapshot);
+      if (!snapshot.metadata.fromCache) copyLoad?.stop();
+      held = copyLoad?.isLoading ? snapshot : null;
+      if (held === null) publish(snapshot);
     },
     onError,
   );
+  void copyLoad?.done.then(() => {
+    if (!isClosed && held !== null) publish(held);
+    held = null;
+  });
+  return () => {
+    isClosed = true;
+    copyLoad?.stop();
+    unsubscribe();
+  };
 }
 
-/** Data da medição mais antiga da conta. */
-async function findOldestMeasuredAt(uid: string): Promise<Date | null> {
-  const { docs } = await getDocs(query(collection(firestore, readingsCollectionPath(uid)), orderBy('measuredAt', 'asc'), limit(1)));
-  return docs.length === 0 ? null : parseReading(docs[0].data({ serverTimestamps: 'estimate' })).measuredAt;
+function newestBefore(uid: string, before: Date): Query<DocumentData> {
+  return query(collection(firestore, readingsCollectionPath(uid)), where('measuredAt', '<', before), orderBy('measuredAt', 'desc'), limit(1));
 }
 
+function newestMeasuredAt(snapshot: QuerySnapshot<DocumentData>): Date | null {
+  const measuredAt: unknown = snapshot.docs[0]?.get('measuredAt');
+  return measuredAt instanceof Timestamp ? measuredAt.toDate() : null;
+}
+
+/** As medições recentes e, a cada `loadOlder`, um trecho mais antigo. */
 export function subscribeReadings(
   uid: string,
-  /**
-   * `isServerConfirmed`: a lista veio do servidor, e não só do que este aparelho tinha guardado.
-   * `isComplete`: falso enquanto faltarem medições mais antigas (só no Android).
-   */
-  onReadings: (readings: ReadingListItem[], isServerConfirmed: boolean, isComplete: boolean) => void,
+  /** `isServerConfirmed`: a lista veio do servidor, e não só do que este aparelho tinha guardado. */
+  onReadings: (readings: ReadingListItem[], isServerConfirmed: boolean, older: OlderReadings) => void,
   onError: (error: FirestoreError) => void,
-  /** Falso traz só o histórico recente, até `loadAll` (só no Android). */
-  isAllWanted = true,
 ): ReadingsSubscription {
-  if (RECENT_DAYS === null) {
-    const close = listenToReadings(uid, [], (readings, isServerConfirmed) => onReadings(readings, isServerConfirmed, true), onError);
-    return { close, loadAll: () => undefined };
-  }
   return subscribeInWindows<FirestoreError>({
-    isAllWanted,
-    recentDays: RECENT_DAYS,
     now: new Date(),
-    listen: ({ from, before }, onList, onWindowError) => listenToReadings(uid, [
-      ...(from === null ? [] : [where('measuredAt', '>=', from)]),
-      ...(before === null ? [] : [where('measuredAt', '<', before)]),
-    ], onList, onWindowError),
-    findOldest: () => findOldestMeasuredAt(uid),
+    listen: (window, onList, onWindowError) => listenToReadings(uid, window, onList, onWindowError),
+    watchNewest: (before, onFound, onWatchError) => onSnapshot(newestBefore(uid, before), { includeMetadataChanges: true }, (snapshot) => {
+      if (!snapshot.metadata.fromCache) onFound(newestMeasuredAt(snapshot));
+    }, onWatchError),
+    newestOnDevice: async (before) => {
+      const [copied, cached] = await Promise.all([
+        openHistoryCopy(uid)?.newestBefore(before) ?? null,
+        getDocsFromCache(newestBefore(uid, before)).then(newestMeasuredAt),
+      ]);
+      if (copied === null || cached === null) return copied ?? cached;
+      return copied > cached ? copied : cached;
+    },
     onReadings,
     onError,
   });
@@ -406,7 +439,14 @@ export const SERVER_READ_WAIT_MS = 10_000;
 export const SLOW_READ_WAIT_MS = 25_000;
 
 /** Pergunta ao servidor e, se ele não responde, lê a cópia do aparelho (`metadata.fromCache`). */
-async function readServerOrCache(source: Query<DocumentData>): Promise<QuerySnapshot<DocumentData>> {
+async function readServerOrCache(uid: string, period: HistoryWindow, order: 'asc' | 'desc'): Promise<QuerySnapshot<DocumentData>> {
+  const source = query(collection(firestore, readingsCollectionPath(uid)), ...periodConstraints(period), orderBy('measuredAt', order));
+  const copy = openHistoryCopy(uid);
+  const readDevice = async () => {
+    // O Firestore só conhece os trechos do Histórico já abertos; o resto está na cópia.
+    await copy?.load(period).done;
+    return getDocsFromCache(source);
+  };
   // Um pedido mínimo, antes do grande: a resposta dele distingue o servidor mudo de uma lista ainda baixando.
   let isServerAnswering = false;
   getDocsFromServer(query(source, limit(1))).then(() => { isServerAnswering = true; }, () => undefined);
@@ -414,9 +454,9 @@ async function readServerOrCache(source: Query<DocumentData>): Promise<QuerySnap
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     return await Promise.race([
-      getDocs(source),
+      getDocs(source).then((snapshot) => (copy !== null && snapshot.metadata.fromCache ? readDevice() : snapshot)),
       new Promise<QuerySnapshot<DocumentData>>((resolve, reject) => {
-        const readCopy = () => getDocsFromCache(source).then(resolve, reject);
+        const readCopy = () => readDevice().then(resolve, reject);
         timer = setTimeout(() => {
           if (isServerAnswering) timer = setTimeout(readCopy, SLOW_READ_WAIT_MS - SERVER_READ_WAIT_MS);
           else void readCopy();
@@ -436,13 +476,10 @@ async function readServerOrCache(source: Query<DocumentData>): Promise<QuerySnap
  */
 export async function getAllReadings(uid: string, range?: ReadingDateRange): Promise<ReportSourceSnapshot> {
   try {
-    const constraints: QueryConstraint[] = [orderBy('measuredAt', 'desc')];
-
-    if (range !== undefined) {
-      constraints.push(where('measuredAt', '>=', range.start), where('measuredAt', '<=', range.end));
-    }
-
-    const snapshot = await readServerOrCache(query(collection(firestore, readingsCollectionPath(uid)), ...constraints));
+    const period = range === undefined
+      ? { from: null, before: null }
+      : { from: range.start, before: new Date(range.end.getTime() + 1) };
+    const snapshot = await readServerOrCache(uid, period, 'desc');
 
     return toSourceSnapshot(uid, snapshot);
   } catch (error) {
@@ -468,15 +505,7 @@ export async function getAllReadings(uid: string, range?: ReadingDateRange): Pro
  */
 export async function getReadingsForReport(uid: string, range: ReportReadingsRange): Promise<ReportSourceSnapshot> {
   try {
-    const constraints: QueryConstraint[] = [orderBy('measuredAt', 'asc')];
-
-    if (range.startInclusive !== null) {
-      constraints.push(where('measuredAt', '>=', range.startInclusive));
-    }
-
-    constraints.push(where('measuredAt', '<', range.endExclusive));
-
-    const snapshot = await readServerOrCache(query(collection(firestore, readingsCollectionPath(uid)), ...constraints));
+    const snapshot = await readServerOrCache(uid, { from: range.startInclusive, before: range.endExclusive }, 'asc');
 
     return toSourceSnapshot(uid, snapshot);
   } catch (error) {

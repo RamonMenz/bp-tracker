@@ -5,6 +5,8 @@ import { logError } from '@/lib/logger';
 import { getAllReadings, getReadingsForReport, ReadingsQueryError, SERVER_READ_WAIT_MS, SLOW_READ_WAIT_MS } from './readings.repo';
 
 jest.mock('@/services/firebase', () => ({ firestore: {} }));
+// Sem a cópia do aparelho, como na Web; ela tem testes próprios em tests/offline-resume.rules.test.ts.
+jest.mock('./history-copy-storage', () => ({ historyCopyStorage: null }));
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 jest.mock('firebase/firestore', () => ({
   addDoc: jest.fn(),

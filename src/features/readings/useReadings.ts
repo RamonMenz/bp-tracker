@@ -4,6 +4,7 @@ import { useCallback, useState, useSyncExternalStore } from 'react';
 import { useSession } from '@/features/auth/useSession';
 import { logError } from '@/lib/logger';
 
+import type { OlderReadings } from './history-windows';
 import { subscribeReadings, type ReadingListItem } from './readings.repo';
 
 export type { ReadingListItem } from './readings.repo';
@@ -14,8 +15,10 @@ export interface UseReadingsResult {
   error: string | null;
   /** O servidor já confirmou a lista desde que esta parte da tela abriu; perder a rede depois não a invalida. */
   isServerConfirmed: boolean;
-  /** `readings` já tem as medições recentes, e faltam as mais antigas. */
-  isLoadingOlder: boolean;
+  /** `readings` começa só com as medições recentes, ou com as últimas que houver: o que falta antes delas. */
+  older: OlderReadings;
+  /** Traz mais um trecho, para todas as partes da tela. Pode ser chamado à vontade. */
+  loadOlder: () => void;
 }
 
 const PERMISSION_MESSAGE = 'Sem permissão para ver seu histórico. Faça login novamente.';
@@ -36,17 +39,18 @@ function mapFirestoreError(firestoreError: FirestoreError): string {
 
 type User = NonNullable<ReturnType<typeof useSession>['user']>;
 
+type ReadingsState = Omit<UseReadingsResult, 'loadOlder'>;
+
 interface SharedReadings {
   /** Aqui, `isServerConfirmed` é o do último aviso; cada parte da tela guarda a sua confirmação. */
-  state: UseReadingsResult;
+  state: ReadingsState;
   listeners: Set<() => void>;
   close: () => void;
-  loadAll: () => void;
-  isAllWanted: boolean;
+  loadOlder: () => void;
 }
 
-const SIGNED_OUT: UseReadingsResult = { readings: [], isLoading: false, error: null, isServerConfirmed: false, isLoadingOlder: false };
-const LOADING: UseReadingsResult = { ...SIGNED_OUT, isLoading: true };
+const SIGNED_OUT: ReadingsState = { readings: [], isLoading: false, error: null, isServerConfirmed: false, older: 'none' };
+const LOADING: ReadingsState = { ...SIGNED_OUT, isLoading: true };
 
 /**
  * Uma escuta por sessão, dividida por todas as partes da tela que usam o histórico: cada escuta a mais
@@ -57,31 +61,31 @@ const shared = new Map<User, SharedReadings>();
 
 function open(user: User, target: SharedReadings): void {
   let isOpen = true;
-  const update = (state: UseReadingsResult): void => {
+  const update = (state: ReadingsState): void => {
     target.state = state;
     target.listeners.forEach((notify) => notify());
   };
   const subscription = subscribeReadings(
     user.uid,
-    (readings, isServerConfirmed, isComplete) => {
+    (readings, isServerConfirmed, older) => {
       if (!isOpen) return;
-      update({ readings, error: null, isLoading: false, isServerConfirmed, isLoadingOlder: !isComplete });
+      // Sem medição recente, as antigas já estão a caminho.
+      update({ readings, error: null, isLoading: readings.length === 0 && older === 'more', isServerConfirmed, older });
     },
     (snapshotError) => {
       if (!isOpen) return;
       logError('readings.snapshot', new Error('reading-snapshot-failed'), { uid: user.uid });
-      update({ ...target.state, error: mapFirestoreError(snapshotError), isLoading: false, isLoadingOlder: false });
+      update({ ...target.state, error: mapFirestoreError(snapshotError), isLoading: false, older: 'none' });
     },
-    target.isAllWanted,
   );
   target.close = () => { isOpen = false; subscription.close(); };
-  target.loadAll = subscription.loadAll;
+  target.loadOlder = subscription.loadOlder;
 }
 
-function subscribe(user: User, isAllWanted: boolean, notify: () => void): () => void {
+function subscribe(user: User, notify: () => void): () => void {
   let target = shared.get(user);
   if (target === undefined) {
-    target = { state: LOADING, listeners: new Set(), close: () => undefined, loadAll: () => undefined, isAllWanted };
+    target = { state: LOADING, listeners: new Set(), close: () => undefined, loadOlder: () => undefined };
     shared.set(user, target);
     open(user, target);
   } else if (target.state.error !== null) {
@@ -89,11 +93,7 @@ function subscribe(user: User, isAllWanted: boolean, notify: () => void): () => 
     target.close();
     target.state = { ...target.state, error: null, isLoading: true };
     target.listeners.forEach((notifyOther) => notifyOther());
-    target.isAllWanted ||= isAllWanted;
     open(user, target);
-  } else if (isAllWanted && !target.isAllWanted) {
-    target.isAllWanted = true;
-    target.loadAll();
   }
   const current = target;
   current.listeners.add(notify);
@@ -105,27 +105,15 @@ function subscribe(user: User, isAllWanted: boolean, notify: () => void): () => 
   };
 }
 
-function useSharedReadings(isAllWanted: boolean): UseReadingsResult {
+export function useReadings(): UseReadingsResult {
   const { user } = useSession();
   const state = useSyncExternalStore(
-    useCallback((notify: () => void) => (user === null ? () => undefined : subscribe(user, isAllWanted, notify)), [user, isAllWanted]),
+    useCallback((notify: () => void) => (user === null ? () => undefined : subscribe(user, notify)), [user]),
     () => (user === null ? SIGNED_OUT : shared.get(user)?.state ?? LOADING),
     () => (user === null ? SIGNED_OUT : LOADING),
   );
   const [confirmedFor, setConfirmedFor] = useState<User | null>(null);
   if (state.isServerConfirmed && confirmedFor !== user) setConfirmedFor(user);
-  return { ...state, isServerConfirmed: state.isServerConfirmed || (user !== null && confirmedFor === user) };
-}
-
-/** O histórico inteiro. */
-export function useReadings(): UseReadingsResult {
-  return useSharedReadings(true);
-}
-
-/**
- * Só o que a tela Registrar precisa: os últimos dias ou, sem medições neles, as mais recentes que houver.
- * Pode vir mais do que isso, se outra tela já tiver pedido o histórico inteiro.
- */
-export function useRecentReadings(): UseReadingsResult {
-  return useSharedReadings(false);
+  const loadOlder = useCallback(() => { if (user !== null) shared.get(user)?.loadOlder(); }, [user]);
+  return { ...state, isServerConfirmed: state.isServerConfirmed || (user !== null && confirmedFor === user), loadOlder };
 }
