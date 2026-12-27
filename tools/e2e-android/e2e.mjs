@@ -869,6 +869,78 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
   }
 }));
 
+
+for (const name of ['DEITADOA', 'DEITADOB', 'DEITADOC']) test(name, { timeout: 45 * 60_000 }, () => withOldReadings(async () => {
+  const turn = async (rotation) => {
+    shell('settings', 'put', 'system', 'accelerometer_rotation', '0');
+    shell('settings', 'put', 'system', 'user_rotation', rotation);
+    display = rotation === '1' ? { width: 2400, height: 1080 } : { width: 1080, height: 2400 };
+    await sleep(3000);
+  };
+  const where = (screen, target) => { const [e] = pick(screen, target); return e ? `${e.left},${e.top}-${e.right},${e.bottom}` : 'fora'; };
+  const windows = () => shell('dumpsys', 'window', 'windows').split('\n').filter(line => /Window #\d+.*bptracker|mCurrentFocus/.test(line)).map(line => line.trim()).join(' ; ');
+  shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '1');
+  let failures = 0;
+  // A: caminho completo do teste que falhou. B: sem salvar. C: sem salvar e sem girar entre as rodadas.
+  const isFull = name === 'DEITADOA';
+  try {
+    for (let round = 1; round <= (isFull ? 9 : 25); round += 1) {
+      if (name !== 'DEITADOC') await turn('0');
+      await restartApp();
+      if (isFull) await fill('Sistólica', '187');
+      await turn('1');
+      if (isFull) {
+        await openKeyboard('Diastólica');
+        shell('input', 'text', '117');
+        await sleep(1000);
+        if (isKeyboardOpen()) shell('input', 'keyevent', KEYCODE_BACK);
+        await waitFor('Salvar medição', { scroll: true });
+        await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000 });
+        await tap('Medir novamente', shows('Segunda medição'));
+        await openKeyboard('Diastólica');
+        shell('input', 'keyevent', KEYCODE_BACK);
+        await cancelDialog();
+      }
+      await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
+      await sleep(1500);
+      const steps = [];
+      const start = Date.now();
+      let lastTap = 0;
+      let isOpen = false;
+      while (Date.now() - start < 45_000) {
+        const screen = readScreen();
+        if (shows('Período do relatório')(screen)) { isOpen = true; break; }
+        const [button] = pick(screen, 'Gerar relatório PDF');
+        const [tab] = pick(screen, /^Ajustes/);
+        steps.push(`${Math.round((Date.now() - start) / 1000)}s botao=${where(screen, 'Gerar relatório PDF')} aba=${tab?.top}`);
+        if (button && tab && button.top < tab.top && button.bottom > tab.top - 20) { scrollDown(); steps.push('rola(coberto)'); }
+        else if (button && Date.now() - lastTap > 10_000) { pressAt(button); lastTap = Date.now(); steps.push(`TOCA ${button.x},${button.y}`); }
+        else if (!button && lastTap === 0) { scrollDown(); steps.push('rola'); }
+        await sleep(700);
+      }
+      report(`# DEIT ${name} ${round}: ${isOpen ? 'abriu' : 'NAO ABRIU'} ${steps.join(' | ')}`);
+      if (!isOpen) {
+        failures += 1;
+        report(`# DEIT janelas ${windows()}`);
+        report(`# DEIT log ${shell('logcat', '-d', '-t', '400').split('\n').filter(line => /ReactNative|bptracker|InputDispatcher|unknown:/i.test(line)).slice(-15).join(' ## ')}`);
+        capture(`deit-${name}-${round}`);
+        scrollDown();
+        await sleep(1500);
+        report(`# DEIT depois de rolar: botao=${where(readScreen(), 'Gerar relatório PDF')} dialogo=${shows('Período do relatório')(readScreen())}`);
+        const [button] = pick(readScreen(), 'Gerar relatório PDF');
+        if (button) pressAt(button);
+        await sleep(2000);
+        report(`# DEIT depois de tocar outra vez: dialogo=${shows('Período do relatório')(readScreen())}`);
+        capture(`deit-${name}-${round}-depois`);
+      }
+    }
+  } finally {
+    await turn('0');
+    shell('settings', 'put', 'secure', 'show_ime_with_hard_keyboard', '0');
+  }
+  report(`# DEIT ${name} total: ${failures} falhas`);
+}));
+
 test('com o celular deitado, o que foi digitado continua e dá para terminar a medição', () => withOldReadings(async () => {
   const problems = [];
   const show = async (name) => {
