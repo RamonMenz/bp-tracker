@@ -829,6 +829,32 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
   }));
 }
 
+inPart('3')('repete o tema do relógio', () => withOldReadings(async () => {
+  await restartApp();
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+  await waitFor('Escuro', { scroll: true });
+  await tap('Escuro', screen => pick(screen, 'Escuro').some(({ isChecked }) => isChecked));
+  await sleep(2500);
+  const night = () => shell('dumpsys', 'activity', PACKAGE).split('\n').filter(line => /mCurrentConfig|mLastReportedConfig|ResourcesManager|night/i.test(line)).map(line => (/(not)?night/i.exec(line) ?? ['?'])[0]).slice(0, 8).join(',');
+  let wrong = 0;
+  for (let index = 1; index <= 20; index += 1) {
+    await restartApp();
+    await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+    await sleep(index % 2 ? 300 : 2500);
+    await tap(/^Horário 1/, shows(/^OK$/i));
+    await sleep(1500);
+    const pixels = readBytes('screencap');
+    const count = { claro: 0, escuro: 0 };
+    for (let offset = 16; offset + 3 < pixels.length; offset += 4) for (const theme of ['claro', 'escuro']) if (pixels.readUIntBE(offset, 3) === PRIMARY[theme]) count[theme] += 1;
+    const isWrong = count.escuro < 1000;
+    wrong += Number(isWrong);
+    report(`# REPETE ${index}: ${isWrong ? 'ERRADO' : 'certo'} claro ${count.claro} escuro ${count.escuro} ${night()}`);
+    shell('input', 'keyevent', KEYCODE_BACK);
+    await waitFor(/^Horário 1/);
+  }
+  report(`# REPETE total: ${wrong} de 20 errados`);
+}));
+
 inPart('3')('nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas', () => withOldReadings(async () => {
   await restartApp();
   await captureThemes('registrar');
