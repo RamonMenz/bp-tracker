@@ -5,6 +5,7 @@ import { useSession } from '@/features/auth/useSession';
 import { logError } from '@/lib/logger';
 
 import type { OlderReadings } from './history-windows';
+import { isPauseOff } from './reading-sync-status';
 import { subscribeReadings, type ReadingListItem } from './readings.repo';
 
 export type { ReadingListItem } from './readings.repo';
@@ -119,7 +120,7 @@ export function useReadings({ isPaused = false }: { isPaused?: boolean } = {}): 
   useLayoutEffect(() => { shouldSkipNow.current = shouldSkip; }, [shouldSkip]);
   const state = useSyncExternalStore(
     useCallback((notify: () => void) => (user === null ? () => undefined : subscribe(user, () => {
-      if (!shouldSkipNow.current) notify();
+      if (!shouldSkipNow.current || isPauseOff()) notify();
     })), [user]),
     () => (user === null ? SIGNED_OUT : shared.get(user)?.state ?? LOADING),
     () => (user === null ? SIGNED_OUT : LOADING),

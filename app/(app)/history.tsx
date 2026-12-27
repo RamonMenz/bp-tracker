@@ -105,6 +105,7 @@ function buildListItems(readings: ReadingListItem[], today: Date): { items: List
 
 export default function HistoryScreen() {
   const isPaused = !useIsFocused();
+  console.warn('TEMPO desenha historico');
   const { readings, error, isServerConfirmed, older, loadOlder } = useReadings({ isPaused });
   const isUnconfirmed = useIsHistoryUnconfirmed(isServerConfirmed);
   const today = useToday();

@@ -32,9 +32,13 @@ export function trackReadingSync(epoch: object, write: ReadingWrite): void {
   );
 }
 
+/** Diagnóstico: minuto par com a pausa, ímpar sem. */
+export const isPauseOff = () => Math.floor(Date.now() / 60_000) % 2 === 1;
+let held: ReadingSyncStatus = initial;
 /** Só o erro: quem não mostra o andamento não precisa redesenhar a cada etapa do envio. */
 export function useReadingSyncError(epoch: object | null): string | null {
-  return useSyncExternalStore(subscribe, () => (epoch && statusByEpoch.get(epoch)?.error) || null, () => null);
+  const get = () => { if (isPauseOff()) held = (epoch && statusByEpoch.get(epoch)) || initial; return held; };
+  return useSyncExternalStore(subscribe, get, () => initial).error;
 }
 
 export function useReadingSyncStatus(epoch: object | null): ReadingSyncStatus {

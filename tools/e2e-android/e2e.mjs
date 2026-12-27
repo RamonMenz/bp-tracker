@@ -869,6 +869,75 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
   }
 }));
 
+test('PAUSA salvar com o Histórico longo já aberto', { timeout: 45 * 60_000 }, async () => {
+  await becomeRoot();
+  const uid = await findUid('android@example.com');
+  const press = (target) => pressAt(pick(readScreen(), target).at(-1));
+  await tap(/^Histórico/, shows('Histórico'), { timeout: 120_000 });
+  await sleep(5000);
+  let count = 0;
+  const planted = [];
+  for (const total of [30, 2990]) {
+    closeApp();
+    while (count < total) {
+      const writes = [];
+      for (; count < total && writes.length < 400; count += 1) {
+        const at = { timestampValue: new Date(Date.now() - 2 * HOUR - count * 8 * HOUR).toISOString() };
+        writes.push({ update: { name: `projects/demo-aferi-e2e/databases/(default)/documents/users/${uid}/readings/longa${count}`, fields: {
+          systolic: { integerValue: 115 + count % 40 }, diastolic: { integerValue: 72 + count % 20 }, pulse: { integerValue: 70 },
+          ...(count % 4 === 0 ? { note: { stringValue: 'Observação sintética: após café' } } : {}), source: { stringValue: 'manual' }, measuredAt: at, createdAt: at } } });
+        planted.push({ id: `longa${count}`, at: Date.parse(at.timestampValue), count });
+      }
+      await admin(`${FIRESTORE}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
+    }
+    if (total > 30) {
+      const old = '1970-01-01T00:00:01Z';
+      const ascii = (element) => { const json = JSON.stringify(element).replace(/[\u0080-\uffff]/g, char => `\\u${char.charCodeAt(0).toString(16).padStart(4, '0')}`); return `${json.length}${json}`; };
+      const lines = planted.map(({ id, at, count: index }) => {
+        const name = `projects/demo-aferi-e2e/databases/(default)/documents/users/${uid}/readings/${id}`;
+        const when = { timestampValue: new Date(at).toISOString() };
+        const fields = { systolic: { integerValue: String(115 + index % 40) }, diastolic: { integerValue: String(72 + index % 20) }, pulse: { integerValue: '70' },
+          ...(index % 4 === 0 ? { note: { stringValue: 'Observação sintética: após café' } } : {}), source: { stringValue: 'manual' }, measuredAt: when, createdAt: when };
+        return `${at} ${id} ${ascii({ documentMetadata: { name, readTime: old, exists: true } })}${ascii({ document: { name, fields, createTime: old, updateTime: old } })}`;
+      });
+      const local = path.join(EVIDENCE, 'copia.bundle');
+      writeFileSync(local, lines.join('\n'));
+      adb('push', local, '/data/local/tmp/copia.bundle');
+      shell(`cat /data/local/tmp/copia.bundle > /data/data/${PACKAGE}/files/aferi-historico/${uid}.bundle`);
+      report(`# VOLUME plantado: ${shell('ls', '-l', `/data/data/${PACKAGE}/files/aferi-historico/`).trim().replace(/\n/g, ' | ')}`);
+    }
+    openApp();
+    await tap(/^Histórico/, shows('Gerar relatório PDF'), { timeout: 120_000 });
+    if (total === 30) { await sleep(15_000); continue; } // a cópia é gravada, e a pasta dela passa a existir
+    for (let step = 0; step < 40; step += 1) drag(0.8, 0.2);
+    capture('pausa-historico');
+    press(/^Registrar/);
+    await sleep(12_000);
+    for (let save = 1; save <= 16; save += 1) {
+      await fill('Sistólica', String(110 + (save % 8)));
+      await fill('Diastólica', '75');
+      if (isKeyboardOpen()) shell('input', 'keyevent', KEYCODE_BACK);
+      const target = pick(readScreen(), 'Salvar medição').at(-1);
+      const second = () => Number(shell('date', '+%S'));
+      while (second() < 5 || second() > 25) await sleep(500);
+      const isOff = Math.floor(Number(shell('date', '+%s')) / 60) % 2 === 1;
+      shell('logcat', '-c');
+      pressAt(target);
+      await sleep(12_000);
+      const lines = shell('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').filter(line => line.includes('TEMPO'));
+      const freezes = lines.flatMap(line => /trava=(\d+)/.exec(line)?.[1] ?? []).map(Number);
+      report(`# PAUSA ${save} ${isOff ? 'SEM' : 'COM'}: soma=${freezes.reduce((a, b) => a + b, 0)} maior=${Math.max(0, ...freezes)} travas=${freezes.join(',')} desenhos=${lines.filter(line => line.includes('desenha')).length}`);
+      if (shows('Não, obrigado')(readScreen())) await tap('Não, obrigado', isGone('Não, obrigado'));
+    }
+    shell('logcat', '-c');
+    press(/^Histórico/);
+    await sleep(6000);
+    const back = shell('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').flatMap(line => /trava=(\d+)/.exec(line)?.[1] ?? []);
+    report(`# PAUSA voltar ao Histórico: travas=${back.join(',')}`);
+    capture('pausa-volta');
+  }
+});
+
 test('com o celular deitado, o que foi digitado continua e dá para terminar a medição', () => withOldReadings(async () => {
   const problems = [];
   const show = async (name) => {

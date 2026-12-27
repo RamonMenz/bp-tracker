@@ -55,6 +55,16 @@ function RootNavigator() {
 export default function RootLayout() {
   const scheme = useColorScheme();
   useEffect(registerAppShell, []);
+  useEffect(() => {
+    let last = Date.now();
+    const start = last;
+    const timer = setInterval(() => {
+      const now = Date.now();
+      if (now - last > 130) console.warn(`TEMPO trava=${now - last - 50} aos=${now - start}`);
+      last = now;
+    }, 50);
+    return () => clearInterval(timer);
+  }, []);
 
   return (
     <GestureRoot style={{ flex: 1 }}>
