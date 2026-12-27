@@ -82,8 +82,11 @@ function encodeCopy(uid: string, documents: readonly string[]): string {
 
 async function load(storage: HistoryCopyStorage, uid: string): Promise<void> {
   try {
+    const t0 = Date.now();
     const content = await enqueue(() => storage.read(uid));
+    const t1 = Date.now();
     if (content !== null) await loadBundle(firestore, content);
+    console.warn(`TEMPO copia ler=${t1 - t0} carregar=${Date.now() - t1}`);
   } catch {
     // Ilegível agora, ilegível depois: sai, e a próxima resposta do servidor grava outra.
     logError('readings.copy.load', new Error('history-copy-load-failed'), { uid });
@@ -128,13 +131,18 @@ export function openHistoryCopyWriter(uid: string): HistoryCopyWriter {
   const save = (snapshot: QuerySnapshot) => {
     void enqueue(async () => {
       if (!isActive()) return;
+      const t0 = Date.now();
       const documents = snapshot.docs.map((document) => {
         const known = encoded.get(document.id) ?? encodeDocument(uid, document.id, document.data());
         encoded.set(document.id, known);
         return known;
       });
       hasChanges = false;
-      await storage.write(uid, encodeCopy(uid, documents));
+      const t1 = Date.now();
+      const text = encodeCopy(uid, documents);
+      const t2 = Date.now();
+      await storage.write(uid, text);
+      console.warn(`TEMPO gravar codificar=${t1 - t0} juntar=${t2 - t1} disco=${Date.now() - t2}`);
     }).catch(() => {
       // O erro pode citar conteúdo: registra-se só que falhou. A cópia anterior continua valendo.
       logError('readings.copy.save', new Error('history-copy-save-failed'), { uid });

@@ -1159,6 +1159,9 @@ test('VOLUME abrir e salvar com histórico longo', async () => {
     press('Salvar medição');
     const saved = await until2(shows('Não, obrigado'), 60_000);
     report(`# VOLUME n=${total} salvar: ${saved} s`);
+    await sleep(5000);
+    report(shell('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').filter(line => line.includes('TEMPO')).map(line => `# VOLUME ${total} ${line.slice(6, 18)} ${line.slice(line.indexOf('TEMPO'))}`).join('\n'));
+    shell('logcat', '-c');
     report(shell('dumpsys', 'meminfo', PACKAGE).split('\n').filter(line => /TOTAL PSS|TOTAL:/.test(line)).map(line => `# VOLUME n=${total} memória ${line.trim()}`).join('\n'));
     report(`# VOLUME arquivo: ${shell('ls', '-l', `/data/data/${PACKAGE}/files/aferi-historico/`, '||', 'true').trim().replace(/\n/g, ' | ')}`);
   }

@@ -206,8 +206,10 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
   }
 
   const reportMeasurements = useCallback((dates: readonly Date[]) => {
+    const t0 = Date.now();
     measurements.current = { epoch: sessionEpoch, dates };
     resync.current();
+    console.warn(`TEMPO lembretes=${Date.now() - t0}`);
     if (dates.length > 0) {
       void dismissAnsweredReminders(new Date(Math.max(...dates.map((date) => date.getTime()))));
     }

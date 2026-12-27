@@ -128,7 +128,12 @@ export default function HistoryScreen() {
   const scheme = useColorScheme();
   const palette = colors[scheme];
 
-  const { items, stickyHeaderIndices } = useMemo(() => buildListItems(readings, today), [readings, today]);
+  const { items, stickyHeaderIndices } = useMemo(() => {
+    const t0 = Date.now();
+    const built = buildListItems(readings, today);
+    console.warn(`TEMPO montarLista=${Date.now() - t0} n=${readings.length}`);
+    return built;
+  }, [readings, today]);
 
   /** id da medição aguardando confirmação — null enquanto não há diálogo aberto. */
   const [pendingDeleteId, setPendingDeleteId] = useState<string | null>(null);

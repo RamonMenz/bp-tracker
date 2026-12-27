@@ -295,6 +295,7 @@ export function subscribeReadings(
     query(collection(firestore, readingsCollectionPath(uid)), orderBy('measuredAt', 'desc')),
     { includeMetadataChanges: true },
     snapshot => {
+      const t0 = Date.now();
       copy.update(snapshot);
       for (const { doc: changed } of snapshot.docChanges({ includeMetadataChanges: true })) known.delete(changed.id);
       const readings: ReadingListItem[] = [];
@@ -315,7 +316,9 @@ export function subscribeReadings(
           logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: document.id });
         }
       }
+      const t1 = Date.now();
       onReadings(readings, !snapshot.metadata.fromCache);
+      console.warn(`TEMPO aviso n=${readings.length} doAparelho=${snapshot.metadata.fromCache} validar=${t1 - t0} avisarTela=${Date.now() - t1}`);
     },
     onError,
   );
