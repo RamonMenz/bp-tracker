@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
 
-import type { TrendPoint } from '@/features/readings/useReadingsTrend';
+import type { TrendDay } from '@/features/readings/useReadingsTrend';
 
 import { TrendChart } from './TrendChart';
 
@@ -16,9 +16,9 @@ jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({
 }));
 beforeEach(() => { mockFontScale = 1; });
 
-const points = (count: number): TrendPoint[] => Array.from({ length: count }, (_, index) => ({
+const points = (count: number): TrendDay[] => Array.from({ length: count }, (_, index) => ({
   label: `dia-${index + 1}`, averageSystolic: 120, averageDiastolic: 80,
-}) as TrendPoint);
+}) as TrendDay);
 
 const average7d = { systolic: 128, diastolic: 82, readingCount: 1 };
 const average30d = { systolic: 131, diastolic: 84, readingCount: 74 };

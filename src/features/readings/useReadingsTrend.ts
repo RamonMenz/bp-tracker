@@ -15,6 +15,12 @@ export interface TrendPoint {
   averageDiastolic: number;
 }
 
+/** Um dia do gráfico; sem medição, os valores são `null`. */
+export interface TrendDay extends Omit<TrendPoint, 'averageSystolic' | 'averageDiastolic'> {
+  averageSystolic: number | null;
+  averageDiastolic: number | null;
+}
+
 export interface PeriodAverage {
   systolic: number;
   diastolic: number;
@@ -105,13 +111,34 @@ export function computeDailyTrend(
     }));
 }
 
+/**
+ * Os dias sem medição também ocupam lugar no eixo: sem eles, uma semana parada parece um dia só.
+ * Nenhum ponto é inventado. Sem medição no período, devolve uma lista vazia.
+ */
+export function fillTrendDays(points: readonly TrendPoint[], windowDays: TrendWindow, from: Date): TrendDay[] {
+  if (points.length === 0) return [];
+  const measured = new Map(points.map((point) => [point.dateKey, point]));
+
+  return Array.from({ length: windowDays }, (_, index) => {
+    // Meio-dia: em alguns fusos, o horário de verão pula a meia-noite.
+    const date = new Date(from.getFullYear(), from.getMonth(), from.getDate() - (windowDays - 1 - index), 12);
+    const key = dayKey(date);
+    return measured.get(key) ?? { dateKey: key, label: shortLabel(date), averageSystolic: null, averageDiastolic: null };
+  });
+}
+
 export interface UseReadingsTrendResult {
-  trend7d: TrendPoint[];
-  trend30d: TrendPoint[];
+  trend7d: TrendDay[];
+  trend30d: TrendDay[];
   average7d: PeriodAverage | null;
   average30d: PeriodAverage | null;
   isLoading: boolean;
   error: string | null;
+}
+
+function trendDays(readings: readonly TrendReadingInput[], windowDays: TrendWindow, today: Date): TrendDay[] {
+  const from = endOfDay(today);
+  return fillTrendDays(computeDailyTrend(readings, windowDays, from), windowDays, from);
 }
 
 /** Deriva de useReadings — nenhum listener novo, reaproveita o mesmo isLoading/error. */
@@ -120,8 +147,8 @@ export function useReadingsTrend(options?: Parameters<typeof useReadings>[0]): U
 
   const today = useToday();
 
-  const trend7d = useMemo(() => computeDailyTrend(readings, 7, endOfDay(today)), [readings, today]);
-  const trend30d = useMemo(() => computeDailyTrend(readings, 30, endOfDay(today)), [readings, today]);
+  const trend7d = useMemo(() => trendDays(readings, 7, today), [readings, today]);
+  const trend30d = useMemo(() => trendDays(readings, 30, today), [readings, today]);
   const average7d = useMemo(() => computePeriodAverage(readings, 7, endOfDay(today)), [readings, today]);
   const average30d = useMemo(() => computePeriodAverage(readings, 30, endOfDay(today)), [readings, today]);
 

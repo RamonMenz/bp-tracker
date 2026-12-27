@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import { TrendingUpIcon } from '@/components/ui/icons';
-import type { PeriodAverage, TrendPoint, TrendWindow } from '@/features/readings/useReadingsTrend';
+import type { PeriodAverage, TrendDay, TrendWindow } from '@/features/readings/useReadingsTrend';
 // react-native-gifted-charts, não victory-native: para uma linha dupla simples (sistólica +
 // diastólica) ela pede só SVG + gradiente (ambos padrão em projeto Expo, via expo-linear-gradient
 // + react-native-svg). victory-native (XL) exige @shopify/react-native-skia como peer — um runtime
@@ -16,8 +16,9 @@ import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
 export interface TrendChartProps {
-  trend7d: TrendPoint[];
-  trend30d: TrendPoint[];
+  /** Um item por dia do período, também os sem medição; vazio se não houver nenhuma. */
+  trend7d: TrendDay[];
+  trend30d: TrendDay[];
   average7d: PeriodAverage | null;
   average30d: PeriodAverage | null;
   isLoading: boolean;
@@ -51,8 +52,10 @@ const SECTION_COUNT = 4;
  * cima do gráfico, com a metade de baixo vazia — a variação, que é a única coisa que o gráfico
  * existe para mostrar, vira uma linha quase reta.
  */
-function computeAxisRange(points: TrendPoint[]): { yAxisOffset: number; maxValue: number } {
-  const values = points.flatMap((point) => [point.averageSystolic, point.averageDiastolic]);
+function computeAxisRange(points: TrendDay[]): { yAxisOffset: number; maxValue: number } {
+  const values = points
+    .flatMap((point) => [point.averageSystolic, point.averageDiastolic])
+    .filter((value) => value !== null);
 
   if (values.length === 0) {
     return { yAxisOffset: 0, maxValue: 200 };
@@ -177,8 +180,10 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
         >
           {plotWidth > 0 ? (
             <LineChart
-              data={points.map((point, index) => ({ value: point.averageSystolic, label: xLabelFor(index) }))}
-              data2={points.map((point) => ({ value: point.averageDiastolic }))}
+              data={points.map((point, index) => ({ value: point.averageSystolic ?? undefined, label: xLabelFor(index) }))}
+              data2={points.map((point) => ({ value: point.averageDiastolic ?? undefined }))}
+              // Liga os dias medidos por cima dos sem medição, mas não passa do primeiro nem do último.
+              extrapolateMissingValues={false}
               spacing={pointSpacing}
               yAxisOffset={yAxisOffset}
               maxValue={maxValue - yAxisOffset}
