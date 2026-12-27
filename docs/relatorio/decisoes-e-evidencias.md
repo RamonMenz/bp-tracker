@@ -1375,3 +1375,23 @@ Branch `fix/esperas-sem-prazo`, a partir do PR #204.
 | E-242 | **A Web baixa mais 14% a menos para abrir:** 748 para 645 KB comprimidos. A tela de entrada aparece em 4,8 s, e não em 5,3 s, simulando rede e processador lentos | `npx expo export -p web`; `useTrendLineChart.web.test.ts`; `__tests__/web-bundle.test.ts` |
 | E-243 | **Sem o arquivo do gráfico, o Histórico funciona**, e tentar novamente o mostra | Teste "Se o gráfico não é baixado…" em `tools/e2e-web/e2e.mjs` |
 | E-244 | **Android 14:** bateria completa, 20 de 20 em `22b70b5`, com o teste novo do CSV | Execução 52021404267 |
+
+## Entradas de 27/12/2026 — Web sem internet, relatório longo e lembretes após reiniciar
+
+Branch `fix/proxima-leva`, a partir da `staging`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-075 | **A Web guarda no navegador os arquivos do app, e só eles** (`public/app-sw.js`), 10 s depois da abertura. A rede tem prioridade, com espera de 3 s; uma página nova só substitui a guardada depois que os arquivos dela chegam inteiros. Escolha do assistente | As medições já ficavam no navegador, mas a página não abria sem internet. Guardar logo na abertura a deixava mais lenta |
+| D-076 | **Os prazos do relatório crescem com o tamanho dele** acima de 500 medições (`src/lib/report/report-wait.ts`): com 2.990, a preparação espera até 92 s, e não 30 s. Escolha do assistente | Num aparelho lento, o relatório era descartado quase pronto |
+| D-077 | **CSV e PDF esperam até 25 s, e não 10 s, quando o servidor está respondendo**; um pedido mínimo, feito antes do grande, mostra isso. Complementa D-072. Escolha do assistente | Uma lista longa ainda baixando era tratada como servidor mudo |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-245 | **Leitor de tela na Web:** os títulos não tinham nível, a página não tinha região principal e a mensagem de erro não era ligada ao campo. Conferido na árvore de acessibilidade e com o axe em 11 telas, **não com um leitor de tela real** | Teste "Leitor de tela…" em `tools/e2e-web/e2e.mjs` |
+| E-246 | **Fechada e reaberta sem internet, a Web abre com as medições, registra e envia quando a rede volta.** Só no Chromium; **Safari não testado** | Testes "Fechada e reaberta…" e "O app guardado no navegador…" em `tools/e2e-web/e2e.mjs` |
+| E-247 | **Os lembretes sobrevivem à atualização por cima e ao reinício:** a agenda volta igual, em horário exato, e o aviso seguinte chega sem abrir o app. Android 14 | Execução 52055583866; teste "depois de atualizar o app e de reiniciar…" em `tools/e2e-android/e2e.mjs` |
+| E-248 | **Relatório de 2.990 medições no Android:** pronto em cerca de 14 s numa máquina; em outra, mais lenta e sem as tentativas de D-070, não ficou pronto nas duas vezes. Com 1.095, de 7 a 11 s | Execuções 52053274513 e 52053289566; `useReportPdf.test.ts` e `report-pdf-platform.native.test.ts` |
+| E-249 | **O relatório dizia "Cobertura não confirmada" com o servidor respondendo**, quando a leitura passava dos 10 s de D-072. O PDF saía completo. Corrigido em D-077 | Capturas da execução 52055620844, com aparelho sobrecarregado; `readings.repo.report.test.ts` |
+
+**Limites:** os lembretes ficam no horário do fuso anterior até o app ser aberto depois de uma viagem; o `expo-notifications` não trata a mudança de fuso. Remover `public/app-sw.js` não o desliga em quem já abriu a Web: é preciso publicar no mesmo endereço um que se apague.
