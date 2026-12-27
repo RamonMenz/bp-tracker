@@ -175,7 +175,7 @@ jobs:
           E2E_OPENINGS: ${{ inputs.aberturas }}
           E2E_TESTS: ${{ inputs.testes }}
           E2E_PART: ${{ matrix.parte }}
-          E2E_PRINT_EVIDENCE: ${{ inputs.testes }}
+          E2E_PRINT_EVIDENCE: todas
         with:
           api-level: ${{ inputs.android || '34' }}
           # Sem o Pixel Launcher e os serviços do Google, que travavam num emulador recém-criado.
