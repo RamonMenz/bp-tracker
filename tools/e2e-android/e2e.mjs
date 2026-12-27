@@ -1043,3 +1043,49 @@ test('o lembrete seguinte, com o app ainda aberto, também abre com o teclado', 
   assert.equal(isKeyboardOpen(), false, 'fora do app, o teclado está fechado');
   await openReminder();
 });
+
+// DIAGNÓSTICO, não vai para PR: tempo do PDF com históricos longos.
+test('PDFLONGO tempo com histórico longo', async () => {
+  await becomeRoot();
+  const uid = await findUid('android@example.com');
+  let count = 0;
+  for (const total of [365, 1095, 2990]) {
+    closeApp();
+    while (count < total) {
+      const writes = [];
+      for (; count < total && writes.length < 400; count += 1) {
+        const at = { timestampValue: new Date(Date.now() - DAY - count * 8 * HOUR).toISOString() };
+        writes.push({ update: { name: `projects/demo-aferi-e2e/databases/(default)/documents/users/${uid}/readings/longa${count}`, fields: {
+          systolic: { integerValue: 115 + count % 40 }, diastolic: { integerValue: 72 + count % 20 }, pulse: { integerValue: 70 },
+          ...(count % 4 === 0 ? { note: { stringValue: 'Observação sintética: após café' } } : {}), source: { stringValue: 'manual' }, measuredAt: at, createdAt: at } } });
+      }
+      await admin(`${FIRESTORE}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
+    }
+    openApp();
+    await tap(/^Histórico/, shows('Gerar relatório PDF'), { timeout: 120_000 });
+    for (let round = 1; round <= 2; round += 1) {
+      await tap('Gerar relatório PDF', shows('Preparar relatório'));
+      await tap('Tudo', screen => pick(screen, 'Tudo').some(({ isChecked }) => isChecked));
+      const list = () => { try { return shell(`cd /data/data/${PACKAGE}/cache; ls Print/*.pdf aferi-relatorios/*/*.pdf 2>/dev/null || true`).trim().split('\n').filter(Boolean); } catch { return []; } };
+      const seen = new Set(list());
+      const target = pick(readScreen(), 'Preparar relatório').at(-1);
+      pressAt(target);
+      const start = Date.now(); const events = []; let end = 'sem resposta em 60 s'; let lastRead = 0;
+      while (Date.now() - start < 60_000) {
+        for (const file of list()) if (!seen.has(file)) { seen.add(file); events.push(`${((Date.now() - start) / 1000).toFixed(1)}s ${file.split('/')[0]}`); }
+        if (events.some(e => e.includes('aferi')) || Date.now() - lastRead > 6000) {
+          lastRead = Date.now(); const screen = readScreen();
+          if (shows('Salvar ou compartilhar PDF')(screen)) { end = `PRONTO ${((Date.now() - start) / 1000).toFixed(1)}s`; break; }
+          const problem = screen.flatMap(({ names }) => names).find(name => /demorou|Não foi possível|limite|muitas|Escolha um período/i.test(name));
+          if (problem && Date.now() - start > 1500) { end = `ERRO ${((Date.now() - start) / 1000).toFixed(1)}s ${problem}`; break; }
+        }
+        await sleep(200);
+      }
+      await sleep(12_000);
+      for (const file of list()) if (!seen.has(file)) events.push(`atrasado ${file.split('/')[0]}`);
+      report(`# PDFLONGO n=${total} rodada=${round}: ${end} | ${events.join(', ')}`);
+      await cancelDialog();
+      await sleep(1000);
+    }
+  }
+});
