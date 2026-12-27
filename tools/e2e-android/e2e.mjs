@@ -837,7 +837,9 @@ inPart('3')('repete o tema do relógio', () => withOldReadings(async () => {
   await sleep(2500);
   const night = () => shell('dumpsys', 'activity', PACKAGE).split('\n').filter(line => /mCurrentConfig|mLastReportedConfig|ResourcesManager|night/i.test(line)).map(line => (/(not)?night/i.exec(line) ?? ['?'])[0]).slice(0, 8).join(',');
   let wrong = 0;
-  for (let index = 1; index <= 20; index += 1) {
+  let acted = 0;
+  for (let index = 1; index <= 40; index += 1) {
+    shell('logcat', '-c');
     await restartApp();
     await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
     await sleep(index % 2 ? 300 : 2500);
@@ -848,11 +850,13 @@ inPart('3')('repete o tema do relógio', () => withOldReadings(async () => {
     for (let offset = 16; offset + 3 < pixels.length; offset += 4) for (const theme of ['claro', 'escuro']) if (pixels.readUIntBE(offset, 3) === PRIMARY[theme]) count[theme] += 1;
     const isWrong = count.escuro < 1000;
     wrong += Number(isWrong);
-    report(`# REPETE ${index}: ${isWrong ? 'ERRADO' : 'certo'} claro ${count.claro} escuro ${count.escuro} ${night()}`);
+    const log = shell('logcat', '-d', '-s', 'AferiTema:I').split('\n').filter(line => line.includes('agiu')).map(line => line.slice(line.indexOf('agiu')).trim());
+    acted += Number(log.length > 0);
+    report(`# REPETE ${index}: ${isWrong ? 'ERRADO' : 'certo'} claro ${count.claro} escuro ${count.escuro} ${log.join(' | ')}`);
     shell('input', 'keyevent', KEYCODE_BACK);
     await waitFor(/^Horário 1/);
   }
-  report(`# REPETE total: ${wrong} de 20 errados`);
+  report(`# REPETE total: ${wrong} de 40 errados, agiu em ${acted}`);
 }));
 
 inPart('3')('nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas', () => withOldReadings(async () => {

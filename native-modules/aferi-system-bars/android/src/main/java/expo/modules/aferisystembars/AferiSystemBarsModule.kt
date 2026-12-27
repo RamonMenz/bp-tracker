@@ -30,7 +30,11 @@ class AferiSystemBarsModule : Module() {
   private fun restoreTheme(activity: Activity, isDark: Boolean) {
     val current = activity.resources.configuration
     val isNight = current.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
-    if (isNight != isDark) activity.onConfigurationChanged(Configuration(current))
+    if (isNight != isDark) {
+      activity.onConfigurationChanged(Configuration(current))
+      val after = activity.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+      android.util.Log.i("AferiTema", "agiu: pedido=$isDark antes=$isNight depois=$after")
+    }
   }
 
   /**
