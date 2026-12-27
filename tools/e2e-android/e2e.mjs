@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { after, afterEach, before, test } from 'node:test';
+import { after, afterEach, before, test as nodeTest } from 'node:test';
 
 import { admin, FIRESTORE, findUid, getDocument, listDocuments } from '../e2e-web/harness.mjs';
 
@@ -15,6 +15,11 @@ const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-android-evidence';
 // O anexo da execução exige login no GitHub; com isto, as capturas e o PDF saem também no log, em base64.
 const PRINTS_EVIDENCE = Boolean(process.env.E2E_PRINT_EVIDENCE);
 const OPENINGS = Number(process.env.E2E_OPENINGS || 12);
+// A bateria completa corre em três emuladores (E2E_PART de 1 a 3); sem E2E_PART, tudo corre num só. As telas, mais
+// demoradas, não dependem dos outros testes, que ficam juntos na parte 1 porque um aproveita o que o anterior deixou.
+const PART = process.env.E2E_PART;
+const inPart = part => (!PART || PART === part ? nodeTest : () => {});
+const test = inPart('1');
 const KEYCODE_HOME = '3';
 const KEYCODE_BACK = '4';
 const KEYCODE_DELETE = '67';
@@ -636,7 +641,7 @@ async function openKeyboard(target) {
 }
 
 for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
-  test(`com a letra ${size}, o teclado não cobre o campo em uso e nada sai da tela`, () => withOldReadings(async () => {
+  inPart(size === 'normal' ? '2' : '3')(`com a letra ${size}, o teclado não cobre o campo em uso e nada sai da tela`, () => withOldReadings(async () => {
     const problems = [];
     const checkField = (label) => {
       const field = pick(readScreen(), label).find(({ isField }) => isField);
@@ -755,7 +760,7 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
   }));
 }
 
-test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas', () => withOldReadings(async () => {
+inPart('3')('nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas', () => withOldReadings(async () => {
   await restartApp();
   await captureThemes('registrar');
   await fill('Sistólica', '188');
@@ -801,7 +806,7 @@ test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em t
   assert.deepEqual(themeProblems, []);
 }));
 
-test('num celular pequeno com gestos e letra no máximo, todas as telas podem ser usadas', () => withOldReadings(async () => {
+inPart('2')('num celular pequeno com gestos e letra no máximo, todas as telas podem ser usadas', () => withOldReadings(async () => {
   const problems = [];
   const show = async (name) => {
     await sleep(1500);
@@ -885,7 +890,7 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
   }
 }));
 
-test('com o celular deitado, o que foi digitado continua e dá para terminar a medição', () => withOldReadings(async () => {
+inPart('3')('com o celular deitado, o que foi digitado continua e dá para terminar a medição', () => withOldReadings(async () => {
   const problems = [];
   const show = async (name) => {
     await sleep(1500);
