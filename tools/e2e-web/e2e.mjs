@@ -315,6 +315,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       };
       await openTab(page, 'Histórico');
       await rows(page).first().waitFor();
+      // Depois de recarregar, o gráfico vem no lugar do "carregando" e já ficou em branco por isso.
+      await page.getByRole('img', { name: /^Tendência de pressão/ }).locator('circle').first().waitFor({ state: 'attached' });
       const box = page.viewportSize();
       await page.mouse.move(box.width / 2, box.height / 2);
 

@@ -162,6 +162,9 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
         </View>
       ) : (
         <View
+          // Sem chave própria, o React reaproveita a View de "carregando", e o react-native-web só mede a
+          // largura de quem já nasce com onLayout: o gráfico ficava em branco.
+          key="grafico"
           accessible
           accessibilityLabel={accessibilityLabel}
           accessibilityRole="image"
