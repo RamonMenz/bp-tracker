@@ -10,6 +10,13 @@ import { RemindersBlockedError } from './reminders-blocked';
 
 const REMINDER_IDENTIFIER_PREFIX = 'reminder-';
 const ANDROID_CHANNEL_ID = 'reminders';
+
+// O botão funciona com o app fechado, em `ReminderNotificationsService.kt`, que repete estes valores.
+const SNOOZE_CATEGORY = 'reminder';
+const SNOOZE_ACTION = 'snooze';
+const SNOOZED_IDENTIFIER = `${REMINDER_IDENTIFIER_PREFIX}snoozed`;
+const SNOOZE_MINUTES = 30;
+const MINUTE_MS = 60_000;
 export const RECORD_DEEPLINK = 'bptracker://record';
 
 const GENERIC_MESSAGE = 'Não foi possível atualizar os lembretes neste aparelho.';
@@ -120,9 +127,17 @@ export async function allowLocalReminders(): Promise<void> {
   ]);
 }
 
+/** O aviso adiado pelo botão, se a medição veio depois do toque nele. */
+function isSnoozeAnswered({ identifier, trigger }: Notifications.NotificationRequest, lastMeasuredAt: Date): boolean {
+  if (identifier !== SNOOZED_IDENTIFIER || trigger === null || !('value' in trigger)) return false;
+  const snoozedAt = Number(trigger.value) - SNOOZE_MINUTES * MINUTE_MS;
+  // O horário da medição pode não ter os segundos.
+  return lastMeasuredAt.getTime() >= Math.floor(snoozedAt / MINUTE_MS) * MINUTE_MS;
+}
+
 /**
- * Tira da barra de notificações os lembretes que a última medição já respondeu. Quem abre o app pelo
- * ícone, e não pelo aviso, continuaria vendo "Hora de medir" depois de medir.
+ * Tira da barra de notificações os lembretes que a última medição já respondeu, e da agenda o que foi
+ * adiado. Quem abre o app pelo ícone, e não pelo aviso, continuaria vendo "Hora de medir" depois de medir.
  */
 export async function dismissAnsweredReminders(lastMeasuredAt: Date): Promise<void> {
   try {
@@ -131,10 +146,26 @@ export async function dismissAnsweredReminders(lastMeasuredAt: Date): Promise<vo
       ({ date, request }) =>
         request.identifier.startsWith(REMINDER_IDENTIFIER_PREFIX) && date <= lastMeasuredAt.getTime(),
     );
-    await Promise.all(answered.map(({ request }) => Notifications.dismissNotificationAsync(request.identifier)));
+    await Promise.all([
+      ...answered.map(({ request }) => Notifications.dismissNotificationAsync(request.identifier)),
+      queueScheduleChange(() => cancelReminders((request) => isSnoozeAnswered(request, lastMeasuredAt))),
+    ]);
   } catch (error) {
     // O aviso que sobra na barra sai com um toque; a medição já está salva.
     logError('reminders.dismiss', error);
+  }
+}
+
+async function ensureSnoozeButton(): Promise<void> {
+  try {
+    await Notifications.setNotificationCategoryAsync(SNOOZE_CATEGORY, [{
+      identifier: SNOOZE_ACTION,
+      buttonTitle: `Lembrar em ${SNOOZE_MINUTES} min`,
+      options: { opensAppToForeground: false },
+    }]);
+  } catch (error) {
+    // Sem o botão, o lembrete toca do mesmo jeito.
+    logError('reminders.snooze-button', error);
   }
 }
 
@@ -147,7 +178,11 @@ export function syncLocalReminders(uid: string, alarms: readonly PlannedAlarm[])
   return queueScheduleChange(async () => {
     try {
       await cancelReminders(
-        (request) => !reminders.has(request.identifier) || request.content.data?.reminderOwner !== uid,
+        ({ identifier, content }) => {
+          // O adiado não está no plano: é um pedido da pessoa e só cai com os lembretes desligados.
+          const isWanted = reminders.has(identifier) || (identifier === SNOOZED_IDENTIFIER && reminders.size > 0);
+          return !isWanted || content.data?.reminderOwner !== uid;
+        },
       );
 
       if (reminders.size === 0) return;
@@ -157,16 +192,19 @@ export function syncLocalReminders(uid: string, alarms: readonly PlannedAlarm[])
       if (!permission.granted || !isChannelEnabled) {
         throw new RemindersBlockedError();
       }
+      await ensureSnoozeButton();
 
       // Os gatilhos repetem no horário local do aparelho. O identificador estável
       // permite restaurar a agenda na abertura do app sem duplicar notificações.
-      for (const [identifier, { isFollowUp, hour, minute, weekday }] of reminders) {
+      for (const [identifier, { isFollowUp, hasFollowUp, hour, minute, weekday }] of reminders) {
         const schedule = { hour, minute, channelId: ANDROID_CHANNEL_ID };
         await Notifications.scheduleNotificationAsync({
           identifier,
           content: {
             ...(isFollowUp ? FOLLOW_UP_CONTENT : REMINDER_CONTENT),
             data: { deeplink: RECORD_DEEPLINK, reminderOwner: uid },
+            // Quem ligou "Avisar de novo" já recebe outro em seguida: ali, o botão fica só no segundo.
+            ...(hasFollowUp ? null : { categoryIdentifier: SNOOZE_CATEGORY }),
           },
           trigger: weekday === undefined
             ? { type: Notifications.SchedulableTriggerInputTypes.DAILY, ...schedule }

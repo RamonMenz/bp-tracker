@@ -24,6 +24,7 @@ jest.mock('expo-notifications', () => ({
   getPresentedNotificationsAsync: jest.fn(),
   requestPermissionsAsync: jest.fn(),
   scheduleNotificationAsync: jest.fn(),
+  setNotificationCategoryAsync: jest.fn(),
   setNotificationChannelAsync: jest.fn(),
 }));
 jest.mock('firebase/auth', () => ({ deleteUser: jest.fn(), onIdTokenChanged: jest.fn(), signOut: jest.fn() }));
@@ -533,6 +534,60 @@ describe('medição pouco antes do horário', () => {
     expect(jest.mocked(Notifications.dismissNotificationAsync).mock.calls.flat()).toEqual([
       'reminder-08:00', 'reminder-08:00-again',
     ]);
+  });
+
+  describe('"Lembrar em 30 min"', () => {
+    /** Como o `ReminderNotificationsService.kt` deixa a agenda depois do toque no botão. */
+    function snoozeAt(date: Date, owner = ALICE.uid) {
+      stored.set('reminder-snoozed', {
+        identifier: 'reminder-snoozed',
+        content: { data: { reminderOwner: owner } } as unknown as Notifications.NotificationContent,
+        trigger: { type: 'date', repeats: false, value: date.getTime() + 30 * 60_000 } as unknown as Notifications.NotificationTrigger,
+      });
+    }
+
+    it('aparece no lembrete; com "Avisar de novo", só no segundo aviso', async () => {
+      const result = await openWithReminders();
+      expect(Notifications.setNotificationCategoryAsync).toHaveBeenCalledWith('reminder', [
+        { identifier: 'snooze', buttonTitle: 'Lembrar em 30 min', options: { opensAppToForeground: false } },
+      ]);
+      expect(stored.get('reminder-14:00')?.content.categoryIdentifier).toBe('reminder');
+
+      await act(() => result.current.toggleFollowUp(true));
+      await waitFor(() => expect(stored.get('reminder-14:00-again')?.content.categoryIdentifier).toBe('reminder'));
+      expect(stored.get('reminder-14:00')?.content.categoryIdentifier).toBeUndefined();
+    });
+
+    it('sem o botão, os lembretes são agendados do mesmo jeito', async () => {
+      jest.mocked(Notifications.setNotificationCategoryAsync).mockRejectedValue(new Error('indisponível'));
+      const result = await openWithReminders();
+      expect(result.current.error).toBeNull();
+    });
+
+    it('abrir o app sem medir mantém o aviso adiado; medir depois o cancela', async () => {
+      const result = await openWithReminders();
+      snoozeAt(new Date(NOW.getTime() + 40_000));
+      await act(async () => { jest.mocked(AppState.addEventListener).mock.calls[0][1]('active'); });
+      await act(() => result.current.reportMeasurements([new Date(NOW.getTime() - 60_000)]));
+      expect(stored.has('reminder-snoozed')).toBe(true);
+
+      // O horário da medição não tem os segundos do toque.
+      await act(() => result.current.reportMeasurements([NOW]));
+      await waitFor(() => expect(stored.has('reminder-snoozed')).toBe(false));
+      expect(stored.has('reminder-20:00')).toBe(true);
+    });
+
+    it('desligar os lembretes ou entrar com outra conta cancela o aviso adiado', async () => {
+      const result = await openWithReminders();
+      snoozeAt(NOW);
+      await act(async () => { await result.current.toggleNotifications(false, ['08:00']); });
+      await waitFor(() => expect(stored.size).toBe(0));
+
+      snoozeAt(NOW);
+      await openSession(BOB);
+      await act(() => setReminderSettings(BOB.uid, ['14:00']));
+      await waitFor(() => expect([...stored.keys()]).toEqual(['reminder-14:00']));
+    });
   });
 
   it('falha ao limpar a barra não vira erro de lembrete na tela', async () => {
