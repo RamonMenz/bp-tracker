@@ -382,6 +382,20 @@ function checkSystemBars(name, theme) {
   }
 }
 
+/** `primary` de src/theme/colors.ts. */
+const PRIMARY = { claro: 0x2563eb, escuro: 0x60a5fa };
+
+/** Calendário e relógio do Android no azul do app; a tela atrás deles está escurecida, com outros tons. */
+function checkPickerColor(name, theme) {
+  capture(`${name}-aberto-${theme}`);
+  const pixels = readBytes('screencap');
+  let count = 0;
+  for (let offset = 16; offset + 3 < pixels.length; offset += 4) if (pixels.readUIntBE(offset, 3) === PRIMARY[theme]) count += 1;
+  const result = `${name}, tema ${theme}: ${count} pontos no azul do app`;
+  report(`# ${result}`);
+  if (count < 1000) themeProblems.push(result);
+}
+
 /** Captura a tela aberta nos dois temas do Android e confere o relógio e os botões do sistema. */
 async function captureThemes(name) {
   for (const [theme, isNight] of [['claro', 'no'], ['escuro', 'yes']]) {
@@ -816,6 +830,8 @@ inPart('3')('nos temas claro e escuro, o relógio e os botões do sistema aparec
   await tap('Personalizado', shows(/^Início do período/));
   await captureThemes('csv');
   await tap(/^Início do período/, shows(/^OK$/i));
+  await sleep(1500);
+  checkPickerColor('calendário', 'claro');
   await captureThemes('calendario');
   shell('input', 'keyevent', KEYCODE_BACK);
   await tap('Cancelar', isGone('Personalizado'));
@@ -839,7 +855,15 @@ inPart('3')('nos temas claro e escuro, o relógio e os botões do sistema aparec
   }
   await tap('Começar a registrar', shows(/^Ajustes/));
 
-  // O escuro escolhido no app, com o Android no claro: na hora, ao reabrir e num diálogo.
+  const checkClock = async (theme) => {
+    await tap(/^Horário 1/, shows(/^OK$/i));
+    await sleep(1500);
+    checkPickerColor('relógio de Ajustes', theme);
+    shell('input', 'keyevent', KEYCODE_BACK);
+    await waitFor(/^Horário 1/);
+  };
+
+  // O escuro escolhido no app, com o Android no claro: na hora, ao reabrir, nos diálogos e no calendário.
   const chooseTheme = async (label) => {
     await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
     await waitFor(label, { scroll: true });
@@ -859,10 +883,19 @@ inPart('3')('nos temas claro e escuro, o relógio e os botões do sistema aparec
     await tap(/^Histórico/, shows(/^18\d por 11\d/), { timeout: 120_000 });
     await tap('Exportar CSV', shows('Personalizado'));
     await check('so-no-app-dialogo');
+    await tap('Personalizado', shows(/^Início do período/));
+    await tap(/^Início do período/, shows(/^OK$/i));
+    await sleep(1500);
+    checkPickerColor('calendário', 'escuro');
+    shell('input', 'keyevent', KEYCODE_BACK);
     await cancelDialog();
+    await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+    await checkClock('escuro');
   } finally {
     await chooseTheme('Automático');
   }
+  await until('o topo de Ajustes', shows(/^Horário 1/), { act: scrollUp });
+  await checkClock('claro');
   assert.deepEqual(themeProblems, []);
 }));
 
