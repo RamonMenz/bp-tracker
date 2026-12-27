@@ -187,8 +187,12 @@ async function fill(label, value) {
       return undefined;
     },
   });
-  // Só fecha o teclado; sem ele aberto, Voltar sairia do app.
-  if (isKeyboardOpen()) shell('input', 'keyevent', KEYCODE_BACK);
+  // Só fecha o teclado; sem ele aberto, Voltar sairia do app. O avanço para o campo seguinte pode
+  // chegar depois do primeiro Voltar e abri-lo de novo.
+  for (let attempt = 0; attempt < 5 && isKeyboardOpen(); attempt += 1) {
+    shell('input', 'keyevent', KEYCODE_BACK);
+    await sleep(700);
+  }
 }
 
 /**

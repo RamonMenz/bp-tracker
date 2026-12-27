@@ -36,8 +36,8 @@ dados sintéticos, ficam anexados à execução.
 Para procurar um travamento raro na abertura, preencha `aberturas` (por exemplo, 300) na execução manual: só
 rodam o login com a primeira medição e as reaberturas sem rede, e o app travado tem as pilhas gravadas no log.
 
-Para testar outra versão do Android, preencha `android` com o número da API (29 é o Android 10; o padrão, 34, é o
-Android 14).
+Para testar outra versão do Android, preencha `android` com o número da API (29 é o Android 10, 36 o 16 e `37.0` o 17;
+o padrão, 34, é o Android 14).
 
 Para rodar só parte dos testes, preencha `testes` com uma palavra do nome (por exemplo, `teclado`). As capturas
 de tela e os arquivos exportados saem também no log, em base64.
