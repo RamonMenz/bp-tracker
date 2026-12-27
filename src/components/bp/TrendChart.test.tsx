@@ -4,7 +4,7 @@ import type { TrendDay } from '@/features/readings/useReadingsTrend';
 
 import { TrendChart } from './TrendChart';
 
-interface ChartProps { data: { label: string }[]; yAxisLabelWidth: number; xAxisLabelsHeight: number; initialSpacing: number; spacing: number; endSpacing: number; formatYLabel: (label: string) => string }
+interface ChartProps { data: { label: string; value?: number }[]; data2: { value?: number }[]; strokeDashArray?: number[]; strokeDashArray2?: number[]; yAxisLabelWidth: number; xAxisLabelsHeight: number; initialSpacing: number; spacing: number; endSpacing: number; formatYLabel: (label: string) => string }
 const mockLineChart = jest.fn((_props: ChartProps) => null);
 jest.mock('react-native-gifted-charts', () => ({
   LineChart: (props: ChartProps) => mockLineChart(props),
@@ -43,6 +43,17 @@ test('mostra e anuncia a média do período escolhido', async () => {
 test('sem medições no período, não mostra média', async () => {
   await render(<TrendChart trend7d={[]} trend30d={[]} average7d={null} average30d={null} isLoading={false} />);
   expect(screen.queryByText(/Média/)).toBeNull();
+});
+
+test('o dia sem medição fica no eixo sem ponto, e as duas linhas têm traços diferentes', async () => {
+  const [first, second, ...rest] = points(7);
+  const days = [first!, { ...second!, averageSystolic: null, averageDiastolic: null }, ...rest];
+  await render(<TrendChart trend7d={days} trend30d={[]} average7d={average7d} average30d={null} isLoading={false} />);
+  await fireEvent(screen.getByRole('image'), 'layout', { nativeEvent: { layout: { width: 346 } } });
+  const chart = mockLineChart.mock.calls.at(-1)![0];
+  expect(chart.data.map(({ value }) => value)).toEqual([120, undefined, 120, 120, 120, 120, 120]);
+  expect(chart.data2.map(({ value }) => value)).toEqual([80, undefined, 80, 80, 80, 80, 80]);
+  expect(chart.strokeDashArray2).not.toEqual(chart.strokeDashArray);
 });
 
 test('no celular, 30 dias mostram só as datas que cabem, terminando na mais recente', async () => {

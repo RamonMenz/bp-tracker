@@ -44,6 +44,8 @@ const X_LABEL_WIDTH = 36;
 const X_LABEL_HEIGHT = 18;
 
 const SECTION_COUNT = 4;
+/** Comprimento do traço e do espaço, na linha e na legenda. */
+const DIASTOLIC_DASH = [6, 3];
 
 /**
  * Faixa do eixo Y colada nos dados, com uma folga de 10 mmHg de cada lado arredondada na dezena.
@@ -199,7 +201,9 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
               dataPointsRadius={3.5}
               dataPointsColor={palette.primary}
               dataPointsColor2={palette.muted}
-              curved
+              // Traço diferente, além da cor, como no PDF. As linhas são retas porque a curva passava dos
+              // pontos e mostrava pressões que ninguém mediu.
+              strokeDashArray2={DIASTOLIC_DASH}
               rulesColor={palette.border}
               rulesType="dashed"
               xAxisColor={palette.border}
@@ -222,7 +226,7 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
 
       <View className="flex-row flex-wrap gap-x-5">
         <LegendItem color={palette.primary} label="Sistólica" />
-        <LegendItem color={palette.muted} label="Diastólica" />
+        <LegendItem color={palette.muted} label="Diastólica" isDashed />
       </View>
     </Card>
   );
@@ -256,12 +260,21 @@ function PeriodAverageLine({ average, days }: PeriodAverageLineProps) {
 interface LegendItemProps {
   color: string;
   label: string;
+  isDashed?: boolean;
 }
 
-function LegendItem({ color, label }: LegendItemProps) {
+function LegendItem({ color, label, isDashed = false }: LegendItemProps) {
+  const [dash, gap] = DIASTOLIC_DASH;
   return (
     <View className="flex-row items-center gap-2">
-      <View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: color }} />
+      {isDashed ? (
+        <View className="flex-row" style={{ gap }}>
+          <View style={{ width: dash, height: 3, backgroundColor: color }} />
+          <View style={{ width: dash, height: 3, backgroundColor: color }} />
+        </View>
+      ) : (
+        <View style={{ width: 15, height: 3, borderRadius: 2, backgroundColor: color }} />
+      )}
       <Text variant="caption">{label}</Text>
     </View>
   );
