@@ -58,7 +58,8 @@ describe('useRevealAboveKeyboard', () => {
   });
 
   it('sobe a tela quando a digitação termina com o teclado aberto, e não antes', async () => {
-    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
+    // Dentro de um pop-up, o Android não avisa do teclado: basta haver um campo em uso.
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
     const { rerender } = await render(<Save isReady={false} />);
     await settle();
     expect(scrollTo).not.toHaveBeenCalled();
@@ -68,12 +69,13 @@ describe('useRevealAboveKeyboard', () => {
     expect(scrollTo).toHaveBeenCalledWith({ y: 176, animated: true });
   });
 
-  it('com o teclado fechado, espera ele abrir', async () => {
-    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
+  it('sem campo em uso, espera o teclado abrir', async () => {
+    const focused = jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue(null as never);
     await render(<Save isReady />);
     await settle();
     expect(scrollTo).not.toHaveBeenCalled();
 
+    focused.mockReturnValue(measured(400, 460) as never);
     onShow?.();
     await settle();
     expect(scrollTo).toHaveBeenCalledTimes(1);

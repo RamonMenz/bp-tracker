@@ -8,7 +8,7 @@ const LAYOUT_DELAY_MS = 100;
 
 /**
  * Enquanto `isReady`, mantém `target` à vista com o teclado aberto: quem acabou de digitar toca em Salvar
- * sem precisar fechar o teclado antes. Na Web, o navegador não avisa do teclado e nada acontece.
+ * sem precisar fechar o teclado antes.
  */
 export function useRevealAboveKeyboard(area: ScrollArea | null, target: RefObject<View | null>, isReady: boolean): void {
   useEffect(() => {
@@ -19,7 +19,9 @@ export function useRevealAboveKeyboard(area: ScrollArea | null, target: RefObjec
       clearTimeout(timer);
       timer = setTimeout(() => void revealAboveKeyboard(area, target.current), LAYOUT_DELAY_MS);
     };
-    if (Keyboard.isVisible()) reveal();
+    // Sem perguntar se o teclado está aberto: dentro de um pop-up, o React Native no Android não sabe dizer.
+    // Sem campo em uso, nada rola.
+    reveal();
     const subscription = Keyboard.addListener('keyboardDidShow', reveal);
 
     return () => {
