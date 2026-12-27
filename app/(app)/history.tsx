@@ -1,5 +1,5 @@
 import { FlashList } from '@shopify/flash-list';
-import { useRouter } from 'expo-router';
+import { useIsFocused, useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { ActivityIndicator, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -18,7 +18,7 @@ import { mainLandmark } from '@/components/ui/web-semantics';
 import { ClipboardListIcon, DownloadIcon, FileTextIcon, HeartPulseIcon, TriangleAlertIcon } from '@/components/ui/icons';
 import { useSession } from '@/features/auth/useSession';
 import { useExportCsv } from '@/features/export/useExportCsv';
-import { useReadingSyncStatus } from '@/features/readings/reading-sync-status';
+import { useReadingSyncError } from '@/features/readings/reading-sync-status';
 import { useDeleteReading } from '@/features/readings/useDeleteReading';
 import type { ReadingListItem } from '@/features/readings/useReadings';
 import { useIsHistoryUnconfirmed } from '@/features/readings/useIsHistoryUnconfirmed';
@@ -104,12 +104,13 @@ function buildListItems(readings: ReadingListItem[], today: Date): { items: List
 }
 
 export default function HistoryScreen() {
-  const { readings, error, isServerConfirmed, older, loadOlder } = useReadings();
+  const isPaused = !useIsFocused();
+  const { readings, error, isServerConfirmed, older, loadOlder } = useReadings({ isPaused });
   const isUnconfirmed = useIsHistoryUnconfirmed(isServerConfirmed);
   const today = useToday();
   const { sessionEpoch } = useSession();
-  const { error: syncError } = useReadingSyncStatus(sessionEpoch);
-  const { trend7d, trend30d, isLoading: isTrendLoading } = useReadingsTrend();
+  const syncError = useReadingSyncError(sessionEpoch);
+  const { trend7d, trend30d, isLoading: isTrendLoading } = useReadingsTrend({ isPaused });
   const { deleteReading, deletingIds, error: deleteError } = useDeleteReading();
   const { exportCsv, isExporting, error: exportError, incompleteWarning, confirmExport, cancelExport } = useExportCsv();
   const {
