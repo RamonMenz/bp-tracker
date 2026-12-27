@@ -61,7 +61,6 @@ export default function RootLayout() {
       const now = Date.now();
       if (now - last > 200) console.warn(`TEMPO trava=${now - last - 50} aos=${now - start}`);
       last = now;
-      if (now - start > 60_000) clearInterval(timer);
     }, 50);
     return () => clearInterval(timer);
   }, []);
