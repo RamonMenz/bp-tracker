@@ -31,6 +31,9 @@ export interface BpNumberInputProps {
 
 /** Largura de "DIASTÓLICA" na fonte padrão: sem ela, a letra grande parte a palavra em duas linhas. */
 const LABEL_WIDTH = 85;
+const FIRST_ANDROID_WITH_KEYBOARD_INSETS = 30;
+/** Sem digitar por este tempo, o número pela metade já pode ser acusado. */
+const IDLE_MS = 4000;
 
 /**
  * Campo numérico grande de pressão: rótulo, caixa tocável inteira e unidade.
@@ -56,9 +59,16 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
   // No Android, fechar o teclado não tira o foco do campo.
   useEffect(() => {
     if (!isTyping) return undefined;
-    const subscription = Keyboard.addListener('keyboardDidHide', () => setIsTyping(false));
-    return () => subscription.remove();
-  }, [isTyping]);
+    const stopTyping = () => setIsTyping(false);
+    const subscription = Keyboard.addListener('keyboardDidHide', stopTyping);
+    // Até o Android 10, esse aviso só chega quando a pessoa mexe de novo na tela.
+    const isHideLate = Platform.OS === 'android' && Number(Platform.Version) < FIRST_ANDROID_WITH_KEYBOARD_INSETS;
+    const idle = isHideLate ? setTimeout(stopTyping, IDLE_MS) : undefined;
+    return () => {
+      subscription.remove();
+      clearTimeout(idle);
+    };
+  }, [isTyping, value]);
 
   function handleChangeText(text: string): void {
     setIsTyping(true);
