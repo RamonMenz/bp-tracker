@@ -11,15 +11,15 @@ import { useSecondMeasurementFlow } from './useSecondMeasurementFlow';
 
 jest.mock('@/features/auth/useSession', () => ({ useSession: jest.fn() }));
 jest.mock('@/services/firebase', () => ({ firestore: {} }));
-// Uma escuta só, como na Web; a divisão em partes do Android tem testes próprios em history-windows.test.ts.
-jest.mock('./recent-days', () => ({ RECENT_DAYS: null }));
+// Sem a cópia do aparelho, como na Web; ela tem testes próprios em tests/offline-resume.rules.test.ts.
+jest.mock('./history-copy-storage', () => ({ historyCopyStorage: null }));
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
-jest.mock('firebase/firestore', () => ({ collection: (_db: unknown, path: string) => path,
+jest.mock('firebase/firestore', () => ({ Timestamp: class {}, collection: (_db: unknown, path: string) => path,
   query: (path: string) => path, orderBy: jest.fn(), onSnapshot: jest.fn(),
   doc: (parent: string, path?: string) => ({ id: 'synthetic-doc', path: path ?? `${parent}/synthetic-doc` }),
-  getDocFromCache: jest.fn(), setDoc: jest.fn(), updateDoc: jest.fn(), serverTimestamp: () => 'SERVER-TIMESTAMP',
+  getDocFromCache: jest.fn(), getDocsFromCache: jest.fn(async () => ({ docs: [] })), where: jest.fn(), limit: jest.fn(), setDoc: jest.fn(), updateDoc: jest.fn(), serverTimestamp: () => 'SERVER-TIMESTAMP',
 }));
-let callbacks: { next: (snapshot: QuerySnapshot) => void; error: (error: FirestoreError) => void; unsubscribe: jest.Mock }[];
+let callbacks: { target: unknown; next: (snapshot: QuerySnapshot) => void; error: (error: FirestoreError) => void; unsubscribe: jest.Mock }[];
 const alice = { uid: 'alice-synthetic' } as NonNullable<ReturnType<typeof useSession>['user']>;
 const bob = { uid: 'bob-synthetic' } as NonNullable<ReturnType<typeof useSession>['user']>;
 function account(user: typeof alice | null) {
@@ -70,7 +70,7 @@ function offlineWrite() {
 beforeEach(() => {
   jest.clearAllMocks(); callbacks = []; account(alice);
   jest.mocked(onSnapshot).mockImplementation((...args: unknown[]) => {
-    const unsubscribe = jest.fn(); callbacks.push({ next: args[2] as (s: QuerySnapshot) => void,
+    const unsubscribe = jest.fn(); callbacks.push({ target: args[0], next: args[2] as (s: QuerySnapshot) => void,
       error: args[3] as (e: FirestoreError) => void, unsubscribe }); return unsubscribe;
   });
 });
@@ -106,14 +106,14 @@ test('aceita o histórico vazio durante a limpeza e ignora snapshots atrasados d
   expect(result.current.readings).toHaveLength(1);
 
   await act(() => listener.next({ docs: [], docChanges: () => [], metadata: { fromCache: false } } as unknown as QuerySnapshot));
-  expect(result.current).toEqual({ readings: [], isLoading: false, error: null, isServerConfirmed: true, isLoadingOlder: false });
+  expect(result.current).toMatchObject({ readings: [], error: null, isServerConfirmed: true });
   expect(listener.unsubscribe).not.toHaveBeenCalled();
 
   account(null);
   await rerender({});
   await act(() => listener.next(snapshot()));
   expect(listener.unsubscribe).toHaveBeenCalledTimes(1);
-  expect(result.current).toEqual({ readings: [], isLoading: false, error: null, isServerConfirmed: false, isLoadingOlder: false });
+  expect(result.current).toMatchObject({ readings: [], isLoading: false, error: null, isServerConfirmed: false, older: 'none' });
 });
 test('lista só do aparelho não vale como confirmada; depois do servidor, perder a rede não a invalida', async () => {
   const { result, rerender } = await renderHook(useReadings);
@@ -188,7 +188,8 @@ test('salva a média offline no mesmo documento e aguarda os dois ACKs', async (
 
 /** Depois de uma criação recusada, o repositório pergunta ao servidor se a medição já está lá. */
 async function answerWhetherItExists(exists: boolean) {
-  const lookup = callbacks.at(-1)!;
+  // As outras escutas são de listas: na conta sem medições recentes, também se procuram as antigas.
+  const lookup = callbacks.findLast(({ target }) => typeof target !== 'string')!;
   await act(() => lookup.next({ exists: () => !exists, metadata: { fromCache: true } } as unknown as QuerySnapshot));
   await act(() => lookup.next({ exists: () => exists, metadata: { fromCache: false } } as unknown as QuerySnapshot));
   expect(lookup.unsubscribe).toHaveBeenCalledTimes(1);

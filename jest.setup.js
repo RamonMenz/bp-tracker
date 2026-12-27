@@ -6,3 +6,17 @@
 jest.mock('@react-native-async-storage/async-storage', () =>
   require('@react-native-async-storage/async-storage/jest/async-storage-mock'),
 );
+
+// Mesmo motivo: o disco da cópia do Histórico é um módulo nativo. Ele próprio é testado em
+// history-copy-storage.native.test.ts.
+jest.mock('./src/features/readings/history-copy-storage', () => {
+  const files = new Map();
+  return {
+    historyCopyStorage: {
+      read: async (uid) => files.get(uid) ?? null,
+      write: async (uid, content) => void files.set(uid, content),
+      remove: async (uid) => void files.delete(uid),
+      owners: async () => [...files.keys()],
+    },
+  };
+});

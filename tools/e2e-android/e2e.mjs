@@ -437,8 +437,9 @@ test('reabrir sem rede, várias vezes seguidas, não trava o app', async () => {
     }
   }
   assert.equal(anrCount, 0, 'nenhum aviso de "não está respondendo"');
-  // O cache do Firestore não sobrevive ao fechamento: sem rede, a lista vazia não é conta vazia.
-  await tap(/^Histórico/, shows(/^Suas medições não carregaram/i), { timeout: 180_000 });
+  // O Firestore esquece tudo ao fechar; a lista vem da cópia do aparelho, com o aviso de que pode faltar algo.
+  await tap(/^Histórico/, shows(/^125 por 85(?!.*pendente)/i), { timeout: 180_000 });
+  await waitFor(/^Sem resposta do servidor/, { scroll: true });
   setAirplaneMode(false);
   await waitFor(/^125 por 85(?!.*pendente)/i);
 });

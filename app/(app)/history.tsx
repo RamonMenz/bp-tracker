@@ -104,7 +104,7 @@ function buildListItems(readings: ReadingListItem[], today: Date): { items: List
 }
 
 export default function HistoryScreen() {
-  const { readings, error, isServerConfirmed, isLoadingOlder } = useReadings();
+  const { readings, error, isServerConfirmed, older, loadOlder } = useReadings();
   const isUnconfirmed = useIsHistoryUnconfirmed(isServerConfirmed);
   const today = useToday();
   const { sessionEpoch } = useSession();
@@ -291,12 +291,17 @@ export default function HistoryScreen() {
           </View>
         }
         ListFooterComponent={
-          isLoadingOlder ? (
+          older === 'more' || older === 'stalled' ? (
             <Text variant="caption" className="px-4 pt-5 text-center">
-              Carregando medições mais antigas…
+              {older === 'more'
+                ? 'Carregando medições mais antigas…'
+                : 'Se houver medições mais antigas, elas aparecem aqui quando a conexão voltar.'}
             </Text>
           ) : null
         }
+        // Pede o trecho seguinte antes de a lista acabar na tela.
+        onEndReached={loadOlder}
+        onEndReachedThreshold={1.5}
         renderItem={({ item }) =>
           item.type === 'header' ? (
             <View
