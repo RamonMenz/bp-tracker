@@ -7,6 +7,7 @@ import { DailyCountCard } from '@/components/bp/DailyCountCard';
 import { LastReadingCard } from '@/components/bp/LastReadingCard';
 import { ReadingForm } from '@/components/bp/ReadingForm';
 import { ReadingSyncFeedback } from '@/components/bp/ReadingSyncFeedback';
+import { RemindersBlockedNotice } from '@/components/bp/RemindersBlockedNotice';
 import { SecondMeasurementCard } from '@/components/bp/SecondMeasurementCard';
 import { Card } from '@/components/ui/Card';
 import { Disclaimer } from '@/components/ui/Disclaimer';
@@ -20,6 +21,7 @@ import { useLastReading } from '@/features/readings/useLastReading';
 import { useReadingForm } from '@/features/readings/useReadingForm';
 import { useSecondMeasurementFlow } from '@/features/readings/useSecondMeasurementFlow';
 import { useFocusFromReminder } from '@/features/reminders/useFocusFromReminder';
+import { useReminderSettings } from '@/features/reminders/useReminderSettings';
 import { useSkipCoveredReminder } from '@/features/reminders/useSkipCoveredReminder';
 import { PhotoEntry } from '@/screens/PhotoEntry';
 import { VoiceEntry } from '@/screens/VoiceEntry';
@@ -36,6 +38,7 @@ export default function RecordScreen() {
   const syncStatus = useReadingSyncStatus(sessionEpoch);
   const { lastReading, isLoading: isLastReadingLoading } = useLastReading();
   const dailyCount = useDailyCount();
+  const { areRemindersBlocked, allowReminders } = useReminderSettings();
   useSkipCoveredReminder();
 
   const [showDisclaimer, setShowDisclaimer] = useState(false);
@@ -112,6 +115,12 @@ export default function RecordScreen() {
         {showDisclaimer ? (
           <Card>
             <Disclaimer onDismiss={handleDismissDisclaimer} />
+          </Card>
+        ) : null}
+
+        {areRemindersBlocked ? (
+          <Card>
+            <RemindersBlockedNotice onAllow={allowReminders} />
           </Card>
         ) : null}
 

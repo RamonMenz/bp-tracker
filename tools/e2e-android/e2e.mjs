@@ -1015,6 +1015,29 @@ test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app 
   await waitForReminders('os três horários voltaram', WITHOUT_NEXT);
 });
 
+test('com as notificações bloqueadas no Android, Registrar avisa e leva a permitir', async () => {
+  const MASTER = /^(All Aferi notifications|Show notifications)/i;
+  // Bloqueado, o Android esconde os canais do app.
+  const isAllowed = shows(/^Lembretes de medição/);
+  openApp();
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+  await turnRemindersOn();
+  await sleep(3000);
+  const planned = [...scheduledReminders().keys()];
+  shell('am', 'start', '-a', 'android.settings.APP_NOTIFICATION_SETTINGS', '--es', 'android.provider.extra.APP_PACKAGE', PACKAGE);
+  await waitFor(MASTER);
+  await tap(MASTER, screen => shows(MASTER)(screen) && !isAllowed(screen));
+
+  openApp();
+  await tap(/^Registrar/, shows('Permitir notificações'), { search: scrollUp });
+  capture('lembretes-bloqueados');
+  await tap('Permitir notificações', shows(MASTER));
+  await tap(MASTER, isAllowed);
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await until('o aviso some ao voltar', screen => isGone('Permitir notificações')(screen) && shows('Registrar medição')(screen));
+  await waitForReminders('os lembretes continuam agendados', planned);
+});
+
 /** Toca no aviso que está na barra: o formulário abre já com o teclado. */
 async function openReminder() {
   shell('cmd', 'statusbar', 'expand-notifications');

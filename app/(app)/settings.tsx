@@ -2,6 +2,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Linking, Platform, Pressable, View } from 'react-native';
 
+import { RemindersBlockedNotice } from '@/components/bp/RemindersBlockedNotice';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -80,6 +81,7 @@ export default function SettingsScreen() {
   const { consent } = usePrivacyConsent(user);
   const {
     settings, updateReminderTimes, toggleNotifications, hasFollowUp, toggleFollowUp, isSaving, isAwaitingServer, error,
+    areRemindersBlocked, allowReminders,
   } = useReminderSettings();
   const { requestDeletion, isDeleting } = useDeleteAccount();
   const { preference: themePreference, setPreference: setThemePreference } = useThemePreference();
@@ -217,6 +219,7 @@ export default function SettingsScreen() {
             ) : null}
 
             {error ? <InlineFeedback tone="danger" message={error} /> : null}
+            {areRemindersBlocked ? <RemindersBlockedNotice onAllow={allowReminders} /> : null}
 
             {settings?.notificationsEnabled ? (
               <View className="flex-row items-center justify-between gap-3">

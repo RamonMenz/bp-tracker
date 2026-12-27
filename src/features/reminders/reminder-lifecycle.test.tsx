@@ -313,6 +313,27 @@ it('mantém a preferência desligada quando a permissão é negada', async () =>
   expect(stored.size).toBe(0);
 });
 
+it('num aparelho sem permissão, avisa que os lembretes ligados não tocam e os agenda depois de permitir', async () => {
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(undetermined);
+  const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
+  await openSession(ALICE);
+  await act(() => setReminderSettings(ALICE.uid, ['08:00'], false));
+  expect(result.current.areRemindersBlocked).toBe(false);
+
+  await act(() => setReminderSettings(ALICE.uid, ['08:00']));
+  await waitFor(() => expect(result.current.areRemindersBlocked).toBe(true));
+  expect(result.current.error).toBeNull();
+  expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+
+  jest.mocked(Notifications.requestPermissionsAsync).mockImplementation(async () => {
+    jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(granted);
+    return granted;
+  });
+  await act(() => result.current.allowReminders());
+  await waitFor(() => expect(result.current.areRemindersBlocked).toBe(false));
+  expect([...stored.keys()]).toEqual(['reminder-08:00']);
+});
+
 it('limpa horários da conta anterior antes de receber os da nova conta', async () => {
   await renderHook(useTestSession, { wrapper: Wrapper });
   await openSession(ALICE);

@@ -23,6 +23,8 @@ jest.mock('@/features/readings/useLastReading', () => ({
 }));
 
 jest.mock('@/features/readings/useDailyCount', () => ({ useDailyCount: () => null }));
+const mockReminders = { areRemindersBlocked: false, allowReminders: jest.fn(async () => undefined) };
+jest.mock('@/features/reminders/useReminderSettings', () => ({ useReminderSettings: () => mockReminders }));
 jest.mock('@/features/reminders/useSkipCoveredReminder', () => ({ useSkipCoveredReminder: () => undefined }));
 
 jest.mock('@/features/readings/useReadingForm', () => ({
@@ -281,6 +283,25 @@ describe('RecordScreen — sugestão de segunda medição', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Salvar medição' }));
 
     expect(screen.queryByText('Quer confirmar com uma segunda medição?')).toBeNull();
+  });
+});
+
+describe('RecordScreen — lembretes bloqueados no aparelho', () => {
+  const MESSAGE = /^Seus lembretes não vão tocar/;
+  afterEach(() => { mockReminders.areRemindersBlocked = false; });
+
+  it('sem bloqueio, não ocupa a tela', async () => {
+    await render(<RecordScreen />);
+    expect(screen.queryByText(MESSAGE)).toBeNull();
+  });
+
+  it('avisa, oferece permitir e explica se não conseguir abrir as configurações', async () => {
+    mockReminders.areRemindersBlocked = true;
+    await render(<RecordScreen />);
+    screen.getByText(MESSAGE);
+    mockReminders.allowReminders.mockRejectedValueOnce(new Error('Não foi possível abrir as configurações do aparelho.'));
+    fireEvent.press(screen.getByRole('button', { name: 'Permitir notificações' }));
+    await screen.findByText('Não foi possível abrir as configurações do aparelho.');
   });
 });
 

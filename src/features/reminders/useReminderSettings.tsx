@@ -7,7 +7,12 @@ import { logError } from '@/lib/logger';
 import { planReminders } from '@/lib/reminder-plan';
 
 import { readFollowUpPreference, writeFollowUpPreference } from './follow-up-preference.storage';
-import { dismissAnsweredReminders, requestLocalReminderPermission, syncLocalReminders } from './localReminders';
+import {
+  allowLocalReminders,
+  dismissAnsweredReminders,
+  requestLocalReminderPermission,
+  syncLocalReminders,
+} from './localReminders';
 import { readStoredReminderSettings, storeReminderSettings } from './reminder-settings.storage';
 import {
   mapReminderSubscribeError,
@@ -15,6 +20,7 @@ import {
   writeReminderSettings,
   type ReminderSettings,
 } from './reminders.repo';
+import { RemindersBlockedError } from './reminders-blocked';
 
 interface UseReminderSettingsResult {
   settings: ReminderSettings | null;
@@ -31,6 +37,10 @@ interface UseReminderSettingsResult {
   /** O servidor não respondeu, em geral por falta de rede: a mudança já vale neste aparelho e falta enviar. */
   isAwaitingServer: boolean;
   error: string | null;
+  /** Os lembretes estão ligados, mas o Android não deixa o app avisar: nenhum vai tocar. */
+  areRemindersBlocked: boolean;
+  /** Pede a permissão ou abre a tela do Android em que ela é dada. */
+  allowReminders: () => Promise<void>;
 }
 
 const ReminderSettingsContext = createContext<UseReminderSettingsResult | null>(null);
@@ -49,7 +59,7 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
   const { user, sessionEpoch, getSessionEpoch } = useSession();
   const uid = user?.uid;
   const [snapshot, setSnapshot] = useState<{ epoch: object; settings: ReminderSettings }>();
-  const [syncError, setSyncError] = useState<{ epoch: object; message: string | null }>();
+  const [syncError, setSyncError] = useState<{ epoch: object; message: string | null; isBlocked?: boolean }>();
   const [saveError, setSaveError] = useState<{ epoch: object; message: string | null }>();
   const [savingEpoch, setSavingEpoch] = useState<object | null>(null);
   const [unsentEpoch, setUnsentEpoch] = useState<object | null>(null);
@@ -125,7 +135,7 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
           pendingSchedule = undefined;
           const message = error instanceof Error ? error.message : GENERIC_MESSAGE;
           logError('reminders.schedule', new Error(message));
-          setSyncError({ epoch: sessionEpoch, message });
+          setSyncError({ epoch: sessionEpoch, message, isBlocked: error instanceof RemindersBlockedError });
         },
       );
     }
@@ -287,8 +297,16 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
     return persist({ reminderTimes, notificationsEnabled: true }, true);
   }
 
+  const allowReminders = useCallback(async () => {
+    await allowLocalReminders();
+    resync.current();
+  }, []);
+
+  const currentSyncError = syncError?.epoch === sessionEpoch ? syncError : undefined;
+  const areRemindersBlocked = currentSyncError?.isBlocked === true;
+  // O bloqueio tem aviso próprio, com o botão que o resolve.
   const error = (saveError?.epoch === sessionEpoch ? saveError.message : null)
-    ?? (syncError?.epoch === sessionEpoch ? syncError.message : null);
+    ?? (areRemindersBlocked ? null : currentSyncError?.message ?? null);
 
   return (
     <ReminderSettingsContext.Provider value={{
@@ -301,6 +319,8 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
       isSaving: savingEpoch !== null && savingEpoch === sessionEpoch,
       isAwaitingServer: unsentEpoch !== null && unsentEpoch === sessionEpoch,
       error,
+      areRemindersBlocked,
+      allowReminders,
     }}>
       {children}
     </ReminderSettingsContext.Provider>

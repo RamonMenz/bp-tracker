@@ -7,3 +7,4 @@ export async function syncLocalReminders(_uid: string, _alarms: readonly Planned
 export async function dismissAnsweredReminders(_lastMeasuredAt: Date): Promise<void> {}
 export const hasExactAlarmSettings = false;
 export async function openExactAlarmSettings(): Promise<void> {}
+export async function allowLocalReminders(): Promise<void> {}
