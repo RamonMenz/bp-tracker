@@ -28,7 +28,9 @@ export interface HistoryCopyStorage {
 /** Espera a lista assentar: cada gravação reescreve o arquivo inteiro. */
 const SAVE_DELAY_MS = 1000;
 /** Se o disco não responde, a abertura segue sem a cópia. */
-const LOAD_WAIT_MS = 3000;
+const READ_WAIT_MS = 3000;
+/** Medições devolvidas por vez. O Firestore para o app enquanto lê cada parte: de uma vez só, anos delas o travam por segundos. */
+const LOAD_SLICE = 50;
 /** Mais antiga que qualquer versão real: a do servidor sempre vence a da cópia. */
 const COPY_VERSION = '1970-01-01T00:00:01Z';
 
@@ -36,7 +38,19 @@ const COPY_VERSION = '1970-01-01T00:00:01Z';
 let queue: Promise<unknown> = Promise.resolve();
 /** Quem mantém a cópia de cada conta agora. A limpeza o tira daqui, e ele não grava mais. */
 const writers = new Map<string, symbol>();
-const loads = new Map<string, Promise<void>>();
+const loads = new Map<string, HistoryCopyLoad>();
+
+export interface HistoryCopyLoad {
+  /** Falso quando a cópia inteira entrou, ou quando não é mais preciso: o servidor respondeu ou a conta saiu. */
+  isLoading: boolean;
+  /** Nunca rejeita. */
+  done: Promise<void>;
+}
+
+function stopLoading(uid: string): void {
+  const load = loads.get(uid);
+  if (load !== undefined) load.isLoading = false;
+}
 
 function enqueue<T>(operation: () => Promise<T>): Promise<T> {
   const result = queue.then(operation);
@@ -72,39 +86,53 @@ function encodeDocument(uid: string, id: string, data: DocumentData): string {
     + encodeElement({ document: { name, fields: encodeFields(data), createTime: COPY_VERSION, updateTime: COPY_VERSION } });
 }
 
-function encodeCopy(uid: string, documents: readonly string[]): string {
+/** Um pacote por parte. O Firestore ignora um `id` que já carregou, então cada parte tem o seu. */
+function encodeBundle(id: string, documents: readonly string[]): string {
   const body = documents.join('');
-  const metadata = {
-    id: `historico-${uid}`, createTime: COPY_VERSION, version: 1, totalDocuments: documents.length, totalBytes: body.length,
-  };
+  const metadata = { id, createTime: COPY_VERSION, version: 1, totalDocuments: documents.length, totalBytes: body.length };
   return encodeElement({ metadata }) + body;
 }
 
-async function load(storage: HistoryCopyStorage, uid: string): Promise<void> {
+async function readCopy(storage: HistoryCopyStorage, uid: string): Promise<string | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const content = await enqueue(() => storage.read(uid));
-    if (content !== null) await loadBundle(firestore, content);
+    return await Promise.race([
+      enqueue(() => storage.read(uid)),
+      new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), READ_WAIT_MS); }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function load(storage: HistoryCopyStorage, uid: string, current: HistoryCopyLoad): Promise<void> {
+  try {
+    // Uma medição por linha: o JSON não tem quebra de linha solta.
+    const documents = (await readCopy(storage, uid))?.split('\n').filter((line) => line !== '') ?? [];
+    for (let start = 0; current.isLoading && start < documents.length; start += LOAD_SLICE) {
+      await loadBundle(firestore, encodeBundle(`historico-${uid}-${start}`, documents.slice(start, start + LOAD_SLICE)));
+      // Entre uma parte e outra, o app atende os toques e a resposta do servidor.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    }
   } catch {
     // Ilegível agora, ilegível depois: sai, e a próxima resposta do servidor grava outra.
     logError('readings.copy.load', new Error('history-copy-load-failed'), { uid });
     await enqueue(() => storage.remove(uid)).catch(() => undefined);
+  } finally {
+    current.isLoading = false;
   }
 }
 
-/** Devolve a cópia ao Firestore, uma vez por abertura do app. Nunca rejeita; `null` quando não há o que esperar (Web). */
-export function loadHistoryCopy(uid: string): Promise<void> | null {
+/** Devolve a cópia ao Firestore aos poucos, uma vez por abertura do app. `null` quando não existe cópia (Web). */
+export function loadHistoryCopy(uid: string): HistoryCopyLoad | null {
   const storage = historyCopyStorage;
   if (storage === null) return null;
-  let loading = loads.get(uid);
-  if (loading === undefined) {
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    loading = Promise.race([
-      load(storage, uid),
-      new Promise<void>((resolve) => { timer = setTimeout(resolve, LOAD_WAIT_MS); }),
-    ]).finally(() => clearTimeout(timer));
-    loads.set(uid, loading);
-  }
-  return loading;
+  const known = loads.get(uid);
+  if (known !== undefined) return known;
+  const current: HistoryCopyLoad = { isLoading: true, done: Promise.resolve() };
+  loads.set(uid, current);
+  current.done = load(storage, uid, current);
+  return current;
 }
 
 export interface HistoryCopyWriter {
@@ -134,7 +162,7 @@ export function openHistoryCopyWriter(uid: string): HistoryCopyWriter {
         return known;
       });
       hasChanges = false;
-      await storage.write(uid, encodeCopy(uid, documents));
+      await storage.write(uid, documents.join('\n'));
     }).catch(() => {
       // O erro pode citar conteúdo: registra-se só que falhou. A cópia anterior continua valendo.
       logError('readings.copy.save', new Error('history-copy-save-failed'), { uid });
@@ -143,6 +171,7 @@ export function openHistoryCopyWriter(uid: string): HistoryCopyWriter {
 
   return {
     update: (snapshot) => {
+      if (!snapshot.metadata.fromCache) stopLoading(uid);
       for (const { doc: changed } of snapshot.docChanges({ includeMetadataChanges: true })) {
         encoded.delete(changed.id);
         hasChanges = true;
@@ -159,6 +188,7 @@ async function removeCopies(shouldRemove: (owner: string) => boolean): Promise<v
   const storage = historyCopyStorage;
   if (storage === null) return;
   for (const owner of writers.keys()) if (shouldRemove(owner)) writers.delete(owner);
+  for (const owner of loads.keys()) if (shouldRemove(owner)) stopLoading(owner);
   await enqueue(async () => {
     for (const owner of await storage.owners()) {
       if (shouldRemove(owner)) await storage.remove(owner);

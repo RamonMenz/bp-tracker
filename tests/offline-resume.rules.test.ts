@@ -34,9 +34,10 @@ jest.mock('@/features/readings/reading-outbox-storage', () => ({
 }));
 
 const mockFiles = new Map<string, string>();
+let mockIsDiskStuck = false;
 jest.mock('@/features/readings/history-copy-storage', () => ({
   historyCopyStorage: {
-    read: async (uid: string) => mockFiles.get(uid) ?? null,
+    read: async (uid: string) => (mockIsDiskStuck ? new Promise(() => undefined) : mockFiles.get(uid) ?? null),
     write: async (uid: string, content: string) => { mockFiles.set(uid, content); },
     remove: async (uid: string) => { mockFiles.delete(uid); },
     owners: async () => [...mockFiles.keys()],
@@ -331,6 +332,35 @@ describe('cópia do Histórico no aparelho', () => {
     mockFiles.set(ALICE, '99{"metadata":');
     await openApp({ online: true });
     expect(await watchHistory((_list, isServerConfirmed) => isServerConfirmed)).toHaveLength(1);
+  });
+
+  test('com muitas medições, a lista só aparece inteira, nunca pela metade', async () => {
+    const count = 180;
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      const server = admin.firestore() as unknown as Firestore;
+      await Promise.all(Array.from({ length: count }, (_, index) => setDoc(doc(server, READINGS_PATH, `longa${index}`), {
+        ...INPUT, measuredAt: new Date(INPUT.measuredAt.getTime() - index * 3_600_000), createdAt: INPUT.measuredAt,
+      })));
+    });
+    await openOnlineOnce(count);
+    await openApp({ online: false });
+
+    const lengths: number[] = [];
+    await watchHistory((list) => { lengths.push(list.length); return list.length === count; });
+    expect(new Set(lengths)).toEqual(new Set([count]));
+  });
+
+  test('com rede, o Histórico não espera a cópia do aparelho', async () => {
+    await seed([{}]);
+    mockIsDiskStuck = true;
+    try {
+      await openApp({ online: true });
+      const start = Date.now();
+      expect(await watchHistory((_list, isServerConfirmed) => isServerConfirmed)).toHaveLength(1);
+      expect(Date.now() - start).toBeLessThan(2000);
+    } finally {
+      mockIsDiskStuck = false;
+    }
   });
 
   test('sair apaga a cópia, e nada volta a gravá-la', async () => {

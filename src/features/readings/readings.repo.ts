@@ -233,7 +233,7 @@ export async function resumeInterruptedWrites(
 ): Promise<void> {
   try {
     // Uma correção só se aplica a uma medição que o Firestore já conhece.
-    await loadHistoryCopy(uid);
+    await loadHistoryCopy(uid)?.done;
     for (const { readingId, entry, confirm } of await takeInterruptedWrites(uid)) {
       // Outra sessão não pode enviar (nem ter recusada) a escrita desta conta.
       if (!isCurrentSession()) return;
@@ -293,46 +293,53 @@ export function subscribeReadings(
   // Cada aviso do SDK traz a lista inteira: com anos de medições, validar tudo de novo a cada registro trava a tela.
   const known = new Map<string, ReadingListItem>();
   const copy = openHistoryCopyWriter(uid);
-  const listen = () => onSnapshot(
+  const copyLoad = loadHistoryCopy(uid);
+  /** Aviso retido: com a cópia do aparelho pela metade, a lista e as médias estariam erradas. */
+  let held: QuerySnapshot<DocumentData> | null = null;
+  let isClosed = false;
+
+  const publish = (snapshot: QuerySnapshot<DocumentData>) => {
+    const readings: ReadingListItem[] = [];
+    for (const document of snapshot.docs) {
+      const unchanged = known.get(document.id);
+      if (unchanged !== undefined) {
+        readings.push(unchanged);
+        continue;
+      }
+      try {
+        // Sem a estimativa, serverTimestamp() vira null até o ACK e o schema omite a linha.
+        const reading = parseReading(document.data({ serverTimestamps: 'estimate' }));
+        const item = { ...reading, id: document.id, hasPendingWrites: document.metadata.hasPendingWrites };
+        known.set(document.id, item);
+        readings.push(item);
+      } catch {
+        // Fora de `known`: a causa pode ser passageira (relógio do aparelho atrasado, por exemplo).
+        logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: document.id });
+      }
+    }
+    onReadings(readings, !snapshot.metadata.fromCache);
+  };
+
+  // A escuta não espera a cópia: com rede, quem responde primeiro é o servidor.
+  const unsubscribe = onSnapshot(
     query(collection(firestore, readingsCollectionPath(uid)), orderBy('measuredAt', 'desc')),
     { includeMetadataChanges: true },
     snapshot => {
       copy.update(snapshot);
       for (const { doc: changed } of snapshot.docChanges({ includeMetadataChanges: true })) known.delete(changed.id);
-      const readings: ReadingListItem[] = [];
-      for (const document of snapshot.docs) {
-        const unchanged = known.get(document.id);
-        if (unchanged !== undefined) {
-          readings.push(unchanged);
-          continue;
-        }
-        try {
-          // Sem a estimativa, serverTimestamp() vira null até o ACK e o schema omite a linha.
-          const reading = parseReading(document.data({ serverTimestamps: 'estimate' }));
-          const item = { ...reading, id: document.id, hasPendingWrites: document.metadata.hasPendingWrites };
-          known.set(document.id, item);
-          readings.push(item);
-        } catch {
-          // Fora de `known`: a causa pode ser passageira (relógio do aparelho atrasado, por exemplo).
-          logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: document.id });
-        }
-      }
-      onReadings(readings, !snapshot.metadata.fromCache);
+      held = snapshot.metadata.fromCache && copyLoad?.isLoading ? snapshot : null;
+      if (held === null) publish(snapshot);
     },
     onError,
   );
-
-  const loading = loadHistoryCopy(uid);
-  if (loading === null) return listen();
-  let isClosed = false;
-  let unsubscribe: Unsubscribe | undefined;
-  void loading.then(() => {
-    if (!isClosed) unsubscribe = listen();
+  void copyLoad?.done.then(() => {
+    if (!isClosed && held !== null) publish(held);
+    held = null;
   });
   return () => {
     isClosed = true;
     copy.close();
-    unsubscribe?.();
+    unsubscribe();
   };
 }
 
