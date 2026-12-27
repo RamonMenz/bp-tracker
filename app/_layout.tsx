@@ -65,6 +65,7 @@ export default function RootLayout() {
     console.warn(`BARRA tema=${scheme} rn=${Appearance.getColorScheme()} estado=${AppState.currentState}`);
     const timer = setTimeout(() => {
       console.warn(`BARRA repete ${scheme}`);
+      StatusBar.setBarStyle(scheme === 'dark' ? 'dark-content' : 'light-content');
       StatusBar.setBarStyle(scheme === 'dark' ? 'light-content' : 'dark-content');
     }, 7000);
     return () => clearTimeout(timer);
