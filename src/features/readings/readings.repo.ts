@@ -31,7 +31,7 @@ import type { ReportSourceReading, ReportSourceSnapshot } from '@/lib/report/rep
 import { firestore } from '@/services/firebase';
 import type { Reading, ReadingInput } from '@/types/models';
 
-import { subscribeInWindows } from './history-windows';
+import { subscribeInWindows, type ReadingsSubscription } from './history-windows';
 import {
   hasUnsyncedReadings, isOutboxEnabled, recordInOutbox, takeInterruptedWrites, type OutboxEntry, type OutboxTicket,
 } from './reading-outbox';
@@ -330,15 +330,19 @@ export function subscribeReadings(
   uid: string,
   /**
    * `isServerConfirmed`: a lista veio do servidor, e não só do que este aparelho tinha guardado.
-   * `isComplete`: falso enquanto as medições mais antigas ainda estão chegando (só no Android).
+   * `isComplete`: falso enquanto faltarem medições mais antigas (só no Android).
    */
   onReadings: (readings: ReadingListItem[], isServerConfirmed: boolean, isComplete: boolean) => void,
   onError: (error: FirestoreError) => void,
-): Unsubscribe {
+  /** Falso traz só o histórico recente, até `loadAll` (só no Android). */
+  isAllWanted = true,
+): ReadingsSubscription {
   if (RECENT_DAYS === null) {
-    return listenToReadings(uid, [], (readings, isServerConfirmed) => onReadings(readings, isServerConfirmed, true), onError);
+    const close = listenToReadings(uid, [], (readings, isServerConfirmed) => onReadings(readings, isServerConfirmed, true), onError);
+    return { close, loadAll: () => undefined };
   }
   return subscribeInWindows<FirestoreError>({
+    isAllWanted,
     recentDays: RECENT_DAYS,
     now: new Date(),
     listen: ({ from, before }, onList, onWindowError) => listenToReadings(uid, [

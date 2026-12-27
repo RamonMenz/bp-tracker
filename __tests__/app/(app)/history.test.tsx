@@ -437,6 +437,16 @@ describe('HistoryScreen — sem resposta do servidor', () => {
     expect(screen.queryByText(/pode estar incompleta/)).toBeNull();
   });
 
+  it('com as recentes na tela, avisa que as mais antigas ainda estão chegando', async () => {
+    useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: true, isLoadingOlder: true });
+    const { rerender } = await render(<HistoryScreen />);
+    expect(screen.getByText('Carregando medições mais antigas…')).toBeOnTheScreen();
+
+    useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: true, isLoadingOlder: false });
+    await rerender(<HistoryScreen />);
+    expect(screen.queryByText('Carregando medições mais antigas…')).toBeNull();
+  });
+
   it('pede confirmação antes de exportar um CSV que pode ficar incompleto', async () => {
     const confirmExport = jest.fn().mockResolvedValue(undefined);
     useExportCsv.mockReturnValue({ exportCsv: jest.fn(), isExporting: false, error: null, incompleteWarning: 'aviso-sintetico', confirmExport, cancelExport: jest.fn() });

@@ -115,8 +115,8 @@ test('reaberto ainda sem rede, o Histórico mostra a medição pendente e ela so
   const resumed = await resume();
 
   const items = await new Promise((resolve) => {
-    const unsubscribe = repo.subscribeReadings(ALICE, (readings) => {
-      if (readings.length > 0) { resolve(readings); unsubscribe(); }
+    const history = repo.subscribeReadings(ALICE, (readings) => {
+      if (readings.length > 0) { resolve(readings); history.close(); }
     }, () => undefined);
   });
   expect(items).toEqual([expect.objectContaining({ id: write.readingId, systolic: 125, hasPendingWrites: true })]);
@@ -196,8 +196,8 @@ test('corrigida ou excluída sem rede depois de sincronizada, a mudança sobrevi
   await synchronize([edited, deleted]);
   // Como na tela: o Histórico aberto é o que mantém as medições na memória do SDK.
   const stopHistory = await new Promise<() => void>((resolve) => {
-    const unsubscribe = repo.subscribeReadings(ALICE, (readings, isServerConfirmed) => {
-      if (isServerConfirmed && readings.length === 2) resolve(unsubscribe);
+    const history = repo.subscribeReadings(ALICE, (readings, isServerConfirmed) => {
+      if (isServerConfirmed && readings.length === 2) resolve(history.close);
     }, () => undefined);
   });
 

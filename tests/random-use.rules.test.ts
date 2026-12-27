@@ -57,9 +57,9 @@ class Phone {
   /** Já ficou sem rede: a próxima tentativa do SDK pode demorar até um minuto. */
   hadTrouble = false;
   private readonly app = initializeApp({ projectId: 'demo-aferi-uso', apiKey: 'fixture' }, randomUUID());
-  private readonly unsubscribe: () => void;
+  readonly history: ReturnType<Repository['subscribeReadings']>;
 
-  constructor(readonly uid: string, network: FlakyNetwork, disk: Map<string, string>, delay: () => number) {
+  constructor(readonly uid: string, network: FlakyNetwork, disk: Map<string, string>, delay: () => number, isHistoryOpen: boolean) {
     this.firestore = initializeFirestore(this.app, {});
     connectFirestoreEmulator(this.firestore, '127.0.0.1', network.port, {
       mockUserToken: { sub: uid, user_id: uid, firebase: { sign_in_provider: 'google.com', identities: {} } },
@@ -88,11 +88,11 @@ class Phone {
       repository = require('@/features/readings/readings.repo') as Repository;
     });
     this.repo = repository;
-    this.unsubscribe = this.repo.subscribeReadings(uid, (readings, isServerConfirmed, isComplete) => {
+    this.history = this.repo.subscribeReadings(uid, (readings, isServerConfirmed, isComplete) => {
       this.visible = readings.map(({ id, note, hasPendingWrites }) => ({ id, tag: note, hasPendingWrites }));
       this.isServerConfirmed = isServerConfirmed;
       this.isComplete = isComplete;
-    }, () => undefined);
+    }, () => undefined, isHistoryOpen);
   }
 
   track(name: string, promise: Promise<unknown>): void {
@@ -102,7 +102,7 @@ class Phone {
 
   async close(): Promise<void> {
     this.isAlive = false;
-    this.unsubscribe();
+    this.history.close();
     await terminate(this.firestore);
     await deleteApp(this.app);
   }
@@ -146,7 +146,7 @@ async function runScenario(seed: number): Promise<string[]> {
   }
 
   async function open(): Promise<void> {
-    phone = new Phone(uid, network, disk, () => random.below(4));
+    phone = new Phone(uid, network, disk, () => random.below(4), random.next() < 0.5);
     const current = phone;
     current.hadTrouble = isDown;
     note('abre o app');
@@ -231,6 +231,8 @@ async function runScenario(seed: number): Promise<string[]> {
 
   async function settle(moment: string): Promise<void> {
     await reconnect();
+    // Quem estava só na tela Registrar abre o Histórico.
+    phone.history.loadAll();
     const deadline = Date.now() + SETTLE_MS;
     while (phone.pending.size > 0 || disk.size > 0 || !phone.isServerConfirmed || !phone.isComplete || phone.visible.some(({ hasPendingWrites }) => hasPendingWrites)) {
       if (Date.now() > deadline) {

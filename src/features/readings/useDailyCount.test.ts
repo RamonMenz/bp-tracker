@@ -6,7 +6,7 @@ import type { UseReadingsResult } from './useReadings';
 
 const reading = { measuredAt: new Date(2026, 11, 24, 22) } as UseReadingsResult['readings'][number];
 let mockReadings: UseReadingsResult;
-jest.mock('./useReadings', () => ({ useReadings: () => mockReadings }));
+jest.mock('./useReadings', () => ({ useRecentReadings: () => mockReadings }));
 
 let changeAppState: (state: AppStateStatus) => void;
 const remove = jest.fn();
