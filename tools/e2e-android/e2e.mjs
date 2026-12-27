@@ -102,6 +102,9 @@ const scrollUp = () => drag(0.37, 0.58);
 const waitFor = (target, { timeout, scroll = false } = {}) =>
   until(`aparece ${target}`, shows(target), { timeout, act: () => { if (scroll) scrollDown(); } });
 
+/** Nenhum alvo do app é tão baixo: com menos que isto à vista, está cortado. */
+const MIN_VISIBLE_PX = 24;
+
 /**
  * Toca em `target` e só segue quando `isDone` vale. Um aviso do Android pode aparecer entre a leitura
  * da tela e o toque e ficar com ele; por isso o toque é repetido se nada mudar em 10 s. `search` rola a
@@ -116,10 +119,11 @@ function tap(target, isDone, { timeout = 90_000, search } = {}) {
     timeout,
     act: (screen) => {
       const [element] = pick(screen, target);
-      // Meio escondido atrás da barra de abas, o toque cairia nela.
+      // Meio escondido atrás da barra de abas, o toque cairia nela; numa nesga de poucos pixels, cairia na borda.
       const [tab] = pick(screen, /^Ajustes/);
-      if (element && tab && element.top < tab.top && element.bottom > tab.top - 20) {
-        scrollDown();
+      const isSliver = element && element.bottom - element.top < MIN_VISIBLE_PX;
+      if (element && tab && element.top < tab.top && (isSliver || element.bottom > tab.top - 20)) {
+        if (element.y > display.height / 2) scrollDown(); else scrollUp();
       } else if (element && Date.now() - lastTap > 10_000) {
         pressAt(element);
         lastTap = Date.now();
