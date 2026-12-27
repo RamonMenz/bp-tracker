@@ -10,7 +10,7 @@ import { A4_HEIGHT_PT, A4_WIDTH_PT, buildReportHtml } from './report-html';
 /** Quanto esperar o PDF antes de começar outra tentativa; ele costuma levar menos de 5 s. */
 export const PRINT_RETRY_MS = 8_000;
 /** Com as três, a última ainda tem 14 s dentro do prazo da preparação (`useReportPdf`). */
-export const MAX_PRINT_ATTEMPTS = 3;
+export const MAX_PRINT_ATTEMPTS = 1;
 
 /**
  * O `expo-print` não guarda referência à WebView que monta o PDF: se o Android limpar a memória do
