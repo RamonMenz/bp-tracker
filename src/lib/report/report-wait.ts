@@ -10,8 +10,3 @@ const beyondQuick = (readingCount: number) => Math.max(0, readingCount - QUICK_R
 export function reportTimeoutMs(readingCount: number): number {
   return 30_000 + beyondQuick(readingCount) * 25;
 }
-
-/** Quanto esperar o `expo-print` antes de outra tentativa: cedo demais, as duas disputam o aparelho. */
-export function printRetryMs(readingCount: number): number {
-  return 8_000 + beyondQuick(readingCount) * 10;
-}

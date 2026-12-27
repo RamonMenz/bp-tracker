@@ -10,12 +10,12 @@ import {
 } from './report-pdf-platform.types';
 
 /**
- * Adaptador Android (spec-relatorio-pdf §3.5.3–3.5.4, §7.1): `expo-print` gera o PDF no cache
+ * Adaptador Android (spec-relatorio-pdf §3.5.3–3.5.4, §7.1): o módulo de impressão gera o PDF no cache
  * privado e o `expo-sharing` o entrega pela folha de compartilhamento do sistema, com
  * `application/pdf` e permissão de leitura temporária concedida pelo FileProvider. Sem
  * pré-visualização embutida: o usuário confere o PDF no app que escolher.
  *
- * O pipeline (e com ele o `expo-print` e o template) entra por `import()`, só ao pedir o
+ * O pipeline (e com ele o módulo de impressão e o template) entra por `import()`, só ao pedir o
  * relatório. jsPDF/AutoTable nunca são referenciados aqui.
  */
 
