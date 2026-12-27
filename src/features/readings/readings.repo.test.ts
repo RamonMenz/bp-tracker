@@ -8,7 +8,7 @@ import { addReading, updateReading, deleteReading, getAllReadings } from './read
 jest.mock('@/services/firebase', () => ({ firestore: {} }));
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 jest.mock('firebase/firestore', () => ({
-  setDoc: jest.fn(), getDocFromCache: jest.fn(), updateDoc: jest.fn(), deleteDoc: jest.fn(), getDocs: jest.fn(), query: jest.fn(), orderBy: jest.fn(), serverTimestamp: () => 'SERVER-TIME',
+  setDoc: jest.fn(), getDocFromCache: jest.fn(), updateDoc: jest.fn(), deleteDoc: jest.fn(), getDocs: jest.fn(), getDocsFromServer: jest.fn(async () => undefined), limit: jest.fn(), query: jest.fn(), orderBy: jest.fn(), serverTimestamp: () => 'SERVER-TIME',
   collection: (_db: unknown, path: string) => path, doc: (parent: unknown, path?: string) => path ?? { id: 'synthetic-id', path: `${parent}/synthetic-id` },
 }));
 const mockAdd = jest.mocked(setDoc);

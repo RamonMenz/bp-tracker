@@ -1,6 +1,7 @@
 import '../global.css';
 
 import { Stack } from 'expo-router';
+import { useEffect } from 'react';
 import { ActivityIndicator, StatusBar, View } from 'react-native';
 
 import { GestureRoot } from '@/components/ui/GestureRoot';
@@ -14,6 +15,7 @@ import { useForegroundPush } from '@/features/reminders/useForegroundPush';
 import { useNotificationRedirect } from '@/features/reminders/useNotificationRedirect';
 import { ReminderSettingsProvider } from '@/features/reminders/useReminderSettings';
 import { ThemePreferenceProvider } from '@/features/theme/useThemePreference';
+import { registerAppShell } from '@/services/registerAppShell';
 import { useColorScheme } from '@/theme/useColorScheme';
 
 function RootNavigator() {
@@ -51,6 +53,7 @@ function RootNavigator() {
 
 export default function RootLayout() {
   const scheme = useColorScheme();
+  useEffect(registerAppShell, []);
 
   return (
     <GestureRoot style={{ flex: 1 }}>

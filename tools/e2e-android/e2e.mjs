@@ -919,18 +919,24 @@ const isSwitchOff = label => screen => shows(label)(screen) && !isSwitchOn(label
 // O tema do Android decide se o botão sai em maiúsculas.
 const ALLOW = /^Allow$/i;
 
-test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', async () => {
-  assertTimezone();
-  openApp(); // o teste anterior sai do app com Voltar
-  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+/** Em Ajustes. Não faz nada se os lembretes já estiverem ligados. */
+async function turnRemindersOn() {
   // Sem salvar nada antes: ligar já vale para os três horários que a tela mostra ativos.
   const permission = () => /POST_NOTIFICATIONS: granted=\w+/.exec(shell('dumpsys', 'package', PACKAGE))?.[0] ?? 'POST_NOTIFICATIONS ausente';
   report(`# antes de ligar: ${permission()}`);
+  if (isSwitchOn('Ativar notificações de lembrete')(readScreen())) return;
   // Com a permissão já dada, o Android não pergunta: insistir no toque desligaria os lembretes.
   const isOn = isSwitchOn('Ativar notificações de lembrete');
   const screen = await tap('Ativar notificações de lembrete', current => shows(ALLOW)(current) || isOn(current));
   if (shows(ALLOW)(screen)) await tap(ALLOW, isOn);
   report(`# depois de ligar: ${permission()}`);
+}
+
+test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', async () => {
+  assertTimezone();
+  openApp(); // o teste anterior sai do app com Voltar
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+  await turnRemindersOn();
   // Antes do Android 12 não há permissão a pedir: os avisos já nascem exatos.
   await waitForReminders('o aviso das 14:00 de hoje não está agendado', WITHOUT_NEXT, { timing: SDK >= ANDROID_12 ? 'pode atrasar' : 'exato' });
 
@@ -1042,4 +1048,61 @@ test('o lembrete seguinte, com o app ainda aberto, também abre com o teclado', 
   await waitForTray('o aviso das 08:00 do dia seguinte está na barra', () => isInTray('reminder-08:00'));
   assert.equal(isKeyboardOpen(), false, 'fora do app, o teclado está fechado');
   await openReminder();
+});
+
+// Por último: reiniciar o aparelho zera o relógio adiantado e as notificações dos testes anteriores.
+test('depois de atualizar o app e de reiniciar o celular, os lembretes chegam sem abrir o app', async () => {
+  shell('cmd', 'statusbar', 'collapse');
+  await becomeRoot();
+  shell('date', `@${Math.floor(Date.now() / 1000)}`);
+  // O emulador volta a UTC ao reiniciar; um celular guarda o fuso.
+  shell('cmd', 'alarm', 'set-timezone', 'Etc/GMT');
+  offsetHours = 0;
+  if (SDK >= ANDROID_12) shell('appops', 'set', PACKAGE, 'SCHEDULE_EXACT_ALARM', 'allow');
+  closeApp();
+  openApp();
+  await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+  await turnRemindersOn();
+  // A agenda é refeita ao abrir: espera ela parar de mudar.
+  await sleep(5000);
+  const planned = [...scheduledReminders().keys()];
+  report(`# agenda antes: ${planned.sort().join(', ')}`);
+  assert.ok(['08:00', '14:00', '20:00'].every(time => planned.some(alarm => alarm.endsWith(time))), 'os três horários estão agendados');
+  shell('input', 'keyevent', KEYCODE_HOME);
+
+  adb('install', '-r', APK);
+  await waitForReminders('a agenda sobrevive à atualização do app', planned, { timing: 'exato' });
+
+  // Como no menu do celular: o `adb reboot` não espera o Android gravar as permissões.
+  try {
+    shell('svc', 'power', 'reboot');
+  } catch {
+    report('# a conexão caiu com o reinício, como esperado');
+  }
+  await sleep(10_000);
+  adb('wait-for-device');
+  const deadline = Date.now() + 240_000;
+  const hasBooted = () => {
+    try {
+      return shell('getprop', 'sys.boot_completed').trim() === '1';
+    } catch {
+      return false; // o adb ainda está voltando
+    }
+  };
+  while (!hasBooted()) {
+    assert.ok(Date.now() < deadline, 'o Android deveria terminar de reiniciar');
+    await sleep(3000);
+  }
+  // O Android avisa os apps aos poucos depois de ligar.
+  await sleep(45_000);
+  assertTimezone();
+  if (SDK >= ANDROID_12) report(`# alarmes exatos depois de reiniciar: ${shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM').trim()}`);
+  await waitForReminders('a agenda volta depois de reiniciar o celular', planned, { timing: 'exato' });
+
+  // Chaves "dia HH:MM", na ordem em que os avisos tocam.
+  const [day, hour] = planned.sort()[0].split(/[ :]/).map(Number);
+  await advanceClockTo(day * 24 + hour);
+  await waitForTray('o aviso seguinte chega sem ninguém abrir o app', () =>
+    new RegExp(`NotificationRecord\\(.*pkg=${PACKAGE} .*tag=reminder-`).test(shell('dumpsys', 'notification', '--noredact')));
+  assert.doesNotMatch(shell('dumpsys', 'activity', 'activities'), new RegExp(`${PACKAGE}/\\.MainActivity`), 'nenhuma tela do app foi aberta');
 });

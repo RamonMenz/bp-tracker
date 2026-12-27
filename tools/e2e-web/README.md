@@ -27,6 +27,8 @@ com a versão do Playwright fixada no próprio workflow.
 | W1/W2 | Salvar offline mostra "Pendente de sincronização"; com a rede de volta, um registro a mais no servidor, sem duplicar, inclusive após recarregar. O CSV exportado sem rede avisa que pode estar incompleto e traz a pendente |
 | — | Sem servidor nem cache, o Histórico diz que as medições não carregaram, e não que a conta está vazia |
 | — | Com a conta aberta, recarregar sem rede ou com o servidor mudo (sinal fraco) abre o app, sem ficar carregando |
+| — | Fechada e reaberta sem internet, a Web abre com as medições, registra e envia quando a rede volta; só arquivos do app ficam guardados |
+| — | O app guardado no navegador cede à versão nova na primeira abertura, resiste a uma publicação pela metade e abre com o servidor mudo |
 | — | Entrar sem rede diz por que não funcionou |
 | — | Sair com medição não enviada avisa antes; ela sobe quando a mesma conta entra de novo no navegador |
 | — | Com zoom de 200%: os diálogos rolam, a segunda medição é salva e o selo não cobre o valor no Histórico |

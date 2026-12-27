@@ -236,6 +236,23 @@ describe('adaptador Android — geração (expo-print simulado)', () => {
     expect(mockPrint).toHaveBeenCalledTimes(2);
   });
 
+  it('relatório longo num aparelho lento: espera o PDF em montagem antes de começar outro', async () => {
+    const printed = mockPrint.getMockImplementation();
+    if (!printed) throw new Error('esperava o expo-print simulado');
+    mockPrint.mockImplementation(async (options) => {
+      await new Promise((resolve) => setTimeout(resolve, 25_000));
+      return printed(options);
+    });
+    const long = model();
+    long.table.rows = Array.from({ length: 2990 }, () => long.table.rows[0]);
+
+    const rendering = render(long);
+    await jest.advanceTimersByTimeAsync(25_000);
+    await rendering;
+
+    expect(mockPrint).toHaveBeenCalledTimes(1);
+  });
+
   it('a tentativa lenta que termina depois da outra não deixa cópia no cache', async () => {
     const printed = mockPrint.getMockImplementation();
     if (!printed) throw new Error('esperava o expo-print simulado');

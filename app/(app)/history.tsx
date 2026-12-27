@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
+import { mainLandmark } from '@/components/ui/web-semantics';
 import { ClipboardListIcon, DownloadIcon, FileTextIcon, HeartPulseIcon, TriangleAlertIcon } from '@/components/ui/icons';
 import { useSession } from '@/features/auth/useSession';
 import { useExportCsv } from '@/features/export/useExportCsv';
@@ -243,7 +244,7 @@ export default function HistoryScreen() {
   }
 
   return (
-    <SafeAreaView edges={['top', 'left', 'right']} className="flex-1 bg-light-bg dark:bg-dark-bg">
+    <SafeAreaView {...mainLandmark()} edges={['top', 'left', 'right']} className="flex-1 bg-light-bg dark:bg-dark-bg">
       {/* Âncora de foco do diálogo de exclusão (ver handleRequestDelete). Vazia, sem tamanho e
           absoluta: não desenha nada nem ocupa espaço. Vem ANTES da lista para que o próximo Tab,
           depois de o diálogo fechar, entre no histórico em vez de sair da tela. */}

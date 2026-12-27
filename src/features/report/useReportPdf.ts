@@ -5,6 +5,7 @@ import { getReadingsForReport, ReadingsQueryError, type ReadingsQueryFailure } f
 import { logError } from '@/lib/logger';
 import type { ReportAverageLine } from '@/lib/report/report-model';
 import type { ReportPeriodError } from '@/lib/report/report-period';
+import { reportTimeoutMs } from '@/lib/report/report-wait';
 
 import { reportPdfPlatform } from './report-pdf-platform';
 import type { PdfPreviewHandle, ReportPdfArtifact, ReportPeriodRequest } from './report-pdf-platform.types';
@@ -65,9 +66,10 @@ const TIMEOUT_MESSAGE =
  * Prazo único das etapas ASSÍNCRONAS da preparação: carregar o módulo do relatório, ler o Firestore
  * e carregar jsPDF/AutoTable (o `import()` que `pipeline.render` faz antes de desenhar). O desenho
  * em si é síncrono na thread principal e não pode ser interrompido: quem o limita é
- * `MAX_REPORT_READINGS` (ver docs/pdf-relatorio.md).
+ * `MAX_REPORT_READINGS` (ver docs/pdf-relatorio.md). Depois da leitura, ele cresce com o número de
+ * medições (`reportTimeoutMs`).
  */
-export const REPORT_PREPARATION_TIMEOUT_MS = 30_000;
+export const REPORT_PREPARATION_TIMEOUT_MS = reportTimeoutMs(0);
 
 const PERIOD_MESSAGES: Record<ReportPeriodError, string> = {
   'end-before-start': 'A data de fim deve ser igual ou posterior à de início.',
@@ -205,7 +207,8 @@ export function useReportPdf(): UseReportPdfResult {
     // Fuso e instante congelados aqui valem para consulta, agrupamento e apresentação.
     const timeZone = resolveDeviceTimeZone();
     const preparedAt = new Date();
-    const deadline = Date.now() + REPORT_PREPARATION_TIMEOUT_MS;
+    const startedAt = Date.now();
+    let deadline = startedAt + REPORT_PREPARATION_TIMEOUT_MS;
     let next: Omit<ReportPdfState, 'owner'> = { ...IDLE };
 
     setState({ owner: uid, stage: 'preparing', error: null, review: null });
@@ -246,6 +249,7 @@ export function useReportPdf(): UseReportPdfResult {
 
       // O prazo cobre o import de jsPDF/AutoTable dentro de `render`. Um desenho que termina resolve
       // num microtask, antes do timer: só o carregamento travado é descartado.
+      deadline = startedAt + reportTimeoutMs(snapshot.readings.length);
       const rendering = pipeline.render(built.model);
       let pdf: ReportPdfArtifact;
 

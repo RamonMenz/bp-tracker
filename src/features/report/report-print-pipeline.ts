@@ -2,14 +2,15 @@ import * as Print from 'expo-print';
 
 import { buildReportModel } from '@/lib/report/report-model';
 import { civilDateOf, resolveReportPeriod } from '@/lib/report/report-period';
+import { printRetryMs } from '@/lib/report/report-wait';
 
 import { adoptPrintedFile, discardPrintedFile, sweepReportResidues } from './report-pdf-files';
 import type { ReportPdfPipeline } from './report-pdf-platform.types';
 import { A4_HEIGHT_PT, A4_WIDTH_PT, buildReportHtml } from './report-html';
 
-/** Quanto esperar o PDF antes de começar outra tentativa; ele costuma levar menos de 5 s. */
-export const PRINT_RETRY_MS = 8_000;
-/** Com as três, a última ainda tem 14 s dentro do prazo da preparação (`useReportPdf`). */
+/** Quanto esperar o PDF antes de começar outra tentativa; ele costuma levar menos de 5 s, e mais num relatório longo. */
+export const PRINT_RETRY_MS = printRetryMs(0);
+/** Com as três, a última ainda tem 14 s dentro do prazo da preparação (`reportTimeoutMs`). */
 export const MAX_PRINT_ATTEMPTS = 3;
 
 /**
@@ -17,7 +18,7 @@ export const MAX_PRINT_ATTEMPTS = 3;
  * app nesse meio-tempo, ela é descartada e a Promise nunca termina. Por isso uma tentativa que demora
  * ganha outra ao lado, e vale a que terminar primeiro. A anterior segue valendo porque pode só estar lenta.
  */
-function printWithRetry(options: Print.FilePrintOptions): Promise<string> {
+function printWithRetry(options: Print.FilePrintOptions, retryMs: number): Promise<string> {
   return new Promise((resolve, reject) => {
     let attempts = 0;
     let isSettled = false;
@@ -32,7 +33,7 @@ function printWithRetry(options: Print.FilePrintOptions): Promise<string> {
     const start = () => {
       attempts += 1;
       if (attempts < MAX_PRINT_ATTEMPTS) {
-        timer = setTimeout(start, PRINT_RETRY_MS);
+        timer = setTimeout(start, retryMs);
       }
       Print.printToFileAsync(options).then(
         ({ uri }) => {
@@ -92,7 +93,7 @@ export const reportPrintPipeline: ReportPdfPipeline = {
       height: A4_HEIGHT_PT,
       textZoom: 100,
       base64: false,
-    });
+    }, printRetryMs(model.table.rows.length));
 
     return { kind: 'printed-file', uri: await adoptPrintedFile(printedUri, model.fileName) };
   },
