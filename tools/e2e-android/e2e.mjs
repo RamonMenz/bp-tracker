@@ -1074,7 +1074,11 @@ test('depois de atualizar o app e de reiniciar o celular, os lembretes chegam se
   await waitForReminders('a agenda sobrevive à atualização do app', planned, { timing: 'exato' });
 
   // Como no menu do celular: o `adb reboot` não espera o Android gravar as permissões.
-  shell('svc', 'power', 'reboot');
+  try {
+    shell('svc', 'power', 'reboot');
+  } catch {
+    report('# a conexão caiu com o reinício, como esperado');
+  }
   await sleep(10_000);
   adb('wait-for-device');
   const deadline = Date.now() + 240_000;
