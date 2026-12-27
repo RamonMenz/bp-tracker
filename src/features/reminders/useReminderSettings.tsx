@@ -18,7 +18,8 @@ import {
 
 interface UseReminderSettingsResult {
   settings: ReminderSettings | null;
-  updateReminderTimes: (reminderTimes: string[]) => Promise<boolean>;
+  /** Vale na hora neste aparelho e segue para o servidor. `false` se a escolha foi recusada. */
+  updateReminderTimes: (reminderTimes: string[]) => boolean;
   /** Ao ligar, salva junto os horários que estão na tela: são eles que a pessoa espera receber. */
   toggleNotifications: (enabled: boolean, reminderTimes: string[]) => Promise<boolean>;
   /** Um segundo aviso, neste aparelho, para quem não mediu depois do primeiro. */
@@ -33,7 +34,7 @@ interface UseReminderSettingsResult {
 }
 
 const ReminderSettingsContext = createContext<UseReminderSettingsResult | null>(null);
-/** Com rede, salvar leva menos que isto. Passado o prazo, a mudança vale no aparelho sem esperar o servidor. */
+/** Com rede, salvar leva menos que isto. Passado o prazo, a tela diz que falta enviar. */
 const SLOW_SAVE_MS = 4000;
 const GENERIC_MESSAGE = 'Não foi possível salvar suas preferências. Tente novamente.';
 
@@ -252,8 +253,8 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
     }
   }
 
-  async function updateReminderTimes(reminderTimes: string[]): Promise<boolean> {
-    if (settings === null || sessionEpoch === null) return false;
+  function updateReminderTimes(reminderTimes: string[]): boolean {
+    if (Platform.OS === 'web' || settings === null || uid === undefined || !sessionEpoch || getSessionEpoch() !== sessionEpoch) return false;
     const problem = describeTimesProblem(
       reminderTimes, 'Ative pelo menos um horário. Para não receber avisos, desligue “Notificações”.',
     );
@@ -261,7 +262,18 @@ export function ReminderSettingsProvider({ children }: { children: ReactNode }) 
       setSaveError({ epoch: sessionEpoch, message: problem });
       return false;
     }
-    return persist({ ...settings, reminderTimes });
+    setSaveError({ epoch: sessionEpoch, message: null });
+    if (reminderTimes.join() === settings.reminderTimes.join()) return true;
+
+    const next = { ...settings, reminderTimes };
+    apply.current(next);
+    const slow = setTimeout(() => {
+      if (unsent.current === next && getSessionEpoch() === sessionEpoch) setUnsentEpoch(sessionEpoch);
+    }, SLOW_SAVE_MS);
+    void send(uid, sessionEpoch, next)
+      .catch((error: unknown) => reportSaveError(sessionEpoch, error))
+      .finally(() => clearTimeout(slow));
+    return true;
   }
 
   async function toggleNotifications(enabled: boolean, reminderTimes: string[]): Promise<boolean> {

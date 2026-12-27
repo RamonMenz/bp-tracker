@@ -582,7 +582,6 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       for (let step = 1; step < 4; step += 1) await button(page, 'Próximo').click();
       await button(page, 'Começar a registrar').waitFor();
       assert.equal(await button(page, 'Configurar lembretes').count(), 0);
-      assert.equal(await button(page, 'Salvar horários').count(), 0);
     }));
 
   test('W6: primeira abertura da fotografia sem rede avisa e abre quando a rede volta', () =>

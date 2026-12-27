@@ -44,12 +44,6 @@ import { enabledTimesOf } from '@/lib/reminder-slots';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
-const SAVE_TIMES_SUCCESS_MESSAGE = 'Horários salvos.';
-const REMINDERS_OFF_MESSAGE = 'Horários salvos, mas os lembretes estão desligados. Ligue “Notificações” para receber os avisos.';
-/** Some sozinho depois de um tempo — confirmação é feedback de passagem, não um estado que fica
- *  preso na tela até a próxima ação do usuário. */
-const SAVE_TIMES_SUCCESS_TIMEOUT_MS = 4000;
-
 interface ThemeOption {
   value: ThemePreference;
   label: string;
@@ -92,26 +86,15 @@ export default function SettingsScreen() {
   const scheme = useColorScheme();
   const palette = colors[scheme];
 
-  const { slots, hasUnsavedTimes, editSlot, markSaved } = useReminderSlots(settings, sessionEpoch);
+  const { slots, editSlot } = useReminderSlots(settings, sessionEpoch, updateReminderTimes);
   const [openSlotIndex, setOpenSlotIndex] = useState<number | null>(null);
   const [isPrivacyPolicyFailed, setIsPrivacyPolicyFailed] = useState(false);
   const [alarmSettingsError, setAlarmSettingsError] = useState<string | null>(null);
-  const [showSaveTimesSuccess, setShowSaveTimesSuccess] = useState(false);
 
   useEffect(() => {
-    if (!showSaveTimesSuccess) {
-      return;
-    }
-
-    const timeout = setTimeout(() => setShowSaveTimesSuccess(false), SAVE_TIMES_SUCCESS_TIMEOUT_MS);
-    return () => clearTimeout(timeout);
-  }, [showSaveTimesSuccess]);
-
-  useEffect(() => {
-    // Outra conta não herda o seletor aberto nem a confirmação da anterior.
+    // Outra conta não herda o seletor aberto da anterior.
     // eslint-disable-next-line react-hooks/set-state-in-effect
     setOpenSlotIndex(null);
-    setShowSaveTimesSuccess(false);
   }, [sessionEpoch]);
 
   /**
@@ -142,29 +125,9 @@ export default function SettingsScreen() {
     }
   }
 
-  function handleEditSlot(index: number, change: Parameters<typeof editSlot>[1]): void {
-    setShowSaveTimesSuccess(false);
-    editSlot(index, change);
-  }
-
-  const enabledTimes = enabledTimesOf(slots);
-
   async function handleToggleNotifications(enabled: boolean): Promise<void> {
     // Ligar salva junto os horários da tela.
-    if ((await toggleNotifications(enabled, enabledTimes)) && enabled) {
-      markSaved();
-    }
-  }
-
-  async function handleSaveTimes(): Promise<void> {
-    setShowSaveTimesSuccess(false);
-
-    const success = await updateReminderTimes(enabledTimes);
-
-    if (success) {
-      markSaved();
-      setShowSaveTimesSuccess(true);
-    }
+    await toggleNotifications(enabled, enabledTimesOf(slots));
   }
 
   const areRemindersUnavailable = Platform.OS === 'web';
@@ -190,7 +153,7 @@ export default function SettingsScreen() {
                   {settings === null
                     ? 'Carregando suas preferências. Sem internet, elas aparecem quando a conexão voltar.'
                     : settings.notificationsEnabled
-                      ? 'Avisos diários neste aparelho nos horários salvos. Se você medir até 2 horas antes, o aviso seguinte não toca.'
+                      ? 'Avisos diários neste aparelho nos horários ativos abaixo. Se você medir até 2 horas antes, o aviso seguinte não toca.'
                       : 'Desligadas. Ligue para receber um aviso por dia em cada horário ativo abaixo.'}
                 </Text>
               </View>
@@ -230,7 +193,7 @@ export default function SettingsScreen() {
                     accessibilityLabel={`Ativar horário ${index + 1}`}
                     value={slot.enabled}
                     disabled={isReminderFormDisabled}
-                    onChange={(enabled) => handleEditSlot(index, { enabled })}
+                    onChange={(enabled) => editSlot(index, { enabled })}
                   />
                 </View>
               ))}
@@ -242,23 +205,10 @@ export default function SettingsScreen() {
                 mode="time"
                 minuteInterval={15}
                 accessibilityLabel={`Horário ${openSlotIndex + 1}`}
-                onChange={(date) => handleEditSlot(openSlotIndex, { time: dateToTimeString(date) })}
+                onChange={(date) => editSlot(openSlotIndex, { time: dateToTimeString(date) })}
                 onClose={() => setOpenSlotIndex(null)}
               />
             ) : null}
-
-            {hasUnsavedTimes ? (
-              <Text variant="caption" accessibilityLiveRegion="polite">
-                Horários alterados. Eles só valem depois de “Salvar horários”.
-              </Text>
-            ) : null}
-
-            <Button
-              label="Salvar horários"
-              onPress={handleSaveTimes}
-              disabled={isReminderFormDisabled}
-              loading={isSaving}
-            />
 
             {isAwaitingServer ? (
               <Text variant="caption" accessibilityLiveRegion="polite">
@@ -266,14 +216,7 @@ export default function SettingsScreen() {
               </Text>
             ) : null}
 
-            {error ? (
-              <InlineFeedback tone="danger" message={error} />
-            ) : showSaveTimesSuccess ? (
-              <InlineFeedback
-                tone="success"
-                message={settings?.notificationsEnabled ? SAVE_TIMES_SUCCESS_MESSAGE : REMINDERS_OFF_MESSAGE}
-              />
-            ) : null}
+            {error ? <InlineFeedback tone="danger" message={error} /> : null}
 
             {settings?.notificationsEnabled ? (
               <View className="flex-row items-center justify-between gap-3">
