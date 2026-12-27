@@ -104,6 +104,7 @@ export function subscribeInWindows<E>(options: HistoryWindowsOptions<E>): Readin
   const publish = () => {
     // Uma lista vazia com partes por vir não prova que a conta está vazia.
     const isServerConfirmed = parts.every((part) => part.isServerConfirmed) && !(isEmpty() && older !== 'none');
+    console.warn(`TEMPO aviso partes=${parts.length} n=${parts.reduce((sum, part) => sum + part.readings.length, 0)} servidor=${isServerConfirmed} ${older}`);
     onReadings(parts.flatMap((part) => part.readings), isServerConfirmed, older);
   };
 
