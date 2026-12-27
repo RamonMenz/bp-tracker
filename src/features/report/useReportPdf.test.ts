@@ -363,6 +363,28 @@ describe('useReportPdf — prazo, concorrência, cancelamento e troca de conta',
     expect(result.current.stage).toBe('idle');
   });
 
+  it('relatório longo num aparelho lento: não descarta o PDF que passa de 30 s', async () => {
+    const pdf = deferred<Blob>();
+    mockRender.mockReturnValue(pdf.promise);
+    mockGetReadingsForReport.mockResolvedValue(snapshot(Array.from({ length: 2990 }, recent)));
+    const { result } = await renderHook(() => useReportPdf());
+
+    let preparation: Promise<boolean> = Promise.resolve(false);
+    await act(async () => {
+      preparation = result.current.prepareReport({ kind: 'all' });
+    });
+    await act(async () => {
+      jest.advanceTimersByTime(60_000);
+    });
+    expect(result.current.stage).toBe('preparing');
+
+    await act(async () => {
+      pdf.resolve(FAKE_PDF);
+      expect(await preparation).toBe(true);
+    });
+    expect(result.current.stage).toBe('review');
+  });
+
   it('não dispara preparações concorrentes', async () => {
     const pending = deferred<ReportSourceSnapshot>();
     mockGetReadingsForReport.mockReturnValue(pending.promise);
