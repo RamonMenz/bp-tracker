@@ -29,6 +29,10 @@ export interface BpNumberInputProps {
   autoComplete?: TextInputProps['autoComplete'];
 }
 
+for (const event of ['keyboardDidShow', 'keyboardDidHide'] as const) {
+  Keyboard.addListener(event, ({ endCoordinates }) => console.warn(`FECHOU ${event} altura=${endCoordinates.height}`));
+}
+
 /** Largura de "DIASTÓLICA" na fonte padrão: sem ela, a letra grande parte a palavra em duas linhas. */
 const LABEL_WIDTH = 85;
 

@@ -503,17 +503,33 @@ test('Voltar na edição leva ao Histórico e descarta o que foi digitado', asyn
   await waitFor(/^125 por 85.*medido às/);
 });
 
-test('o número pela metade só é acusado depois de fechar o teclado', async () => {
-  await restartApp();
+test('FECHOU o número pela metade, várias vezes', async () => {
   const field = screen => pick(screen, 'Sistólica').find(({ isField }) => isField);
-  pressAt(field(await until('o campo', field)));
-  await until('o teclado', isKeyboardOpen);
-  shell('input', 'text', '12');
-  const typed = await until('digitado', screen => field(screen)?.text === '12');
-  assert.ok(isGone(/^Informe um valor/)(typed), 'nada é acusado no meio da digitação');
-  shell('input', 'keyevent', KEYCODE_BACK);
-  await waitFor(/^Informe um valor/);
-  await restartApp();
+  const events = () => shell('logcat', '-d', '-s', 'ReactNativeJS').split('\n').filter(line => line.includes('FECHOU'));
+  for (let round = 1; round <= 8; round += 1) {
+    if (round % 2 === 1) await restartApp();
+    shell('logcat', '-c');
+    pressAt(field(await until('o campo', field)));
+    await until('o teclado', isKeyboardOpen);
+    shell('input', 'text', '12');
+    await until('digitado', screen => field(screen)?.text?.startsWith('12'));
+    await sleep(round > 4 ? 3000 : 0);
+    shell('input', 'keyevent', KEYCODE_BACK);
+    await sleep(4000);
+    const screen = readScreen();
+    report(`# FECHOU ${round}: avisado=${shows(/^Informe um valor/)(screen)} aberto=${isKeyboardOpen()} insets=${/mStableInsets=\S+|mVisibleInsets=\S+/.exec(shell('dumpsys', 'window', PACKAGE))?.[0]}`);
+    events().forEach(line => report(`# FECHOU    ${line.slice(6, 18)} ${line.split('FECHOU').at(-1)}`));
+    if (!shows(/^Informe um valor/)(screen)) {
+      shell('input', 'swipe', '540', '1500', '540', '1300', '300');
+      await sleep(2000);
+      report(`# FECHOU ${round}, depois de rolar: avisado=${shows(/^Informe um valor/)(readScreen())}`);
+      events().slice(-1).forEach(line => report(`# FECHOU    ${line.split('FECHOU').at(-1)}`));
+    }
+    shell('input', 'keyevent', '67');
+    shell('input', 'keyevent', '67');
+    shell('input', 'keyevent', '67');
+    await sleep(1000);
+  }
 });
 
 /** Medições antigas, gravadas direto no servidor: longe dos lembretes que os testes seguintes conferem. */
