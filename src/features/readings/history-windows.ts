@@ -8,6 +8,9 @@ import type { ReadingListItem } from './readings.repo';
  * O Firestore processa tudo o que chega sem devolver o controle ao app: com anos de medições, o app
  * congelava por segundos em toda abertura, na hora de digitar. Aqui cada parte é uma escuta própria, por
  * período, e a seguinte só abre depois que a anterior respondeu, com uma pausa entre elas.
+ *
+ * Toda escuta aberta também pesa em cada gravação, que confere de novo as medições dela. Por isso as
+ * partes antigas só abrem quando alguém precisa do histórico inteiro, ou se não houver medição recente.
  */
 export interface HistoryWindow {
   /** Inclusivo; `null` na última parte, que vai até o começo do histórico. */
@@ -22,7 +25,14 @@ type ListenToWindow<E> = (
   onError: (error: E) => void,
 ) => () => void;
 
+export interface ReadingsSubscription {
+  close: () => void;
+  /** Passa a trazer o histórico inteiro, e não só o recente. */
+  loadAll: () => void;
+}
+
 export interface HistoryWindowsOptions<E> {
+  isAllWanted: boolean;
   recentDays: number;
   now: Date;
   listen: ListenToWindow<E>;
@@ -40,6 +50,8 @@ const MAX_OLDER_WINDOWS = 40;
 export const WINDOW_PAUSE_MS = 200;
 /** Sem o servidor, não há o que dividir: o que falta vem do aparelho, de uma vez. */
 export const SERVER_PATIENCE_MS = 2000;
+/** Com rede lenta, a busca pelo começo do histórico demora; sem saber onde ele começa, o resto vem de uma vez. */
+export const OLDEST_WAIT_MS = 10_000;
 const DAY_MS = 86_400_000;
 
 /** Volta dias de calendário: o corte é sempre à meia-noite, para nenhum dia ficar em duas partes. */
@@ -69,7 +81,9 @@ interface Part {
   hasAnswer: boolean;
 }
 
-export function subscribeInWindows<E>({ recentDays, now, listen, findOldest, onReadings, onError }: HistoryWindowsOptions<E>): () => void {
+export function subscribeInWindows<E>(options: HistoryWindowsOptions<E>): ReadingsSubscription {
+  const { recentDays, now, listen, findOldest, onReadings, onError } = options;
+  let { isAllWanted } = options;
   const parts: Part[] = [];
   const unsubscribes: (() => void)[] = [];
   const timers = new Set<ReturnType<typeof setTimeout>>();
@@ -80,6 +94,8 @@ export function subscribeInWindows<E>({ recentDays, now, listen, findOldest, onR
   /** O que falta abrir; `null` até se saber onde o histórico começa. */
   let queue: HistoryWindow[] | null = null;
   let openedUntil = daysBefore(now, recentDays);
+  /** O próximo passo, à espera de alguém precisar das medições antigas. */
+  let paused: (() => void) | null = null;
 
   const close = () => {
     isClosed = true;
@@ -99,6 +115,15 @@ export function subscribeInWindows<E>({ recentDays, now, listen, findOldest, onR
     onReadings(shown.flatMap((part) => part.readings), shown.every((part) => part.isServerConfirmed), hasOpenedAll && shownCount === parts.length);
   };
 
+  const hasShownAny = () => parts.slice(0, shownCount).some((part) => part.readings.length > 0);
+
+  const proceed = (step: () => void) => {
+    paused = null;
+    // Uma lista vazia só prova que não há medição recente se veio do servidor.
+    if (isAllWanted || (parts[0].isServerConfirmed && !hasShownAny())) step();
+    else paused = step;
+  };
+
   const show = (index: number) => {
     if (index >= shownCount) {
       const isComplete = hasOpenedAll && parts.every((part) => part.hasAnswer);
@@ -106,9 +131,12 @@ export function subscribeInWindows<E>({ recentDays, now, listen, findOldest, onR
       const visible = parts.slice(0, shownCount).reduce((total, part) => total + part.readings.length, 0);
       // Uma primeira parte vazia não quer dizer conta sem medições: espera as outras.
       if (!isComplete && (hidden === 0 || hidden < visible)) return;
-      shownCount = parts.length;
+      // A parte recém-aberta ainda não respondeu: contá-la daria a lista por completa antes da hora.
+      shownCount = parts.filter((part) => part.hasAnswer).length;
     }
     publish();
+    // A única recente pode ter sido excluída: a última medição passa a ser uma antiga.
+    if (paused !== null) proceed(paused);
   };
 
   const openRest = () => open({ from: null, before: openedUntil });
@@ -118,7 +146,7 @@ export function subscribeInWindows<E>({ recentDays, now, listen, findOldest, onR
       open(queue.shift() ?? { from: null, before: openedUntil });
       return;
     }
-    const giveUp = later(() => { queue = []; openRest(); }, SERVER_PATIENCE_MS);
+    const giveUp = later(() => { queue = []; openRest(); }, OLDEST_WAIT_MS);
     findOldest().catch(() => null).then((oldest) => {
       if (isClosed || queue !== null) return;
       giveUp();
@@ -147,9 +175,16 @@ export function subscribeInWindows<E>({ recentDays, now, listen, findOldest, onR
       if (isServerConfirmed) {
         hasMovedOn = true;
         stopWaiting?.();
-        later(openNext, WINDOW_PAUSE_MS);
+        paused = null;
+        later(() => proceed(openNext), WINDOW_PAUSE_MS);
       } else {
-        stopWaiting ??= later(() => { hasMovedOn = true; openRest(); }, SERVER_PATIENCE_MS);
+        stopWaiting ??= later(() => {
+          proceed(() => { hasMovedOn = true; openRest(); });
+          if (paused !== null && index >= shownCount) {
+            shownCount = parts.length;
+            publish();
+          }
+        }, SERVER_PATIENCE_MS);
       }
     }, (error) => {
       if (isClosed) return;
@@ -161,5 +196,11 @@ export function subscribeInWindows<E>({ recentDays, now, listen, findOldest, onR
   }
 
   open({ from: openedUntil, before: null });
-  return close;
+  return {
+    close,
+    loadAll: () => {
+      isAllWanted = true;
+      if (paused !== null && !isClosed) proceed(paused);
+    },
+  };
 }

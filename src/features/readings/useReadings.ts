@@ -14,7 +14,7 @@ export interface UseReadingsResult {
   error: string | null;
   /** O servidor já confirmou a lista desde que esta parte da tela abriu; perder a rede depois não a invalida. */
   isServerConfirmed: boolean;
-  /** `readings` já tem as medições recentes, e as mais antigas ainda estão chegando. */
+  /** `readings` já tem as medições recentes, e faltam as mais antigas. */
   isLoadingOlder: boolean;
 }
 
@@ -41,6 +41,8 @@ interface SharedReadings {
   state: UseReadingsResult;
   listeners: Set<() => void>;
   close: () => void;
+  loadAll: () => void;
+  isAllWanted: boolean;
 }
 
 const SIGNED_OUT: UseReadingsResult = { readings: [], isLoading: false, error: null, isServerConfirmed: false, isLoadingOlder: false };
@@ -59,7 +61,7 @@ function open(user: User, target: SharedReadings): void {
     target.state = state;
     target.listeners.forEach((notify) => notify());
   };
-  const unsubscribe = subscribeReadings(
+  const subscription = subscribeReadings(
     user.uid,
     (readings, isServerConfirmed, isComplete) => {
       if (!isOpen) return;
@@ -70,14 +72,16 @@ function open(user: User, target: SharedReadings): void {
       logError('readings.snapshot', new Error('reading-snapshot-failed'), { uid: user.uid });
       update({ ...target.state, error: mapFirestoreError(snapshotError), isLoading: false, isLoadingOlder: false });
     },
+    target.isAllWanted,
   );
-  target.close = () => { isOpen = false; unsubscribe(); };
+  target.close = () => { isOpen = false; subscription.close(); };
+  target.loadAll = subscription.loadAll;
 }
 
-function subscribe(user: User, notify: () => void): () => void {
+function subscribe(user: User, isAllWanted: boolean, notify: () => void): () => void {
   let target = shared.get(user);
   if (target === undefined) {
-    target = { state: LOADING, listeners: new Set(), close: () => undefined };
+    target = { state: LOADING, listeners: new Set(), close: () => undefined, loadAll: () => undefined, isAllWanted };
     shared.set(user, target);
     open(user, target);
   } else if (target.state.error !== null) {
@@ -85,7 +89,11 @@ function subscribe(user: User, notify: () => void): () => void {
     target.close();
     target.state = { ...target.state, error: null, isLoading: true };
     target.listeners.forEach((notifyOther) => notifyOther());
+    target.isAllWanted ||= isAllWanted;
     open(user, target);
+  } else if (isAllWanted && !target.isAllWanted) {
+    target.isAllWanted = true;
+    target.loadAll();
   }
   const current = target;
   current.listeners.add(notify);
@@ -97,14 +105,27 @@ function subscribe(user: User, notify: () => void): () => void {
   };
 }
 
-export function useReadings(): UseReadingsResult {
+function useSharedReadings(isAllWanted: boolean): UseReadingsResult {
   const { user } = useSession();
   const state = useSyncExternalStore(
-    useCallback((notify: () => void) => (user === null ? () => undefined : subscribe(user, notify)), [user]),
+    useCallback((notify: () => void) => (user === null ? () => undefined : subscribe(user, isAllWanted, notify)), [user, isAllWanted]),
     () => (user === null ? SIGNED_OUT : shared.get(user)?.state ?? LOADING),
     () => (user === null ? SIGNED_OUT : LOADING),
   );
   const [confirmedFor, setConfirmedFor] = useState<User | null>(null);
   if (state.isServerConfirmed && confirmedFor !== user) setConfirmedFor(user);
   return { ...state, isServerConfirmed: state.isServerConfirmed || (user !== null && confirmedFor === user) };
+}
+
+/** O histórico inteiro. */
+export function useReadings(): UseReadingsResult {
+  return useSharedReadings(true);
+}
+
+/**
+ * Só o que a tela Registrar precisa: os últimos dias ou, sem medições neles, as mais recentes que houver.
+ * Pode vir mais do que isso, se outra tela já tiver pedido o histórico inteiro.
+ */
+export function useRecentReadings(): UseReadingsResult {
+  return useSharedReadings(false);
 }

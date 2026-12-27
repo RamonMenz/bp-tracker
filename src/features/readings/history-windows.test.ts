@@ -1,4 +1,4 @@
-import { SERVER_PATIENCE_MS, splitOlderHistory, subscribeInWindows, WINDOW_PAUSE_MS, type HistoryWindow } from './history-windows';
+import { OLDEST_WAIT_MS, SERVER_PATIENCE_MS, splitOlderHistory, subscribeInWindows, WINDOW_PAUSE_MS, type HistoryWindow, type ReadingsSubscription } from './history-windows';
 import type { ReadingListItem } from './readings.repo';
 
 const NOW = new Date(2026, 11, 27, 9, 30);
@@ -37,10 +37,11 @@ describe('subscribeInWindows', () => {
   const onError = jest.fn();
   const last = () => published.at(-1);
 
-  function start(findOldest: () => Promise<Date | null>): () => void {
+  function start(findOldest: () => Promise<Date | null>, isAllWanted = true): ReadingsSubscription {
     listeners = [];
     published = [];
     return subscribeInWindows<string>({
+      isAllWanted,
       recentDays: 35,
       now: NOW,
       listen: (window, onList, fail) => {
@@ -78,6 +79,27 @@ describe('subscribeInWindows', () => {
 
     await jest.advanceTimersByTimeAsync(60_000);
     expect(listeners).toHaveLength(3);
+  });
+
+  it('não se diz completa enquanto a última parte não responde, mesmo que outra mude antes', async () => {
+    start(async () => day(60));
+    listeners[0].answer([reading('a', 0)]);
+    await jest.advanceTimersByTimeAsync(WINDOW_PAUSE_MS);
+    listeners[0].answer([reading('a', 0), reading('b', 0)]);
+    expect(last()).toEqual({ ids: 'a,b', isServerConfirmed: true, isComplete: false });
+    listeners[1].answer([reading('c', 60)]);
+    expect(last()?.isComplete).toBe(true);
+  });
+
+  it('uma parte ainda sem resposta não conta como mostrada', async () => {
+    start(async () => day(90));
+    listeners[0].answer([]);
+    await jest.advanceTimersByTimeAsync(WINDOW_PAUSE_MS);
+    listeners[1].answer([]);
+    await jest.advanceTimersByTimeAsync(WINDOW_PAUSE_MS);
+    // A última já está aberta, sem resposta.
+    listeners[1].answer([reading('b', 40)]);
+    expect(last()).toEqual({ ids: 'b', isServerConfirmed: true, isComplete: false });
   });
 
   it('sem medições recentes, espera as antigas em vez de anunciar uma lista vazia', async () => {
@@ -126,12 +148,12 @@ describe('subscribeInWindows', () => {
   ])('se a busca pelo começo do histórico %s, ele ainda chega inteiro', async (_name, findOldest) => {
     start(findOldest);
     listeners[0].answer([reading('a', 0)]);
-    await jest.advanceTimersByTimeAsync(WINDOW_PAUSE_MS + SERVER_PATIENCE_MS);
+    await jest.advanceTimersByTimeAsync(WINDOW_PAUSE_MS + OLDEST_WAIT_MS);
     expect(listeners.map(({ window }) => window.from)).toEqual([day(35, 0), null]);
   });
 
   it('ao fechar, encerra todas as escutas e não abre outras', async () => {
-    const close = start(async () => day(400));
+    const { close } = start(async () => day(400));
     listeners[0].answer([reading('a', 0)]);
     await jest.advanceTimersByTimeAsync(WINDOW_PAUSE_MS);
     close();
@@ -140,6 +162,65 @@ describe('subscribeInWindows', () => {
     expect(listeners).toHaveLength(2);
     listeners.forEach(({ unsubscribe }) => expect(unsubscribe).toHaveBeenCalledTimes(1));
     expect(published).toHaveLength(1);
+  });
+
+  describe('só com o histórico recente', () => {
+    it('fica na primeira parte até alguém pedir o resto', async () => {
+      const { loadAll } = start(async () => day(60), false);
+      listeners[0].answer([reading('a', 0)]);
+      expect(last()).toEqual({ ids: 'a', isServerConfirmed: true, isComplete: false });
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(listeners).toHaveLength(1);
+
+      loadAll();
+      await jest.advanceTimersByTimeAsync(0);
+      listeners[1].answer([reading('b', 60)]);
+      expect(last()).toEqual({ ids: 'a,b', isServerConfirmed: true, isComplete: true });
+    });
+
+    it('sem medição recente, busca até achar a última', async () => {
+      start(async () => day(200), false);
+      listeners[0].answer([]);
+      await jest.advanceTimersByTimeAsync(WINDOW_PAUSE_MS);
+      listeners[1].answer([]);
+      await jest.advanceTimersByTimeAsync(WINDOW_PAUSE_MS);
+      listeners[2].answer([reading('antiga', 80)]);
+      expect(last()).toEqual({ ids: 'antiga', isServerConfirmed: true, isComplete: false });
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(listeners).toHaveLength(3);
+    });
+
+    it('excluída a única recente, a última medição passa a ser a antiga', async () => {
+      start(async () => day(60), false);
+      listeners[0].answer([reading('a', 0)]);
+      await jest.advanceTimersByTimeAsync(60_000);
+      listeners[0].answer([]);
+      await jest.advanceTimersByTimeAsync(0);
+      listeners[1].answer([reading('b', 60)]);
+      expect(last()).toEqual({ ids: 'b', isServerConfirmed: true, isComplete: true });
+    });
+
+    it('aberto sem rede, mostra o que há e não pede o histórico inteiro, nem quando ela volta', async () => {
+      start(async () => day(400), false);
+      listeners[0].answer([], false);
+      await jest.advanceTimersByTimeAsync(SERVER_PATIENCE_MS);
+      expect(published).toEqual([{ ids: '', isServerConfirmed: false, isComplete: false }]);
+      listeners[0].answer([reading('a', 0)]);
+      await jest.advanceTimersByTimeAsync(60_000);
+      expect(last()).toEqual({ ids: 'a', isServerConfirmed: true, isComplete: false });
+      expect(listeners).toHaveLength(1);
+    });
+
+    it('aberto sem rede, o resto pedido depois que ela volta ainda chega em partes', async () => {
+      const { loadAll } = start(async () => day(90), false);
+      listeners[0].answer([reading('a', 0)], false);
+      await jest.advanceTimersByTimeAsync(60_000);
+      listeners[0].answer([reading('a', 0)]);
+      await jest.advanceTimersByTimeAsync(60_000);
+      loadAll();
+      await jest.advanceTimersByTimeAsync(0);
+      expect(listeners.map(({ window }) => window.from)).toEqual([day(35, 0), day(65, 0)]);
+    });
   });
 
   it('a falha de uma parte encerra as outras e é avisada uma vez', async () => {
