@@ -541,6 +541,8 @@ test('o número pela metade só é acusado depois de fechar o teclado', async ()
   await restartApp();
 });
 
+let isOfferAnswered = PART !== '2' && PART !== '3';
+
 /** Medições antigas, gravadas direto no servidor: longe dos lembretes que os testes seguintes conferem. */
 async function withOldReadings(run) {
   const uid = await findUid('android@example.com');
@@ -554,6 +556,12 @@ async function withOldReadings(run) {
     await admin(`${FIRESTORE}/users/${uid}/readings?documentId=antiga${index}`, { method: 'POST', body: JSON.stringify({ fields }) });
   }
   try {
+    // Na parte 1, o teste do convite já o respondeu; nas outras, ele empurraria o formulário para fora da tela.
+    if (!isOfferAnswered) {
+      await restartApp();
+      await tap('Agora não', isGone('Agora não'));
+      isOfferAnswered = true;
+    }
     await run();
   } finally {
     shell('cmd', 'uimode', 'night', 'no');
