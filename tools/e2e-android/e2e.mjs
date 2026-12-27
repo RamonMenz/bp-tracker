@@ -200,6 +200,10 @@ function setAirplaneMode(isOn) {
   for (const network of ['wifi', 'data']) shell('svc', network, isOn ? 'disable' : 'enable');
   return undefined;
 }
+/** O servidor para de responder sem recusar a conexão, como em sinal fraco. Exige root. */
+function muteServer(isOn) {
+  for (const port of ['8080', '9099']) shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '--dport', port, '-j', 'DROP');
+}
 const closeApp = () => shell('am', 'force-stop', PACKAGE);
 /** Reabre com todas as telas no topo. Procurar um botão antes de o app abrir rolaria a tela que aparecesse. */
 async function restartApp() {
@@ -442,9 +446,6 @@ test('reabrir sem rede, várias vezes seguidas, não trava o app', async () => {
 test('com o servidor mudo, como em sinal fraco, o app abre em segundos', async () => {
   await becomeRoot();
   // O Android continua com rede, mas os pedidos aos emuladores somem sem resposta nem erro.
-  const muteServer = (isOn) => {
-    for (const port of ['8080', '9099']) shell('iptables', isOn ? '-I' : '-D', 'OUTPUT', '-p', 'tcp', '--dport', port, '-j', 'DROP');
-  };
   closeApp();
   muteServer(true);
   try {
@@ -560,6 +561,23 @@ test('CSV e PDF chegam à folha de compartilhamento com as medições', () => wi
   assert.equal(pdf.subarray(0, 5).toString(), '%PDF-');
   shell('input', 'keyevent', KEYCODE_BACK);
   await waitFor('Gerar relatório PDF');
+}));
+
+test('se o servidor se cala com o app aberto, o CSV oferece o que está no aparelho', () => withOldReadings(async () => {
+  await becomeRoot();
+  await tap(/^Histórico/, shows(/^181 por 111/), { timeout: 120_000, search: scrollDown });
+  await until('o topo do Histórico', shows('Exportar CSV'), { act: scrollUp });
+  muteServer(true);
+  try {
+    await tap('Exportar CSV', shows('Período da exportação'));
+    // "Tudo" é a lista que o Histórico já escuta; outro período precisa perguntar ao servidor.
+    await tap('Últimos 7 dias', screen => pick(screen, 'Últimos 7 dias').some(({ isChecked }) => isChecked));
+    await tap('Exportar', shows(/^Sem resposta do servidor/));
+    capture('csv-servidor-calado');
+    await cancelDialog();
+  } finally {
+    muteServer(false);
+  }
 }));
 
 /** Topo do teclado na tela, ou null com ele fechado. */

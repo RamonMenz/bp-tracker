@@ -148,6 +148,42 @@ describe('App Web nos emuladores', { concurrency: true }, () => {
       }));
   }
 
+  test('Se o gráfico não é baixado, o Histórico funciona sem ele, e tentar novamente o mostra', () =>
+    withSignedInPage('sem-grafico', async ({ context, page }) => {
+      await saveReading(page, 118, 76);
+      // Só os arquivos pedidos depois da abertura: o app em si precisa carregar.
+      const LATE_SCRIPT = /\/_expo\/static\/js\/web\/(?!entry-|__)/;
+      await context.route(LATE_SCRIPT, route => route.abort());
+      await page.reload();
+      await openTab(page, 'Histórico');
+      await visible(page, /^O gráfico não carregou/);
+      await page.getByRole('button', { name: /^118 por 76/ }).waitFor();
+
+      await context.unroute(LATE_SCRIPT);
+      await button(page, 'Tentar novamente').click();
+      await page.getByRole('image', { name: /^Tendência de pressão/ }).or(page.getByLabel(/^Tendência de pressão/)).first().waitFor();
+      await visible(page, '118/76');
+    }));
+
+  test('Se o servidor se cala com o app aberto, CSV e PDF saem com a cópia do aparelho e avisam', () =>
+    withSignedInPage('servidor-calado', async ({ context, page, uid }) => {
+      await saveReading(page, 118, 76);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      await openTab(page, 'Histórico');
+      await context.route(/^http:\/\/127\.0\.0\.1:(8080|9099)\//, () => undefined);
+
+      // "Tudo" é a lista que o Histórico já escuta; outro período precisa perguntar ao servidor.
+      await button(page, 'Exportar CSV').click();
+      await page.getByRole('radio', { name: 'Últimos 7 dias', exact: true }).click();
+      await button(page, 'Exportar').click();
+      await page.getByText(/^Sem resposta do servidor/).waitFor({ timeout: 20_000 });
+      await button(page, 'Cancelar').last().click();
+
+      await button(page, 'Gerar relatório PDF').click();
+      await button(page, 'Preparar relatório').click();
+      await page.getByText('Revisar relatório').waitFor({ timeout: 25_000 });
+    }));
+
   // Como no Android, onde o cache do Firestore não sobrevive ao fechamento do app.
   test('Sem servidor nem cache, o Histórico não diz que a conta está vazia', () =>
     withSignedInPage('sem-cache', async ({ context, page, uid }) => {

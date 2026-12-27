@@ -1,16 +1,17 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
-// react-native-gifted-charts, não victory-native: para uma linha dupla simples (sistólica +
-// diastólica) ela pede só SVG + gradiente (ambos padrão em projeto Expo, via expo-linear-gradient
-// + react-native-svg). victory-native (XL) exige @shopify/react-native-skia como peer — um runtime
-// gráfico nativo bem mais pesado para o que este gráfico precisa fazer.
-import { LineChart } from 'react-native-gifted-charts';
 
+import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import { TrendingUpIcon } from '@/components/ui/icons';
 import type { TrendPoint, TrendWindow } from '@/features/readings/useReadingsTrend';
+// react-native-gifted-charts, não victory-native: para uma linha dupla simples (sistólica +
+// diastólica) ela pede só SVG + gradiente (ambos padrão em projeto Expo, via expo-linear-gradient
+// + react-native-svg). victory-native (XL) exige @shopify/react-native-skia como peer — um runtime
+// gráfico nativo bem mais pesado para o que este gráfico precisa fazer.
+import { useTrendLineChart } from '@/features/readings/useTrendLineChart';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
@@ -69,6 +70,7 @@ function computeAxisRange(points: TrendPoint[]): { yAxisOffset: number; maxValue
 export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
   const [window, setWindow] = useState<TrendWindow>(7);
   const [plotWidth, setPlotWidth] = useState(0);
+  const { LineChart, hasFailed, retry } = useTrendLineChart();
   const scheme = useColorScheme();
   const palette = colors[scheme];
   // O gráfico reserva espaço fixo para os rótulos, que crescem com a fonte do sistema.
@@ -136,7 +138,7 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
         })}
       </View>
 
-      {isLoading ? (
+      {isLoading || (points.length > 0 && LineChart === null && !hasFailed) ? (
         <View style={{ height: CHART_HEIGHT }} className="items-center justify-center">
           <ActivityIndicator accessibilityLabel="Carregando tendência" color={palette.primary} />
         </View>
@@ -145,6 +147,13 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
           <Text variant="body" className="text-center">
             Sem medições suficientes nesse período para mostrar a tendência.
           </Text>
+        </View>
+      ) : LineChart === null ? (
+        <View style={{ minHeight: CHART_HEIGHT }} className="items-center justify-center gap-3 px-4">
+          <Text variant="body" className="text-center" accessibilityLiveRegion="polite">
+            O gráfico não carregou. Suas medições continuam na lista abaixo.
+          </Text>
+          <Button label="Tentar novamente" variant="secondary" onPress={retry} />
         </View>
       ) : (
         <View
