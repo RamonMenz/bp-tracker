@@ -627,6 +627,15 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       report(`# ${label}: campo de ${field?.top} a ${field?.bottom}, teclado em ${top}`);
       if (!field || top === null || field.bottom > top) problems.push(`${label} atrás do teclado (${field?.bottom} > ${top})`);
     };
+    // Só na letra normal: com ela no máximo, o campo e o botão não cabem juntos acima do teclado.
+    const checkSave = async (label, name) => {
+      await sleep(2000);
+      shot(`${name}-salvar`);
+      const button = pick(readScreen(), label)[0];
+      const top = keyboardTop();
+      report(`# ${label}: de ${button?.top} a ${button?.bottom}, teclado em ${top}`);
+      if (scale === '1.0' && (!button || top === null || button.bottom > top)) problems.push(`${label} atrás do teclado (${button?.bottom} > ${top})`);
+    };
     const checkSides = (where) => {
       for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${where}: "${text}" encosta na borda`);
     };
@@ -662,7 +671,8 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       await sleep(1500);
       checkField('Diastólica');
       shell('input', 'text', '118');
-      await sleep(1000);
+      await checkSave('Salvar medição', 'registrar');
+      checkField('Diastólica');
       shell('input', 'keyevent', KEYCODE_BACK);
       // Com a letra no máximo, os campos abrem um abaixo do outro, fora da vista.
       await tap('Pulso e observação', screen => pick(screen, 'Observação').some(({ isField }) => isField), { search: scrollDown });
@@ -683,6 +693,12 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
         checkField(label);
         shell('input', 'keyevent', KEYCODE_BACK);
       }
+      await openKeyboard('Sistólica');
+      shell('input', 'text', '178');
+      await sleep(1000);
+      shell('input', 'text', '98');
+      await checkSave('Salvar segunda medição', 'segunda');
+      shell('input', 'keyevent', KEYCODE_BACK);
       await cancelDialog();
 
       await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
