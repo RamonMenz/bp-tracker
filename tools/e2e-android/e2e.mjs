@@ -1073,7 +1073,8 @@ test('depois de atualizar o app e de reiniciar o celular, os lembretes chegam se
   adb('install', '-r', APK);
   await waitForReminders('a agenda sobrevive à atualização do app', planned, { timing: 'exato' });
 
-  adb('reboot');
+  // Como no menu do celular: o `adb reboot` não espera o Android gravar as permissões.
+  shell('svc', 'power', 'reboot');
   await sleep(10_000);
   adb('wait-for-device');
   const deadline = Date.now() + 240_000;
@@ -1091,6 +1092,7 @@ test('depois de atualizar o app e de reiniciar o celular, os lembretes chegam se
   // O Android avisa os apps aos poucos depois de ligar.
   await sleep(45_000);
   assertTimezone();
+  if (SDK >= ANDROID_12) report(`# alarmes exatos depois de reiniciar: ${shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM').trim()}`);
   await waitForReminders('a agenda volta depois de reiniciar o celular', planned, { timing: 'exato' });
 
   // Chaves "dia HH:MM", na ordem em que os avisos tocam.
