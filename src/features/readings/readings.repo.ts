@@ -31,10 +31,12 @@ import type { ReportSourceReading, ReportSourceSnapshot } from '@/lib/report/rep
 import { firestore } from '@/services/firebase';
 import type { Reading, ReadingInput } from '@/types/models';
 
+import { subscribeInWindows } from './history-windows';
 import {
   hasUnsyncedReadings, isOutboxEnabled, recordInOutbox, takeInterruptedWrites, type OutboxEntry, type OutboxTicket,
 } from './reading-outbox';
 import { parseReading, parseReadingInput } from './reading.schema';
+import { RECENT_DAYS } from './recent-days';
 
 type ReadingWritePayload = ReadingInput & { createdAt: FieldValue };
 
@@ -281,16 +283,16 @@ export async function updateReading(
   }
 }
 
-export function subscribeReadings(
+function listenToReadings(
   uid: string,
-  /** `isServerConfirmed`: a lista veio do servidor, e não só do que este aparelho tinha guardado. */
-  onReadings: (readings: ReadingListItem[], isServerConfirmed: boolean) => void,
+  period: QueryConstraint[],
+  onList: (readings: ReadingListItem[], isServerConfirmed: boolean) => void,
   onError: (error: FirestoreError) => void,
 ): Unsubscribe {
   // Cada aviso do SDK traz a lista inteira: com anos de medições, validar tudo de novo a cada registro trava a tela.
   const known = new Map<string, ReadingListItem>();
   return onSnapshot(
-    query(collection(firestore, readingsCollectionPath(uid)), orderBy('measuredAt', 'desc')),
+    query(collection(firestore, readingsCollectionPath(uid)), ...period, orderBy('measuredAt', 'desc')),
     { includeMetadataChanges: true },
     snapshot => {
       for (const { doc: changed } of snapshot.docChanges({ includeMetadataChanges: true })) known.delete(changed.id);
@@ -312,10 +314,41 @@ export function subscribeReadings(
           logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: document.id });
         }
       }
-      onReadings(readings, !snapshot.metadata.fromCache);
+      onList(readings, !snapshot.metadata.fromCache);
     },
     onError,
   );
+}
+
+/** Data da medição mais antiga da conta. */
+async function findOldestMeasuredAt(uid: string): Promise<Date | null> {
+  const { docs } = await getDocs(query(collection(firestore, readingsCollectionPath(uid)), orderBy('measuredAt', 'asc'), limit(1)));
+  return docs.length === 0 ? null : parseReading(docs[0].data({ serverTimestamps: 'estimate' })).measuredAt;
+}
+
+export function subscribeReadings(
+  uid: string,
+  /**
+   * `isServerConfirmed`: a lista veio do servidor, e não só do que este aparelho tinha guardado.
+   * `isComplete`: falso enquanto as medições mais antigas ainda estão chegando (só no Android).
+   */
+  onReadings: (readings: ReadingListItem[], isServerConfirmed: boolean, isComplete: boolean) => void,
+  onError: (error: FirestoreError) => void,
+): Unsubscribe {
+  if (RECENT_DAYS === null) {
+    return listenToReadings(uid, [], (readings, isServerConfirmed) => onReadings(readings, isServerConfirmed, true), onError);
+  }
+  return subscribeInWindows<FirestoreError>({
+    recentDays: RECENT_DAYS,
+    now: new Date(),
+    listen: ({ from, before }, onList, onWindowError) => listenToReadings(uid, [
+      ...(from === null ? [] : [where('measuredAt', '>=', from)]),
+      ...(before === null ? [] : [where('measuredAt', '<', before)]),
+    ], onList, onWindowError),
+    findOldest: () => findOldestMeasuredAt(uid),
+    onReadings,
+    onError,
+  });
 }
 
 export async function deleteReading(uid: string, readingId: string): Promise<void> {

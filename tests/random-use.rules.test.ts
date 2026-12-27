@@ -52,6 +52,7 @@ class Phone {
   readonly pending = new Map<Promise<unknown>, string>();
   visible: { id: string; tag: Tag | null; hasPendingWrites: boolean }[] = [];
   isServerConfirmed = false;
+  isComplete = false;
   isAlive = true;
   /** Já ficou sem rede: a próxima tentativa do SDK pode demorar até um minuto. */
   hadTrouble = false;
@@ -73,6 +74,8 @@ class Phone {
       const sdk = jest.requireActual<typeof import('firebase/firestore')>('firebase/firestore');
       jest.doMock('firebase/firestore', () => sharedSdk ?? sdk);
       jest.doMock('@/services/firebase', () => ({ firestore: this.firestore }));
+      // Como no Android: o histórico chega em partes.
+      jest.doMock('@/features/readings/recent-days', () => ({ RECENT_DAYS: 35 }));
       jest.doMock('@/features/readings/reading-outbox-storage', () => ({
         readingOutboxStorage: {
           getItem: (key: string) => onDisk(() => disk.get(key) ?? null),
@@ -85,9 +88,10 @@ class Phone {
       repository = require('@/features/readings/readings.repo') as Repository;
     });
     this.repo = repository;
-    this.unsubscribe = this.repo.subscribeReadings(uid, (readings, isServerConfirmed) => {
+    this.unsubscribe = this.repo.subscribeReadings(uid, (readings, isServerConfirmed, isComplete) => {
       this.visible = readings.map(({ id, note, hasPendingWrites }) => ({ id, tag: note, hasPendingWrites }));
       this.isServerConfirmed = isServerConfirmed;
+      this.isComplete = isComplete;
     }, () => undefined);
   }
 
@@ -155,7 +159,8 @@ async function runScenario(seed: number): Promise<string[]> {
 
   function input(tag: Tag): ReadingInput {
     return { systolic: 120 + random.below(40), diastolic: 60 + random.below(30), pulse: 70, note: tag,
-      measuredAt: new Date('2026-01-15T10:00:00.000Z'), source: 'manual', sessionReadings: null };
+      // De hoje a quatro meses atrás: corrigir também muda a medição de uma parte do histórico para outra.
+      measuredAt: new Date(startedAt - random.below(120) * 86_400_000), source: 'manual', sessionReadings: null };
   }
 
   async function add(): Promise<void> {
@@ -227,9 +232,9 @@ async function runScenario(seed: number): Promise<string[]> {
   async function settle(moment: string): Promise<void> {
     await reconnect();
     const deadline = Date.now() + SETTLE_MS;
-    while (phone.pending.size > 0 || disk.size > 0 || !phone.isServerConfirmed || phone.visible.some(({ hasPendingWrites }) => hasPendingWrites)) {
+    while (phone.pending.size > 0 || disk.size > 0 || !phone.isServerConfirmed || !phone.isComplete || phone.visible.some(({ hasPendingWrites }) => hasPendingWrites)) {
       if (Date.now() > deadline) {
-        note(`em andamento: ${[...phone.pending.values()].join(', ')}; servidor confirmou a lista: ${phone.isServerConfirmed}`);
+        note(`em andamento: ${[...phone.pending.values()].join(', ')}; servidor confirmou a lista: ${phone.isServerConfirmed}; inteira: ${phone.isComplete}`);
         note(`no aparelho: ${[...disk].map(([key, value]) => `${key.split('/').at(-1)!.slice(0, 4)} ${value}`).join(' | ')}`);
         // Raramente, o emulador deixa sem resposta quem acabou de reconectar, ou manda uma lista com data posterior
         // a uma gravação confirmada e sem ela. Reabrir tem de resolver, e o teste limita quantas vezes isso acontece.

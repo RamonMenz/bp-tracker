@@ -14,6 +14,8 @@ export interface UseReadingsResult {
   error: string | null;
   /** O servidor já confirmou a lista desde que esta parte da tela abriu; perder a rede depois não a invalida. */
   isServerConfirmed: boolean;
+  /** `readings` já tem as medições recentes, e as mais antigas ainda estão chegando. */
+  isLoadingOlder: boolean;
 }
 
 const PERMISSION_MESSAGE = 'Sem permissão para ver seu histórico. Faça login novamente.';
@@ -41,7 +43,7 @@ interface SharedReadings {
   close: () => void;
 }
 
-const SIGNED_OUT: UseReadingsResult = { readings: [], isLoading: false, error: null, isServerConfirmed: false };
+const SIGNED_OUT: UseReadingsResult = { readings: [], isLoading: false, error: null, isServerConfirmed: false, isLoadingOlder: false };
 const LOADING: UseReadingsResult = { ...SIGNED_OUT, isLoading: true };
 
 /**
@@ -59,14 +61,14 @@ function open(user: User, target: SharedReadings): void {
   };
   const unsubscribe = subscribeReadings(
     user.uid,
-    (readings, isServerConfirmed) => {
+    (readings, isServerConfirmed, isComplete) => {
       if (!isOpen) return;
-      update({ readings, error: null, isLoading: false, isServerConfirmed });
+      update({ readings, error: null, isLoading: false, isServerConfirmed, isLoadingOlder: !isComplete });
     },
     (snapshotError) => {
       if (!isOpen) return;
       logError('readings.snapshot', new Error('reading-snapshot-failed'), { uid: user.uid });
-      update({ ...target.state, error: mapFirestoreError(snapshotError), isLoading: false });
+      update({ ...target.state, error: mapFirestoreError(snapshotError), isLoading: false, isLoadingOlder: false });
     },
   );
   target.close = () => { isOpen = false; unsubscribe(); };

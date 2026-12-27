@@ -23,6 +23,8 @@ jest.mock('firebase/firestore', () => {
   return shared.mockFirestoreSdk;
 });
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
+// Como no Android: o histórico chega em partes.
+jest.mock('@/features/readings/recent-days', () => ({ RECENT_DAYS: 35 }));
 const mockDisk = new Map<string, string>();
 jest.mock('@/features/readings/reading-outbox-storage', () => ({
   readingOutboxStorage: {
