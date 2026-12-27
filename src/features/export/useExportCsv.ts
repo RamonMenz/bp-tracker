@@ -93,7 +93,9 @@ export function useExportCsv(): UseExportCsvResult {
     setIsExporting(true);
 
     try {
+      console.warn('TEMPO inicio');
       const snapshot = await getAllReadings(user.uid, range);
+      console.warn(`TEMPO csv lido ${snapshot.readings.length} doAparelho=${snapshot.fromCache}`);
       const warning = buildIncompleteWarning(snapshot);
 
       if (snapshot.readings.length === 0) {
@@ -104,6 +106,7 @@ export function useExportCsv(): UseExportCsvResult {
 
       const filename = buildFilename(range);
       const csv = readingsToCsv(snapshot.readings);
+      console.warn(`TEMPO csv montado ${csv.length}`);
 
       if (warning === null) {
         await share(filename, csv);
