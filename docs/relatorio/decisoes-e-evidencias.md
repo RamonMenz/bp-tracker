@@ -1428,7 +1428,7 @@ Branch `fix/erro-no-leitor-de-tela`, a partir da `staging`.
 
 **Limite:** falta ouvir com o TalkBack em aparelho.
 
-## Entradas de 27/12/2026 — Histórico ao descer a tela, PDF sem espera, horários na hora, Salvar à vista e relógio
+## Entradas de 27/12/2026 — Histórico ao descer a tela, PDF sem espera, horários na hora, Salvar à vista, relógio e fuso
 
 Branch `feat/proxima-leva`, a partir de `fix/erro-no-leitor-de-tela`.
 
@@ -1440,6 +1440,7 @@ Branch `feat/proxima-leva`, a partir de `fix/erro-no-leitor-de-tela`.
 | D-084 | **Cada mudança de horário dos lembretes vale na hora, sem o botão "Salvar horários"**; se o servidor recusar, volta o horário anterior. Mudar horário sem internet continua como em D-054. Substitui essa parte de D-058; repetidos e lista vazia continuam recusados. Escolha do assistente, a confirmar pelo autor | Era possível mudar o horário, sair da tela e continuar com o antigo |
 | D-085 | **Com o teclado aberto e a medição completa, a tela sobe até o botão Salvar aparecer**, sem esconder o campo em uso (`useRevealAboveKeyboard.ts`). Escolha do assistente | Era preciso fechar o teclado para achar o botão |
 | D-086 | **Um segundo depois de trocar o tema, o app pede ao Android a cor contrária do relógio e, em seguida, a certa** (`AppStatusBar.tsx`). Escolha do assistente | O Android às vezes perde o pedido feito durante a troca e ignora a repetição do mesmo pedido |
+| D-087 | **Quando o fuso do celular muda, o app refaz a agenda dos lembretes sozinho, mesmo fechado** (`native-modules/aferi-reminder-timezone`). Resolve o limite registrado depois de E-249. Escolha do assistente | O Android guarda cada aviso como um instante fixo, e o `expo-notifications` só o recalcula ao reiniciar o celular ou atualizar o app |
 
 | ID | Evidência | Como reproduzir |
 |---|---|---|
@@ -1447,5 +1448,6 @@ Branch `feat/proxima-leva`, a partir de `fix/erro-no-leitor-de-tela`.
 | E-256 | **PDF de 1.095 medições, do toque ao arquivo pronto:** 18,8 s quando a primeira tentativa do `expo-print` se perdia; 4,0 s com o módulo próprio. Com 2.990, 9,9 s | Execuções 52120790594 (antes) e 52128783756 (depois), uma medição de cada |
 | E-257 | **10 de 10 relatórios prontos na primeira tentativa**, em cerca de 5 s cada, com a limpeza de memória forçada o tempo todo. O arquivo ficou com o mesmo aspecto do anterior | Execução 52126352979, branch `diag/pdf-seguro`; teste de compartilhamento do e2e |
 | E-258 | **Relógio com a cor errada depois de trocar o tema:** 10 vezes em 240 trocas, e repetir o pedido não corrigiu nenhuma. Em outras 240, 7 erros, todos corrigidos ao passar pela cor contrária. Com a correção no app, nenhum em 240 | Execuções 52120788282, 52125467966 e 52125470652; `AppStatusBar.test.tsx` |
+| E-259 | **Mudar o fuso com o app fechado:** sem a correção, os avisos seguiram no horário antigo por 60 s, até o fim da espera; com ela, voltaram a 08:00, 14:00 e 20:00 em até 2 s, ainda exatos. Androids 14 e 10 | Execuções 52132762838 (antes), 52132782051 e 52132801171 (depois); teste "depois de mudar o fuso…" em `tools/e2e-android/e2e.mjs` |
 
-**Limites:** medido no emulador, não em aparelho. Num celular novo, as medições antigas só ficam guardadas depois de vistas. A correção do relógio pode causar uma piscada rápida. A troca do módulo do PDF exige APK novo.
+**Limites:** medido no emulador, não em aparelho. Num celular novo, as medições antigas só ficam guardadas depois de vistas. A correção do relógio pode causar uma piscada rápida. Os módulos do PDF e do fuso exigem APK novo.
