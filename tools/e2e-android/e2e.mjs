@@ -549,7 +549,7 @@ test('CSV e PDF chegam à folha de compartilhamento com as medições', () => wi
   await waitFor('Gerar relatório PDF');
 
   await tap('Gerar relatório PDF', shows('Preparar relatório'));
-  // SIGUSR1 pede ao Android que limpe a memória do app: o expo-print perde o PDF que está montando.
+  // SIGUSR1 pede ao Android que limpe a memória do app: sem quem a segure, a página que monta o PDF se perde.
   spawn('adb', ['shell', `P=$(pidof ${PACKAGE}); for i in $(seq 1 70); do kill -10 $P; sleep 0.1; done`], { stdio: 'ignore' });
   await tap('Preparar relatório', shows('Salvar ou compartilhar PDF'), { timeout: 120_000 });
   capture('revisao-pdf');

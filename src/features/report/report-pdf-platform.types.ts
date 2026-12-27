@@ -12,7 +12,7 @@ export type ReportPeriodRequest =
   | { kind: 'custom'; start: Date; end: Date };
 
 /**
- * PDF gerado no Android pelo `expo-print`: arquivo no cache privado do app, nunca em
+ * PDF gerado no Android pelo módulo de impressão: arquivo no cache privado do app, nunca em
  * `documentDirectory`. O `uri` é interno — só o adaptador nativo o lê, compartilha ou apaga.
  */
 export interface PrintedReportPdf {
