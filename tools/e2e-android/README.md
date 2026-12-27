@@ -6,6 +6,7 @@ passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
 | Teste | Confere |
 |---|---|
 | A3/A3b | Medição salva em modo avião, app encerrado e reaberto ainda sem rede: continua no Histórico como pendente e sobe uma única vez quando a rede volta |
+| — | Depois da primeira medição, Registrar convida a ligar os lembretes; um toque agenda os três horários, e o convite não volta |
 | — | Sem rede, mudar os horários vale na hora, sobrevive a forçar a parada do app e sobe quando a rede volta |
 | — | O convite da segunda medição, sem resposta, some com o tempo: a medição seguinte é um registro novo |
 | — | Tocar no lembrete abre o formulário com o teclado, no primeiro do dia e nos seguintes |

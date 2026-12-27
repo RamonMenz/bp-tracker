@@ -7,6 +7,7 @@ import { DailyCountCard } from '@/components/bp/DailyCountCard';
 import { LastReadingCard } from '@/components/bp/LastReadingCard';
 import { ReadingForm } from '@/components/bp/ReadingForm';
 import { ReadingSyncFeedback } from '@/components/bp/ReadingSyncFeedback';
+import { ReminderOfferCard } from '@/components/bp/ReminderOfferCard';
 import { RemindersBlockedNotice } from '@/components/bp/RemindersBlockedNotice';
 import { SecondMeasurementCard } from '@/components/bp/SecondMeasurementCard';
 import { Card } from '@/components/ui/Card';
@@ -21,6 +22,7 @@ import { useLastReading } from '@/features/readings/useLastReading';
 import { useReadingForm } from '@/features/readings/useReadingForm';
 import { useSecondMeasurementFlow } from '@/features/readings/useSecondMeasurementFlow';
 import { useFocusFromReminder } from '@/features/reminders/useFocusFromReminder';
+import { useReminderOffer } from '@/features/reminders/useReminderOffer';
 import { useReminderSettings } from '@/features/reminders/useReminderSettings';
 import { useSkipCoveredReminder } from '@/features/reminders/useSkipCoveredReminder';
 import { PhotoEntry } from '@/screens/PhotoEntry';
@@ -38,6 +40,7 @@ export default function RecordScreen() {
   const syncStatus = useReadingSyncStatus(sessionEpoch);
   const { lastReading, isLoading: isLastReadingLoading } = useLastReading();
   const dailyCount = useDailyCount();
+  const reminderOffer = useReminderOffer(lastReading !== null);
   const { areRemindersBlocked, allowReminders } = useReminderSettings();
   useSkipCoveredReminder();
 
@@ -112,7 +115,18 @@ export default function RecordScreen() {
       >
         <Text variant="title">Registrar medição</Text>
 
-        {showDisclaimer ? (
+        {reminderOffer !== null ? (
+          <ReminderOfferCard
+            times={reminderOffer.times}
+            isSaving={reminderOffer.isSaving}
+            error={reminderOffer.error}
+            onAccept={() => void reminderOffer.accept()}
+            onDismiss={reminderOffer.dismiss}
+          />
+        ) : null}
+
+        {/* Um cartão por vez acima do formulário: o aviso volta depois da resposta ao convite. */}
+        {showDisclaimer && reminderOffer === null ? (
           <Card>
             <Disclaimer onDismiss={handleDismissDisclaimer} />
           </Card>

@@ -423,6 +423,22 @@ test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma �
   await waitFor(/^125 por 85(?!.*pendente)/i);
 });
 
+test('depois da primeira medição, Registrar convida a ligar os lembretes com um toque', async () => {
+  openApp();
+  await tap(/^Registrar/, screen => shows('Registrar medição')(screen) && shows('Ligar lembretes')(screen), { search: scrollUp });
+  capture('convite-lembretes');
+  const answer = await tap('Ligar lembretes', screen => shows(ALLOW)(screen) || isGone('Ligar lembretes')(screen));
+  if (shows(ALLOW)(answer)) await tap(ALLOW, screen => isGone(ALLOW)(screen) && isGone('Ligar lembretes')(screen));
+  const times = () => [...new Set([...scheduledReminders().keys()].map(alarm => alarm.slice(-5)))].sort().join();
+  await until('os três horários estão agendados', () => times() === '08:00,14:00,20:00');
+
+  // Desligados de propósito, o convite não volta; os testes seguintes começam sem lembretes.
+  await tap(/^Ajustes/, isSwitchOn('Ativar notificações de lembrete'), { search: scrollUp });
+  await tap('Ativar notificações de lembrete', isSwitchOff('Ativar notificações de lembrete'));
+  await until('nada fica agendado', () => scheduledReminders().size === 0);
+  await tap(/^Registrar/, screen => shows('Registrar medição')(screen) && isGone('Ligar lembretes')(screen), { search: scrollUp });
+});
+
 test('reabrir sem rede, várias vezes seguidas, não trava o app', async () => {
   setAirplaneMode(true);
   await sleep(3000);

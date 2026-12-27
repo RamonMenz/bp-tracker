@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 // Fora de src/ (não elegível para o alias @/) — aponta para o arquivo de rota real em
 // app/(app)/index.tsx. Este teste vive em __tests__/ (fora da árvore que o Expo Router varre)
@@ -23,7 +24,11 @@ jest.mock('@/features/readings/useLastReading', () => ({
 }));
 
 jest.mock('@/features/readings/useDailyCount', () => ({ useDailyCount: () => null }));
-const mockReminders = { areRemindersBlocked: false, allowReminders: jest.fn(async () => undefined) };
+const mockReminders = {
+  areRemindersBlocked: false, allowReminders: jest.fn(async () => undefined),
+  settings: null as { notificationsEnabled: boolean; reminderTimes: string[] } | null,
+  toggleNotifications: jest.fn(async () => true), isSaving: false, error: null as string | null,
+};
 jest.mock('@/features/reminders/useReminderSettings', () => ({ useReminderSettings: () => mockReminders }));
 jest.mock('@/features/reminders/useSkipCoveredReminder', () => ({ useSkipCoveredReminder: () => undefined }));
 
@@ -283,6 +288,57 @@ describe('RecordScreen — sugestão de segunda medição', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Salvar medição' }));
 
     expect(screen.queryByText('Quer confirmar com uma segunda medição?')).toBeNull();
+  });
+});
+
+describe('RecordScreen — convite para ligar os lembretes', () => {
+  const NEVER_CHOSEN = { notificationsEnabled: false, reminderTimes: [] };
+  const OFFER = /^Quer um aviso na hora de medir\? Os lembretes tocam às 08:00, 14:00 e 20:00/;
+
+  beforeEach(async () => {
+    await AsyncStorage.clear();
+    mockReminders.settings = NEVER_CHOSEN;
+    useLastReading.mockReturnValue({ lastReading: { id: 'a', systolic: 120, diastolic: 80, pulse: null, measuredAt: new Date(2026, 7, 14, 8) }, isLoading: false });
+  });
+  afterEach(() => {
+    mockReminders.settings = null;
+    mockReminders.error = null;
+  });
+
+  it('depois da primeira medição, liga os três horários com um toque', async () => {
+    await render(<RecordScreen />);
+    await screen.findByText(OFFER);
+    fireEvent.press(screen.getByRole('button', { name: 'Ligar lembretes' }));
+    expect(mockReminders.toggleNotifications).toHaveBeenCalledWith(true, ['08:00', '14:00', '20:00']);
+  });
+
+  it('explica se a permissão for negada, e "Agora não" encerra o convite de vez', async () => {
+    mockReminders.error = 'Permita as notificações de lembrete nas configurações do aparelho.';
+    const { unmount } = await render(<RecordScreen />);
+    await screen.findByText(OFFER);
+    // Um erro anterior, de Ajustes, não é resposta a este convite.
+    expect(screen.queryByText(mockReminders.error)).toBeNull();
+    fireEvent.press(screen.getByRole('button', { name: 'Ligar lembretes' }));
+    await screen.findByText(mockReminders.error);
+
+    fireEvent.press(screen.getByRole('button', { name: 'Agora não' }));
+    await waitFor(() => expect(screen.queryByText(OFFER)).toBeNull());
+    await unmount();
+    await render(<RecordScreen />);
+    await screen.findByText(/^O Aferi registra suas medições/);
+    expect(screen.queryByText(OFFER)).toBeNull();
+  });
+
+  it.each([
+    ['quem ainda não mediu', () => { useLastReading.mockReturnValue({ lastReading: null, isLoading: false }); }],
+    ['quem já desligou os lembretes', () => { mockReminders.settings = { notificationsEnabled: false, reminderTimes: ['08:00'] }; }],
+    ['quem já os tem ligados', () => { mockReminders.settings = { notificationsEnabled: true, reminderTimes: ['08:00'] }; }],
+    ['quem ainda espera as preferências', () => { mockReminders.settings = null; }],
+  ])('não convida %s', async (_who, arrange) => {
+    arrange();
+    await render(<RecordScreen />);
+    await screen.findByText(/^O Aferi registra suas medições/);
+    expect(screen.queryByText(OFFER)).toBeNull();
   });
 });
 
