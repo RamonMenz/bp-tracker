@@ -33,7 +33,8 @@ import { useDeleteAccount } from '@/features/auth/useDeleteAccount';
 import { useSession } from '@/features/auth/useSession';
 import { useSignOut } from '@/features/auth/useSignOut';
 import { usePrivacyConsent } from '@/features/privacy/usePrivacyConsent';
-import { hasExactAlarmSettings, openExactAlarmSettings } from '@/features/reminders/localReminders';
+import { openExactAlarmSettings } from '@/features/reminders/localReminders';
+import { useDelayedReminders } from '@/features/reminders/useDelayedReminders';
 import { useReminderSettings } from '@/features/reminders/useReminderSettings';
 import { useReminderSlots } from '@/features/reminders/useReminderSlots';
 import { useThemePreference } from '@/features/theme/useThemePreference';
@@ -83,6 +84,7 @@ export default function SettingsScreen() {
     settings, updateReminderTimes, toggleNotifications, hasFollowUp, toggleFollowUp, isSaving, isAwaitingServer, error,
     areRemindersBlocked, allowReminders,
   } = useReminderSettings();
+  const canDelayReminders = useDelayedReminders();
   const { requestDeletion, isDeleting } = useDeleteAccount();
   const { preference: themePreference, setPreference: setThemePreference } = useThemePreference();
   const scheme = useColorScheme();
@@ -238,7 +240,7 @@ export default function SettingsScreen() {
               </View>
             ) : null}
 
-            {hasExactAlarmSettings && settings?.notificationsEnabled ? (
+            {canDelayReminders && settings?.notificationsEnabled ? (
               <View className="gap-2">
                 <Text variant="caption">
                   Para economizar bateria, o Android pode atrasar os avisos. Para recebê-los na hora certa, permita

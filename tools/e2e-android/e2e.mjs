@@ -981,6 +981,7 @@ test('a permissão de alarmes aberta por Ajustes torna os avisos exatos', async 
   await tap('Aferi', shows(/^Allow setting alarms and reminders/i));
   await tap(/^Allow setting alarms and reminders/i, () => /allow/.test(shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM')));
   openApp();
+  await until('o pedido some depois de permitir', screen => isSwitchOn('Ativar notificações de lembrete')(screen) && isGone('Permitir avisos na hora certa')(screen));
   return waitForReminders('os avisos são exatos', WITHOUT_NEXT, { timing: 'exato' });
 });
 

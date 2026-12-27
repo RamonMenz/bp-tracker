@@ -2,7 +2,7 @@ import { Linking, Platform } from 'react-native';
 
 import * as Notifications from 'expo-notifications';
 
-import { allowLocalReminders, openExactAlarmSettings } from './localReminders.native';
+import { allowLocalReminders, canAndroidDelayReminders, openExactAlarmSettings } from './localReminders.native';
 
 jest.mock('expo-notifications', () => ({
   AndroidImportance: { DEFAULT: 3, NONE: 0 },
@@ -10,10 +10,18 @@ jest.mock('expo-notifications', () => ({
   requestPermissionsAsync: jest.fn(async () => ({ granted: false })),
   setNotificationChannelAsync: jest.fn(),
 }));
+const mockCanScheduleExactAlarms = jest.fn();
+jest.mock('expo', () => ({ requireNativeModule: () => ({ canScheduleExactAlarms: mockCanScheduleExactAlarms }) }));
 jest.mock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { android: { package: 'com.exemplo.app' } } } }));
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 
 afterEach(() => jest.restoreAllMocks());
+
+it('só diz que o Android pode atrasar os avisos quando falta a permissão de alarmes', () => {
+  jest.replaceProperty(Platform, 'OS', 'android');
+  mockCanScheduleExactAlarms.mockReturnValueOnce(false).mockReturnValueOnce(true).mockImplementationOnce(() => { throw new Error('sem módulo'); });
+  expect([canAndroidDelayReminders(), canAndroidDelayReminders(), canAndroidDelayReminders()]).toEqual([true, false, false]);
+});
 
 it('abre a lista de alarmes do Android', async () => {
   const sendIntent = jest.spyOn(Linking, 'sendIntent').mockResolvedValue(undefined);

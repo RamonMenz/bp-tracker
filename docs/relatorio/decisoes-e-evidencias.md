@@ -1440,7 +1440,7 @@ Branch `feat/proxima-leva`, a partir de `fix/erro-no-leitor-de-tela`.
 | D-084 | **Cada mudança de horário dos lembretes vale na hora, sem o botão "Salvar horários"**; se o servidor recusar, volta o horário anterior. Mudar horário sem internet continua como em D-054. Substitui essa parte de D-058; repetidos e lista vazia continuam recusados. Escolha do assistente, a confirmar pelo autor | Era possível mudar o horário, sair da tela e continuar com o antigo |
 | D-085 | **Com o teclado aberto e a medição completa, a tela sobe até o botão Salvar aparecer**, sem esconder o campo em uso (`useRevealAboveKeyboard.ts`). Escolha do assistente | Era preciso fechar o teclado para achar o botão |
 | D-086 | **Um segundo depois de trocar o tema, o app pede ao Android a cor contrária do relógio e, em seguida, a certa** (`AppStatusBar.tsx`). Escolha do assistente | O Android às vezes perde o pedido feito durante a troca e ignora a repetição do mesmo pedido |
-| D-087 | **Quando o fuso do celular muda, o app refaz a agenda dos lembretes sozinho, mesmo fechado** (`native-modules/aferi-reminder-timezone`). Resolve o limite registrado depois de E-249. Escolha do assistente | O Android guarda cada aviso como um instante fixo, e o `expo-notifications` só o recalcula ao reiniciar o celular ou atualizar o app |
+| D-087 | **Quando o fuso do celular muda, o app refaz a agenda dos lembretes sozinho, mesmo fechado** (`native-modules/aferi-reminders`). Resolve o limite registrado depois de E-249. Escolha do assistente | O Android guarda cada aviso como um instante fixo, e o `expo-notifications` só o recalcula ao reiniciar o celular ou atualizar o app |
 
 | ID | Evidência | Como reproduzir |
 |---|---|---|

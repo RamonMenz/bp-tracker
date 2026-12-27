@@ -1,3 +1,4 @@
+import { requireNativeModule } from 'expo';
 import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Linking, Platform } from 'react-native';
@@ -15,11 +16,18 @@ const GENERIC_MESSAGE = 'Não foi possível atualizar os lembretes neste aparelh
 const ALARM_SETTINGS_ACTION = 'android.settings.REQUEST_SCHEDULE_EXACT_ALARM';
 const NOTIFICATION_SETTINGS_ACTION = 'android.settings.APP_NOTIFICATION_SETTINGS';
 const PACKAGE_EXTRA = 'android.provider.extra.APP_PACKAGE';
-const FIRST_ANDROID_WITH_ALARM_PERMISSION = 31;
 
-/** Sem essa permissão, o Android 12+ pode atrasar os avisos para economizar bateria. */
-export const hasExactAlarmSettings =
-  Platform.OS === 'android' && Number(Platform.Version) >= FIRST_ANDROID_WITH_ALARM_PERMISSION;
+/** Sem a permissão de alarmes, o Android 12+ pode atrasar os avisos para economizar bateria. */
+export function canAndroidDelayReminders(): boolean {
+  if (Platform.OS !== 'android') return false;
+  try {
+    // Módulo do próprio app (`native-modules/aferi-reminders`).
+    return !requireNativeModule<{ canScheduleExactAlarms: () => boolean }>('AferiReminders').canScheduleExactAlarms();
+  } catch (error) {
+    logError('reminders.exact-alarms', error);
+    return false;
+  }
+}
 
 let scheduleQueue = Promise.resolve();
 

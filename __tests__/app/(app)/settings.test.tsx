@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
-import { Linking, Platform } from 'react-native';
+import { AppState, Linking, Platform } from 'react-native';
 
 import { AccountDeletionProvider } from '@/features/auth/AccountDeletionProvider';
 import { deleteAccount, watchPendingAccountDeletion } from '@/features/auth/deleteAccount';
@@ -32,8 +32,9 @@ jest.mock('@/features/reminders/useReminderSettings', () => ({
 }));
 
 const mockOpenExactAlarmSettings = jest.fn();
+let mockCanDelay = true;
 jest.mock('@/features/reminders/localReminders', () => ({
-  hasExactAlarmSettings: true,
+  canAndroidDelayReminders: () => mockCanDelay,
   openExactAlarmSettings: () => mockOpenExactAlarmSettings(),
 }));
 
@@ -370,6 +371,17 @@ describe('SettingsScreen — avisos na hora certa', () => {
     fireEvent.press(screen.getByRole('button', { name }));
     await waitFor(() => expect(screen.queryByText('Não foi possível abrir as configurações do aparelho.')).toBeNull());
     expect(mockOpenExactAlarmSettings).toHaveBeenCalledTimes(2);
+  });
+
+  it('para de pedir quando a pessoa volta com a permissão dada', async () => {
+    useReminderSettings.mockReturnValue({ settings: { notificationsEnabled: true, reminderTimes: ['08:00'] }, isSaving: false, error: null });
+    await render(<SettingsScreen />, { wrapper: AccountDeletionProvider });
+    screen.getByRole('button', { name });
+
+    mockCanDelay = false;
+    await act(() => jest.mocked(AppState.addEventListener).mock.calls.forEach(([event, listener]) => { if (event === 'change') listener('active'); }));
+    expect(screen.queryByRole('button', { name })).toBeNull();
+    mockCanDelay = true;
   });
 });
 
