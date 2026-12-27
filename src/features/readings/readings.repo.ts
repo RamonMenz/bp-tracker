@@ -5,13 +5,13 @@ import {
   getDocFromCache,
   getDocs,
   getDocsFromCache,
-  getDocsFromServer,
   limit,
   onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
+  startAfter,
   Timestamp,
   updateDoc,
   waitForPendingWrites,
@@ -22,6 +22,7 @@ import {
   type FirestoreError,
   type Query,
   type QueryConstraint,
+  type QueryDocumentSnapshot,
   type QuerySnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
@@ -411,61 +412,73 @@ export async function deleteReading(uid: string, readingId: string): Promise<voi
   }
 }
 
-/** Um documento fora do formato não derruba a leitura inteira, mas é contado: quem exporta avisa. */
-function toSourceSnapshot(uid: string, snapshot: QuerySnapshot): ReportSourceSnapshot {
-  const readings: ReportSourceReading[] = [];
-  let omittedCount = 0;
-
-  for (const docSnapshot of snapshot.docs) {
-    try {
-      readings.push({
-        // Sem a estimativa, a medição que ainda não subiu tem createdAt null e ficaria de fora.
-        ...parseReading(docSnapshot.data({ serverTimestamps: 'estimate' })),
-        id: docSnapshot.id,
-        hasPendingWrites: docSnapshot.metadata.hasPendingWrites,
-      });
-    } catch {
-      omittedCount += 1;
-      logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: docSnapshot.id });
-    }
-  }
-
-  return { readings, fromCache: snapshot.metadata.fromCache, omittedCount };
-}
-
 /** O mesmo prazo do SDK para se dar por sem rede. Ele só o aplica ao conectar, não a uma conexão que se cala. */
 export const SERVER_READ_WAIT_MS = 10_000;
-/** Com o servidor respondendo: anos de medições numa rede lenta passam do prazo acima. Cabe no prazo do PDF. */
+/** Teto da leitura inteira do servidor, por páginas que cheguem devagar. Cabe no prazo do PDF. */
 export const SLOW_READ_WAIT_MS = 25_000;
+/** Medições por página. O Firestore para o app enquanto processa cada resposta: anos delas numa só o travam por segundos. */
+export const READ_PAGE = 200;
 
-/** Pergunta ao servidor e, se ele não responde, lê a cópia do aparelho (`metadata.fromCache`). */
-async function readServerOrCache(uid: string, period: HistoryWindow, order: 'asc' | 'desc'): Promise<QuerySnapshot<DocumentData>> {
-  const source = query(collection(firestore, readingsCollectionPath(uid)), ...periodConstraints(period), orderBy('measuredAt', order));
-  const copy = openHistoryCopy(uid);
-  const readDevice = async () => {
-    // O Firestore só conhece os trechos do Histórico já abertos; o resto está na cópia.
-    await copy?.load(period).done;
-    return getDocsFromCache(source);
-  };
-  // Um pedido mínimo, antes do grande: a resposta dele distingue o servidor mudo de uma lista ainda baixando.
-  let isServerAnswering = false;
-  getDocsFromServer(query(source, limit(1))).then(() => { isServerAnswering = true; }, () => undefined);
+type ReadPage = (page: Query<DocumentData>) => Promise<QuerySnapshot<DocumentData> | null>;
 
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  try {
-    return await Promise.race([
-      getDocs(source).then((snapshot) => (copy !== null && snapshot.metadata.fromCache ? readDevice() : snapshot)),
-      new Promise<QuerySnapshot<DocumentData>>((resolve, reject) => {
-        const readCopy = () => readDevice().then(resolve, reject);
-        timer = setTimeout(() => {
-          if (isServerAnswering) timer = setTimeout(readCopy, SLOW_READ_WAIT_MS - SERVER_READ_WAIT_MS);
-          else void readCopy();
-        }, SERVER_READ_WAIT_MS);
-      }),
-    ]);
-  } finally {
-    clearTimeout(timer);
+/** Lê tudo, página por página; `null` se `readPage` desistir. */
+async function readInPages(uid: string, source: Query<DocumentData>, readPage: ReadPage): Promise<Omit<ReportSourceSnapshot, 'fromCache'> | null> {
+  // Por id: corrigida em outro aparelho entre duas páginas, a medição poderia vir nas duas.
+  const readings = new Map<string, ReportSourceReading>();
+  const omittedIds = new Set<string>();
+  let last: QueryDocumentSnapshot<DocumentData> | undefined;
+
+  for (;;) {
+    const page = await readPage(query(source, limit(READ_PAGE), ...(last === undefined ? [] : [startAfter(last)])));
+    if (page === null) return null;
+
+    for (const docSnapshot of page.docs) {
+      try {
+        readings.set(docSnapshot.id, {
+          // Sem a estimativa, a medição que ainda não subiu tem createdAt null e ficaria de fora.
+          ...parseReading(docSnapshot.data({ serverTimestamps: 'estimate' })),
+          id: docSnapshot.id,
+          hasPendingWrites: docSnapshot.metadata.hasPendingWrites,
+        });
+      } catch {
+        // Um documento fora do formato não derruba a leitura inteira, mas é contado: quem exporta avisa.
+        omittedIds.add(docSnapshot.id);
+        logError('readings.parse', new Error('reading-parse-failed'), { uid, docId: docSnapshot.id });
+      }
+    }
+
+    if (page.docs.length < READ_PAGE) return { readings: [...readings.values()], omittedCount: omittedIds.size };
+    last = page.docs.at(-1);
+    // Entre uma página e outra, o app atende os toques.
+    await new Promise((resolve) => setTimeout(resolve, 0));
   }
+}
+
+/** Pergunta ao servidor e, se ele se cala, lê o que há no aparelho (`fromCache`). Nunca mistura os dois. */
+async function readServerOrDevice(uid: string, period: HistoryWindow, order: 'asc' | 'desc'): Promise<ReportSourceSnapshot> {
+  const source = query(collection(firestore, readingsCollectionPath(uid)), ...periodConstraints(period), orderBy('measuredAt', order));
+  const deadline = Date.now() + SLOW_READ_WAIT_MS;
+
+  const fromServer = await readInPages(uid, source, async (page) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      const snapshot = await Promise.race([
+        getDocs(page),
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), Math.min(SERVER_READ_WAIT_MS, Math.max(0, deadline - Date.now())));
+        }),
+      ]);
+      return snapshot?.metadata.fromCache ? null : snapshot;
+    } finally {
+      clearTimeout(timer);
+    }
+  });
+  if (fromServer !== null) return { ...fromServer, fromCache: false };
+
+  // O Firestore só conhece os trechos do Histórico já abertos; o resto está na cópia.
+  await openHistoryCopy(uid)?.load(period).done;
+  const fromDevice = await readInPages(uid, source, getDocsFromCache);
+  return { readings: [], omittedCount: 0, ...fromDevice, fromCache: true };
 }
 
 /**
@@ -479,9 +492,7 @@ export async function getAllReadings(uid: string, range?: ReadingDateRange): Pro
     const period = range === undefined
       ? { from: null, before: null }
       : { from: range.start, before: new Date(range.end.getTime() + 1) };
-    const snapshot = await readServerOrCache(uid, period, 'desc');
-
-    return toSourceSnapshot(uid, snapshot);
+    return await readServerOrDevice(uid, period, 'desc');
   } catch (error) {
     const code = getErrorCode(error);
 
@@ -505,9 +516,7 @@ export async function getAllReadings(uid: string, range?: ReadingDateRange): Pro
  */
 export async function getReadingsForReport(uid: string, range: ReportReadingsRange): Promise<ReportSourceSnapshot> {
   try {
-    const snapshot = await readServerOrCache(uid, { from: range.startInclusive, before: range.endExclusive }, 'asc');
-
-    return toSourceSnapshot(uid, snapshot);
+    return await readServerOrDevice(uid, { from: range.startInclusive, before: range.endExclusive }, 'asc');
   } catch (error) {
     // Erro do SDK pode carregar conteúdo da consulta: só o código decide o motivo, nada é repassado.
     logError('readings.report-query', new Error('report-query-failed'), { uid });

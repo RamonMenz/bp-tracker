@@ -43,7 +43,6 @@ jest.mock('firebase/firestore', () => ({
   getDocs: jest.fn(),
   // Nem a cópia do aparelho responde: é o prazo da preparação inteira que se estoura.
   getDocsFromCache: () => new Promise(() => undefined),
-  getDocsFromServer: () => new Promise(() => undefined),
   limit: (count: number) => count,
   query: jest.fn((path: string) => path),
   orderBy: jest.fn(() => 'orderBy'),

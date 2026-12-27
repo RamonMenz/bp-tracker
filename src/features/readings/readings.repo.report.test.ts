@@ -1,8 +1,8 @@
-import { getDocs, getDocsFromCache, getDocsFromServer, orderBy, where } from 'firebase/firestore';
+import { getDocs, getDocsFromCache, orderBy, where } from 'firebase/firestore';
 
 import { logError } from '@/lib/logger';
 
-import { getAllReadings, getReadingsForReport, ReadingsQueryError, SERVER_READ_WAIT_MS, SLOW_READ_WAIT_MS } from './readings.repo';
+import { getAllReadings, getReadingsForReport, ReadingsQueryError, READ_PAGE, SERVER_READ_WAIT_MS, SLOW_READ_WAIT_MS } from './readings.repo';
 
 jest.mock('@/services/firebase', () => ({ firestore: {} }));
 // Sem a cópia do aparelho, como na Web; ela tem testes próprios em tests/offline-resume.rules.test.ts.
@@ -14,9 +14,11 @@ jest.mock('firebase/firestore', () => ({
   deleteDoc: jest.fn(),
   getDocs: jest.fn(),
   getDocsFromCache: jest.fn(),
-  getDocsFromServer: jest.fn(),
   limit: (count: number) => ({ limit: count }),
-  query: jest.fn((path: string, ...constraints: unknown[]) => ({ path, constraints })),
+  startAfter: (document: { id: string }) => ({ startAfter: document.id }),
+  query: jest.fn((base: string | { path: string; constraints: unknown[] }, ...constraints: unknown[]) => (
+    typeof base === 'string' ? { path: base, constraints } : { path: base.path, constraints: [...base.constraints, ...constraints] }
+  )),
   orderBy: jest.fn((field: string, direction: string) => ({ orderBy: [field, direction] })),
   where: jest.fn((field: string, op: string, value: unknown) => ({ where: [field, op, value] })),
   serverTimestamp: () => 'SERVER-TIME',
@@ -42,14 +44,13 @@ function docSnap(id: string, data: unknown, hasPendingWrites = false) {
 }
 
 function resolveDocs(docs: ReturnType<typeof docSnap>[], fromCache = false): void {
-  mockGetDocs.mockResolvedValue({ docs, metadata: { fromCache, hasPendingWrites: false } } as unknown as Awaited<
-    ReturnType<typeof getDocs>
-  >);
+  const snapshot = { docs, metadata: { fromCache, hasPendingWrites: false } } as unknown as Awaited<ReturnType<typeof getDocs>>;
+  mockGetDocs.mockResolvedValue(snapshot);
+  jest.mocked(getDocsFromCache).mockResolvedValue(snapshot);
 }
 
 beforeEach(() => {
   jest.clearAllMocks();
-  jest.mocked(getDocsFromServer).mockReturnValue(new Promise(() => undefined));
 });
 
 describe('getReadingsForReport', () => {
@@ -163,27 +164,48 @@ describe('servidor que não responde', () => {
     expect(await reading).toMatchObject({ readings: [{ id: 'local-1' }], fromCache: true });
   });
 
-  it('histórico longo ainda baixando: com o servidor respondendo, espera por ele em vez de usar a cópia', async () => {
-    const server = { ...cached, metadata: { fromCache: false, hasPendingWrites: false } } as typeof cached;
-    jest.mocked(getDocsFromServer).mockResolvedValue(cached);
-    mockGetDocs.mockReturnValue(new Promise((resolve) => setTimeout(() => resolve(server), SERVER_READ_WAIT_MS * 2)));
+  /** `count` páginas cheias, uma a cada `delay`, e depois `end`. */
+  function serverPages(count: number, delay: number, end: () => Promise<typeof cached>): void {
+    let served = 0;
+    mockGetDocs.mockImplementation(() => {
+      const start = served * READ_PAGE;
+      if (served === count) return end();
+      served += 1;
+      const page = { ...cached, docs: Array.from({ length: READ_PAGE }, (_, index) => docSnap(`r${start + index}`, GOOD)), metadata: { fromCache: false } };
+      return new Promise((resolve) => setTimeout(() => resolve(page as unknown as typeof cached), delay));
+    });
+  }
+  const lastPage = { docs: [docSnap('r0', GOOD), docSnap('ultima', GOOD)], metadata: { fromCache: false } } as unknown as typeof cached;
+
+  it('histórico longo vem em páginas, sem repetir a medição que mudou de lugar entre elas', async () => {
+    serverPages(2, SERVER_READ_WAIT_MS - 1, async () => lastPage);
 
     const reading = getAllReadings('alice');
     await jest.advanceTimersByTimeAsync(SERVER_READ_WAIT_MS * 2);
 
-    expect(await reading).toMatchObject({ fromCache: false });
+    const snapshot = await reading;
+    expect(snapshot).toMatchObject({ fromCache: false, omittedCount: 0 });
+    expect(snapshot.readings).toHaveLength(2 * READ_PAGE + 1);
+    expect(new Set(snapshot.readings.map(({ id }) => id)).size).toBe(2 * READ_PAGE + 1);
+    expect(mockGetDocs.mock.calls.map(([page]) => (page as unknown as { constraints: { startAfter?: string }[] }).constraints.at(-1)?.startAfter))
+      .toEqual([undefined, `r${READ_PAGE - 1}`, `r${2 * READ_PAGE - 1}`]);
     expect(getDocsFromCache).not.toHaveBeenCalled();
   });
 
-  it('se o servidor respondeu e depois se calou, a espera também acaba', async () => {
-    jest.mocked(getDocsFromServer).mockResolvedValue(cached);
-    mockGetDocs.mockReturnValue(new Promise(() => undefined));
+  it.each([
+    ['se cala', 1, () => new Promise<typeof cached>(() => undefined)],
+    ['cai', 1, async () => cached],
+    ['nunca termina', Infinity, async () => cached],
+  ])('se o servidor %s no meio, vale só o que há no aparelho, sem misturar os dois', async (_name, count, end) => {
+    serverPages(count, 5000, end);
     jest.mocked(getDocsFromCache).mockResolvedValue(cached);
 
     const reading = getAllReadings('alice');
     await jest.advanceTimersByTimeAsync(SLOW_READ_WAIT_MS);
 
-    expect(await reading).toMatchObject({ fromCache: true });
+    const snapshot = await reading;
+    expect(snapshot.fromCache).toBe(true);
+    expect(snapshot.readings.map(({ id }) => id)).toEqual(['local-1']);
   });
 
   it('com resposta a tempo, a cópia do aparelho nem é lida', async () => {
