@@ -23,9 +23,8 @@ export function ReminderOfferCard({ times, isSaving, error, onAccept, onDismiss 
         pode mudar os horários em Ajustes.
       </Text>
       {error ? <InlineFeedback tone="danger" message={error} /> : null}
-      {/* Sem largura fixa: com letra grande, o botão desce de linha em vez de partir a palavra. */}
       <View className="flex-row flex-wrap gap-2">
-        <Button className="max-w-full grow" label="Ligar lembretes" variant="secondary" icon={BellIcon} disabled={isSaving} onPress={onAccept} />
+        <Button className="min-w-[160px] flex-1" label="Ligar lembretes" variant="secondary" icon={BellIcon} disabled={isSaving} onPress={onAccept} />
         <Button label="Agora não" variant="ghost" disabled={isSaving} onPress={onDismiss} />
       </View>
     </Card>

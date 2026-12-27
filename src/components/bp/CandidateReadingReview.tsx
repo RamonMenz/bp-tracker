@@ -158,12 +158,12 @@ export function CandidateReadingReview({ review, onDatePickerVisibilityChange, s
       {review.confirmationError ? <Text accessibilityRole="alert">{review.confirmationError}</Text> : null}
       {/* Ações secundárias depois da primária, lado a lado quando cabem; nenhuma compete com Confirmar. */}
       <View className="flex-row flex-wrap gap-3">
-        <Button className="max-w-full grow"
+        <Button className="min-w-[160px] flex-1"
           label={isVoice ? (review.isSimulation ? "Falar novamente (simulação)" : "Falar novamente") : review.isSimulation ? "Tirar outra fotografia (simulação)" : "Tirar outra fotografia"} variant="secondary" disabled={review.recaptureDisabled} onPress={() => {
             setPicker(null);
             review.recapture();
           }} />
-        <Button className="max-w-full grow" label="Cancelar" variant="ghost" disabled={review.cancelDisabled}
+        <Button className="min-w-[120px] flex-1" label="Cancelar" variant="ghost" disabled={review.cancelDisabled}
           onPress={() => { setPicker(null); review.cancel(); }} />
       </View>
     </Card>
