@@ -1135,3 +1135,15 @@ test('depois de atualizar o app e de reiniciar o celular, os lembretes chegam se
     new RegExp(`NotificationRecord\\(.*pkg=${PACKAGE} .*tag=reminder-`).test(shell('dumpsys', 'notification', '--noredact')));
   assert.doesNotMatch(shell('dumpsys', 'activity', 'activities'), new RegExp(`${PACKAGE}/\\.MainActivity`), 'nenhuma tela do app foi aberta');
 });
+
+test('depois de mudar o fuso, os lembretes seguem o horário novo sem abrir o app', async () => {
+  const times = () => [...new Set([...scheduledReminders().keys()].map(alarm => alarm.slice(-5)))].sort().join();
+  assert.equal(times(), '08:00,14:00,20:00', 'antes de mudar, os três horários estão certos');
+  // Cinco horas à frente: sem refazer a agenda, os avisos passariam a 13:00, 19:00 e 01:00.
+  offsetHours = 5;
+  shell('cmd', 'alarm', 'set-timezone', 'Etc/GMT-5');
+  assertTimezone();
+  await until('os três horários valem no fuso novo', () => times() === '08:00,14:00,20:00', { timeout: 60_000 });
+  assert.ok([...scheduledReminders().values()].every(timing => timing === 'exato'), 'os avisos continuam exatos');
+  assert.doesNotMatch(shell('dumpsys', 'activity', 'activities'), new RegExp(`${PACKAGE}/\\.MainActivity`), 'nenhuma tela do app foi aberta');
+});
