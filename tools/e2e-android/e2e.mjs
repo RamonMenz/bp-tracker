@@ -518,7 +518,7 @@ test('FALADO avisos entregues ao leitor de tela', async () => {
     for (const digit of value) { shell('input', 'text', digit); await sleep(1500); events.push(`\n=== digitou ${digit}\n`); }
     if (leave) { shell('input', 'keyevent', KEYCODE_BACK); await sleep(2500); events.push('\n=== fechou o teclado\n'); }
     capture(`falado-${value}`);
-    shell('pkill', '-f', 'uiautomator', '||', 'true');
+    shell("pkill -f '[u]iautomator.Launcher' || true");
     watcher.kill();
     await sleep(3000);
     const text = events.join('');
