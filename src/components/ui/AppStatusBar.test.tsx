@@ -2,9 +2,9 @@ import { act, cleanup, render } from '@testing-library/react-native';
 import { StatusBar } from 'react-native';
 
 import { AppStatusBar } from './AppStatusBar';
-import { setNavigationBarTheme } from './navigation-bar';
+import { applyWindowTheme } from './window-theme';
 
-jest.mock('./navigation-bar', () => ({ setNavigationBarTheme: jest.fn(async () => undefined) }));
+jest.mock('./window-theme', () => ({ applyWindowTheme: jest.fn(async () => undefined) }));
 
 describe('AppStatusBar', () => {
   beforeEach(() => jest.useFakeTimers());
@@ -26,10 +26,10 @@ describe('AppStatusBar', () => {
 
   it('avisa a faixa dos botões na troca de tema, e de novo quando a troca termina', async () => {
     const { rerender } = await render(<AppStatusBar isDark={false} />);
-    jest.mocked(setNavigationBarTheme).mockClear();
+    jest.mocked(applyWindowTheme).mockClear();
     await rerender(<AppStatusBar isDark />);
-    expect(jest.mocked(setNavigationBarTheme).mock.calls).toEqual([[true]]);
+    expect(jest.mocked(applyWindowTheme).mock.calls).toEqual([[true]]);
     await act(async () => jest.advanceTimersByTime(5000));
-    expect(jest.mocked(setNavigationBarTheme).mock.calls).toEqual([[true], [true]]);
+    expect(jest.mocked(applyWindowTheme).mock.calls).toEqual([[true], [true]]);
   });
 });

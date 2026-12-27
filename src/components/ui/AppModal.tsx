@@ -2,7 +2,7 @@ import { Modal, type ModalProps } from 'react-native';
 
 import { useColorScheme } from '@/theme/useColorScheme';
 
-import { setNavigationBarTheme } from './navigation-bar';
+import { applyWindowTheme } from './window-theme';
 
 /**
  * `Modal` com a faixa dos botões do Android na cor do tema do app. O diálogo é outra janela, e ao criá-la
@@ -11,5 +11,5 @@ import { setNavigationBarTheme } from './navigation-bar';
 export function AppModal(props: Omit<ModalProps, 'onShow'>) {
   const scheme = useColorScheme();
 
-  return <Modal {...props} onShow={() => void setNavigationBarTheme(scheme === 'dark')} />;
+  return <Modal {...props} onShow={() => void applyWindowTheme(scheme === 'dark')} />;
 }
