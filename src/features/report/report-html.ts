@@ -258,7 +258,7 @@ td.details { white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-w
  * margem do `@page`, quando o motor as suporta (validar no WebView do aparelho).
  */
 export function buildReportHtml(model: ReportModel): string {
-  const { header, coverage, averages, warnings, chart, table, notes } = model;
+  const { header, coverage, averages, dayPartAverages, warnings, chart, table, notes } = model;
   const footerLeft = `Aferi — gerado em ${header.generatedAt} (${header.timeZone})`;
 
   const body = [
@@ -277,6 +277,9 @@ export function buildReportHtml(model: ReportModel): string {
 
     `<h2>Médias do intervalo</h2>`,
     ...averages.map((line) => paragraph(`${line.label}: ${line.value} (${line.denominator})`)),
+
+    `<h2>Médias por parte do dia</h2>`,
+    ...dayPartAverages.map((line) => paragraph(line)),
 
     `<h2>Tendência (médias diárias)</h2>`,
     chartSection(chart),
