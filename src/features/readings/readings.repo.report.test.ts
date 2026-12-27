@@ -1,8 +1,8 @@
-import { getDocs, getDocsFromCache, orderBy, where } from 'firebase/firestore';
+import { getDocs, getDocsFromCache, getDocsFromServer, orderBy, where } from 'firebase/firestore';
 
 import { logError } from '@/lib/logger';
 
-import { getAllReadings, getReadingsForReport, ReadingsQueryError, SERVER_READ_WAIT_MS } from './readings.repo';
+import { getAllReadings, getReadingsForReport, ReadingsQueryError, SERVER_READ_WAIT_MS, SLOW_READ_WAIT_MS } from './readings.repo';
 
 jest.mock('@/services/firebase', () => ({ firestore: {} }));
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
@@ -12,6 +12,8 @@ jest.mock('firebase/firestore', () => ({
   deleteDoc: jest.fn(),
   getDocs: jest.fn(),
   getDocsFromCache: jest.fn(),
+  getDocsFromServer: jest.fn(),
+  limit: (count: number) => ({ limit: count }),
   query: jest.fn((path: string, ...constraints: unknown[]) => ({ path, constraints })),
   orderBy: jest.fn((field: string, direction: string) => ({ orderBy: [field, direction] })),
   where: jest.fn((field: string, op: string, value: unknown) => ({ where: [field, op, value] })),
@@ -45,6 +47,7 @@ function resolveDocs(docs: ReturnType<typeof docSnap>[], fromCache = false): voi
 
 beforeEach(() => {
   jest.clearAllMocks();
+  jest.mocked(getDocsFromServer).mockReturnValue(new Promise(() => undefined));
 });
 
 describe('getReadingsForReport', () => {
@@ -156,6 +159,29 @@ describe('servidor que não responde', () => {
     await jest.advanceTimersByTimeAsync(1);
 
     expect(await reading).toMatchObject({ readings: [{ id: 'local-1' }], fromCache: true });
+  });
+
+  it('histórico longo ainda baixando: com o servidor respondendo, espera por ele em vez de usar a cópia', async () => {
+    const server = { ...cached, metadata: { fromCache: false, hasPendingWrites: false } } as typeof cached;
+    jest.mocked(getDocsFromServer).mockResolvedValue(cached);
+    mockGetDocs.mockReturnValue(new Promise((resolve) => setTimeout(() => resolve(server), SERVER_READ_WAIT_MS * 2)));
+
+    const reading = getAllReadings('alice');
+    await jest.advanceTimersByTimeAsync(SERVER_READ_WAIT_MS * 2);
+
+    expect(await reading).toMatchObject({ fromCache: false });
+    expect(getDocsFromCache).not.toHaveBeenCalled();
+  });
+
+  it('se o servidor respondeu e depois se calou, a espera também acaba', async () => {
+    jest.mocked(getDocsFromServer).mockResolvedValue(cached);
+    mockGetDocs.mockReturnValue(new Promise(() => undefined));
+    jest.mocked(getDocsFromCache).mockResolvedValue(cached);
+
+    const reading = getAllReadings('alice');
+    await jest.advanceTimersByTimeAsync(SLOW_READ_WAIT_MS);
+
+    expect(await reading).toMatchObject({ fromCache: true });
   });
 
   it('com resposta a tempo, a cópia do aparelho nem é lida', async () => {
