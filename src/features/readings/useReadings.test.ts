@@ -11,6 +11,8 @@ import { useSecondMeasurementFlow } from './useSecondMeasurementFlow';
 
 jest.mock('@/features/auth/useSession', () => ({ useSession: jest.fn() }));
 jest.mock('@/services/firebase', () => ({ firestore: {} }));
+// Uma escuta só, como na Web; a divisão em partes do Android tem testes próprios em history-windows.test.ts.
+jest.mock('./recent-days', () => ({ RECENT_DAYS: null }));
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 jest.mock('firebase/firestore', () => ({ collection: (_db: unknown, path: string) => path,
   query: (path: string) => path, orderBy: jest.fn(), onSnapshot: jest.fn(),
@@ -104,14 +106,14 @@ test('aceita o histórico vazio durante a limpeza e ignora snapshots atrasados d
   expect(result.current.readings).toHaveLength(1);
 
   await act(() => listener.next({ docs: [], docChanges: () => [], metadata: { fromCache: false } } as unknown as QuerySnapshot));
-  expect(result.current).toEqual({ readings: [], isLoading: false, error: null, isServerConfirmed: true });
+  expect(result.current).toEqual({ readings: [], isLoading: false, error: null, isServerConfirmed: true, isLoadingOlder: false });
   expect(listener.unsubscribe).not.toHaveBeenCalled();
 
   account(null);
   await rerender({});
   await act(() => listener.next(snapshot()));
   expect(listener.unsubscribe).toHaveBeenCalledTimes(1);
-  expect(result.current).toEqual({ readings: [], isLoading: false, error: null, isServerConfirmed: false });
+  expect(result.current).toEqual({ readings: [], isLoading: false, error: null, isServerConfirmed: false, isLoadingOlder: false });
 });
 test('lista só do aparelho não vale como confirmada; depois do servidor, perder a rede não a invalida', async () => {
   const { result, rerender } = await renderHook(useReadings);

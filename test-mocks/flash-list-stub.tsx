@@ -14,10 +14,11 @@ interface FlashListStubProps<TItem> {
   data: readonly TItem[];
   renderItem: (info: { item: TItem; index: number }) => ReactNode;
   ListHeaderComponent?: ComponentType | ReactNode;
+  ListFooterComponent?: ReactNode;
   keyExtractor?: (item: TItem, index: number) => string;
 }
 
-export function FlashListStub<TItem>({ data, renderItem, ListHeaderComponent, keyExtractor }: FlashListStubProps<TItem>) {
+export function FlashListStub<TItem>({ data, renderItem, ListHeaderComponent, ListFooterComponent, keyExtractor }: FlashListStubProps<TItem>) {
   const header =
     typeof ListHeaderComponent === 'function' ? <ListHeaderComponent /> : (ListHeaderComponent ?? null);
 
@@ -27,6 +28,7 @@ export function FlashListStub<TItem>({ data, renderItem, ListHeaderComponent, ke
       {data.map((item, index) => (
         <Fragment key={keyExtractor ? keyExtractor(item, index) : index}>{renderItem({ item, index })}</Fragment>
       ))}
+      {ListFooterComponent}
     </Fragment>
   );
 }

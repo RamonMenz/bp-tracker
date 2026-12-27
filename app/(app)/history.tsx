@@ -104,7 +104,7 @@ function buildListItems(readings: ReadingListItem[], today: Date): { items: List
 }
 
 export default function HistoryScreen() {
-  const { readings, error, isServerConfirmed } = useReadings();
+  const { readings, error, isServerConfirmed, isLoadingOlder } = useReadings();
   const isUnconfirmed = useIsHistoryUnconfirmed(isServerConfirmed);
   const today = useToday();
   const { sessionEpoch } = useSession();
@@ -289,6 +289,13 @@ export default function HistoryScreen() {
               />
             ) : null}
           </View>
+        }
+        ListFooterComponent={
+          isLoadingOlder ? (
+            <Text variant="caption" className="px-4 pt-5 text-center">
+              Carregando medições mais antigas…
+            </Text>
+          ) : null
         }
         renderItem={({ item }) =>
           item.type === 'header' ? (

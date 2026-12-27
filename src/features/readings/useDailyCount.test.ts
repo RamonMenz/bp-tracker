@@ -6,14 +6,14 @@ import type { UseReadingsResult } from './useReadings';
 
 const reading = { measuredAt: new Date(2026, 11, 24, 22) } as UseReadingsResult['readings'][number];
 let mockReadings: UseReadingsResult;
-jest.mock('./useReadings', () => ({ useReadings: () => mockReadings }));
+jest.mock('./useReadings', () => ({ useRecentReadings: () => mockReadings }));
 
 let changeAppState: (state: AppStateStatus) => void;
 const remove = jest.fn();
 
 beforeEach(() => {
   jest.useFakeTimers({ now: new Date(2026, 11, 24, 23, 0) });
-  mockReadings = { readings: [reading], isLoading: false, error: null, isServerConfirmed: true };
+  mockReadings = { readings: [reading], isLoading: false, error: null, isServerConfirmed: true, isLoadingOlder: false };
   jest.spyOn(AppState, 'addEventListener').mockImplementation((_type, listener) => {
     changeAppState = listener as (state: AppStateStatus) => void;
     return { remove } as unknown as ReturnType<typeof AppState.addEventListener>;

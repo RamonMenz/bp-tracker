@@ -1395,3 +1395,19 @@ Branch `fix/proxima-leva`, a partir da `staging`.
 | E-249 | **O relatório dizia "Cobertura não confirmada" com o servidor respondendo**, quando a leitura passava dos 10 s de D-072. O PDF saía completo. Corrigido em D-077 | Capturas da execução 52055620844, com aparelho sobrecarregado; `readings.repo.report.test.ts` |
 
 **Limites:** os lembretes ficam no horário do fuso anterior até o app ser aberto depois de uma viagem; o `expo-notifications` não trata a mudança de fuso. Remover `public/app-sw.js` não o desliga em quem já abriu a Web: é preciso publicar no mesmo endereço um que se apague.
+
+## Entradas de 27/12/2026 — Travadas com histórico longo no Android
+
+Branch `perf/historico-em-partes`, a partir de `fix/proxima-leva`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-078 | **No Android, o app escuta primeiro os últimos 35 dias; as medições mais antigas só chegam quando o Histórico é aberto**, ou se não houver recentes. Chegam em partes de 30 dias, com pausa entre elas (`src/features/readings/history-windows.ts`). A Web continua com uma escuta só. Escolha do assistente | O Firestore processa sem interrupção tudo o que recebe, e a cada gravação confere de novo tudo o que está sob escuta |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-250 | **O app congelava ao abrir com rede:** com 1.095 medições, de 2,5 a 4,8 s; com 2.990, de 6,9 a 13,2 s, conforme a máquina do emulador. Em partes, a maior travada foi de 0,3 a 0,8 s | Execuções 52060790574 e 52066641096 (antes), 52063491451 e 52066609262 (depois), nas branches `diag/pulso-*` |
+| E-251 | **Salvar também travava:** 1,2 s e 1,1 s com 1.095 medições; 3,3 s e 2,7 s com 2.990. Com o Histórico ainda não aberto, a maior travada passou a 0,3 s nos dois casos | Execuções 52066641096 (antes) e 52066609262 (depois) |
+| E-252 | **Nenhuma medição perdida, duplicada ou fora da lista** em 300 roteiros de uso ao acaso com quedas de rede, medições de até quatro meses atrás e mudança de data entre partes | `tests/random-use.rules.test.ts` com `USO_RODADAS=100` e `USO_SEMENTE` 1000, 3000 e 5000 |
+
+**Limites:** medido no emulador, não em aparelho. Depois de abrir o Histórico, salvar ainda trava como antes até o app ser fechado (cerca de 1 s com 1.095 medições). Fechar as escutas ao sair da tela resolveria, mas baixaria o histórico de novo a cada visita. A lista completa demora mais para terminar de chegar, com o aviso "Carregando medições mais antigas…" no fim dela. O CSV e o PDF continuam lendo tudo de uma vez.

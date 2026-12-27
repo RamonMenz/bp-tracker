@@ -52,13 +52,14 @@ class Phone {
   readonly pending = new Map<Promise<unknown>, string>();
   visible: { id: string; tag: Tag | null; hasPendingWrites: boolean }[] = [];
   isServerConfirmed = false;
+  isComplete = false;
   isAlive = true;
   /** Já ficou sem rede: a próxima tentativa do SDK pode demorar até um minuto. */
   hadTrouble = false;
   private readonly app = initializeApp({ projectId: 'demo-aferi-uso', apiKey: 'fixture' }, randomUUID());
-  private readonly unsubscribe: () => void;
+  readonly history: ReturnType<Repository['subscribeReadings']>;
 
-  constructor(readonly uid: string, network: FlakyNetwork, disk: Map<string, string>, delay: () => number) {
+  constructor(readonly uid: string, network: FlakyNetwork, disk: Map<string, string>, delay: () => number, isHistoryOpen: boolean) {
     this.firestore = initializeFirestore(this.app, {});
     connectFirestoreEmulator(this.firestore, '127.0.0.1', network.port, {
       mockUserToken: { sub: uid, user_id: uid, firebase: { sign_in_provider: 'google.com', identities: {} } },
@@ -73,6 +74,8 @@ class Phone {
       const sdk = jest.requireActual<typeof import('firebase/firestore')>('firebase/firestore');
       jest.doMock('firebase/firestore', () => sharedSdk ?? sdk);
       jest.doMock('@/services/firebase', () => ({ firestore: this.firestore }));
+      // Como no Android: o histórico chega em partes.
+      jest.doMock('@/features/readings/recent-days', () => ({ RECENT_DAYS: 35 }));
       jest.doMock('@/features/readings/reading-outbox-storage', () => ({
         readingOutboxStorage: {
           getItem: (key: string) => onDisk(() => disk.get(key) ?? null),
@@ -85,10 +88,11 @@ class Phone {
       repository = require('@/features/readings/readings.repo') as Repository;
     });
     this.repo = repository;
-    this.unsubscribe = this.repo.subscribeReadings(uid, (readings, isServerConfirmed) => {
+    this.history = this.repo.subscribeReadings(uid, (readings, isServerConfirmed, isComplete) => {
       this.visible = readings.map(({ id, note, hasPendingWrites }) => ({ id, tag: note, hasPendingWrites }));
       this.isServerConfirmed = isServerConfirmed;
-    }, () => undefined);
+      this.isComplete = isComplete;
+    }, () => undefined, isHistoryOpen);
   }
 
   track(name: string, promise: Promise<unknown>): void {
@@ -98,7 +102,7 @@ class Phone {
 
   async close(): Promise<void> {
     this.isAlive = false;
-    this.unsubscribe();
+    this.history.close();
     await terminate(this.firestore);
     await deleteApp(this.app);
   }
@@ -142,7 +146,7 @@ async function runScenario(seed: number): Promise<string[]> {
   }
 
   async function open(): Promise<void> {
-    phone = new Phone(uid, network, disk, () => random.below(4));
+    phone = new Phone(uid, network, disk, () => random.below(4), random.next() < 0.5);
     const current = phone;
     current.hadTrouble = isDown;
     note('abre o app');
@@ -155,7 +159,8 @@ async function runScenario(seed: number): Promise<string[]> {
 
   function input(tag: Tag): ReadingInput {
     return { systolic: 120 + random.below(40), diastolic: 60 + random.below(30), pulse: 70, note: tag,
-      measuredAt: new Date('2026-01-15T10:00:00.000Z'), source: 'manual', sessionReadings: null };
+      // De hoje a quatro meses atrás: corrigir também muda a medição de uma parte do histórico para outra.
+      measuredAt: new Date(startedAt - random.below(120) * 86_400_000), source: 'manual', sessionReadings: null };
   }
 
   async function add(): Promise<void> {
@@ -226,10 +231,12 @@ async function runScenario(seed: number): Promise<string[]> {
 
   async function settle(moment: string): Promise<void> {
     await reconnect();
+    // Quem estava só na tela Registrar abre o Histórico.
+    phone.history.loadAll();
     const deadline = Date.now() + SETTLE_MS;
-    while (phone.pending.size > 0 || disk.size > 0 || !phone.isServerConfirmed || phone.visible.some(({ hasPendingWrites }) => hasPendingWrites)) {
+    while (phone.pending.size > 0 || disk.size > 0 || !phone.isServerConfirmed || !phone.isComplete || phone.visible.some(({ hasPendingWrites }) => hasPendingWrites)) {
       if (Date.now() > deadline) {
-        note(`em andamento: ${[...phone.pending.values()].join(', ')}; servidor confirmou a lista: ${phone.isServerConfirmed}`);
+        note(`em andamento: ${[...phone.pending.values()].join(', ')}; servidor confirmou a lista: ${phone.isServerConfirmed}; inteira: ${phone.isComplete}`);
         note(`no aparelho: ${[...disk].map(([key, value]) => `${key.split('/').at(-1)!.slice(0, 4)} ${value}`).join(' | ')}`);
         // Raramente, o emulador deixa sem resposta quem acabou de reconectar, ou manda uma lista com data posterior
         // a uma gravação confirmada e sem ela. Reabrir tem de resolver, e o teste limita quantas vezes isso acontece.

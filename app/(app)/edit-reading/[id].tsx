@@ -57,7 +57,7 @@ function EditReadingFormCard({ reading, onDone }: { reading: EditableReading; on
 
 export default function EditReadingScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { readings, isLoading, error } = useReadings();
+  const { readings, isLoading, isLoadingOlder, error } = useReadings();
   const scheme = useColorScheme();
   const palette = colors[scheme];
   const returnToHistory = useReturnToHistory();
@@ -67,7 +67,7 @@ export default function EditReadingScreen() {
   // é a mesma fonte de verdade da lista de onde o usuário veio, e não custa uma leitura extra.
   const reading = readings.find((item) => item.id === id);
 
-  if (isLoading) {
+  if (isLoading || (reading === undefined && isLoadingOlder)) {
     return (
       <Screen contentContainerStyle={{ alignItems: 'center', justifyContent: 'center' }}>
         <ActivityIndicator accessibilityLabel="Carregando medição" color={palette.primary} />
