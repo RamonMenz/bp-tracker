@@ -2,8 +2,9 @@ import '../global.css';
 
 import { Stack } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator, StatusBar, View } from 'react-native';
+import { ActivityIndicator, View } from 'react-native';
 
+import { AppStatusBar } from '@/components/ui/AppStatusBar';
 import { GestureRoot } from '@/components/ui/GestureRoot';
 import { AccountDeletionProvider } from '@/features/auth/AccountDeletionProvider';
 import { useAuthRedirect } from '@/features/auth/useAuthRedirect';
@@ -58,7 +59,7 @@ export default function RootLayout() {
   return (
     <GestureRoot style={{ flex: 1 }}>
       {/* O app desenha atrás da barra do sistema: sem isto, o relógio e a bateria saem brancos no tema claro. */}
-      <StatusBar barStyle={scheme === 'dark' ? 'light-content' : 'dark-content'} />
+      <AppStatusBar isDark={scheme === 'dark'} />
       {/* Por fora do SessionProvider: a preferência de tema é do APARELHO, não da conta, e precisa
           valer também nas telas de login e no indicador de carregamento abaixo — todos anteriores
           a existir um usuário. */}
