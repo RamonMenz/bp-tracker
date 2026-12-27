@@ -57,7 +57,7 @@ jest.mock('@/features/readings/useReadings', () => ({
   useReadings: () => ({ readings: [mockReading], isLoading: false, error: null, isServerConfirmed: true }),
 }));
 jest.mock('@/features/readings/useReadingsTrend', () => ({
-  useReadingsTrend: () => ({ trend7d: [], trend30d: [], isLoading: false }),
+  useReadingsTrend: () => ({ trend7d: [], trend30d: [], average7d: null, average30d: null, isLoading: false }),
 }));
 jest.mock('@/features/readings/useReadingForm', () => ({
   useReadingForm: () => ({

@@ -279,6 +279,28 @@ test('só a medição que mudou é lida de novo', async () => {
   expect(result.current.readings.map(({ id }) => id)).toEqual(['b']);
 });
 
+test('atrás de outra, a tela não é redesenhada pelas mudanças, e ao voltar mostra a lista em dia', async () => {
+  const renders = jest.fn();
+  const { result, rerender } = await renderHook(({ isPaused }: { isPaused: boolean }) => {
+    renders();
+    return useReadings({ isPaused });
+  }, { initialProps: { isPaused: true } });
+  // Até a primeira confirmação do servidor, acompanha tudo.
+  await act(() => callbacks[0].next(snapshot(120, {}, false, true)));
+  await act(() => callbacks[0].next(snapshot(121)));
+  expect(result.current).toMatchObject({ isServerConfirmed: true, readings: [{ systolic: 121 }] });
+
+  renders.mockClear();
+  await act(() => callbacks[0].next(snapshot(130, {}, true)));
+  await act(() => callbacks[0].next(snapshot(130)));
+  expect(renders).not.toHaveBeenCalled();
+
+  await rerender({ isPaused: false });
+  expect(result.current.readings[0].systolic).toBe(130);
+  await act(() => callbacks[0].next(snapshot(140)));
+  expect(result.current.readings[0].systolic).toBe(140);
+});
+
 test('aberta já sem rede, a tela não herda a confirmação de outra', async () => {
   const home = await renderHook(useReadings);
   await act(() => callbacks[0].next(snapshot()));

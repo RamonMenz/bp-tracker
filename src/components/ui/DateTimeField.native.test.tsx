@@ -2,6 +2,9 @@ import { act, render } from '@testing-library/react-native';
 import { Platform } from 'react-native';
 
 import { DateTimeField } from './DateTimeField.native';
+import { applyWindowTheme } from './window-theme';
+
+jest.mock('./window-theme', () => ({ applyWindowTheme: jest.fn(async () => undefined) }));
 
 interface PickerProps {
   mode: string;
@@ -43,6 +46,17 @@ describe('DateTimeField no Android', () => {
     await choose(new Date(2026, 11, 24, 14, 5));
     expect(onChange).toHaveBeenCalledWith(new Date(2026, 11, 24, 14, 5));
     expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('só abre depois de pôr a tela no tema do app', async () => {
+    let finish = () => {};
+    jest.mocked(applyWindowTheme).mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const opened = mockPicker;
+    await renderField('android');
+    expect(mockPicker).toBe(opened);
+    await act(async () => finish());
+    expect(mockPicker).not.toBe(opened);
+    expect(applyWindowTheme).toHaveBeenCalledWith(false);
   });
 
   it('cancelar a hora não muda nem o dia', async () => {

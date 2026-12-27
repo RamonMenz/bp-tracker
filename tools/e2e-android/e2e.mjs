@@ -370,7 +370,7 @@ const luminance = rgb => rgb
   .map(value => (value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4))
   .reduce((sum, value, index) => sum + value * [0.2126, 0.7152, 0.0722][index], 0);
 
-/** Contraste entre a cor de fundo de um retângulo da tela e o ponto que mais se destaca dela. */
+/** Cor de fundo de um retângulo da tela (0 é preto, 1 é branco) e o contraste do ponto que mais se destaca dela. */
 function contrastIn(pixels, [left, top, right, bottom]) {
   const width = pixels.readUInt32LE(0);
   const counts = new Map();
@@ -382,23 +382,49 @@ function contrastIn(pixels, [left, top, right, bottom]) {
   }
   const [[background]] = [...counts].sort((a, b) => b[1] - a[1]);
   const [base, ...others] = [background, ...counts.keys()].map(color => luminance([color >> 16, (color >> 8) & 255, color & 255]));
-  return Math.max(...others.map(other => (Math.max(base, other) + 0.05) / (Math.min(base, other) + 0.05)));
+  return { base, contrast: Math.max(...others.map(other => (Math.max(base, other) + 0.05) / (Math.min(base, other) + 0.05))) };
+}
+
+/** Relógio e botões do sistema: legíveis e, no tema escuro, sobre fundo escuro. */
+function checkSystemBars(name, theme) {
+  const pixels = readBytes('screencap');
+  for (const [bar, area] of [['relógio', [40, 30, 170, 105]], ['botões do sistema', [180, 2290, 900, 2385]]]) {
+    const { base, contrast } = contrastIn(pixels, area);
+    const result = `${name}, tema ${theme}: ${bar} com contraste ${contrast.toFixed(1)}, fundo ${base.toFixed(2)}`;
+    report(`# ${result}`);
+    if (contrast < 3 || (theme === 'escuro' && base > 0.2)) themeProblems.push(result);
+  }
+}
+
+/** `primary` de src/theme/colors.ts. */
+const PRIMARY = { claro: 0x2563eb, escuro: 0x60a5fa };
+
+/** Calendário e relógio do Android no azul do app; a tela atrás deles está escurecida, com outros tons. */
+function checkPickerColor(name, theme) {
+  capture(`${name}-aberto-${theme}`);
+  const pixels = readBytes('screencap');
+  let count = 0;
+  for (let offset = 16; offset + 3 < pixels.length; offset += 4) if (pixels.readUIntBE(offset, 3) === PRIMARY[theme]) count += 1;
+  const result = `${name}, tema ${theme}: ${count} pontos no azul do app`;
+  report(`# ${result}`);
+  if (count < 1000) themeProblems.push(result);
+}
+
+/** No Android 10, o emulador só obedece ao administrador: sem isso, respondia "no" e tudo era conferido no claro. */
+function setSystemTheme(isNight) {
+  const answer = shell('su', '0', 'cmd', 'uimode', 'night', isNight);
+  assert.match(answer, new RegExp(`Night mode: ${isNight}`), 'o Android troca o tema');
 }
 
 /** Captura a tela aberta nos dois temas do Android e confere o relógio e os botões do sistema. */
 async function captureThemes(name) {
   for (const [theme, isNight] of [['claro', 'no'], ['escuro', 'yes']]) {
-    shell('cmd', 'uimode', 'night', isNight);
+    setSystemTheme(isNight);
     await sleep(2500);
     capture(`${name}-${theme}`);
-    const pixels = readBytes('screencap');
-    for (const [bar, area] of [['relógio', [40, 30, 170, 105]], ['botões do sistema', [180, 2290, 900, 2385]]]) {
-      const contrast = contrastIn(pixels, area);
-      report(`# ${name}, tema ${theme}: ${bar} com contraste ${contrast.toFixed(1)}`);
-      if (contrast < 3) themeProblems.push(`${name}, tema ${theme}: ${bar} com contraste ${contrast.toFixed(1)}`);
-    }
+    checkSystemBars(name, theme);
   }
-  shell('cmd', 'uimode', 'night', 'no');
+  setSystemTheme('no');
   await sleep(1500);
 }
 const themeProblems = [];
@@ -595,7 +621,7 @@ async function withOldReadings(run) {
     }
     await run();
   } finally {
-    shell('cmd', 'uimode', 'night', 'no');
+    setSystemTheme('no');
     // Também as que o teste salvou pela tela.
     const added = (await listDocuments(`users/${uid}/readings`)).filter(({ name }) => !existing.has(name));
     for (const { name } of added) await admin(`${FIRESTORE}/${name.split('/documents/')[1]}`, { method: 'DELETE' });
@@ -824,6 +850,8 @@ inPart('3')('nos temas claro e escuro, o relógio e os botões do sistema aparec
   await tap('Personalizado', shows(/^Início do período/));
   await captureThemes('csv');
   await tap(/^Início do período/, shows(/^OK$/i));
+  await sleep(1500);
+  checkPickerColor('calendário', 'claro');
   await captureThemes('calendario');
   shell('input', 'keyevent', KEYCODE_BACK);
   await tap('Cancelar', isGone('Personalizado'));
@@ -846,6 +874,48 @@ inPart('3')('nos temas claro e escuro, o relógio e os botões do sistema aparec
     await captureThemes(`boas-vindas-${index + 2}`);
   }
   await tap('Começar a registrar', shows(/^Ajustes/));
+
+  const checkClock = async (theme) => {
+    await tap(/^Horário 1/, shows(/^OK$/i));
+    await sleep(1500);
+    checkPickerColor('relógio de Ajustes', theme);
+    shell('input', 'keyevent', KEYCODE_BACK);
+    await waitFor(/^Horário 1/);
+  };
+
+  // O escuro escolhido no app, com o Android no claro: na hora, ao reabrir, nos diálogos e no calendário.
+  const chooseTheme = async (label) => {
+    await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+    await waitFor(label, { scroll: true });
+    await tap(label, screen => pick(screen, label).some(({ isChecked }) => isChecked));
+    await sleep(2500);
+  };
+  await chooseTheme('Escuro');
+  try {
+    const check = async (name) => {
+      await sleep(2500);
+      capture(`${name}-escuro`);
+      checkSystemBars(name, 'escuro');
+    };
+    await check('so-no-app');
+    await restartApp();
+    await check('so-no-app-ao-abrir');
+    await tap(/^Histórico/, shows(/^18\d por 11\d/), { timeout: 120_000 });
+    await tap('Exportar CSV', shows('Personalizado'));
+    await check('so-no-app-dialogo');
+    await tap('Personalizado', shows(/^Início do período/));
+    await tap(/^Início do período/, shows(/^OK$/i));
+    await sleep(1500);
+    checkPickerColor('calendário', 'escuro');
+    shell('input', 'keyevent', KEYCODE_BACK);
+    await cancelDialog();
+    await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
+    await checkClock('escuro');
+  } finally {
+    await chooseTheme('Automático');
+  }
+  await until('o topo de Ajustes', shows(/^Horário 1/), { act: scrollUp });
+  await checkClock('claro');
   assert.deepEqual(themeProblems, []);
 }));
 

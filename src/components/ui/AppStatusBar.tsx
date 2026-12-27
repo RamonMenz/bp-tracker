@@ -1,6 +1,8 @@
 import { useEffect } from 'react';
 import { StatusBar } from 'react-native';
 
+import { applyWindowTheme } from './window-theme';
+
 /** A troca de tema do Android já terminou, e a janela não está mais se ajustando. */
 const REAPPLY_DELAY_MS = 1000;
 
@@ -13,9 +15,11 @@ export function AppStatusBar({ isDark }: { isDark: boolean }) {
   const style = isDark ? 'light-content' : 'dark-content';
 
   useEffect(() => {
+    void applyWindowTheme(isDark);
     const timer = setTimeout(() => {
       StatusBar.setBarStyle(isDark ? 'dark-content' : 'light-content');
       StatusBar.setBarStyle(style);
+      void applyWindowTheme(isDark);
     }, REAPPLY_DELAY_MS);
     return () => clearTimeout(timer);
   }, [isDark, style]);
