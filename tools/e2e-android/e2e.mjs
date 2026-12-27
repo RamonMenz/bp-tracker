@@ -1106,3 +1106,59 @@ test('depois de atualizar o app e de reiniciar o celular, os lembretes chegam se
     new RegExp(`NotificationRecord\\(.*pkg=${PACKAGE} .*tag=reminder-`).test(shell('dumpsys', 'notification', '--noredact')));
   assert.doesNotMatch(shell('dumpsys', 'activity', 'activities'), new RegExp(`${PACKAGE}/\\.MainActivity`), 'nenhuma tela do app foi aberta');
 });
+
+// DIAGNÓSTICO, não vai para PR: abrir, ver o Histórico e salvar com anos de medições.
+test('VOLUME abrir e salvar com histórico longo', async () => {
+  await becomeRoot();
+  const uid = await findUid('android@example.com');
+  const until2 = async (isDone, limit) => {
+    const start = Date.now();
+    while (Date.now() - start < limit) {
+      const readAt = Date.now();
+      if (isDone(readScreen())) return ((readAt - start) / 1000).toFixed(1);
+    }
+    return `mais de ${limit / 1000}`;
+  };
+  const press = (target) => pressAt(pick(readScreen(), target).at(-1));
+  let count = 0;
+  for (const total of [30, 1095, 2990]) {
+    closeApp();
+    while (count < total) {
+      const writes = [];
+      for (; count < total && writes.length < 400; count += 1) {
+        const at = { timestampValue: new Date(Date.now() - 2 * HOUR - count * 8 * HOUR).toISOString() };
+        writes.push({ update: { name: `projects/demo-aferi-e2e/databases/(default)/documents/users/${uid}/readings/longa${count}`, fields: {
+          systolic: { integerValue: 115 + count % 40 }, diastolic: { integerValue: 72 + count % 20 }, pulse: { integerValue: 70 },
+          ...(count % 4 === 0 ? { note: { stringValue: 'Observação sintética: após café' } } : {}), source: { stringValue: 'manual' }, measuredAt: at, createdAt: at } } });
+      }
+      await admin(`${FIRESTORE}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
+    }
+    openApp();
+    await tap(/^Histórico/, shows('Gerar relatório PDF'), { timeout: 120_000 });
+    await sleep(15_000); // tempo de a cópia ser gravada, quando existe
+    for (const network of ['com rede', 'com rede', 'sem rede']) {
+      closeApp();
+      if (network === 'sem rede') { setAirplaneMode(true); await sleep(3000); }
+      const start = Date.now();
+      openApp();
+      const opened = await until2(shows('Registrar medição'), 60_000);
+      press(/^Histórico/);
+      const listed = await until2(shows('Gerar relatório PDF'), 60_000);
+      const whole = ((Date.now() - start) / 1000).toFixed(1);
+      report(`# VOLUME n=${total} ${network}: Registrar ${opened} s, lista +${listed} s, total ${whole} s`);
+      capture(`volume-${total}-${network.replace(' ', '-')}`);
+    }
+    setAirplaneMode(false);
+    await sleep(5000);
+    closeApp(); openApp();
+    await until('Registrar', shows('Registrar medição'));
+    await sleep(12_000);
+    await fill('Sistólica', '125');
+    await fill('Diastólica', '85');
+    press('Salvar medição');
+    const saved = await until2(shows('Não, obrigado'), 60_000);
+    report(`# VOLUME n=${total} salvar: ${saved} s`);
+    report(shell('dumpsys', 'meminfo', PACKAGE).split('\n').filter(line => /TOTAL PSS|TOTAL:/.test(line)).map(line => `# VOLUME n=${total} memória ${line.trim()}`).join('\n'));
+    report(`# VOLUME arquivo: ${shell('ls', '-l', `/data/data/${PACKAGE}/files/aferi-historico/`, '||', 'true').trim().replace(/\n/g, ' | ')}`);
+  }
+});
