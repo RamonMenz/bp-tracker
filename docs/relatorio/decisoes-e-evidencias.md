@@ -1464,3 +1464,27 @@ Branch `feat/proxima-leva`, a partir de `fix/erro-no-leitor-de-tela`.
 | E-267 | **O emulador do Firestore entrega fora de ordem as respostas de escutas simultâneas.** Só com o SDK, sem o app: 0 de 667 ficaram presas com uma escuta, 11 de 234 com três e 17 de 154 com seis. Por isso o teste de uso ao acaso das rules aceita mais casos que só sincronizam ao reabrir (até um quarto). Nenhuma medição se perdeu ou se duplicou. Não foi medido na produção, que não usa esse emulador | `tests/random-use.rules.test.ts` |
 
 **Limites:** medido no emulador, não em aparelho. Num celular novo, as medições antigas só ficam guardadas depois de vistas. A correção do relógio pode causar uma piscada rápida. Os módulos do PDF e dos lembretes exigem APK novo.
+
+## Entradas de 27/12/2026 — tema nas janelas do Android, gráfico e médias
+
+Branch `feat/grafico-no-tempo-certo`, a partir da `staging` com o PR #210.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-093 | **A faixa dos botões do Android segue o tema do app**, também com um diálogo aberto, por um módulo próprio (`native-modules/aferi-system-bars`, `AppModal.tsx`). Responde Q-070 sem dependência nova. Vale a partir do Android 10. Escolha do assistente | O React Native só escolhe a cor da faixa ao criar cada janela; ela ficava clara no tema escuro |
+| D-094 | **O calendário e o relógio do Android usam o azul do app** (`tools/with-picker-colors.js`) **e abrem sempre no tema do app**, conferido logo antes de abrir (`applyWindowTheme`). Escolha do assistente | A cor era a padrão do Android, e no Android 17 eles às vezes abriam claros com o escuro escolhido só no app (E-269) |
+| D-095 | **O gráfico do Histórico mostra os 7 ou 30 dias inteiros:** o dia sem medição ocupa lugar no eixo, sem ponto. **As linhas são retas e a diastólica é tracejada**, como no PDF. Diferente dele, a linha liga os dias medidos por cima dos dias sem medição. Escolha do assistente | Uma semana sem medir parecia um dia só; a curva passava dos pontos e mostrava pressões que ninguém mediu; só a cor separava as duas linhas |
+| D-096 | **O Histórico mostra a média dos últimos 7 ou 30 dias**, com o número de medições. É a média de todas as medições do período, não a dos dias. Escolha do assistente | O gráfico não dizia nenhum número, e quem usa leitor de tela não tinha como saber |
+| D-097 | **O PDF traz a média da manhã (04:00 às 11:59), da tarde (12:00 às 17:59) e da noite (18:00 às 03:59)**. Escolha do assistente, horários a confirmar pelo autor | O app pede três medições ao dia, e o relatório não as separava |
+| D-098 | **O Histórico escondido não se redesenha a cada medição salva**; atualiza ao ser aberto. Escolha do assistente | Com histórico longo, salvar travava a tela |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-268 | **Salvar com histórico longo e o Histórico já aberto antes:** a maior travada caiu de cerca de 0,45 s para 0,26 s | Execução 52151385164 |
+| E-269 | **No Android 17, com o escuro escolhido só no app, o relógio às vezes abria claro:** 2 de 20 aberturas sem a correção, 0 de 20 com ela. Em outras 40, com registro, a tela estava no tema errado em 10, a correção agiu nas 10 e todas abriram escuras. Também explica o diálogo com a faixa clara visto na execução 52159873859 | Execuções 52168829572 (antes), 52168817384 e 52172252716 (depois), branches `diag/relogio-tema-antes` e `diag/relogio-tema`; `DateTimeField.native.test.tsx` |
+| E-270 | **Na Web, o gráfico do Histórico ficava em branco depois de recarregar a página.** Aconteceu em 4 de 4 aberturas, também com o código anterior ao desta branch. O react-native-web só mede a largura de uma View que já nasce com `onLayout`, e o React reaproveitava a de "carregando". O defeito está na `main` | Teste "O Histórico traz as medições antigas…" em `tools/e2e-web/e2e.mjs`: falha sem a correção e passa com ela |
+| E-271 | **O mesmo teste da Web falhou uma vez por prazo curto do roteiro.** Em 72 repetições a medição mais antiga sempre apareceu, entre 2 e 9,6 s depois da volta da internet; o roteiro desistia em cerca de 10 s. Agora espera 30 s | `tools/e2e-web/e2e.mjs`; o tempo é igual com e sem as mudanças do gráfico |
+| E-272 | **O tema "Automático" no escuro nunca tinha sido testado no Android 10:** o emulador ignorava o pedido e o teste não percebia. O roteiro agora confere a resposta | `setSystemTheme` em `tools/e2e-android/e2e.mjs` |
+| E-273 | **Bateria completa nos Androids 17, 14 e 10:** 25 de 25 testes em cada um. Web: 26 de 26. Regras: 136 de 136 | Execuções 52172263317 (Android 17), 52172273818 (Android 14) e 52172283785 (Android 10) |
+
+**Limites:** medido no emulador, não em aparelho; a aparência do calendário e do relógio no Samsung pode ser outra. O que é do Android exige APK novo.
