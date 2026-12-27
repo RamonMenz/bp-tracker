@@ -20,13 +20,30 @@ const points = (count: number): TrendPoint[] => Array.from({ length: count }, (_
   label: `dia-${index + 1}`, averageSystolic: 120, averageDiastolic: 80,
 }) as TrendPoint);
 
+const average7d = { systolic: 128, diastolic: 82, readingCount: 1 };
+const average30d = { systolic: 131, diastolic: 84, readingCount: 74 };
+
 async function shownLabels(width: number, days: '7 dias' | '30 dias'): Promise<string[]> {
-  await render(<TrendChart trend7d={points(7)} trend30d={points(30)} isLoading={false} />);
+  await render(<TrendChart trend7d={points(7)} trend30d={points(30)} average7d={average7d} average30d={average30d} isLoading={false} />);
   await fireEvent.press(screen.getByLabelText(`Ver tendência dos últimos ${days}`));
   await fireEvent(screen.getByRole('image'), 'layout', { nativeEvent: { layout: { width } } });
   const { data } = mockLineChart.mock.calls.at(-1)![0];
   return data.map(({ label }) => label).filter((label) => label !== '');
 }
+
+test('mostra e anuncia a média do período escolhido', async () => {
+  await render(<TrendChart trend7d={points(1)} trend30d={points(30)} average7d={average7d} average30d={average30d} isLoading={false} />);
+  expect(screen.getByLabelText('Média dos últimos 7 dias: 128 por 82 milímetros de mercúrio, 1 medição')).toBeTruthy();
+  expect(screen.getByText('128/82')).toBeTruthy();
+
+  await fireEvent.press(screen.getByLabelText('Ver tendência dos últimos 30 dias'));
+  expect(screen.getByLabelText('Média dos últimos 30 dias: 131 por 84 milímetros de mercúrio, 74 medições')).toBeTruthy();
+});
+
+test('sem medições no período, não mostra média', async () => {
+  await render(<TrendChart trend7d={[]} trend30d={[]} average7d={null} average30d={null} isLoading={false} />);
+  expect(screen.queryByText(/Média/)).toBeNull();
+});
 
 test('no celular, 30 dias mostram só as datas que cabem, terminando na mais recente', async () => {
   const labels = await shownLabels(346, '30 dias');

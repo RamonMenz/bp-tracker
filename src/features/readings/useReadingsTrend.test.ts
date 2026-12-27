@@ -1,4 +1,4 @@
-import { computeDailyTrend } from './useReadingsTrend';
+import { computeDailyTrend, computePeriodAverage } from './useReadingsTrend';
 
 // useReadingsTrend.ts também exporta o hook conectado useReadingsTrend, que importa
 // useReadings — e esse, transitivamente, toda a stack de auth/Firebase/Google Sign-In. Este
@@ -10,6 +10,26 @@ jest.mock('./useReadings', () => ({ useReadings: jest.fn() }));
 function reading(measuredAt: string, systolic: number, diastolic: number) {
   return { measuredAt: new Date(measuredAt), systolic, diastolic };
 }
+
+describe('computePeriodAverage', () => {
+  const from = new Date('2026-01-10T23:59:59');
+
+  it('sem medição no período, não há média', () => {
+    expect(computePeriodAverage([reading('2026-01-03T23:59:00', 120, 80)], 7, from)).toBeNull();
+  });
+
+  it('todas as medições pesam igual: não é a média das médias de cada dia', () => {
+    const readings = [
+      reading('2026-01-10T08:00:00', 120, 80),
+      reading('2026-01-10T14:00:00', 120, 80),
+      reading('2026-01-10T20:00:00', 120, 80),
+      reading('2026-01-09T08:00:00', 160, 100),
+      reading('2026-01-03T23:59:00', 999, 999), // véspera do período
+    ];
+
+    expect(computePeriodAverage(readings, 7, from)).toEqual({ systolic: 130, diastolic: 85, readingCount: 4 });
+  });
+});
 
 describe('computeDailyTrend', () => {
   it('retorna lista vazia para nenhuma leitura', () => {

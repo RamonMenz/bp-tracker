@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import { TrendingUpIcon } from '@/components/ui/icons';
-import type { TrendPoint, TrendWindow } from '@/features/readings/useReadingsTrend';
+import type { PeriodAverage, TrendPoint, TrendWindow } from '@/features/readings/useReadingsTrend';
 // react-native-gifted-charts, não victory-native: para uma linha dupla simples (sistólica +
 // diastólica) ela pede só SVG + gradiente (ambos padrão em projeto Expo, via expo-linear-gradient
 // + react-native-svg). victory-native (XL) exige @shopify/react-native-skia como peer — um runtime
@@ -18,6 +18,8 @@ import { useColorScheme } from '@/theme/useColorScheme';
 export interface TrendChartProps {
   trend7d: TrendPoint[];
   trend30d: TrendPoint[];
+  average7d: PeriodAverage | null;
+  average30d: PeriodAverage | null;
   isLoading: boolean;
 }
 
@@ -67,7 +69,7 @@ function computeAxisRange(points: TrendPoint[]): { yAxisOffset: number; maxValue
   return { yAxisOffset, maxValue: yAxisOffset + step * SECTION_COUNT };
 }
 
-export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
+export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading }: TrendChartProps) {
   const [window, setWindow] = useState<TrendWindow>(7);
   const [plotWidth, setPlotWidth] = useState(0);
   const { LineChart, hasFailed, retry } = useTrendLineChart();
@@ -80,6 +82,7 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
   const edgeSpacing = Math.max(EDGE_SPACING, xLabelWidth / 2);
 
   const points = window === 7 ? trend7d : trend30d;
+  const periodAverage = window === 7 ? average7d : average30d;
   const accessibilityLabel = `Tendência de pressão dos últimos ${window} dias`;
   const { yAxisOffset, maxValue } = computeAxisRange(points);
 
@@ -137,6 +140,8 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
           );
         })}
       </View>
+
+      {!isLoading && periodAverage !== null ? <PeriodAverageLine average={periodAverage} days={window} /> : null}
 
       {isLoading || (points.length > 0 && LineChart === null && !hasFailed) ? (
         <View style={{ height: CHART_HEIGHT }} className="items-center justify-center">
@@ -212,6 +217,30 @@ export function TrendChart({ trend7d, trend30d, isLoading }: TrendChartProps) {
         <LegendItem color={palette.muted} label="Diastólica" />
       </View>
     </Card>
+  );
+}
+
+interface PeriodAverageLineProps {
+  average: PeriodAverage;
+  days: TrendWindow;
+}
+
+/** O gráfico é uma imagem: para quem usa leitor de tela, estes são os números do período. */
+function PeriodAverageLine({ average, days }: PeriodAverageLineProps) {
+  const count = `${average.readingCount} ${average.readingCount === 1 ? 'medição' : 'medições'}`;
+
+  return (
+    <View
+      accessible
+      accessibilityLabel={`Média dos últimos ${days} dias: ${average.systolic} por ${average.diastolic} milímetros de mercúrio, ${count}`}
+      className="flex-row flex-wrap items-baseline gap-x-1.5"
+    >
+      <Text variant="body">Média do período:</Text>
+      <Text variant="body" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+        {average.systolic}/{average.diastolic}
+      </Text>
+      <Text variant="caption">mmHg · {count}</Text>
+    </View>
   );
 }
 

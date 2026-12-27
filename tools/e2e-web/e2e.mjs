@@ -575,9 +575,12 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await role('radio', { name: /30 dias/, checked: false });
       await page.getByRole('radio', { name: /30 dias/ }).click();
       await role('radio', { name: /30 dias/, checked: true });
+      // O gráfico é uma imagem: a média do período chega em texto.
+      await visible(page, '118/76');
+      await visible(page, 'mmHg · 1 medição');
       await page.getByRole('button', { name: /^Excluir medição de 118 por 76, às / }).click();
       await role('dialog', { name: 'Excluir medição?' });
-      await visible(page, /^118 por 76 mmHg, Hoje às /);
+      await visible(page, /^118 por 76 mmHg, hoje às /);
       await button(page, 'Cancelar').click();
 
       await openTab(page, 'Ajustes');

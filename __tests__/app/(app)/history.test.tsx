@@ -120,7 +120,7 @@ beforeEach(() => {
   mockIsFocused = true;
 
   useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: true });
-  useReadingsTrend.mockReturnValue({ trend7d: [], trend30d: [], isLoading: false, error: null });
+  useReadingsTrend.mockReturnValue({ trend7d: [], trend30d: [], average7d: null, average30d: null, isLoading: false, error: null });
   useExportCsv.mockReturnValue({ exportCsv: jest.fn(), isExporting: false, error: null, incompleteWarning: null });
   useDeleteReading.mockReturnValue({ deleteReading: deleteReadingMock, deletingIds: new Set(), error: null });
   prepareReportMock.mockResolvedValue(true);

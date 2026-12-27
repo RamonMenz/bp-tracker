@@ -15,6 +15,12 @@ export interface TrendPoint {
   averageDiastolic: number;
 }
 
+export interface PeriodAverage {
+  systolic: number;
+  diastolic: number;
+  readingCount: number;
+}
+
 type TrendReadingInput = Pick<Reading, 'measuredAt' | 'systolic' | 'diastolic'>;
 
 function dayKey(date: Date): string {
@@ -34,6 +40,30 @@ function average(values: number[]): number {
   return Math.round(values.reduce((sum, value) => sum + value, 0) / values.length);
 }
 
+/** As medições dos `windowDays` dias que terminam em `from` (inclusive). */
+function readingsInWindow<T extends TrendReadingInput>(readings: readonly T[], windowDays: TrendWindow, from: Date): T[] {
+  // A meia-noite é a do primeiro dia da janela: em alguns fusos, o horário de verão muda a de hoje.
+  const firstDay = new Date(from);
+  firstDay.setDate(firstDay.getDate() - (windowDays - 1));
+  const windowStart = startOfDay(firstDay);
+  return readings.filter(({ measuredAt }) => measuredAt >= windowStart && measuredAt <= from);
+}
+
+/** Média por medição, a mesma regra do relatório em PDF; `null` se não houver nenhuma no período. */
+export function computePeriodAverage(
+  readings: readonly TrendReadingInput[],
+  windowDays: TrendWindow,
+  from: Date,
+): PeriodAverage | null {
+  const included = readingsInWindow(readings, windowDays, from);
+  if (included.length === 0) return null;
+  return {
+    systolic: average(included.map(({ systolic }) => systolic)),
+    diastolic: average(included.map(({ diastolic }) => diastolic)),
+    readingCount: included.length,
+  };
+}
+
 /**
  * Média diária de sistólica/diastólica na janela de `windowDays` dias terminando em `from`
  * (inclusive). Pura e sem I/O — testável sem Firestore.
@@ -47,19 +77,9 @@ export function computeDailyTrend(
   windowDays: TrendWindow,
   from: Date = new Date(),
 ): TrendPoint[] {
-  const windowEnd = from;
-  // A meia-noite é a do primeiro dia da janela: em alguns fusos, o horário de verão muda a de hoje.
-  const firstDay = new Date(from);
-  firstDay.setDate(firstDay.getDate() - (windowDays - 1));
-  const windowStart = startOfDay(firstDay);
-
   const groups = new Map<string, { systolic: number[]; diastolic: number[]; date: Date }>();
 
-  for (const reading of readings) {
-    if (reading.measuredAt < windowStart || reading.measuredAt > windowEnd) {
-      continue;
-    }
-
+  for (const reading of readingsInWindow(readings, windowDays, from)) {
     const key = dayKey(reading.measuredAt);
     const group = groups.get(key);
 
@@ -88,6 +108,8 @@ export function computeDailyTrend(
 export interface UseReadingsTrendResult {
   trend7d: TrendPoint[];
   trend30d: TrendPoint[];
+  average7d: PeriodAverage | null;
+  average30d: PeriodAverage | null;
   isLoading: boolean;
   error: string | null;
 }
@@ -100,6 +122,8 @@ export function useReadingsTrend(options?: Parameters<typeof useReadings>[0]): U
 
   const trend7d = useMemo(() => computeDailyTrend(readings, 7, endOfDay(today)), [readings, today]);
   const trend30d = useMemo(() => computeDailyTrend(readings, 30, endOfDay(today)), [readings, today]);
+  const average7d = useMemo(() => computePeriodAverage(readings, 7, endOfDay(today)), [readings, today]);
+  const average30d = useMemo(() => computePeriodAverage(readings, 30, endOfDay(today)), [readings, today]);
 
-  return { trend7d, trend30d, isLoading, error };
+  return { trend7d, trend30d, average7d, average30d, isLoading, error };
 }

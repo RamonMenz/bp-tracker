@@ -110,7 +110,7 @@ export default function HistoryScreen() {
   const today = useToday();
   const { sessionEpoch } = useSession();
   const syncError = useReadingSyncError(sessionEpoch);
-  const { trend7d, trend30d, isLoading: isTrendLoading } = useReadingsTrend({ isPaused });
+  const { trend7d, trend30d, average7d, average30d, isLoading: isTrendLoading } = useReadingsTrend({ isPaused });
   const { deleteReading, deletingIds, error: deleteError } = useDeleteReading();
   const { exportCsv, isExporting, error: exportError, incompleteWarning, confirmExport, cancelExport } = useExportCsv();
   const {
@@ -269,7 +269,7 @@ export default function HistoryScreen() {
               </Card>
             ) : null}
 
-            <TrendChart trend7d={trend7d} trend30d={trend30d} isLoading={isTrendLoading} />
+            <TrendChart trend7d={trend7d} trend30d={trend30d} average7d={average7d} average30d={average30d} isLoading={isTrendLoading} />
 
             <Button
               label="Exportar CSV"
