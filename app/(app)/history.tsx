@@ -178,7 +178,7 @@ export default function HistoryScreen() {
     const reading = readings.find((candidate) => candidate.id === readingId);
     setDeleteMessage(
       reading
-        ? `${reading.systolic} por ${reading.diastolic} mmHg, ${formatDayAndTime(reading.measuredAt)}. Essa ação não pode ser desfeita.`
+        ? `${reading.systolic} por ${reading.diastolic} mmHg, ${formatDayAndTime(reading.measuredAt).toLowerCase()}. Essa ação não pode ser desfeita.`
         : 'Essa ação não pode ser desfeita.',
     );
     setPendingDeleteId(readingId);
