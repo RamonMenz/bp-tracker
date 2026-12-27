@@ -152,6 +152,16 @@ export async function withSignedInPage(name, run, contextOptions = {}) {
   }
 }
 
+/** Perfil de navegador vazio, sem o app: para conferir uma peça isolada. */
+export async function withEmptyContext(run) {
+  const context = await browser.newContext();
+  try {
+    await run(context);
+  } finally {
+    await context.close();
+  }
+}
+
 /** Câmera SIMULADA por um canvas escuro e uniforme, como lente coberta. `torch` simula a luz de apoio. */
 export const fakeCamera = (page, { torch = false } = {}) => page.evaluate(hasTorch => {
   navigator.mediaDevices.getUserMedia = async () => {
