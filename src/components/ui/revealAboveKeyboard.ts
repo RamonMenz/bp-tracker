@@ -30,9 +30,10 @@ function measure(view: Pick<View, 'measureInWindow'>): Promise<Box> {
 
 /** Até onde rolar para o alvo aparecer inteiro, ou `null` se já aparece ou se o campo em uso sairia da vista. */
 export function offsetToReveal({ area, content, target, field }: { area: Box; content: Box; target: Box; field: Box }): number | null {
-  const hidden = target.bottom + MARGIN - area.bottom;
+  const hidden = target.bottom - area.bottom;
   const room = field.top - FIELD_HEADING - area.top;
-  return hidden <= MARGIN || hidden > room ? null : area.top - content.top + hidden;
+  // A folga abaixo do alvo encolhe antes de se desistir de mostrá-lo.
+  return hidden <= 0 || hidden > room ? null : area.top - content.top + Math.min(hidden + MARGIN, room);
 }
 
 /** Com o teclado aberto, sobe a tela até `target` aparecer acima dele, sem perder de vista o campo em uso. */

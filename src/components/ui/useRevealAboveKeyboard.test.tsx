@@ -20,6 +20,12 @@ describe('offsetToReveal', () => {
     expect(offsetToReveal({ area, content, target: box(600, 700), field: box(400, 460) })).toBeNull();
   });
 
+  it('perto do limite, encolhe a folga em vez de deixar o alvo escondido', () => {
+    // Medidas da segunda medição no emulador, em que o botão ficava atrás do teclado.
+    const popUp = { area: box(87, 534), content: box(87, 682), target: box(574, 622), field: box(235, 315) };
+    expect(offsetToReveal(popUp)).toBe(100);
+  });
+
   it('não rola se isso esconderia o campo em uso', () => {
     expect(offsetToReveal({ area, content, target: box(800, 860), field: box(300, 360) })).toBeNull();
   });
@@ -58,8 +64,7 @@ describe('useRevealAboveKeyboard', () => {
   });
 
   it('sobe a tela quando a digitação termina com o teclado aberto, e não antes', async () => {
-    // Dentro de um pop-up, o Android não avisa do teclado: basta haver um campo em uso.
-    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(true);
     const { rerender } = await render(<Save isReady={false} />);
     await settle();
     expect(scrollTo).not.toHaveBeenCalled();
@@ -69,13 +74,12 @@ describe('useRevealAboveKeyboard', () => {
     expect(scrollTo).toHaveBeenCalledWith({ y: 176, animated: true });
   });
 
-  it('sem campo em uso, espera o teclado abrir', async () => {
-    const focused = jest.spyOn(TextInput.State, 'currentlyFocusedInput').mockReturnValue(null as never);
+  it('com o teclado fechado, espera ele abrir', async () => {
+    jest.spyOn(Keyboard, 'isVisible').mockReturnValue(false);
     await render(<Save isReady />);
     await settle();
     expect(scrollTo).not.toHaveBeenCalled();
 
-    focused.mockReturnValue(measured(400, 460) as never);
     onShow?.();
     await settle();
     expect(scrollTo).toHaveBeenCalledTimes(1);
