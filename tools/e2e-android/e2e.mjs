@@ -502,6 +502,30 @@ test('Voltar na edição leva ao Histórico e descarta o que foi digitado', asyn
   await waitFor(/^125 por 85.*medido às/);
 });
 
+// DIAGNÓSTICO, não vai para PR: o que o Android entrega ao leitor de tela quando um erro aparece.
+test('FALADO avisos entregues ao leitor de tela', async () => {
+  const field = screen => pick(screen, 'Sistólica').find(({ isField }) => isField);
+  for (const [value, leave] of [['400', false], ['12', true]]) {
+    await restartApp();
+    const { x, y } = field(await until('o campo', field));
+    const events = [];
+    const watcher = spawn('adb', ['shell', 'uiautomator', 'events']);
+    watcher.stdout.on('data', chunk => events.push(chunk.toString()));
+    await sleep(4000);
+    pressAt({ x, y });
+    await sleep(2500);
+    events.push('\n=== digita\n');
+    for (const digit of value) { shell('input', 'text', digit); await sleep(1500); events.push(`\n=== digitou ${digit}\n`); }
+    if (leave) { shell('input', 'keyevent', KEYCODE_BACK); await sleep(2500); events.push('\n=== fechou o teclado\n'); }
+    capture(`falado-${value}`);
+    shell('pkill', '-f', 'uiautomator', '||', 'true');
+    watcher.kill();
+    await sleep(3000);
+    const text = events.join('');
+    report(text.slice(text.indexOf('=== digita')).split('\n').filter(line => line.startsWith('===') || line.includes(PACKAGE)).map(line => `# FALADO ${value} ${line.slice(0, 700)}`).join('\n'));
+  }
+});
+
 /** Medições antigas, gravadas direto no servidor: longe dos lembretes que os testes seguintes conferem. */
 async function withOldReadings(run) {
   const uid = await findUid('android@example.com');
