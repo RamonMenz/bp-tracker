@@ -1,4 +1,4 @@
-import { Text as RNText, type TextProps as RNTextProps } from 'react-native';
+import { Platform, Text as RNText, type TextProps as RNTextProps } from 'react-native';
 
 import { headingLevel } from './web-semantics';
 
@@ -31,6 +31,8 @@ export function Text({
   variant = 'body', color, className, style,
   // Título de tela é cabeçalho para o leitor de tela, que navega de um a outro.
   accessibilityRole = variant === 'title' ? 'header' : undefined,
+  // No navegador, o papel "alert" já faz o leitor falar. No Android ele é só um rótulo, e a mensagem saía muda.
+  accessibilityLiveRegion = accessibilityRole === 'alert' && Platform.OS === 'android' ? 'polite' : undefined,
   ...props
 }: TextProps) {
   return (
@@ -42,6 +44,7 @@ export function Text({
         style,
       ]}
       accessibilityRole={accessibilityRole}
+      accessibilityLiveRegion={accessibilityLiveRegion}
       {...(accessibilityRole === 'header' ? headingLevel(variant === 'title' ? 1 : 2) : undefined)}
       {...props}
     />

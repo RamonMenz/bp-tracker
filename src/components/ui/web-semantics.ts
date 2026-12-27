@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 
 /**
  * Marcas que o leitor de tela do navegador usa para se orientar. Existem no react-native-web, mas não nos
- * tipos do React Native, e no Android não têm equivalente: lá, estas funções não acrescentam nada.
+ * tipos do React Native. No Android, estas funções só acrescentam algo quando ele tem um equivalente.
  */
 type WebProps = Record<string, string | number | boolean>;
 
@@ -15,4 +15,5 @@ export const mainLandmark = (): WebProps => onWeb({ role: 'main' });
 export const headingLevel = (level: 1 | 2): WebProps => onWeb({ 'aria-level': level });
 
 /** Marca o campo como inválido e liga a ele a mensagem com este `id`, lida de novo por quem volta ao campo. */
-export const invalidField = (errorId: string): WebProps => onWeb({ 'aria-invalid': true, 'aria-describedby': errorId });
+export const invalidField = (errorId: string, message = ''): WebProps =>
+  (Platform.OS === 'web' ? { 'aria-invalid': true, 'aria-describedby': errorId } : { accessibilityHint: message });

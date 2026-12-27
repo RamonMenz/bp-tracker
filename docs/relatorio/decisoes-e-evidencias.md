@@ -1411,3 +1411,19 @@ Branch `perf/historico-em-partes`, a partir de `fix/proxima-leva`.
 | E-252 | **Nenhuma medição perdida, duplicada ou fora da lista** em 300 roteiros de uso ao acaso com quedas de rede, medições de até quatro meses atrás e mudança de data entre partes | `tests/random-use.rules.test.ts` com `USO_RODADAS=100` e `USO_SEMENTE` 1000, 3000 e 5000 |
 
 **Limites:** medido no emulador, não em aparelho. Depois de abrir o Histórico, salvar ainda trava como antes até o app ser fechado (cerca de 1 s com 1.095 medições). Fechar as escutas ao sair da tela resolveria, mas baixaria o histórico de novo a cada visita. A lista completa demora mais para terminar de chegar, com o aviso "Carregando medições mais antigas…" no fim dela. O CSV e o PDF continuam lendo tudo de uma vez.
+
+## Entradas de 27/12/2026 — Erro acusado no meio da digitação
+
+Branch `fix/erro-no-leitor-de-tela`, a partir da `staging`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-079 | **O campo de pressão ou pulso só acusa erro na hora se o número já não tem como dar certo.** Enquanto mais um dígito ainda pode pô-lo na faixa, a mensagem espera a pessoa sair do campo ou fechar o teclado; Salvar continua bloqueado. Escolha do assistente | "1" e "12" são o começo de "120": o app acusava erro em toda medição |
+| D-080 | **No Android, toda mensagem com papel de alerta é também marcada para ser lida sozinha** (`accessibilityLiveRegion`), e o campo com erro leva a mensagem como dica. Escolha do assistente | No React Native, o papel de alerta é só um rótulo no Android: não faz o leitor de tela falar |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-253 | **O campo ficava vermelho no meio da digitação:** com "1" e "12" a caminho de "120", e com o primeiro dígito de "80". Agora só com o número deixado pela metade | `SecondMeasurementDialog.test.tsx`, `reading-field-errors.test.ts`; testes "Leitor de tela…" em `tools/e2e-web/e2e.mjs` e "o número pela metade…" em `tools/e2e-android/e2e.mjs` |
+| E-254 | **Quando o erro aparece, o Android emite um evento de mudança vindo do próprio texto**, o que o leitor de tela usa para ler o que está marcado. O evento já existia antes; faltava a marca. **Não prova a fala:** o emulador não tem o TalkBack | Execuções 52123069890 (antes) e 52123077901 (depois), branches `diag/falado-*`; `Text.test.tsx` |
+
+**Limite:** falta ouvir com o TalkBack em aparelho.

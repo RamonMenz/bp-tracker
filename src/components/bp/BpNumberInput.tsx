@@ -1,8 +1,9 @@
-import { forwardRef, useId, useState } from 'react';
-import { Platform, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
+import { forwardRef, useEffect, useId, useState } from 'react';
+import { Keyboard, Platform, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
 import { invalidField } from '@/components/ui/web-semantics';
+import { isUnfinishedNumber } from '@/features/readings/reading-field-errors';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
@@ -11,12 +12,16 @@ export interface BpNumberInputProps {
   value: string;
   onChangeText: (text: string) => void;
   maxLength: number;
+  /** Faixa aceita: diz se o número digitado até aqui está errado ou só incompleto. */
+  min: number;
+  max: number;
   /** Reserva 148 dp úteis para três dígitos de 44 px ampliados a 200%. */
   reserveThreeDigits?: boolean;
   /** Unidade exibida sob o número — contexto clínico sem custar um toque a mais. */
   unit?: string;
   /** Disparado quando o texto atinge `maxLength` — usado para focar o próximo campo. */
   onDigitsComplete?: () => void;
+  /** Aparece na hora, menos enquanto o número está sendo digitado e ainda pode ficar certo. */
   errorMessage?: string;
   returnKeyType?: TextInputProps['returnKeyType'];
   onSubmitEditing?: TextInputProps['onSubmitEditing'];
@@ -35,19 +40,28 @@ const LABEL_WIDTH = 85;
  * a borda vermelha sozinha não comunicaria nada a quem não distingue a cor (CLAUDE.md §4.7).
  */
 export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function BpNumberInput(
-  { label, value, onChangeText, maxLength, reserveThreeDigits = false, unit, onDigitsComplete, errorMessage, returnKeyType, onSubmitEditing, editable = true, autoComplete },
+  { label, value, onChangeText, maxLength, min, max, reserveThreeDigits = false, unit, onDigitsComplete, errorMessage, returnKeyType, onSubmitEditing, editable = true, autoComplete },
   ref,
 ) {
   const scheme = useColorScheme();
   const palette = colors[scheme];
   const { fontScale } = useWindowDimensions();
   const [isFocused, setIsFocused] = useState(false);
-  const hasError = Boolean(errorMessage);
+  const [isTyping, setIsTyping] = useState(false);
+  const hasError = Boolean(errorMessage) && !(isTyping && isUnfinishedNumber(value, { min, max, maxLength }));
   const errorId = useId();
 
   const borderColor = hasError ? palette.danger : isFocused ? palette.primary : palette.controlBorder;
 
+  // No Android, fechar o teclado não tira o foco do campo.
+  useEffect(() => {
+    if (!isTyping) return undefined;
+    const subscription = Keyboard.addListener('keyboardDidHide', () => setIsTyping(false));
+    return () => subscription.remove();
+  }, [isTyping]);
+
   function handleChangeText(text: string): void {
+    setIsTyping(true);
     const digitsOnly = text.replace(/[^0-9]/g, '');
     onChangeText(digitsOnly);
 
@@ -69,7 +83,10 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
           value={value}
           onChangeText={handleChangeText}
           onFocus={() => setIsFocused(true)}
-          onBlur={() => setIsFocused(false)}
+          onBlur={() => {
+            setIsFocused(false);
+            setIsTyping(false);
+          }}
           keyboardType="number-pad"
           maxLength={maxLength}
           // O Android acha que um campo centralizado de uma linha tem conteúdo escondido ao lado e fica com o
@@ -85,7 +102,7 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
           placeholder="—"
           placeholderTextColor={palette.numberPlaceholder}
           accessibilityLabel={label}
-          {...(hasError ? invalidField(errorId) : undefined)}
+          {...(hasError ? invalidField(errorId, errorMessage) : undefined)}
           selectionColor={palette.numberSelection}
           className="w-full text-center text-[44px] font-bold text-light-text dark:text-dark-text"
           style={{ fontVariant: ['tabular-nums'] }}

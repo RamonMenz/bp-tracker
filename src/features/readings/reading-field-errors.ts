@@ -39,6 +39,21 @@ function rangeError(value: string, min: number, max: number): string | null {
 }
 
 /**
+ * O número está fora da faixa, mas mais dígitos ainda podem pô-lo nela: "12" é o começo de "120".
+ * Quem digita não errou ainda, e a mensagem espera.
+ */
+export function isUnfinishedNumber(value: string, { min, max, maxLength }: { min: number; max: number; maxLength: number }): boolean {
+  if (rangeError(value, min, max) === null) return false;
+
+  for (let missing = 1; missing <= maxLength - value.length; missing += 1) {
+    const lowest = Number(value) * 10 ** missing;
+    if (lowest <= max && lowest + 10 ** missing > min) return true;
+  }
+
+  return false;
+}
+
+/**
  * Validação de FEEDBACK dos três campos numéricos de uma medição — mensagens curtas por campo,
  * recalculadas a cada tecla, para o usuário corrigir antes de tentar salvar. Não substitui o
  * schema Zod: os hooks de escrita continuam sendo o portão único de entrada no repositório. As

@@ -22,7 +22,7 @@ export function Field({ label, errorMessage, className, ...inputProps }: FieldPr
       <Text variant="label">{label}</Text>
       <TextInput
         accessibilityLabel={label}
-        {...(hasError ? invalidField(errorId) : undefined)}
+        {...(hasError ? invalidField(errorId, errorMessage) : undefined)}
         // Deitado, o Android trocaria o app por um editor em branco, sem o rótulo do campo.
         disableFullscreenUI
         placeholderTextColor={colors[scheme].muted}

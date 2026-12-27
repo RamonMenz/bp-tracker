@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { Keyboard } from 'react-native';
 
 import { SecondMeasurementDialog } from './SecondMeasurementDialog';
 
@@ -73,6 +74,33 @@ describe('SecondMeasurementDialog — validação bloqueia o salvar', () => {
     expect(
       screen.getByRole('button', { name: 'Salvar segunda medição' }).props.accessibilityState?.disabled,
     ).toBe(true);
+  });
+
+  it('não acusa erro no meio da digitação: "1" e "12" são o começo de "120"', async () => {
+    await renderDialog();
+    const systolic = screen.getByLabelText('Sistólica');
+
+    for (const text of ['1', '12', '120']) {
+      await fireEvent.changeText(systolic, text);
+      expect(screen.queryByRole('alert')).toBeNull();
+    }
+  });
+
+  it.each([
+    ['ao sair do campo', async () => fireEvent(screen.getByLabelText('Sistólica'), 'blur')],
+    ['ao fechar o teclado', async () => act(() => {
+      const [, onHide] = jest.mocked(Keyboard.addListener).mock.calls.filter(([event]) => event === 'keyboardDidHide').at(-1)!;
+      onHide({} as never);
+    })],
+  ])('número deixado pela metade é acusado %s, e o campo passa a lê-lo', async (_name, leave) => {
+    jest.spyOn(Keyboard, 'addListener');
+    await renderDialog();
+    await fireEvent.changeText(screen.getByLabelText('Sistólica'), '12');
+
+    await leave();
+
+    expect(screen.getByRole('alert')).toHaveTextContent('Informe um valor entre 50 e 300.');
+    expect(screen.getByLabelText('Sistólica').props.accessibilityHint).toBe('Informe um valor entre 50 e 300.');
   });
 
   /** Mesma regra do formulário grande (reading-field-errors.ts) — não uma segunda cópia dela. */
