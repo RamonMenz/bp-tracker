@@ -326,28 +326,30 @@ before(async () => {
   const bar = () => shell('dumpsys', 'statusbar').split('\n').filter(line => /appearance|LightBar|mStatusBarMode|night/i.test(line)).map(line => line.trim()).join(' | ').slice(0, 900);
   let failures = 0;
   report(`# RELOGIO referência ${clock().toFixed(1)} ${asked()} ## ${bar()}`);
-  for (let round = 0; round < 80; round += 1) {
+  for (let round = 0; round < 240; round += 1) {
     const isBusy = round % 4 >= 2;
     const isNight = round % 2 === 0;
     if (round % 16 === 0 && round > 0) { closeApp(); openApp(); await waitFor('Entrar com Google', { timeout: 180_000 }); }
     const load = isBusy ? spawn('adb', ['shell', 'for i in 1 2 3 4; do timeout 3 sh -c "while true; do :; done" & done; wait'], { stdio: 'ignore' }) : null;
     if (isBusy) await sleep(300);
+    shell('logcat', '-c');
     shell('cmd', 'uimode', 'night', isNight ? 'yes' : 'no');
     await sleep(2500);
     const first = clock();
     if (first < 3) {
       failures += 1;
       report(`# RELOGIO falhou na troca ${round} (${isNight ? 'escuro' : 'claro'}, ${isBusy ? 'sob carga' : 'livre'}): ${first.toFixed(1)} | app pediu: ${asked()} ## ${bar()}`);
-      capture(`relogio-${round}`);
-      await sleep(3000);
-      report(`# RELOGIO troca ${round}, 3 s depois: ${clock().toFixed(1)}`);
+      report(shell('logcat', '-d', '-v', 'time').split('\n').filter(line => /BARRA|StatusBar|uimode|UiMode|Configuration|WindowManager|ViewRoot|DecorView|bptracker/i.test(line)).slice(0, 60).map(line => `# RELOGIO log ${round} ${line.slice(0, 260)}`).join('\n'));
+      await sleep(2000);
+      report(`# RELOGIO troca ${round}, 2 s depois: ${clock().toFixed(1)}`);
       await sleep(10_000);
-      report(`# RELOGIO troca ${round}, 13 s depois: ${clock().toFixed(1)}`);
+      report(`# RELOGIO troca ${round}, 12 s depois, com o pedido repetido: ${clock().toFixed(1)} | ${asked()} | ${shell('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').filter(line => line.includes('BARRA')).map(line => line.slice(6, 18) + line.slice(line.indexOf('BARRA'))).join(' ; ')}`);
     }
+    else if (round < 4) report(`# RELOGIO certo ${round}: ${shell('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').filter(line => line.includes('BARRA')).map(line => line.slice(6, 18) + line.slice(line.indexOf('BARRA'))).join(' ; ')}`);
     load?.kill();
     if (isBusy) await sleep(800);
   }
-  report(`# RELOGIO ${failures} falhas em 80 trocas`);
+  report(`# RELOGIO ${failures} falhas em 240 trocas`);
   shell('cmd', 'uimode', 'night', 'no');
   await sleep(1500);
   await captureThemes('entrada');

@@ -2,7 +2,8 @@ import '../global.css';
 
 import { Stack } from 'expo-router';
 import { useEffect } from 'react';
-import { ActivityIndicator, StatusBar, View } from 'react-native';
+import { ActivityIndicator, Appearance, AppState, StatusBar, View } from 'react-native';
+import NativeBar from 'react-native/Libraries/Components/StatusBar/NativeStatusBarManagerAndroid';
 
 import { GestureRoot } from '@/components/ui/GestureRoot';
 import { AccountDeletionProvider } from '@/features/auth/AccountDeletionProvider';
@@ -51,9 +52,23 @@ function RootNavigator() {
   );
 }
 
+const setStyle = NativeBar.setStyle;
+NativeBar.setStyle = (style?: string | null) => {
+  console.warn(`BARRA pede ${style}`);
+  setStyle(style);
+};
+
 export default function RootLayout() {
   const scheme = useColorScheme();
   useEffect(registerAppShell, []);
+  useEffect(() => {
+    console.warn(`BARRA tema=${scheme} rn=${Appearance.getColorScheme()} estado=${AppState.currentState}`);
+    const timer = setTimeout(() => {
+      console.warn(`BARRA repete ${scheme}`);
+      StatusBar.setBarStyle(scheme === 'dark' ? 'light-content' : 'dark-content');
+    }, 7000);
+    return () => clearTimeout(timer);
+  }, [scheme]);
 
   return (
     <GestureRoot style={{ flex: 1 }}>
