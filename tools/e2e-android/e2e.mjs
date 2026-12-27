@@ -820,6 +820,18 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
 }
 
 inPart('3')('nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas', () => withOldReadings(async () => {
+  const look = () => ['uimode', 'activity'].map(name => shell('dumpsys', name).split('\n').filter(line => /night|uimode|mCurUiMode|mGlobalConfig/i.test(line)).slice(0, 14).join(' | ')).join(' || ').slice(0, 1400);
+  report(`# DEZ antes: ${shell('cmd', 'uimode', 'night')} ${look()}`);
+  report(`# DEZ pede: ${shell('cmd', 'uimode', 'night', 'yes')}`);
+  await sleep(3000);
+  report(`# DEZ depois: ${shell('cmd', 'uimode', 'night')} ${look()}`);
+  await restartApp();
+  await sleep(3000);
+  capture('dez-app-reaberto');
+  shell('am', 'start', '-a', 'android.settings.SETTINGS');
+  await sleep(4000);
+  capture('dez-config-android');
+  shell('cmd', 'uimode', 'night', 'no');
   await restartApp();
   await captureThemes('registrar');
   await fill('Sistólica', '188');
