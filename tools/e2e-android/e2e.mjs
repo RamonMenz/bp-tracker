@@ -934,7 +934,7 @@ test('PAUSA salvar com o Histórico longo já aberto', { timeout: 45 * 60_000 },
         [decline] = pick(offer, 'Não, obrigado');
       }
       pressAt(decline);
-      await until('o convite fecha', screen => shows('Registrar medição')(screen) && isGone('Não, obrigado')(screen), { timeout: 100_000, act: screen => { const [button] = pick(screen, 'Não, obrigado'); if (button) pressAt(button); } });
+      await until('o convite fecha', screen => shows('Nova medição')(screen) && isGone('Não, obrigado')(screen), { timeout: 100_000, act: screen => { const [button] = pick(screen, 'Não, obrigado'); if (button) pressAt(button); } });
     }
     shell('logcat', '-c');
     press(/^Histórico/);
