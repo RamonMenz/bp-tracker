@@ -119,6 +119,7 @@ async function load(storage: HistoryCopyStorage, uid: string, current: HistoryCo
     logError('readings.copy.load', new Error('history-copy-load-failed'), { uid });
     await enqueue(() => storage.remove(uid)).catch(() => undefined);
   } finally {
+    console.warn(`TEMPO copia fim inteira=${current.isLoading}`);
     current.isLoading = false;
   }
 }

@@ -326,6 +326,7 @@ export function subscribeReadings(
     { includeMetadataChanges: true },
     snapshot => {
       copy.update(snapshot);
+      console.warn(`TEMPO aviso n=${snapshot.size} doAparelho=${snapshot.metadata.fromCache}`);
       for (const { doc: changed } of snapshot.docChanges({ includeMetadataChanges: true })) known.delete(changed.id);
       held = snapshot.metadata.fromCache && copyLoad?.isLoading ? snapshot : null;
       if (held === null) publish(snapshot);
