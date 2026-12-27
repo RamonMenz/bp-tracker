@@ -1029,11 +1029,17 @@ test('com as notificações bloqueadas no Android, Registrar avisa e leva a perm
   await tap(MASTER, screen => shows(MASTER)(screen) && !isAllowed(screen));
 
   openApp();
-  await tap(/^Registrar/, shows('Permitir notificações'), { search: scrollUp });
+  // Ajustes mostra o mesmo aviso: só o título diz em que tela se está.
+  await tap(/^Registrar/, screen => shows('Registrar medição')(screen) && shows('Permitir notificações')(screen), { search: scrollUp });
   capture('lembretes-bloqueados');
-  await tap('Permitir notificações', shows(MASTER));
-  await tap(MASTER, isAllowed);
-  shell('input', 'keyevent', KEYCODE_BACK);
+  // O Android 13+ ainda pode perguntar; antes disso, só a tela de notificações do app libera.
+  const answer = await tap('Permitir notificações', screen => shows(ALLOW)(screen) || shows(MASTER)(screen));
+  if (shows(ALLOW)(answer)) {
+    await tap(ALLOW, isGone(ALLOW));
+  } else {
+    await tap(MASTER, isAllowed);
+    shell('input', 'keyevent', KEYCODE_BACK);
+  }
   await until('o aviso some ao voltar', screen => isGone('Permitir notificações')(screen) && shows('Registrar medição')(screen));
   await waitForReminders('os lembretes continuam agendados', planned);
 });
