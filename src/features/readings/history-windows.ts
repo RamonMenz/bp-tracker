@@ -95,6 +95,7 @@ export function subscribeInWindows<E>({ recentDays, now, listen, findOldest, onR
 
   const publish = () => {
     const shown = parts.slice(0, shownCount);
+    console.warn(`TEMPO aviso partes=${parts.length} n=${shown.reduce((sum, part) => sum + part.readings.length, 0)} completo=${hasOpenedAll && shownCount === parts.length}`);
     onReadings(shown.flatMap((part) => part.readings), shown.every((part) => part.isServerConfirmed), hasOpenedAll && shownCount === parts.length);
   };
 
