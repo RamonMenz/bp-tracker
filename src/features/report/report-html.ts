@@ -4,7 +4,7 @@ import { splitDetailLines, wrapTextByChars } from '@/lib/report/report-table';
 
 /**
  * Template do relatório para o Android (spec-relatorio-pdf §7.1/§7.2): HTML/CSS autocontido que o
- * o módulo de impressão converte em PDF pelo WebView do sistema. Só desenha o `ReportModel` — o mesmo
+ * módulo de impressão converte em PDF pelo WebView do sistema. Só desenha o `ReportModel` — o mesmo
  * modelo do jsPDF na Web —, sem nenhum cálculo clínico.
  *
  * Regras de segurança do template (PDF-11/12):

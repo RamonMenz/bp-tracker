@@ -24,26 +24,46 @@ desse mesmo commit. Use **só a conta de teste** e dados **sintéticos**. Nada a
 | W6 | Abra a página, ligue o **modo avião** e só então toque em **Registrar por fotografia** pela primeira vez | Mensagem calma "Sem conexão para carregar o registro por fotografia…"; com a rede de volta, tocar de novo abre |
 | W7 | Celular com fonte do sistema no máximo: Registrar com sistólica de 3 dígitos e o diálogo do PDF em "Personalizado" | Nada cortado de lado (X7) |
 
-## 2. APK no Android
+## 2. APK no Android: o que só o celular mostra
+
+Revisto em 27/12/2026 para o próximo APK, o primeiro com D-081 a D-090. São cerca de 25 minutos de uso, mais a
+espera dos lembretes. Instale o APK novo **por cima** do atual, sem desinstalar. Os passos que o emulador já
+confere foram para a seção 2a, com os mesmos códigos.
 
 | # | Passo | Esperado |
 |---|---|---|
+| B1 | Abra o app logo depois de instalar por cima | Continua na conta, com o Histórico e os horários de lembrete de antes |
+| B2 | Ajustes → Lembretes: ligue as notificações, toque em **Permitir avisos na hora certa** e permita o Aferi. Volte ao app | O botão some. Não há mais "Salvar horários": cada mudança vale na hora |
+| B3 | Marque um horário para daqui a 15–30 min, **apague as medições das últimas 2 horas**, remova o app dos recentes (sem "Forçar parada") e bloqueie a tela | "Hora de medir sua pressão" chega no horário, e o toque abre o formulário com o teclado. Anote o atraso, se houver |
+| B4 | Deixe os três horários normais ligados por **dois dias**, usando o celular como sempre | Todos chegam, inclusive o da manhã. Se algum faltar, anote qual e se o celular estava em economia de bateria |
+| B5 | Bloqueie as notificações do Aferi nas configurações do Android e abra o app; depois toque no botão do aviso e libere | Registrar avisa que os lembretes não vão tocar, e o aviso some depois de liberar |
+| B6 | Com o **seu teclado**, digite sistólica e diastólica numa medição e na segunda medição | O botão de salvar aparece acima do teclado |
+| B7 | Num lugar de sinal ruim (elevador, garagem), abra o app e salve uma medição sintética | Abre em segundos e salva na hora; a medição sobe sozinha depois, uma vez só. Apague-a |
+| B8 | Histórico → **Gerar relatório PDF**, últimos 30 dias, e compartilhe com um app que você usa | Fica pronto em segundos e abre certo no outro app |
+| B9 | Troque o tema em Ajustes algumas vezes | O relógio do Android continua legível. Anote se houver piscada |
+| B10 | Ligue o **TalkBack**; digite `12` na sistólica e feche o teclado. Depois registre `120` por `80` | O erro é falado; a medição é lida como "120 por 80" |
 | A1 | Voz: **negue** o microfone | Mensagem específica de permissão negada (não "interrompida"); registro manual acessível |
 | A2 | Voz: permita, dite uma frase sintética, ligue o **modo avião**, confirme, e reative a rede **pela barra de notificações** | Sem "Tentativa de voz interrompida"; Histórico com **exatamente um** registro a mais; apague-o |
-| A3 | Registro manual em modo avião | Igual a W1 e W2 |
-| A3b | **Só em APK gerado depois da correção offline.** Em modo avião, salve uma medição manual sintética, remova o app dos recentes e abra-o de novo ainda em modo avião; depois reative a rede | Ainda sem rede, o Histórico mostra a medição com **"Pendente de sincronização"** (pode levar alguns segundos); com a rede, o "pendente" some e há **um** registro a mais, sem duplicar; apague-o |
-| A3c | Em modo avião, salve uma medição sintética e toque em Ajustes → **Sair** | Aviso **"Há medições não enviadas"**; "Continuar no app" não sai. Reative a rede e apague a medição |
-| A3d | **Só em APK com E-152.** Com duas medições sintéticas sincronizadas, ligue o modo avião, corrija uma, exclua a outra, remova o app dos recentes, reative a rede e abra-o | A correção volta logo ao Histórico como pendente; depois de reabrir, ela continua lá e a excluída **não** reaparece. Apague a que sobrou |
-| A4 | Ajustes → Lembretes: salve um horário daqui a 15–30 min, ligue **Notificações** e conceda a permissão; toque em **Permitir avisos na hora certa** e permita o BP Tracker. Antes, apague as medições das últimas 2 horas: quem acabou de medir não recebe o aviso seguinte | Sem erro na tela; o botão abre a lista de alarmes do Android |
-| A5 | Remova o app dos recentes (sem "Forçar parada") e espere o horário | Chega "Hora de medir sua pressão"; o **toque abre o formulário** |
-| A5b | Agende outro horário para daqui a 15–30 min, salve uma medição sintética e espere | O aviso **não** chega. Apague a medição |
-| A5c | Em Ajustes, ligue **Avisar de novo** e agende um horário para daqui a 15 min, sem medição nas últimas 2 horas. Não registre nada | Dois avisos: no horário e 30 minutos depois. Desligue no fim |
-| A5d | Com um lembrete na barra de notificações, abra o app **pelo ícone** e salve uma medição sintética | O lembrete sai da barra e a medição fica com a hora em que foi salva. Apague a medição |
-| A6 | Configurações do Android → fonte no máximo; abra Registrar e Ajustes | Textos legíveis, botões alcançáveis rolando, nada cortado de lado |
-| A7 | Olhe as telas principais com a fonte normal | Tudo um pouco **mais espaçoso** que no APK anterior (cerca de 14%, X8) e igual à Web; nada sobreposto |
-| A8 | Em Ajustes, toque em **Como usar o app**, depois em **Pular apresentação** e então no **Voltar** do Android | Volta para fora do app ou para a tela anterior, **sem** reabrir as boas-vindas (Y4) |
-| A9 | Histórico: toque numa linha sem observação; exportar CSV com a fonte no máximo | A linha responde ao toque; o diálogo do CSV rola e o "Cancelar" fica alcançável (Y5) |
-| A10 | **Só em APK com E-151.** Com duas medições sintéticas, abra uma no Histórico, mude a sistólica e toque em **Cancelar**; abra a outra e mude **Horário da medição** | A segunda abre com os **próprios** valores; o Android pede o dia e depois a hora; salvar volta ao Histórico com a hora nova. Apague as duas |
+| A3d | Com duas medições sintéticas sincronizadas, ligue o modo avião, corrija uma, exclua a outra, remova o app dos recentes, reative a rede e abra-o | A correção volta logo ao Histórico como pendente; depois de reabrir, ela continua lá e a excluída **não** reaparece. Apague a que sobrou |
+| A6 | Fonte do Android no máximo; abra Registrar e Ajustes, também com o teclado aberto | Textos legíveis, botões alcançáveis rolando, nada cortado de lado |
+
+## 2a. Já conferido no emulador: só se sobrar tempo
+
+Estes passos rodam sozinhos nos Androids 10 e 14 (`tools/e2e-android`). Repeti-los no celular ajuda, mas não é
+prioridade.
+
+| # | O que confere |
+|---|---|
+| A3, A3b | Medição em modo avião continua pendente depois de fechar o app e sobe uma única vez |
+| A4, A5 | O lembrete chega com o app fechado e abre o formulário (no celular, B2 e B3) |
+| A5b, A5c, A5d | Quem acabou de medir não é avisado; **Avisar de novo** entra na agenda para meia hora depois (o emulador confere a agenda, não o toque); o lembrete já atendido sai da barra |
+| A7 | Relógio e botões do sistema em todas as telas, nos dois temas |
+| A8 | Voltar não reabre a apresentação |
+| A9 | CSV e PDF chegam ao compartilhamento com as medições certas |
+| A10 | A hora de uma medição pode ser corrigida, e reabrir a edição não traz o que foi digitado antes. Abrir **outra** medição em seguida só foi conferido na Web |
+
+Falta só no celular, fora dos passos acima: **A3c**. Em modo avião, salve uma medição sintética e toque em Ajustes →
+**Sair**. Deve aparecer **"Há medições não enviadas"**, e "Continuar no app" não sai. Reative a rede e apague a medição.
 
 ## 2b. Voz Web no computador (Chrome), se tiver o PC à mão
 

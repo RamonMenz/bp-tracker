@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
-import { after, afterEach, before, test } from 'node:test';
+import { after, afterEach, before, test as nodeTest } from 'node:test';
 
 import { admin, FIRESTORE, findUid, getDocument, listDocuments } from '../e2e-web/harness.mjs';
 
@@ -15,6 +15,11 @@ const EVIDENCE = process.env.E2E_EVIDENCE ?? 'e2e-android-evidence';
 // O anexo da execução exige login no GitHub; com isto, as capturas e o PDF saem também no log, em base64.
 const PRINTS_EVIDENCE = Boolean(process.env.E2E_PRINT_EVIDENCE);
 const OPENINGS = Number(process.env.E2E_OPENINGS || 12);
+// A bateria completa corre em três emuladores (E2E_PART de 1 a 3); sem E2E_PART, tudo corre num só. As telas, mais
+// demoradas, não dependem dos outros testes, que ficam juntos na parte 1 porque um aproveita o que o anterior deixou.
+const PART = process.env.E2E_PART;
+const inPart = part => (!PART || PART === part ? nodeTest : () => {});
+const test = inPart('1');
 const KEYCODE_HOME = '3';
 const KEYCODE_BACK = '4';
 const KEYCODE_DELETE = '67';
@@ -102,6 +107,9 @@ const scrollUp = () => drag(0.37, 0.58);
 const waitFor = (target, { timeout, scroll = false } = {}) =>
   until(`aparece ${target}`, shows(target), { timeout, act: () => { if (scroll) scrollDown(); } });
 
+/** Nenhum alvo do app é tão baixo: com menos que isto à vista, está cortado. */
+const MIN_VISIBLE_PX = 24;
+
 /**
  * Toca em `target` e só segue quando `isDone` vale. Um aviso do Android pode aparecer entre a leitura
  * da tela e o toque e ficar com ele; por isso o toque é repetido se nada mudar em 10 s. `search` rola a
@@ -116,10 +124,11 @@ function tap(target, isDone, { timeout = 90_000, search } = {}) {
     timeout,
     act: (screen) => {
       const [element] = pick(screen, target);
-      // Meio escondido atrás da barra de abas, o toque cairia nela.
+      // Meio escondido atrás da barra de abas, o toque cairia nela; numa nesga de poucos pixels, cairia na borda.
       const [tab] = pick(screen, /^Ajustes/);
-      if (element && tab && element.top < tab.top && element.bottom > tab.top - 20) {
-        scrollDown();
+      const isSliver = element && element.bottom - element.top < MIN_VISIBLE_PX;
+      if (element && tab && element.top < tab.top && (isSliver || element.bottom > tab.top - 20)) {
+        if (element.y > display.height / 2) scrollDown(); else scrollUp();
       } else if (element && Date.now() - lastTap > 10_000) {
         pressAt(element);
         lastTap = Date.now();
@@ -423,6 +432,22 @@ test('medição salva em modo avião sobrevive ao fechamento do app e sobe uma �
   await waitFor(/^125 por 85(?!.*pendente)/i);
 });
 
+test('depois da primeira medição, Registrar convida a ligar os lembretes com um toque', async () => {
+  openApp();
+  await tap(/^Registrar/, screen => shows('Registrar medição')(screen) && shows('Ligar lembretes')(screen), { search: scrollUp });
+  capture('convite-lembretes');
+  const answer = await tap('Ligar lembretes', screen => shows(ALLOW)(screen) || isGone('Ligar lembretes')(screen));
+  if (shows(ALLOW)(answer)) await tap(ALLOW, screen => isGone(ALLOW)(screen) && isGone('Ligar lembretes')(screen));
+  const times = () => [...new Set([...scheduledReminders().keys()].map(alarm => alarm.slice(-5)))].sort().join();
+  await until('os três horários estão agendados', () => times() === '08:00,14:00,20:00');
+
+  // Desligados de propósito, o convite não volta; os testes seguintes começam sem lembretes.
+  await tap(/^Ajustes/, isSwitchOn('Ativar notificações de lembrete'), { search: scrollUp });
+  await tap('Ativar notificações de lembrete', isSwitchOff('Ativar notificações de lembrete'));
+  await until('nada fica agendado', () => scheduledReminders().size === 0);
+  await tap(/^Registrar/, screen => shows('Registrar medição')(screen) && isGone('Ligar lembretes')(screen), { search: scrollUp });
+});
+
 test('reabrir sem rede, várias vezes seguidas, não trava o app', async () => {
   setAirplaneMode(true);
   await sleep(3000);
@@ -516,6 +541,8 @@ test('o número pela metade só é acusado depois de fechar o teclado', async ()
   await restartApp();
 });
 
+let isOfferAnswered = PART !== '2' && PART !== '3';
+
 /** Medições antigas, gravadas direto no servidor: longe dos lembretes que os testes seguintes conferem. */
 async function withOldReadings(run) {
   const uid = await findUid('android@example.com');
@@ -529,6 +556,12 @@ async function withOldReadings(run) {
     await admin(`${FIRESTORE}/users/${uid}/readings?documentId=antiga${index}`, { method: 'POST', body: JSON.stringify({ fields }) });
   }
   try {
+    // Na parte 1, o teste do convite já o respondeu; nas outras, ele empurraria o formulário para fora da tela.
+    if (!isOfferAnswered) {
+      await restartApp();
+      await tap('Agora não', isGone('Agora não'));
+      isOfferAnswered = true;
+    }
     await run();
   } finally {
     shell('cmd', 'uimode', 'night', 'no');
@@ -620,7 +653,7 @@ async function openKeyboard(target) {
 }
 
 for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
-  test(`com a letra ${size}, o teclado não cobre o campo em uso e nada sai da tela`, () => withOldReadings(async () => {
+  inPart(size === 'normal' ? '2' : '3')(`com a letra ${size}, o teclado não cobre o campo em uso e nada sai da tela`, () => withOldReadings(async () => {
     const problems = [];
     const checkField = (label) => {
       const field = pick(readScreen(), label).find(({ isField }) => isField);
@@ -739,7 +772,7 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
   }));
 }
 
-test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas', () => withOldReadings(async () => {
+inPart('3')('nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas', () => withOldReadings(async () => {
   await restartApp();
   await captureThemes('registrar');
   await fill('Sistólica', '188');
@@ -785,7 +818,7 @@ test('nos temas claro e escuro, o relógio e os botões do sistema aparecem em t
   assert.deepEqual(themeProblems, []);
 }));
 
-test('num celular pequeno com gestos e letra no máximo, todas as telas podem ser usadas', () => withOldReadings(async () => {
+inPart('2')('num celular pequeno com gestos e letra no máximo, todas as telas podem ser usadas', () => withOldReadings(async () => {
   const problems = [];
   const show = async (name) => {
     await sleep(1500);
@@ -869,7 +902,7 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
   }
 }));
 
-test('com o celular deitado, o que foi digitado continua e dá para terminar a medição', () => withOldReadings(async () => {
+inPart('3')('com o celular deitado, o que foi digitado continua e dá para terminar a medição', () => withOldReadings(async () => {
   const problems = [];
   const show = async (name) => {
     await sleep(1500);

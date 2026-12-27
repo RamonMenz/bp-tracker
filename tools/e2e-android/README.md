@@ -6,6 +6,7 @@ passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
 | Teste | Confere |
 |---|---|
 | A3/A3b | Medição salva em modo avião, app encerrado e reaberto ainda sem rede: continua no Histórico como pendente e sobe uma única vez quando a rede volta |
+| — | Depois da primeira medição, Registrar convida a ligar os lembretes; um toque agenda os três horários, e o convite não volta |
 | — | Sem rede, mudar os horários vale na hora, sobrevive a forçar a parada do app e sobe quando a rede volta |
 | — | O convite da segunda medição, sem resposta, some com o tempo: a medição seguinte é um registro novo |
 | — | Tocar no lembrete abre o formulário com o teclado, no primeiro do dia e nos seguintes |
@@ -25,8 +26,12 @@ passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
 | A8 | Voltar do Android depois de pular a apresentação não a reabre |
 
 Roda no GitHub, em `.github/workflows/android-e2e.yml`: na `main`, depois de um release que mexa nessas
-partes, ou à mão pela aba Actions, em qualquer branch. Não roda em PR, porque leva mais de 20 minutos (cerca de 10 quando só o teste mudou, porque o APK fica em cache). Não
-usa a EAS nem segredos. Capturas de tela e log, só com dados sintéticos, ficam anexados à execução.
+partes, ou à mão pela aba Actions, em qualquer branch. Não roda em PR, porque leva mais de 20 minutos (menos quando só
+o teste mudou, porque o APK fica em cache). Não usa a EAS nem segredos.
+
+A bateria completa corre em três emuladores ao mesmo tempo: as telas, mais demoradas, em dois, e o resto em outro. Em
+`e2e.mjs`, `test` põe um teste na parte 1, e `inPart('2')` ou `inPart('3')` nas outras. Capturas de tela e log, só com
+dados sintéticos, ficam anexados à execução.
 
 Para procurar um travamento raro na abertura, preencha `aberturas` (por exemplo, 300) na execução manual: só
 rodam o login com a primeira medição e as reaberturas sem rede, e o app travado tem as pilhas gravadas no log.
