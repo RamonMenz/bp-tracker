@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
-import { Modal, ScrollView, TextInput, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 
 import { BpNumberInput } from '@/components/bp/BpNumberInput';
+import { AppModal } from '@/components/ui/AppModal';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DialogBackdrop } from '@/components/ui/DialogBackdrop';
@@ -71,7 +72,7 @@ export function SecondMeasurementDialog({
   useRevealAboveKeyboard(area, saveRef, canSubmit);
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       aria-label="Segunda medição"
       transparent
@@ -167,6 +168,6 @@ export function SecondMeasurementDialog({
           </ScrollView>
         </Card>
       </DialogBackdrop>
-    </Modal>
+    </AppModal>
   );
 }

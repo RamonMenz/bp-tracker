@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
-import { Modal, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 
+import { AppModal } from '@/components/ui/AppModal';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { DialogBackdrop } from '@/components/ui/DialogBackdrop';
@@ -43,7 +44,7 @@ export function SecondMeasurementSummaryDialog({ visible, average, feedback, onD
   const pulsePhrase = average.pulse !== null ? `, pulso ${average.pulse} batimentos por minuto` : '';
 
   return (
-    <Modal
+    <AppModal
       visible={visible}
       aria-label="Média das duas medições"
       transparent
@@ -97,6 +98,6 @@ export function SecondMeasurementSummaryDialog({ visible, average, feedback, onD
           </ScrollView>
         </Card>
       </DialogBackdrop>
-    </Modal>
+    </AppModal>
   );
 }
