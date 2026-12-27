@@ -1,6 +1,7 @@
 import { onIdTokenChanged, signOut as firebaseSignOut, type User } from 'firebase/auth';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
+import { clearHistoryCopy, clearHistoryCopyExcept } from '@/features/readings/history-copy.repo';
 import { clearReadingOutbox, clearReadingOutboxExcept } from '@/features/readings/reading-outbox';
 import { clearLocalRemindersExcept } from '@/features/reminders/localReminders';
 import { clearExportedCsvFiles } from '@/lib/file';
@@ -75,6 +76,9 @@ function useSessionState(): UseSessionResult {
       void clearReadingOutboxExcept(nextUser.uid).catch(() => {
         logError('readings.outbox.session', new Error('Não foi possível limpar a fila da sessão anterior.'));
       });
+      void clearHistoryCopyExcept(nextUser.uid).catch(() => {
+        logError('readings.copy.session', new Error('Não foi possível limpar o Histórico da sessão anterior.'));
+      });
       setIsLoading(true);
 
       // Falha ao sincronizar o perfil não deve travar o login — o próximo
@@ -122,6 +126,11 @@ function useSessionState(): UseSessionResult {
     } catch {
       // A sessão já terminou; o que sobrar sai quando outra conta entrar.
       logError('readings.outbox.signOut', new Error('Não foi possível limpar a fila local ao sair.'), { uid });
+    }
+    try {
+      await clearHistoryCopy(uid);
+    } catch {
+      logError('readings.copy.signOut', new Error('Não foi possível limpar o Histórico local ao sair.'), { uid });
     }
   }
 

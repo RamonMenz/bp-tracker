@@ -59,7 +59,7 @@ class Phone {
   private readonly app = initializeApp({ projectId: 'demo-aferi-uso', apiKey: 'fixture' }, randomUUID());
   readonly history: ReturnType<Repository['subscribeReadings']>;
 
-  constructor(readonly uid: string, network: FlakyNetwork, disk: Map<string, string>, delay: () => number, isHistoryOpen: boolean) {
+  constructor(readonly uid: string, network: FlakyNetwork, disk: Map<string, string>, copies: Map<string, string>, delay: () => number) {
     this.firestore = initializeFirestore(this.app, {});
     connectFirestoreEmulator(this.firestore, '127.0.0.1', network.port, {
       mockUserToken: { sub: uid, user_id: uid, firebase: { sign_in_provider: 'google.com', identities: {} } },
@@ -74,8 +74,14 @@ class Phone {
       const sdk = jest.requireActual<typeof import('firebase/firestore')>('firebase/firestore');
       jest.doMock('firebase/firestore', () => sharedSdk ?? sdk);
       jest.doMock('@/services/firebase', () => ({ firestore: this.firestore }));
-      // Como no Android: o histórico chega em partes.
-      jest.doMock('@/features/readings/recent-days', () => ({ RECENT_DAYS: 35 }));
+      jest.doMock('@/features/readings/history-copy-storage', () => ({
+        historyCopyStorage: {
+          read: () => onDisk(() => copies.get(uid) ?? null),
+          write: (_uid: string, content: string) => onDisk(() => { copies.set(uid, content); }),
+          remove: () => onDisk(() => { copies.delete(uid); }),
+          owners: () => onDisk(() => [...copies.keys()]),
+        },
+      }));
       jest.doMock('@/features/readings/reading-outbox-storage', () => ({
         readingOutboxStorage: {
           getItem: (key: string) => onDisk(() => disk.get(key) ?? null),
@@ -88,11 +94,11 @@ class Phone {
       repository = require('@/features/readings/readings.repo') as Repository;
     });
     this.repo = repository;
-    this.history = this.repo.subscribeReadings(uid, (readings, isServerConfirmed, isComplete) => {
+    this.history = this.repo.subscribeReadings(uid, (readings, isServerConfirmed, older) => {
       this.visible = readings.map(({ id, note, hasPendingWrites }) => ({ id, tag: note, hasPendingWrites }));
       this.isServerConfirmed = isServerConfirmed;
-      this.isComplete = isComplete;
-    }, () => undefined, isHistoryOpen);
+      this.isComplete = older === 'none';
+    }, () => undefined);
   }
 
   track(name: string, promise: Promise<unknown>): void {
@@ -128,6 +134,7 @@ async function runScenario(seed: number): Promise<string[]> {
   const random = randomizer(seed);
   const uid = `uso-${seed}-${randomUUID().slice(0, 8)}`;
   const disk = new Map<string, string>();
+  const copies = new Map<string, string>();
   const network = await startFlakyNetwork('127.0.0.1', 8080);
   const history = new Map<string, Version[]>();
   const orphans: Version[] = [];
@@ -146,7 +153,7 @@ async function runScenario(seed: number): Promise<string[]> {
   }
 
   async function open(): Promise<void> {
-    phone = new Phone(uid, network, disk, () => random.below(4), random.next() < 0.5);
+    phone = new Phone(uid, network, disk, copies, () => random.below(4));
     const current = phone;
     current.hadTrouble = isDown;
     note('abre o app');
@@ -231,8 +238,6 @@ async function runScenario(seed: number): Promise<string[]> {
 
   async function settle(moment: string): Promise<void> {
     await reconnect();
-    // Quem estava só na tela Registrar abre o Histórico.
-    phone.history.loadAll();
     const deadline = Date.now() + SETTLE_MS;
     while (phone.pending.size > 0 || disk.size > 0 || !phone.isServerConfirmed || !phone.isComplete || phone.visible.some(({ hasPendingWrites }) => hasPendingWrites)) {
       if (Date.now() > deadline) {
@@ -244,6 +249,8 @@ async function runScenario(seed: number): Promise<string[]> {
         else problems.push(`não terminou de sincronizar (${moment})`);
         return;
       }
+      // Desce a lista até o fim, para conferir tudo.
+      phone.history.loadOlder();
       await sleep(20);
     }
   }
@@ -269,10 +276,13 @@ async function runScenario(seed: number): Promise<string[]> {
         await phone.close();
         await open();
       }
+      if (random.next() < 0.3) phone.history.loadOlder();
       if (random.next() < 0.5) await sleep(random.below(120));
     }
     note('rede volta e tudo sincroniza');
     await settle('fim');
+    // Tempo de a cópia do Histórico chegar ao disco: metade reabre com ela em dia, metade com a de antes.
+    if (random.next() < 0.5) await sleep(1200);
     note('reabre');
     await phone.close();
     await open();

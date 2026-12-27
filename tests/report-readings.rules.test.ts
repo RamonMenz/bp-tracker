@@ -128,6 +128,21 @@ describe('getReadingsForReport no emulador — período e omissões', () => {
   });
 });
 
+it('histórico longo chega inteiro, em ordem e sem repetição, mesmo com horários iguais', async () => {
+  const count = 450;
+  await testEnv.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore();
+    // Uma a cada três dividem o mesmo instante.
+    await Promise.all(Array.from({ length: count }, (_, index) => setDoc(
+      doc(db, `${READINGS_PATH}/longa${String(index).padStart(3, '0')}`),
+      readingDoc(new Date(Date.UTC(2026, 9, 9) + Math.floor(index / 3) * 3_600_000).toISOString(), 120, 80),
+    )));
+  });
+
+  const ids = (await getReadingsForReport(ALICE, RANGE)).readings.map(({ id }) => id).filter((id) => id.startsWith('longa'));
+  expect(ids).toEqual(Array.from({ length: count }, (_, index) => `longa${String(index).padStart(3, '0')}`));
+});
+
 describe('getReadingsForReport no emulador — retrato congelado (PDF-20)', () => {
   it('alterações feitas por outro aparelho DEPOIS da leitura não mudam o retrato; nova geração as incorpora', async () => {
     const firstSnapshot = await getReadingsForReport(ALICE, RANGE);

@@ -290,6 +290,54 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await page.getByRole('button', { name: /^118 por 76/ }).waitFor();
     }));
 
+  test('O Histórico traz as medições antigas conforme se desce a lista, e as guarda no navegador', () =>
+    withSignedInPage('rolagem', async ({ context, page, uid }) => {
+      const total = 400;
+      const integer = value => ({ integerValue: String(value) });
+      const writes = Array.from({ length: total }, (_, index) => {
+        const isOldest = index === total - 1;
+        const at = { timestampValue: new Date(Date.now() - (index + 1) * 8 * 3_600_000).toISOString() };
+        return { update: { name: `projects/demo-aferi-e2e/databases/(default)/documents/users/${uid}/readings/longa${index}`, fields: {
+          systolic: integer(isOldest ? 199 : 110 + (index % 40)), diastolic: integer(isOldest ? 119 : 70 + (index % 20)), pulse: { nullValue: null },
+          note: { nullValue: null }, source: { stringValue: 'manual' }, measuredAt: at, createdAt: at } } };
+      });
+      await admin(`${FIRESTORE}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
+
+      // Com a conta ainda vazia, o app já escuta o histórico inteiro.
+      await page.reload();
+      const oldest = page.getByRole('button', { name: /^199 por 119/ });
+      const scrollUntil = async (target, limit = 200) => {
+        for (let step = 0; step < limit && (await target.count()) === 0; step += 1) {
+          await page.mouse.wheel(0, 1500);
+          await page.waitForTimeout(50);
+        }
+        assert.equal(await target.count(), 1, `depois de descer a lista, aparece ${target}`);
+      };
+      await openTab(page, 'Histórico');
+      await rows(page).first().waitFor();
+      const box = page.viewportSize();
+      await page.mouse.move(box.width / 2, box.height / 2);
+
+      // Nada além do recente foi pedido: sem rede, a lista acaba antes e diz por quê.
+      await context.setOffline(true);
+      await context.route(/127\.0\.0\.1:8080/, route => route.abort('internetdisconnected'));
+      await scrollUntil(page.getByText('elas aparecem aqui quando a conexão voltar'));
+      assert.equal(await oldest.count(), 0);
+
+      await context.unroute(/127\.0\.0\.1:8080/);
+      await context.setOffline(false);
+      await scrollUntil(oldest);
+      await page.mouse.wheel(0, 1500);
+      await page.getByText(/medições mais antigas/).waitFor({ state: 'detached' });
+
+      // Reaberto sem servidor, desce até o fim com o que ficou no navegador.
+      await context.route(/127\.0\.0\.1:8080/, route => route.abort('internetdisconnected'));
+      await page.reload();
+      await rows(page).first().waitFor();
+      await page.mouse.move(box.width / 2, box.height / 2);
+      await scrollUntil(oldest);
+    }));
+
   test('Corrigir uma medição não leva os valores da que foi aberta antes', () =>
     withSignedInPage('edicao', async ({ page, uid }) => {
       const systolic = page.getByLabel('Sistólica', { exact: true }).filter({ visible: true });

@@ -214,6 +214,7 @@ export function useReportPdf(): UseReportPdfResult {
     setState({ owner: uid, stage: 'preparing', error: null, review: null });
 
     try {
+      console.warn('TEMPO inicio');
       const pipeline = await withDeadline(reportPdfPlatform.loadPipeline(), deadline);
 
       if (!isCurrent()) {
@@ -234,7 +235,9 @@ export function useReportPdf(): UseReportPdfResult {
         return false;
       }
 
+      console.warn(`TEMPO pdf lido ${snapshot.readings.length}`);
       const built = pipeline.buildModel(snapshot, periodResult.period);
+      console.warn('TEMPO pdf modelo');
 
       if (!built.ok) {
         const error =
@@ -274,6 +277,7 @@ export function useReportPdf(): UseReportPdfResult {
         return false;
       }
 
+      console.warn('TEMPO pdf pronto');
       const preview = reportPdfPlatform.openPreview(pdf);
       pdfRef.current = pdf;
       previewRef.current = preview;

@@ -199,7 +199,7 @@ describe('EditReadingScreen — medição indisponível', () => {
   });
 
   it('não diz que a medição sumiu enquanto as mais antigas ainda estão chegando', async () => {
-    useReadings.mockReturnValue({ readings: [], isLoading: false, isLoadingOlder: true, error: null });
+    useReadings.mockReturnValue({ readings: [], isLoading: false, older: 'more', loadOlder: jest.fn(), error: null });
 
     await render(<EditReadingScreen />);
 

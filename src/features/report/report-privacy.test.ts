@@ -43,7 +43,6 @@ jest.mock('firebase/firestore', () => ({
   getDocs: jest.fn(),
   // Nem a cópia do aparelho responde: é o prazo da preparação inteira que se estoura.
   getDocsFromCache: () => new Promise(() => undefined),
-  getDocsFromServer: () => new Promise(() => undefined),
   limit: (count: number) => count,
   query: jest.fn((path: string) => path),
   orderBy: jest.fn(() => 'orderBy'),
@@ -54,6 +53,7 @@ jest.mock('firebase/firestore', () => ({
   updateDoc: jest.fn(),
   deleteDoc: jest.fn(),
   serverTimestamp: () => 'SERVER-TIME',
+  Timestamp: class {},
 }));
 jest.mock('./report-pdf-platform', () => ({
   reportPdfPlatform: { isAvailable: true, loadPipeline: jest.fn(), deliver: jest.fn(), openPreview: jest.fn() },
@@ -97,9 +97,11 @@ function validDoc(isoInstant: string, systolic: number, diastolic: number, note:
 }
 
 function serverReturns(docs: ReturnType<typeof documentOf>[]): void {
-  mockGetDocs.mockResolvedValue({ docs, metadata: { fromCache: false, hasPendingWrites: false } } as unknown as Awaited<
+  const answer = (found: typeof docs) => ({ docs: found, metadata: { fromCache: false, hasPendingWrites: false } }) as unknown as Awaited<
     ReturnType<typeof getDocs>
-  >);
+  >;
+  // Tudo no primeiro trecho; os seguintes vêm vazios.
+  mockGetDocs.mockReset().mockResolvedValue(answer([])).mockResolvedValueOnce(answer(docs));
 }
 
 /** Tudo que saiu para o coletor e para o console, serializado — inclusive mensagem e pilha. */
