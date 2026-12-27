@@ -209,17 +209,15 @@ describe('sem internet', () => {
 
     jest.useFakeTimers();
     try {
-      let saved!: Promise<boolean>;
-      await act(() => { saved = first.result.current.updateReminderTimes(['09:00']); });
+      await act(() => { expect(first.result.current.updateReminderTimes(['09:00'])).toBe(true); });
+      expect(first.result.current).toMatchObject({ settings: { reminderTimes: ['09:00'] }, isSaving: false });
       await act(() => jest.advanceTimersByTime(3999));
-      expect(first.result.current).toMatchObject({ isSaving: true, isAwaitingServer: false });
-      expect([...stored.keys()]).toEqual(['reminder-08:00']);
-      await act(async () => { jest.advanceTimersByTime(1); expect(await saved).toBe(true); });
-      expect(first.result.current).toMatchObject({ isSaving: false, isAwaitingServer: true, error: null });
+      expect(first.result.current.isAwaitingServer).toBe(false);
+      await act(() => jest.advanceTimersByTime(1));
+      expect(first.result.current).toMatchObject({ isAwaitingServer: true, error: null });
 
-      // A segunda mudança já sabe que não há resposta: não espera de novo.
-      await act(() => { saved = first.result.current.updateReminderTimes(['10:00']); });
-      await act(async () => { jest.advanceTimersByTime(1); expect(await saved).toBe(true); });
+      await act(() => { first.result.current.updateReminderTimes(['10:00']); });
+      expect(first.result.current.isAwaitingServer).toBe(true);
     } finally {
       jest.useRealTimers();
     }
@@ -238,6 +236,25 @@ describe('sem internet', () => {
     await act(async () => confirm());
     await waitFor(() => expect(result.current.isAwaitingServer).toBe(false));
     expect([...stored.keys()]).toEqual(['reminder-10:00']);
+  });
+
+  it('mudanças seguidas: a resposta atrasada da primeira não desfaz a segunda', async () => {
+    const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
+    await openSession(ALICE);
+    await act(() => setReminderSettings(ALICE.uid, ['08:00', '14:00', '20:00']));
+    const replies: { resolve: () => void; reject: (error: Error) => void }[] = [];
+    jest.mocked(writeReminderSettings).mockImplementation(
+      () => new Promise((resolve, reject) => { replies.push({ resolve, reject }); }),
+    );
+
+    await act(() => { result.current.updateReminderTimes(['14:00', '20:00']); });
+    await act(() => { result.current.updateReminderTimes(['14:00']); });
+    await act(async () => replies[0].reject(new Error('Falha da primeira.')));
+    expect(result.current).toMatchObject({ settings: { reminderTimes: ['14:00'] }, error: null });
+
+    await act(async () => replies[1].resolve());
+    await waitFor(() => expect([...stored.keys()]).toEqual(['reminder-14:00']));
+    expect(result.current).toMatchObject({ settings: { reminderTimes: ['14:00'] }, isAwaitingServer: false, error: null });
   });
 
   it('abrir sem rede mostra as preferências reais, e medir ainda dispensa o próximo aviso', async () => {
@@ -263,14 +280,7 @@ describe('sem internet', () => {
     let reject!: (error: Error) => void;
     jest.mocked(writeReminderSettings).mockImplementationOnce(() => new Promise((_resolve, fail) => { reject = fail; }));
 
-    jest.useFakeTimers();
-    try {
-      let saved!: Promise<boolean>;
-      await act(() => { saved = result.current.updateReminderTimes(['09:00']); });
-      await act(async () => { jest.advanceTimersByTime(4000); await saved; });
-    } finally {
-      jest.useRealTimers();
-    }
+    await act(() => { result.current.updateReminderTimes(['09:00']); });
     expect(result.current.settings?.reminderTimes).toEqual(['09:00']);
     await act(async () => reject(new Error('Sem permissão para salvar. Faça login novamente.')));
     await waitFor(() => expect(result.current.settings?.reminderTimes).toEqual(['08:00']));
@@ -301,6 +311,27 @@ it('mantém a preferência desligada quando a permissão é negada', async () =>
   expect(writeReminderSettings).not.toHaveBeenCalled();
   expect(result.current.error).toMatch(/Permita as notificações/);
   expect(stored.size).toBe(0);
+});
+
+it('num aparelho sem permissão, avisa que os lembretes ligados não tocam e os agenda depois de permitir', async () => {
+  jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(undetermined);
+  const { result } = await renderHook(useTestSession, { wrapper: Wrapper });
+  await openSession(ALICE);
+  await act(() => setReminderSettings(ALICE.uid, ['08:00'], false));
+  expect(result.current.areRemindersBlocked).toBe(false);
+
+  await act(() => setReminderSettings(ALICE.uid, ['08:00']));
+  await waitFor(() => expect(result.current.areRemindersBlocked).toBe(true));
+  expect(result.current.error).toBeNull();
+  expect(Notifications.requestPermissionsAsync).not.toHaveBeenCalled();
+
+  jest.mocked(Notifications.requestPermissionsAsync).mockImplementation(async () => {
+    jest.mocked(Notifications.getPermissionsAsync).mockResolvedValue(granted);
+    return granted;
+  });
+  await act(() => result.current.allowReminders());
+  await waitFor(() => expect(result.current.areRemindersBlocked).toBe(false));
+  expect([...stored.keys()]).toEqual(['reminder-08:00']);
 });
 
 it('limpa horários da conta anterior antes de receber os da nova conta', async () => {

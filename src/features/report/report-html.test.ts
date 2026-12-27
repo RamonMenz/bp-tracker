@@ -8,7 +8,7 @@ import { CONTINUATION_MARK, CONTINUES_MARK } from '@/lib/report/report-table';
 import { buildReportHtml, escapeHtml } from './report-html';
 
 /**
- * Template HTML do Android (expo-print). Os testes conferem o TEXTO do HTML gerado a partir do
+ * Template HTML do Android (módulo de impressão). Os testes conferem o TEXTO do HTML gerado a partir do
  * modelo real; a renderização real no WebView do aparelho não é exercitada aqui (ver
  * report-html.chromium.test.ts, aproximação em Chromium, e docs/pdf-android.md).
  */

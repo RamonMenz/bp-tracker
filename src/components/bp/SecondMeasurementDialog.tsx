@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { Modal, ScrollView, TextInput, View } from 'react-native';
 
 import { BpNumberInput } from '@/components/bp/BpNumberInput';
@@ -8,6 +8,7 @@ import { DialogBackdrop } from '@/components/ui/DialogBackdrop';
 import { focusOnWeb } from '@/components/ui/focusOnWeb';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Text } from '@/components/ui/Text';
+import { useRevealAboveKeyboard } from '@/components/ui/useRevealAboveKeyboard';
 import { computeBpFieldErrors, isBpPairValid } from '@/features/readings/reading-field-errors';
 import { DIASTOLIC_MAX, DIASTOLIC_MIN, PULSE_MAX, PULSE_MIN, SYSTOLIC_MAX, SYSTOLIC_MIN } from '@/features/readings/reading.schema';
 
@@ -64,6 +65,11 @@ export function SecondMeasurementDialog({
   // os obrigatórios — seria rejeitado pelo schema Zod adiante de qualquer forma.
   const canSubmit = isBpPairValid(values, fieldErrors) && fieldErrors.pulse === null;
 
+  const scrollRef = useRef<ScrollView>(null);
+  const contentRef = useRef<View>(null);
+  const area = useMemo(() => ({ scroll: scrollRef, content: contentRef }), []);
+  useRevealAboveKeyboard(area, saveRef, canSubmit);
+
   return (
     <Modal
       visible={visible}
@@ -78,7 +84,12 @@ export function SecondMeasurementDialog({
         <Card accessibilityViewIsModal elevation="flat" className="w-full max-w-[420px]" style={{ maxHeight: '92%' }}>
           {/* Com zoom ou fonte ampliada o conteúdo passa da altura da tela: sem rolagem, os botões
               ficariam fora de alcance (CLAUDE.md §4.7). */}
-          <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ gap: 16 }}>
+          <ScrollView
+            ref={scrollRef}
+            innerViewRef={contentRef as RefObject<View>}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: 16 }}
+          >
             <View className="gap-1">
               <Text variant="sectionHeader" accessibilityRole="header">Segunda medição</Text>
               <Text variant="caption">

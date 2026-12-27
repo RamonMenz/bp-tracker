@@ -1,0 +1,21 @@
+import groovy.json.JsonSlurper
+
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'expo.modules.aferireminders'
+version = '0.1.0'
+android {
+  namespace 'expo.modules.aferireminders'
+  defaultConfig { versionCode 1; versionName '0.1.0' }
+}
+dependencies {
+  // O app já leva o expo-notifications: aqui ele só é preciso para compilar, na mesma versão instalada.
+  if (findProject(':expo-notifications') != null) {
+    compileOnly project(':expo-notifications')
+  } else {
+    def installed = new JsonSlurper().parse(new File(rootDir, '../node_modules/expo-notifications/package.json'))
+    compileOnly "host.exp.exponent:expo.modules.notifications:${installed.version}"
+  }
+}

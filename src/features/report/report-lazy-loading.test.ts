@@ -74,18 +74,18 @@ describe('carregamento sob demanda do relatório PDF (PDF-01)', () => {
   });
 });
 
-describe('expo-print só no caminho Android, carregado sob demanda', () => {
+describe('módulo de impressão só no caminho Android, carregado sob demanda', () => {
   const WEB_REACHABLE = [
     'src/features/report/report-pdf-platform.web.ts',
     'src/features/report/report-pdf-pipeline.ts',
     'src/features/report/render-report-pdf.ts',
   ];
 
-  it('expo-print é importado só pelo pipeline de impressão', () => {
-    expect(FILES.filter((file) => STATIC_IMPORT('expo-print').test(file.source)).map((file) => file.path)).toEqual([
+  it('o módulo de impressão é importado só pelo pipeline', () => {
+    expect(FILES.filter((file) => STATIC_IMPORT('./report-printer').test(file.source)).map((file) => file.path)).toEqual([
       'src/features/report/report-print-pipeline.ts',
     ]);
-    expect(FILES.filter((file) => DYNAMIC_IMPORT('expo-print').test(file.source)).map((file) => file.path)).toEqual([]);
+    expect(FILES.filter((file) => DYNAMIC_IMPORT('./report-printer').test(file.source)).map((file) => file.path)).toEqual([]);
   });
 
   it('o pipeline de impressão só é alcançado por import() no adaptador nativo', () => {
@@ -100,11 +100,11 @@ describe('expo-print só no caminho Android, carregado sob demanda', () => {
     expect(dynamicUsers.map((file) => file.path)).toEqual(['src/features/report/report-pdf-platform.native.ts']);
   });
 
-  it.each(WEB_REACHABLE)('%s (caminho Web) não referencia expo-print, o pipeline de impressão nem o template', (path) => {
+  it.each(WEB_REACHABLE)('%s (caminho Web) não referencia o módulo nem o pipeline de impressão nem o template', (path) => {
     const source = FILES.find((file) => file.path === path)?.source;
 
     expect(source).toBeDefined();
-    expect(source).not.toMatch(/expo-print|report-print-pipeline|report-html|report-pdf-files/);
+    expect(source).not.toMatch(/report-printer|report-print-pipeline|report-html|report-pdf-files/);
   });
 
   it.each([

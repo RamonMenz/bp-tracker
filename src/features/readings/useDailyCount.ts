@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 
 import { countLastSevenDays, type DailyCount } from '@/lib/daily-count';
 
-import { useRecentReadings } from './useReadings';
+import { useReadings } from './useReadings';
 import { useToday } from './useToday';
 
 /**
@@ -11,7 +11,7 @@ import { useToday } from './useToday';
  * "ainda não carregou" seria informação falsa.
  */
 export function useDailyCount(): DailyCount[] | null {
-  const { readings, isServerConfirmed, error } = useRecentReadings();
+  const { readings, isServerConfirmed, error } = useReadings();
   const today = useToday();
 
   return useMemo(() => {

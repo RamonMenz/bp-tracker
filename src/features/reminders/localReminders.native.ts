@@ -1,21 +1,33 @@
+import { requireNativeModule } from 'expo';
+import Constants from 'expo-constants';
 import * as Notifications from 'expo-notifications';
 import { Linking, Platform } from 'react-native';
 
 import { logError } from '@/lib/logger';
 import type { PlannedAlarm } from '@/lib/reminder-plan';
 
+import { RemindersBlockedError } from './reminders-blocked';
+
 const REMINDER_IDENTIFIER_PREFIX = 'reminder-';
 const ANDROID_CHANNEL_ID = 'reminders';
 export const RECORD_DEEPLINK = 'bptracker://record';
 
-const PERMISSION_DENIED_MESSAGE = 'Permita as notificações de lembrete nas configurações do aparelho.';
 const GENERIC_MESSAGE = 'Não foi possível atualizar os lembretes neste aparelho.';
 const ALARM_SETTINGS_ACTION = 'android.settings.REQUEST_SCHEDULE_EXACT_ALARM';
-const FIRST_ANDROID_WITH_ALARM_PERMISSION = 31;
+const NOTIFICATION_SETTINGS_ACTION = 'android.settings.APP_NOTIFICATION_SETTINGS';
+const PACKAGE_EXTRA = 'android.provider.extra.APP_PACKAGE';
 
-/** Sem essa permissão, o Android 12+ pode atrasar os avisos para economizar bateria. */
-export const hasExactAlarmSettings =
-  Platform.OS === 'android' && Number(Platform.Version) >= FIRST_ANDROID_WITH_ALARM_PERMISSION;
+/** Sem a permissão de alarmes, o Android 12+ pode atrasar os avisos para economizar bateria. */
+export function canAndroidDelayReminders(): boolean {
+  if (Platform.OS !== 'android') return false;
+  try {
+    // Módulo do próprio app (`native-modules/aferi-reminders`).
+    return !requireNativeModule<{ canScheduleExactAlarms: () => boolean }>('AferiReminders').canScheduleExactAlarms();
+  } catch (error) {
+    logError('reminders.exact-alarms', error);
+    return false;
+  }
+}
 
 let scheduleQueue = Promise.resolve();
 
@@ -63,19 +75,19 @@ export async function requestLocalReminderPermission(): Promise<void> {
       ? current
       : await Notifications.requestPermissionsAsync();
     if (!permission.granted || !isChannelEnabled) {
-      throw new Error(PERMISSION_DENIED_MESSAGE);
+      throw new RemindersBlockedError();
     }
   } catch (error) {
-    if (error instanceof Error && error.message === PERMISSION_DENIED_MESSAGE) throw error;
+    if (error instanceof RemindersBlockedError) throw error;
     throw new Error(GENERIC_MESSAGE);
   }
 }
 
-export async function openExactAlarmSettings(): Promise<void> {
+async function openAndroidSettings(...intent: Parameters<typeof Linking.sendIntent>): Promise<void> {
   try {
-    await Linking.sendIntent(ALARM_SETTINGS_ACTION);
+    await Linking.sendIntent(...intent);
   } catch {
-    // Nem todo fabricante expõe a lista de alarmes; a tela do app leva à mesma permissão.
+    // Nem todo fabricante expõe estas telas; a tela do app leva à mesma permissão.
     try {
       await Linking.openSettings();
     } catch (error) {
@@ -83,6 +95,29 @@ export async function openExactAlarmSettings(): Promise<void> {
       throw new Error('Não foi possível abrir as configurações do aparelho.');
     }
   }
+}
+
+export function openExactAlarmSettings(): Promise<void> {
+  return openAndroidSettings(ALARM_SETTINGS_ACTION);
+}
+
+/** Pergunta uma vez; quando o Android não deixa mais perguntar, abre a tela em que se libera. */
+export async function allowLocalReminders(): Promise<void> {
+  let isAnswered = false;
+  try {
+    const isChannelEnabled = await ensureChannel();
+    const { granted, canAskAgain } = await Notifications.getPermissionsAsync();
+    if (isChannelEnabled && !granted && canAskAgain) {
+      await Notifications.requestPermissionsAsync();
+      isAnswered = true;
+    }
+  } catch (error) {
+    logError('reminders.allow', error);
+  }
+  if (isAnswered) return;
+  await openAndroidSettings(NOTIFICATION_SETTINGS_ACTION, [
+    { key: PACKAGE_EXTRA, value: Constants.expoConfig?.android?.package ?? '' },
+  ]);
 }
 
 /**
@@ -120,7 +155,7 @@ export function syncLocalReminders(uid: string, alarms: readonly PlannedAlarm[])
       const isChannelEnabled = await ensureChannel();
       const permission = await Notifications.getPermissionsAsync();
       if (!permission.granted || !isChannelEnabled) {
-        throw new Error(PERMISSION_DENIED_MESSAGE);
+        throw new RemindersBlockedError();
       }
 
       // Os gatilhos repetem no horário local do aparelho. O identificador estável
@@ -139,7 +174,7 @@ export function syncLocalReminders(uid: string, alarms: readonly PlannedAlarm[])
         });
       }
     } catch (error) {
-      if (error instanceof Error && error.message === PERMISSION_DENIED_MESSAGE) throw error;
+      if (error instanceof RemindersBlockedError) throw error;
       throw new Error(GENERIC_MESSAGE);
     }
   });

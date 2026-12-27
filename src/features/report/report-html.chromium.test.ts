@@ -12,7 +12,7 @@ import { A4_HEIGHT_PT, A4_WIDTH_PT, buildReportHtml } from './report-html';
 
 /**
  * APROXIMAÇÃO — NÃO equivale ao motor do Android. Renderiza o HTML do template no Chromium do
- * Playwright (`page.pdf`) e confere o PDF com o poppler. O `expo-print` usa o WebView do sistema
+ * Playwright (`page.pdf`) e confere o PDF com o poppler. O app usa o WebView do sistema
  * (`createPrintDocumentAdapter`), cuja versão, fontes e suporte a `@page` dependem do aparelho:
  * este teste só pega erros de template (conteúdo, escape, quebras grosseiras, rede), não valida o
  * Android. Ver docs/pdf-android.md.
