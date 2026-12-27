@@ -37,6 +37,7 @@ const decode = value => value
   .replaceAll('&quot;', '"').replaceAll('&apos;', "'").replaceAll('&lt;', '<').replaceAll('&gt;', '>').replaceAll('&amp;', '&');
 
 const ANR_DIALOG = /isn't responding$/;
+const APP_ANR_DIALOG = /^Aferi isn't responding$/;
 let anrCount = 0;
 // O uiautomator só lê a tela depois de 1 s sem mudança.
 let busyReads = 0;
@@ -62,8 +63,10 @@ function readScreen() {
   const has = target => elements.find(({ names }) => names.some(name => matches(name, target)));
   const wait = has(ANR_DIALOG) && has('Wait');
   if (!wait) return elements;
-  anrCount += 1;
-  report(`# ANR ${anrCount}: ${has(ANR_DIALOG).names.join(' ')}`);
+  // Nos Androids mais novos, quem trava é a tela inicial do emulador: o aviso é respondido, mas não conta.
+  const isFromApp = has(APP_ANR_DIALOG) !== undefined;
+  if (isFromApp) anrCount += 1;
+  report(`# ANR ${isFromApp ? anrCount : 'de fora do app'}: ${has(ANR_DIALOG).names.join(' ')}`);
   shell('input', 'tap', String(wait.x), String(wait.y));
   return [];
 }
@@ -202,6 +205,7 @@ let hasStuckReport = false;
 const SDK = Number(shell('getprop', 'ro.build.version.sdk'));
 const ANDROID_11 = 30;
 const ANDROID_12 = 31;
+const ANDROID_13 = 33;
 
 function setAirplaneMode(isOn) {
   if (SDK >= ANDROID_11) return shell('cmd', 'connectivity', 'airplane-mode', isOn ? 'enable' : 'disable');
@@ -558,6 +562,19 @@ async function withOldReadings(run) {
   try {
     // Na parte 1, o teste do convite já o respondeu; nas outras, ele empurraria o formulário para fora da tela.
     if (!isOfferAnswered) {
+      shell('settings', 'put', 'system', 'font_scale', '2.0');
+      try {
+        await restartApp();
+        const screen = await waitFor('Ligar lembretes');
+        capture('convite-letra-2.0');
+        const heightOf = label => Math.max(0, ...pick(screen, label).filter(({ text }) => text).map(({ top, bottom }) => bottom - top));
+        const [line, offer] = [heightOf('Agora não'), heightOf('Ligar lembretes')];
+        report(`# convite com a letra no máximo: ${offer} px de texto, em linhas de ${line} px`);
+        assert.ok(line > 0 && offer > 0, 'os dois textos do convite são lidos');
+        assert.ok(offer < line * 1.5, 'com a letra no máximo, "Ligar lembretes" cabe numa linha, sem partir a palavra');
+      } finally {
+        shell('settings', 'put', 'system', 'font_scale', '1.0');
+      }
       await restartApp();
       await tap('Agora não', isGone('Agora não'));
       isOfferAnswered = true;
@@ -1051,8 +1068,11 @@ test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app 
 
 test('com as notificações bloqueadas no Android, Registrar avisa e leva a permitir', async () => {
   const MASTER = /^(All Aferi notifications|Show notifications)/i;
-  // Bloqueado, o Android esconde os canais do app.
-  const isAllowed = shows(/^Lembretes de medição/);
+  // A resposta é do sistema: a tela muda de um Android para outro, e no 16 nem lista os canais ao abrir.
+  const isAllowed = () => (SDK >= ANDROID_13
+    ? /POST_NOTIFICATIONS: granted=true/.test(shell('dumpsys', 'package', PACKAGE))
+    : !/ignore/.test(shell('cmd', 'appops', 'get', PACKAGE, 'POST_NOTIFICATION')));
+  assert.ok(isAllowed(), 'as notificações começam permitidas');
   openApp();
   await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
   await turnRemindersOn();
@@ -1060,7 +1080,7 @@ test('com as notificações bloqueadas no Android, Registrar avisa e leva a perm
   const planned = [...scheduledReminders().keys()];
   shell('am', 'start', '-a', 'android.settings.APP_NOTIFICATION_SETTINGS', '--es', 'android.provider.extra.APP_PACKAGE', PACKAGE);
   await waitFor(MASTER);
-  await tap(MASTER, screen => shows(MASTER)(screen) && !isAllowed(screen));
+  await tap(MASTER, screen => shows(MASTER)(screen) && !isAllowed());
 
   openApp();
   // Ajustes mostra o mesmo aviso: só o título diz em que tela se está.
