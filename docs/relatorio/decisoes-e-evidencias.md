@@ -1508,3 +1508,16 @@ Branch `feat/lembrar-em-30-min`, a partir de `feat/grafico-no-tempo-certo`.
 | ID | Decisão | Motivo |
 |---|---|---|
 | D-100 | **A Vercel publica só a `main` e a `staging`** (`git.deploymentEnabled` em `vercel.json`). Aprovado pelo autor. As branches criadas antes desta mudança seguem a regra antiga até recebê-la | O limite gratuito de 100 publicações por dia estourou em 27/12, e com ele estourado uma atualização da `main` pode não ir ao ar |
+
+## Entradas de 27/12/2026 — observação da medição
+
+Branch `feat/varredura-das-telas`, a partir da `staging` em `c502533`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-101 | **A observação usa a largura toda:** no formulário, abaixo do pulso; no Histórico, abaixo do selo e sem corte. Troca a escolha anterior de pôr a observação ao lado do pulso. Escolha do assistente | A observação aceita 280 letras, mas o campo tinha 141 px numa tela de 360 px, e o Histórico cortava o texto em uma linha: para ler o resto era preciso abrir a edição. Com "Pulso e observação" aberto, o formulário fica mais alto; fechado, não muda |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-275 | **Varredura visual da Web:** Registrar, Histórico, Ajustes, edição, exclusão, CSV, PDF e boas-vindas, em 390 px no claro e no escuro, e com zoom de 200%. As três abas também em 1280 px, sem zoom. Nenhuma tela em branco ou quebrada; o defeito achado foi o da observação | Capturas não versionadas. O teste "observação longa…" em `tools/e2e-web/e2e.mjs` falha com o formulário antigo e com o Histórico antigo, separadamente, e passa com os dois novos. Web: 27 de 27. Alvos de toque: nenhum abaixo de 48×48 |
+| E-276 | **Bateria completa nos Androids 17 e 14:** 26 de 26 em cada um, inclusive com a letra no máximo e o teclado aberto | Execuções 52185503617 (Android 17) e 52185506301 (Android 14) |
