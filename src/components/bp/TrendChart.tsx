@@ -233,13 +233,14 @@ function PeriodAverageLine({ average, days }: PeriodAverageLineProps) {
     <View
       accessible
       accessibilityLabel={`Média dos últimos ${days} dias: ${average.systolic} por ${average.diastolic} milímetros de mercúrio, ${count}`}
-      className="flex-row flex-wrap items-baseline gap-x-1.5"
     >
-      <Text variant="body">Média do período:</Text>
-      <Text variant="body" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>
-        {average.systolic}/{average.diastolic}
+      <Text variant="body">
+        Média do período:{' '}
+        <Text variant="body" style={{ fontWeight: '700', fontVariant: ['tabular-nums'] }}>
+          {average.systolic}/{average.diastolic} mmHg
+        </Text>
       </Text>
-      <Text variant="caption">mmHg · {count}</Text>
+      <Text variant="caption">{count}</Text>
     </View>
   );
 }

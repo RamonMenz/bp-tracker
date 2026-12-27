@@ -34,7 +34,7 @@ async function shownLabels(width: number, days: '7 dias' | '30 dias'): Promise<s
 test('mostra e anuncia a média do período escolhido', async () => {
   await render(<TrendChart trend7d={points(1)} trend30d={points(30)} average7d={average7d} average30d={average30d} isLoading={false} />);
   expect(screen.getByLabelText('Média dos últimos 7 dias: 128 por 82 milímetros de mercúrio, 1 medição')).toBeTruthy();
-  expect(screen.getByText('128/82')).toBeTruthy();
+  expect(screen.getByText('128/82 mmHg')).toBeTruthy();
 
   await fireEvent.press(screen.getByLabelText('Ver tendência dos últimos 30 dias'));
   expect(screen.getByLabelText('Média dos últimos 30 dias: 131 por 84 milímetros de mercúrio, 74 medições')).toBeTruthy();
