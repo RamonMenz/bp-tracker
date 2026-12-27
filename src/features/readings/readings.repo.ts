@@ -293,6 +293,7 @@ export function subscribeReadings(
     query(collection(firestore, readingsCollectionPath(uid)), orderBy('measuredAt', 'desc')),
     { includeMetadataChanges: true },
     snapshot => {
+      console.warn(`TEMPO aviso n=${snapshot.size} doAparelho=${snapshot.metadata.fromCache}`);
       for (const { doc: changed } of snapshot.docChanges({ includeMetadataChanges: true })) known.delete(changed.id);
       const readings: ReadingListItem[] = [];
       for (const document of snapshot.docs) {
