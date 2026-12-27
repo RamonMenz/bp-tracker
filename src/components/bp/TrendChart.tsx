@@ -6,7 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import { TrendingUpIcon } from '@/components/ui/icons';
-import type { PeriodAverage, TrendPoint, TrendWindow } from '@/features/readings/useReadingsTrend';
+import type { PeriodAverage, TrendDay, TrendWindow } from '@/features/readings/useReadingsTrend';
 // react-native-gifted-charts, não victory-native: para uma linha dupla simples (sistólica +
 // diastólica) ela pede só SVG + gradiente (ambos padrão em projeto Expo, via expo-linear-gradient
 // + react-native-svg). victory-native (XL) exige @shopify/react-native-skia como peer — um runtime
@@ -16,8 +16,9 @@ import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
 export interface TrendChartProps {
-  trend7d: TrendPoint[];
-  trend30d: TrendPoint[];
+  /** Um item por dia do período, também os sem medição; vazio se não houver nenhuma. */
+  trend7d: TrendDay[];
+  trend30d: TrendDay[];
   average7d: PeriodAverage | null;
   average30d: PeriodAverage | null;
   isLoading: boolean;
@@ -43,6 +44,8 @@ const X_LABEL_WIDTH = 36;
 const X_LABEL_HEIGHT = 18;
 
 const SECTION_COUNT = 4;
+/** Comprimento do traço e do espaço, na linha e na legenda. */
+const DIASTOLIC_DASH = [6, 3];
 
 /**
  * Faixa do eixo Y colada nos dados, com uma folga de 10 mmHg de cada lado arredondada na dezena.
@@ -51,8 +54,10 @@ const SECTION_COUNT = 4;
  * cima do gráfico, com a metade de baixo vazia — a variação, que é a única coisa que o gráfico
  * existe para mostrar, vira uma linha quase reta.
  */
-function computeAxisRange(points: TrendPoint[]): { yAxisOffset: number; maxValue: number } {
-  const values = points.flatMap((point) => [point.averageSystolic, point.averageDiastolic]);
+function computeAxisRange(points: TrendDay[]): { yAxisOffset: number; maxValue: number } {
+  const values = points
+    .flatMap((point) => [point.averageSystolic, point.averageDiastolic])
+    .filter((value) => value !== null);
 
   if (values.length === 0) {
     return { yAxisOffset: 0, maxValue: 200 };
@@ -162,6 +167,9 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
         </View>
       ) : (
         <View
+          // Sem chave própria, o React reaproveita a View de "carregando", e o react-native-web só mede a
+          // largura de quem já nasce com onLayout: o gráfico ficava em branco.
+          key="grafico"
           accessible
           accessibilityLabel={accessibilityLabel}
           accessibilityRole="image"
@@ -174,8 +182,10 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
         >
           {plotWidth > 0 ? (
             <LineChart
-              data={points.map((point, index) => ({ value: point.averageSystolic, label: xLabelFor(index) }))}
-              data2={points.map((point) => ({ value: point.averageDiastolic }))}
+              data={points.map((point, index) => ({ value: point.averageSystolic ?? undefined, label: xLabelFor(index) }))}
+              data2={points.map((point) => ({ value: point.averageDiastolic ?? undefined }))}
+              // Liga os dias medidos por cima dos sem medição, mas não passa do primeiro nem do último.
+              extrapolateMissingValues={false}
               spacing={pointSpacing}
               yAxisOffset={yAxisOffset}
               maxValue={maxValue - yAxisOffset}
@@ -191,7 +201,9 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
               dataPointsRadius={3.5}
               dataPointsColor={palette.primary}
               dataPointsColor2={palette.muted}
-              curved
+              // Traço diferente, além da cor, como no PDF. As linhas são retas porque a curva passava dos
+              // pontos e mostrava pressões que ninguém mediu.
+              strokeDashArray2={DIASTOLIC_DASH}
               rulesColor={palette.border}
               rulesType="dashed"
               xAxisColor={palette.border}
@@ -214,7 +226,7 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
 
       <View className="flex-row flex-wrap gap-x-5">
         <LegendItem color={palette.primary} label="Sistólica" />
-        <LegendItem color={palette.muted} label="Diastólica" />
+        <LegendItem color={palette.muted} label="Diastólica" isDashed />
       </View>
     </Card>
   );
@@ -248,12 +260,21 @@ function PeriodAverageLine({ average, days }: PeriodAverageLineProps) {
 interface LegendItemProps {
   color: string;
   label: string;
+  isDashed?: boolean;
 }
 
-function LegendItem({ color, label }: LegendItemProps) {
+function LegendItem({ color, label, isDashed = false }: LegendItemProps) {
+  const [dash, gap] = DIASTOLIC_DASH;
   return (
     <View className="flex-row items-center gap-2">
-      <View style={{ width: 14, height: 3, borderRadius: 2, backgroundColor: color }} />
+      {isDashed ? (
+        <View className="flex-row" style={{ gap }}>
+          <View style={{ width: dash, height: 3, backgroundColor: color }} />
+          <View style={{ width: dash, height: 3, backgroundColor: color }} />
+        </View>
+      ) : (
+        <View style={{ width: 15, height: 3, borderRadius: 2, backgroundColor: color }} />
+      )}
       <Text variant="caption">{label}</Text>
     </View>
   );

@@ -306,8 +306,10 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       // Com a conta ainda vazia, o app já escuta o histórico inteiro.
       await page.reload();
       const oldest = page.getByRole('button', { name: /^199 por 119/ });
-      const scrollUntil = async (target, limit = 200) => {
-        for (let step = 0; step < limit && (await target.count()) === 0; step += 1) {
+      const scrollUntil = async target => {
+        // Depois da volta da internet, o SDK levou até 9,6 s para reconectar (72 repetições).
+        const deadline = Date.now() + 30_000;
+        while (Date.now() < deadline && (await target.count()) === 0) {
           await page.mouse.wheel(0, 1500);
           await page.waitForTimeout(50);
         }
@@ -315,6 +317,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       };
       await openTab(page, 'Histórico');
       await rows(page).first().waitFor();
+      // Depois de recarregar, o gráfico vem no lugar do "carregando" e já ficou em branco por isso.
+      await page.getByRole('img', { name: /^Tendência de pressão/ }).locator('circle').first().waitFor({ state: 'attached' });
       const box = page.viewportSize();
       await page.mouse.move(box.width / 2, box.height / 2);
 
