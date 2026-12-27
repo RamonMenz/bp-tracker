@@ -1427,3 +1427,25 @@ Branch `fix/erro-no-leitor-de-tela`, a partir da `staging`.
 | E-254 | **Quando o erro aparece, o Android emite um evento de mudança vindo do próprio texto**, o que o leitor de tela usa para ler o que está marcado. O evento já existia antes; faltava a marca. **Não prova a fala:** o emulador não tem o TalkBack | Execuções 52123069890 (antes) e 52123077901 (depois), branches `diag/falado-*`; `Text.test.tsx` |
 
 **Limite:** falta ouvir com o TalkBack em aparelho.
+
+## Entradas de 27/12/2026 — Histórico ao descer a tela, PDF sem espera, horários na hora, Salvar à vista e relógio
+
+Branch `feat/proxima-leva`, a partir de `fix/erro-no-leitor-de-tela`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-081 | **O Histórico chega conforme a pessoa desce a tela**, também na Web, e **no Android o que já foi visto fica guardado no aparelho** (`history-windows.ts`, `history-copy.repo.ts`). A cópia é apagada ao sair e ao excluir a conta. Substitui a chegada automática das partes de D-078. Pedido do autor | O autor aceitou guardar o histórico inteiro no aparelho se isso não afetasse desempenho nem usabilidade; o que falta deve chegar aos poucos |
+| D-082 | **CSV e PDF leem o histórico por períodos**, com pausa entre eles. Escolha do assistente | Lido de uma vez, o histórico longo congelava o app |
+| D-083 | **O PDF do Android é montado por um módulo próprio** (`native-modules/aferi-report-print`), que segura a página até o fim. `expo-print` sai do projeto, e as novas tentativas de D-070 também. Substitui D-070. Escolha do assistente | O `expo-print` deixa o Android descartar a página no meio; esperar e tentar de novo custava cerca de 14 s |
+| D-084 | **Cada mudança de horário dos lembretes vale na hora, sem o botão "Salvar horários"**; se o servidor recusar, volta o horário anterior. Mudar horário sem internet continua como em D-054. Substitui essa parte de D-058; repetidos e lista vazia continuam recusados. Escolha do assistente, a confirmar pelo autor | Era possível mudar o horário, sair da tela e continuar com o antigo |
+| D-085 | **Com o teclado aberto e a medição completa, a tela sobe até o botão Salvar aparecer**, sem esconder o campo em uso (`useRevealAboveKeyboard.ts`). Escolha do assistente | Era preciso fechar o teclado para achar o botão |
+| D-086 | **Um segundo depois de trocar o tema, o app pede ao Android a cor contrária do relógio e, em seguida, a certa** (`AppStatusBar.tsx`). Escolha do assistente | O Android às vezes perde o pedido feito durante a troca e ignora a repetição do mesmo pedido |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-255 | **Histórico guardado com 2.990 medições:** arquivo de 2 MB, lido em até 0,07 s; a maior travada ao abrir foi de 0,6 s, e sem rede a lista aparece na hora. Salvar com o Histórico aberto ainda trava 0,7 s | Execução 52120890679, branch `diag/copia-cheia`; `offline-resume.rules.test.ts`, `history-windows.test.ts` |
+| E-256 | **PDF de 1.095 medições, do toque ao arquivo pronto:** 18,8 s quando a primeira tentativa do `expo-print` se perdia; 4,0 s com o módulo próprio. Com 2.990, 9,9 s | Execuções 52120790594 (antes) e 52128783756 (depois), uma medição de cada |
+| E-257 | **10 de 10 relatórios prontos na primeira tentativa**, em cerca de 5 s cada, com a limpeza de memória forçada o tempo todo. O arquivo ficou com o mesmo aspecto do anterior | Execução 52126352979, branch `diag/pdf-seguro`; teste de compartilhamento do e2e |
+| E-258 | **Relógio com a cor errada depois de trocar o tema:** 10 vezes em 240 trocas, e repetir o pedido não corrigiu nenhuma. Em outras 240, 7 erros, todos corrigidos ao passar pela cor contrária. Com a correção no app, nenhum em 240 | Execuções 52120788282, 52125467966 e 52125470652; `AppStatusBar.test.tsx` |
+
+**Limites:** medido no emulador, não em aparelho. Num celular novo, as medições antigas só ficam guardadas depois de vistas. A correção do relógio pode causar uma piscada rápida. A troca do módulo do PDF exige APK novo.
