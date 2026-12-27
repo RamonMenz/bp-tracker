@@ -1,7 +1,7 @@
 # APK standalone de teste pela EAS (perfil `standalone-teste`)
 
 **Branch:** `feat/eas-standalone`, a partir de `origin/staging` em `f8cfdee`.
-**Objetivo:** um APK que **embute o JavaScript** (não precisa de Metro nem de PC) com os módulos nativos atuais de staging (`aferi-report-print`, `aferi-reminders`, `aferi-local-voice`), gerado pela EAS e disparado pelo GitHub Actions, com o log completo do build visível no GitHub.
+**Objetivo:** um APK que **embute o JavaScript** (não precisa de Metro nem de PC) com os módulos nativos atuais de staging (`aferi-report-print`, `aferi-reminders`, `aferi-system-bars`, `aferi-local-voice`), gerado pela EAS e disparado pelo GitHub Actions, com o log completo do build visível no GitHub.
 **Estado:** APK gerado pela EAS e inspecionado no CI (build `257aeb67…`, §6). **Nada aqui foi validado em aparelho.**
 
 ## 1. Decisões

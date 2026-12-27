@@ -1,0 +1,10 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+group = 'expo.modules.aferisystembars'
+version = '0.1.0'
+android {
+  namespace 'expo.modules.aferisystembars'
+  defaultConfig { versionCode 1; versionName '0.1.0' }
+}
