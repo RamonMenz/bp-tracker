@@ -1,4 +1,4 @@
-import { useRef, useState, type RefObject } from 'react';
+import { useContext, useRef, useState, type RefObject } from 'react';
 import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 
 import { BpCategoryBadge } from '@/components/bp/BpCategoryBadge';
@@ -8,8 +8,10 @@ import { Card } from '@/components/ui/Card';
 import { DateTimeField } from '@/components/ui/DateTimeField';
 import { Field } from '@/components/ui/Field';
 import { focusOnWeb } from '@/components/ui/focusOnWeb';
+import { ScrollAreaContext } from '@/components/ui/revealAboveKeyboard';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
+import { useRevealAboveKeyboard } from '@/components/ui/useRevealAboveKeyboard';
 import {
   ActivityIcon,
   CalendarDaysIcon,
@@ -74,6 +76,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
   const diastolicRef = useRef<TextInput>(null);
   const pulseRef = useRef<TextInput>(null);
   const saveRef = useRef<View>(null);
+  useRevealAboveKeyboard(useContext(ScrollAreaContext), saveRef, form.canSubmit);
 
   return (
     <Card className="gap-4">
