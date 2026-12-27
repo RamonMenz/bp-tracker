@@ -30,6 +30,25 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
   before(startApp);
   after(stopApp);
 
+  test('observação longa se escreve na largura toda e aparece inteira no Histórico', () =>
+    withSignedInPage('observacao', async ({ page }) => {
+      const note = 'Depois de subir a escada com as compras, braço esquerdo apoiado na mesa. '.repeat(4).slice(0, 280).trim();
+      await page.getByLabel('Sistólica', { exact: true }).fill('124');
+      await page.getByLabel('Diastólica', { exact: true }).fill('79');
+      await button(page, 'Pulso e observação').click();
+      const field = page.getByLabel('Observação', { exact: true });
+      await field.fill(note);
+      const [fieldBox, saveBox] = [await field.boundingBox(), await button(page, 'Salvar medição').boundingBox()];
+      assert.ok(fieldBox.width >= saveBox.width - 1, `a observação deve ocupar a largura do formulário: ${fieldBox.width} de ${saveBox.width}`);
+      await button(page, 'Salvar medição').click();
+      await button(page, 'Não, obrigado').click();
+      await openTab(page, 'Histórico');
+      await visible(page, note);
+      const text = page.getByText(note).filter({ visible: true }).first();
+      const isCut = await text.evaluate(element => element.scrollHeight > element.clientHeight + 1 || element.scrollWidth > element.clientWidth + 1);
+      assert.equal(isCut, false, 'a observação não pode ser cortada');
+    }, { viewport: { width: 360, height: 740 } }));
+
   test('Depois das boas-vindas há uma só tela Registrar e Voltar não as reabre', () =>
     withSignedInPage('boas-vindas', async ({ page }) => {
       // Reabertas por Ajustes, a saída também volta à tela que já estava montada.
