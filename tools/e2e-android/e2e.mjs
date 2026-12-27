@@ -1152,14 +1152,25 @@ test('VOLUME abrir e salvar com histórico longo', async () => {
     }
     setAirplaneMode(false);
     await sleep(5000);
-    closeApp(); openApp();
-    await until('Registrar', shows('Registrar medição'));
-    await sleep(12_000);
-    await fill('Sistólica', '125');
-    await fill('Diastólica', '85');
-    press('Salvar medição');
-    const saved = await until2(shows('Não, obrigado'), 60_000);
-    report(`# VOLUME n=${total} salvar: ${saved} s`);
+    for (const visited of [false, true]) {
+      closeApp(); openApp();
+      await until('Registrar', shows('Registrar medição'));
+      if (visited) {
+        await tap(/^Histórico/, shows('Gerar relatório PDF'), { timeout: 120_000 });
+        await sleep(25_000);
+        press(/^Registrar/);
+      }
+      await sleep(12_000);
+      await fill('Sistólica', '125');
+      await fill('Diastólica', '85');
+      shell('logcat', '-c');
+      press('Salvar medição');
+      await sleep(12_000);
+      const freezes = shell('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').flatMap(line => /TEMPO trava=(\d+)/.exec(line)?.[1] ?? []);
+      report(`# VOLUME n=${total} SALVAR histórico ${visited ? 'já aberto' : 'fechado'}: travas de ${freezes.join(', ') || 'nenhuma'} ms`);
+      capture(`salvar-${total}-${visited}`);
+      shell('logcat', '-c');
+    }
     report(shell('dumpsys', 'meminfo', PACKAGE).split('\n').filter(line => /TOTAL PSS|TOTAL:/.test(line)).map(line => `# VOLUME n=${total} memória ${line.trim()}`).join('\n'));
     report(`# VOLUME arquivo: ${shell('ls', '-l', `/data/data/${PACKAGE}/files/aferi-historico/`, '||', 'true').trim().replace(/\n/g, ' | ')}`);
   }
