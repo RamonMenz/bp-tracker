@@ -23,6 +23,15 @@
       ]
     },
     {
+      "source": "/app-sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache, no-store, must-revalidate"
+        }
+      ]
+    },
+    {
       "source": "/_expo/static/(.*)",
       "headers": [
         {
@@ -34,7 +43,7 @@
   ],
   "rewrites": [
     {
-      "source": "/((?!_expo/|assets/|icons/|firebase-messaging-sw\\.js|favicon\\.ico|favicon\\.png|manifest\\.json|privacidade\\.html).*)",
+      "source": "/((?!_expo/|assets/|icons/|app-sw\\.js|firebase-messaging-sw\\.js|favicon\\.ico|favicon\\.png|manifest\\.json|privacidade\\.html).*)",
       "destination": "/index.html"
     }
   ]
