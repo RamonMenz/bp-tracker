@@ -871,6 +871,52 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
 
 
 
+// NESGA: deixa só alguns pixels da linha à vista e compara o toque no centro deles com uma rolagem.
+test('NESGA', { timeout: 30 * 60_000 }, () => withOldReadings(async () => {
+  const row = /^18[123] por 11[123]/;
+  await restartApp();
+  await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
+  const x = '500';
+  const move = (pixels) => { // devagar, sem embalo; o Android gasta uns pixels até reconhecer o arrasto
+    const from = 1300; const to = from + pixels + (pixels > 0 ? 24 : -24);
+    shell('input', 'swipe', x, String(from), x, String(to), '1500');
+  };
+  let edge = 0;
+  const seen = new Map();
+  for (let round = 0; round < 70 && [...seen.values()].filter(count => count >= 2).length < 10; round += 1) {
+    const screen = readScreen();
+    const [tab] = pick(screen, /^Ajustes/);
+    const lowest = pick(screen, row).at(-1);
+    if (!lowest || !tab) { scrollDown(); await sleep(800); continue; }
+    edge = Math.max(edge, ...pick(screen, row).map(({ bottom }) => bottom));
+    const height = lowest.bottom - lowest.top;
+    const isClipped = lowest.bottom >= edge - 1 && height < 100;
+    if (isClipped && height <= 12 && (seen.get(height) ?? 0) < 2) {
+      seen.set(height, (seen.get(height) ?? 0) + 1);
+      const names = screen.filter(({ top }) => top >= lowest.top - 2 && top < tab.top).map(({ names: [value] }) => value).filter(Boolean).map(value => value.slice(0, 14)).join(' / ');
+      pressAt(lowest);
+      await sleep(2500);
+      const after = readScreen();
+      const isOpen = shows('Editar medição')(after);
+      report(`# NESGA ${height} px, de ${lowest.top} a ${lowest.bottom}, aba em ${tab.top}, toque em ${lowest.y}: ${isOpen ? 'abriu' : 'NAO ABRIU'} [${names}]`);
+      if (isOpen) { shell('input', 'keyevent', KEYCODE_BACK); await until('volta ao Histórico', shows(/^Ajustes/)); } else {
+        capture(`nesga-${height}-${round}`);
+        pressAt(lowest); await sleep(2500);
+        const again = shows('Editar medição')(readScreen());
+        scrollDown(); await sleep(1500);
+        const [moved] = pick(readScreen(), new RegExp(`^${lowest.names[0].slice(0, 10)}`));
+        report(`# NESGA ${height} px: outro toque ${again ? 'abriu' : 'NAO ABRIU'}; depois de rolar, a linha foi de ${lowest.top} para ${moved ? `${moved.top}-${moved.bottom}` : 'fora'}`);
+      }
+      continue;
+    }
+    // Alvo: as alturas que ainda faltam.
+    const missing = Array.from({ length: 12 }, (_, index) => index + 1).find(value => (seen.get(value) ?? 0) < 2) ?? 1;
+    move(Math.round(lowest.top - (edge - missing)) * -1);
+    await sleep(700);
+  }
+  report(`# NESGA fim: ${JSON.stringify([...seen])}`);
+}));
+
 // PARADOA: salva e recusa a segunda medição antes; PARADOB: só abre o Histórico; PARADOC: como A, deitado.
 for (const name of ['PARADOA', 'PARADOB', 'PARADOC']) test(name, { timeout: 45 * 60_000 }, () => withOldReadings(async () => {
   const turn = async (rotation) => {
