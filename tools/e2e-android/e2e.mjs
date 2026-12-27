@@ -913,6 +913,7 @@ test('PAUSA salvar com o Histórico longo já aberto', { timeout: 45 * 60_000 },
     capture('pausa-historico');
     press(/^Registrar/);
     await sleep(12_000);
+    let decline = null;
     for (let save = 1; save <= 16; save += 1) {
       await fill('Sistólica', String(110 + (save % 8)));
       await fill('Diastólica', '75');
@@ -927,7 +928,13 @@ test('PAUSA salvar com o Histórico longo já aberto', { timeout: 45 * 60_000 },
       const lines = shell('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').filter(line => line.includes('TEMPO'));
       const freezes = lines.flatMap(line => /trava=(\d+)/.exec(line)?.[1] ?? []).map(Number);
       report(`# PAUSA ${save} ${isOff ? 'SEM' : 'COM'}: soma=${freezes.reduce((a, b) => a + b, 0)} maior=${Math.max(0, ...freezes)} travas=${freezes.join(',')} desenhos=${lines.filter(line => line.includes('desenha')).length}`);
-      if (shows('Não, obrigado')(readScreen())) await tap('Não, obrigado', isGone('Não, obrigado'));
+      // A contagem impede de ler a tela: só na primeira vez se espera por ela; depois o toque vai no mesmo lugar.
+      if (decline === null) {
+        const offer = await until('o convite pode ser lido', shows('Não, obrigado'), { timeout: 180_000 });
+        [decline] = pick(offer, 'Não, obrigado');
+      }
+      pressAt(decline);
+      await until('o convite fecha', screen => shows('Registrar medição')(screen) && isGone('Não, obrigado')(screen), { timeout: 100_000, act: screen => { const [button] = pick(screen, 'Não, obrigado'); if (button) pressAt(button); } });
     }
     shell('logcat', '-c');
     press(/^Histórico/);
