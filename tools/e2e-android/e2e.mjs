@@ -870,6 +870,76 @@ test('num celular pequeno com gestos e letra no máximo, todas as telas podem se
 }));
 
 
+
+// PARADOA: salva e recusa a segunda medição antes; PARADOB: só abre o Histórico; PARADOC: como A, deitado.
+for (const name of ['PARADOA', 'PARADOB', 'PARADOC']) test(name, { timeout: 45 * 60_000 }, () => withOldReadings(async () => {
+  const turn = async (rotation) => {
+    shell('settings', 'put', 'system', 'accelerometer_rotation', '0');
+    shell('settings', 'put', 'system', 'user_rotation', rotation);
+    display = rotation === '1' ? { width: 2400, height: 1080 } : { width: 1080, height: 2400 };
+    await sleep(3000);
+  };
+  const last = /^183 por 113/;
+  const place = (screen) => screen.filter(({ names }) => names.some(value => /^(Gerar relatório PDF|18\d por 11\d|12\d por 85|Tendência|Carregando|Se houver)/.test(value))).map(({ names, top, bottom }) => `${names[0].slice(0, 22)}@${top}-${bottom}`).join(' , ');
+  const tree = () => {
+    const lines = shell('dumpsys', 'activity', 'top').split('\n');
+    return lines.flatMap((line, index) => (/ScrollView\{/.test(line) ? lines.slice(index, index + 7) : [])).map(line => line.trim().replace(/com\.facebook\.react\.views\./, '')).join(' ## ');
+  };
+  const drags = {
+    meio: () => scrollDown(),
+    'pela esquerda': () => shell('input', 'swipe', '30', String(Math.round(display.height * 0.58)), '30', String(Math.round(display.height * 0.3)), '300'),
+    longo: () => drag(0.75, 0.2),
+    'para cima e para baixo': () => { scrollUp(); scrollDown(); scrollDown(); },
+  };
+  let failures = 0;
+  const saves = name !== 'PARADOB';
+  try {
+    if (name === 'PARADOC') await turn('1');
+    for (let round = 1; round <= (saves ? 12 : 30); round += 1) {
+      await restartApp();
+      if (saves) {
+        await fill('Sistólica', '125');
+        await fill('Diastólica', '85');
+        if (isKeyboardOpen()) shell('input', 'keyevent', KEYCODE_BACK);
+        await tap('Salvar medição', shows('Medir novamente'), { timeout: 180_000 });
+        await tap('Medir novamente', shows('Segunda medição'));
+        await cancelDialog();
+      }
+      await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
+      const positions = [];
+      let isEnd = false;
+      for (let step = 0; step < 16 && !isEnd; step += 1) {
+        scrollDown();
+        await sleep(900);
+        const screen = readScreen();
+        isEnd = shows(last)(screen);
+        positions.push(place(screen));
+      }
+      report(`# PARADO ${name} ${round}: ${isEnd ? `chegou em ${positions.length}` : `NAO CHEGOU: ${positions.slice(-3).join(' | ')}`}`);
+      if (isEnd) continue;
+      failures += 1;
+      capture(`parado-${name}-${round}`);
+      report(`# PARADO arvore ${tree().slice(0, 4000)}`);
+      report(`# PARADO log ${shell('logcat', '-d', '-t', '600').split('\n').filter(line => /ReactNative|unknown:|ScrollView/i.test(line)).slice(-12).join(' ## ')}`);
+      for (const [way, act] of Object.entries(drags)) {
+        act();
+        await sleep(1500);
+        const screen = readScreen();
+        report(`# PARADO arrastar ${way}: ${shows(last)(screen) ? 'CHEGOU' : 'nao'} ${place(screen)}`);
+      }
+      await tap(/^Registrar/, shows('Registrar medição'));
+      await tap(/^Histórico/, isGone('Registrar medição'));
+      scrollDown(); await sleep(900); scrollDown(); await sleep(900); scrollDown(); await sleep(1500);
+      report(`# PARADO trocar de aba: ${shows(last)(readScreen()) ? 'CHEGOU' : 'nao'} ${place(readScreen())}`);
+      report(`# PARADO arvore depois ${tree().slice(0, 4000)}`);
+      capture(`parado-${name}-${round}-depois`);
+    }
+  } finally {
+    await turn('0');
+  }
+  report(`# PARADO ${name} total: ${failures} falhas`);
+}));
+
 for (const name of ['DEITADOA', 'DEITADOB', 'DEITADOC']) test(name, { timeout: 45 * 60_000 }, () => withOldReadings(async () => {
   const turn = async (rotation) => {
     shell('settings', 'put', 'system', 'accelerometer_rotation', '0');
