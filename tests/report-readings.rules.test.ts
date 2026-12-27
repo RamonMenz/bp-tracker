@@ -4,7 +4,7 @@ import path from 'node:path';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { deleteDoc, doc, serverTimestamp, setDoc, Timestamp, updateDoc } from 'firebase/firestore';
 
-import { getReadingsForReport, READ_PAGE, ReadingsQueryError } from '@/features/readings/readings.repo';
+import { getReadingsForReport, ReadingsQueryError } from '@/features/readings/readings.repo';
 import { buildReportModel, type ReportModel } from '@/lib/report/report-model';
 import { resolveReportPeriod, type ReportPeriod } from '@/lib/report/report-period';
 
@@ -128,8 +128,8 @@ describe('getReadingsForReport no emulador — período e omissões', () => {
   });
 });
 
-it('histórico longo chega inteiro, em ordem e sem repetição, mesmo com horários iguais na virada da página', async () => {
-  const count = 2 * READ_PAGE + 50;
+it('histórico longo chega inteiro, em ordem e sem repetição, mesmo com horários iguais', async () => {
+  const count = 450;
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
     // Uma a cada três dividem o mesmo instante.

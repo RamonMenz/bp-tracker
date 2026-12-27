@@ -11,7 +11,6 @@ import {
   query,
   serverTimestamp,
   setDoc,
-  startAfter,
   Timestamp,
   updateDoc,
   waitForPendingWrites,
@@ -22,7 +21,6 @@ import {
   type FirestoreError,
   type Query,
   type QueryConstraint,
-  type QueryDocumentSnapshot,
   type QuerySnapshot,
   type Unsubscribe,
 } from 'firebase/firestore';
@@ -414,25 +412,39 @@ export async function deleteReading(uid: string, readingId: string): Promise<voi
 
 /** O mesmo prazo do SDK para se dar por sem rede. Ele só o aplica ao conectar, não a uma conexão que se cala. */
 export const SERVER_READ_WAIT_MS = 10_000;
-/** Teto da leitura inteira do servidor, por páginas que cheguem devagar. Cabe no prazo do PDF. */
+/** Teto da leitura inteira do servidor, por trechos que cheguem devagar. Cabe no prazo do PDF. */
 export const SLOW_READ_WAIT_MS = 25_000;
-/** Medições por página. O Firestore para o app enquanto processa cada resposta: anos delas numa só o travam por segundos. */
-export const READ_PAGE = 200;
+/**
+ * Medições por trecho, em média. O Firestore para o app enquanto processa cada resposta: anos delas numa só o
+ * travam por segundos. Trechos por período, e não por `limit`: com `limit`, cada pedido reexamina tudo o que
+ * falta e já estiver na memória, e o segundo arquivo da mesma sessão demorava mais que o primeiro.
+ */
+const PART_READINGS = 200;
+const FIRST_PART_DAYS = 30;
+const DAY_MS = 86_400_000;
 
-type ReadPage = (page: Query<DocumentData>) => Promise<QuerySnapshot<DocumentData> | null>;
+/** `null`: não há resposta, e quem pediu desiste. */
+type ReadPart = (part: Query<DocumentData>) => Promise<QuerySnapshot<DocumentData> | null>;
 
-/** Lê tudo, página por página; `null` se `readPage` desistir. */
-async function readInPages(uid: string, source: Query<DocumentData>, readPage: ReadPage): Promise<Omit<ReportSourceSnapshot, 'fromCache'> | null> {
-  // Por id: corrigida em outro aparelho entre duas páginas, a medição poderia vir nas duas.
+/** Lê o período do mais novo para o mais antigo, um trecho por vez; `null` se `readPart` desistir. */
+async function readInParts(uid: string, period: HistoryWindow, readPart: ReadPart): Promise<Omit<ReportSourceSnapshot, 'fromCache'> | null> {
+  // Por id: corrigida em outro aparelho entre dois trechos, a medição poderia vir nos dois.
   const readings = new Map<string, ReportSourceReading>();
   const omittedIds = new Set<string>();
-  let last: QueryDocumentSnapshot<DocumentData> | undefined;
+  let before = period.before;
+  let days = FIRST_PART_DAYS;
+  /** De onde contar os dias do próximo trecho. */
+  let newest = Math.min(period.before?.getTime() ?? Infinity, Date.now());
 
   for (;;) {
-    const page = await readPage(query(source, limit(READ_PAGE), ...(last === undefined ? [] : [startAfter(last)])));
-    if (page === null) return null;
+    const start = newest - days * DAY_MS;
+    const isLast = period.from !== null && start <= period.from.getTime();
+    const from: Date = isLast && period.from !== null ? period.from : new Date(start);
+    const part = await readPart(query(collection(firestore, readingsCollectionPath(uid)), ...periodConstraints({ from, before }), orderBy('measuredAt', 'desc')));
+    if (part === null) return null;
 
-    for (const docSnapshot of page.docs) {
+    for (const docSnapshot of part.docs) {
+      readings.delete(docSnapshot.id);
       try {
         readings.set(docSnapshot.id, {
           // Sem a estimativa, a medição que ainda não subiu tem createdAt null e ficaria de fora.
@@ -447,23 +459,33 @@ async function readInPages(uid: string, source: Query<DocumentData>, readPage: R
       }
     }
 
-    if (page.docs.length < READ_PAGE) return { readings: [...readings.values()], omittedCount: omittedIds.size };
-    last = page.docs.at(-1);
-    // Entre uma página e outra, o app atende os toques.
+    before = from;
+    newest = from.getTime();
+    let isFinished = isLast;
+    if (!isLast && part.docs.length === 0) {
+      // Um trecho vazio pode ser o começo do histórico ou uma pausa nas medições: pula direto para a próxima.
+      const next = await readPart(newestBefore(uid, from));
+      if (next === null) return null;
+      const found = newestMeasuredAt(next);
+      isFinished = found === null || (period.from !== null && found < period.from);
+      if (found !== null) newest = found.getTime();
+    } else if (part.docs.length > 0) {
+      days = Math.max(1, days * Math.min(2, PART_READINGS / part.docs.length));
+    }
+    if (isFinished) return { readings: [...readings.values()], omittedCount: omittedIds.size };
+    // Entre um trecho e outro, o app atende os toques.
     await new Promise((resolve) => setTimeout(resolve, 0));
   }
 }
 
 /** Pergunta ao servidor e, se ele se cala, lê o que há no aparelho (`fromCache`). Nunca mistura os dois. */
 async function readServerOrDevice(uid: string, period: HistoryWindow, order: 'asc' | 'desc'): Promise<ReportSourceSnapshot> {
-  const source = query(collection(firestore, readingsCollectionPath(uid)), ...periodConstraints(period), orderBy('measuredAt', order));
   const deadline = Date.now() + SLOW_READ_WAIT_MS;
-
-  const fromServer = await readInPages(uid, source, async (page) => {
+  const askServer: ReadPart = async (part) => {
     let timer: ReturnType<typeof setTimeout> | undefined;
     try {
       const snapshot = await Promise.race([
-        getDocs(page),
+        getDocs(part),
         new Promise<null>((resolve) => {
           timer = setTimeout(() => resolve(null), Math.min(SERVER_READ_WAIT_MS, Math.max(0, deadline - Date.now())));
         }),
@@ -472,13 +494,13 @@ async function readServerOrDevice(uid: string, period: HistoryWindow, order: 'as
     } finally {
       clearTimeout(timer);
     }
-  });
-  if (fromServer !== null) return { ...fromServer, fromCache: false };
+  };
 
+  const fromServer = await readInParts(uid, period, askServer);
   // O Firestore só conhece os trechos do Histórico já abertos; o resto está na cópia.
-  await openHistoryCopy(uid)?.load(period).done;
-  const fromDevice = await readInPages(uid, source, getDocsFromCache);
-  return { readings: [], omittedCount: 0, ...fromDevice, fromCache: true };
+  if (fromServer === null) await openHistoryCopy(uid)?.load(period).done;
+  const { readings, omittedCount } = fromServer ?? (await readInParts(uid, period, getDocsFromCache)) ?? { readings: [], omittedCount: 0 };
+  return { readings: order === 'asc' ? [...readings].reverse() : readings, omittedCount, fromCache: fromServer === null };
 }
 
 /**
