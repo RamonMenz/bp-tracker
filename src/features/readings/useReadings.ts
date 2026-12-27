@@ -1,5 +1,5 @@
 import type { FirestoreError } from 'firebase/firestore';
-import { useCallback, useState, useSyncExternalStore } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 
 import { useSession } from '@/features/auth/useSession';
 import { logError } from '@/lib/logger';
@@ -105,14 +105,25 @@ function subscribe(user: User, notify: () => void): () => void {
   };
 }
 
-export function useReadings(): UseReadingsResult {
+/**
+ * `isPaused`: para a tela que está atrás de outra. As mudanças não a redesenham, e a lista em dia aparece quando
+ * ela volta; redesenhar o Histórico escondido somava uma travada a cada medição salva em Registrar.
+ */
+export function useReadings({ isPaused = false }: { isPaused?: boolean } = {}): UseReadingsResult {
   const { user } = useSession();
+  const [confirmedFor, setConfirmedFor] = useState<User | null>(null);
+  // Sem a confirmação, continua acompanhando: se a rede cair depois, a tela precisa saber que ela veio.
+  const shouldSkip = isPaused && confirmedFor === user;
+  const shouldSkipNow = useRef(shouldSkip);
+  // No próprio commit: um aviso que chegasse antes do efeito comum se perderia.
+  useLayoutEffect(() => { shouldSkipNow.current = shouldSkip; }, [shouldSkip]);
   const state = useSyncExternalStore(
-    useCallback((notify: () => void) => (user === null ? () => undefined : subscribe(user, notify)), [user]),
+    useCallback((notify: () => void) => (user === null ? () => undefined : subscribe(user, () => {
+      if (!shouldSkipNow.current) notify();
+    })), [user]),
     () => (user === null ? SIGNED_OUT : shared.get(user)?.state ?? LOADING),
     () => (user === null ? SIGNED_OUT : LOADING),
   );
-  const [confirmedFor, setConfirmedFor] = useState<User | null>(null);
   if (state.isServerConfirmed && confirmedFor !== user) setConfirmedFor(user);
   const loadOlder = useCallback(() => { if (user !== null) shared.get(user)?.loadOlder(); }, [user]);
   return { ...state, isServerConfirmed: state.isServerConfirmed || (user !== null && confirmedFor === user), loadOlder };

@@ -93,8 +93,8 @@ export interface UseReadingsTrendResult {
 }
 
 /** Deriva de useReadings — nenhum listener novo, reaproveita o mesmo isLoading/error. */
-export function useReadingsTrend(): UseReadingsTrendResult {
-  const { readings, isLoading, error } = useReadings();
+export function useReadingsTrend(options?: Parameters<typeof useReadings>[0]): UseReadingsTrendResult {
+  const { readings, isLoading, error } = useReadings(options);
 
   const today = useToday();
 
