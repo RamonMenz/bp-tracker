@@ -1107,3 +1107,44 @@ test('depois de atualizar o app e de reiniciar o celular, os lembretes chegam se
     new RegExp(`NotificationRecord\\(.*pkg=${PACKAGE} .*tag=reminder-`).test(shell('dumpsys', 'notification', '--noredact')));
   assert.doesNotMatch(shell('dumpsys', 'activity', 'activities'), new RegExp(`${PACKAGE}/\\.MainActivity`), 'nenhuma tela do app foi aberta');
 });
+
+test('VOLUME exportar com histórico longo', async () => {
+  await becomeRoot();
+  const uid = await findUid('android@example.com');
+  let count = 0;
+  for (const total of [1095, 2990]) {
+    closeApp();
+    while (count < total) {
+      const writes = [];
+      for (; count < total && writes.length < 400; count += 1) {
+        const at = { timestampValue: new Date(Date.now() - 2 * HOUR - count * 8 * HOUR).toISOString() };
+        writes.push({ update: { name: `projects/demo-aferi-e2e/databases/(default)/documents/users/${uid}/readings/longa${count}`, fields: {
+          systolic: { integerValue: 115 + count % 40 }, diastolic: { integerValue: 72 + count % 20 }, pulse: { integerValue: 70 },
+          ...(count % 4 === 0 ? { note: { stringValue: 'Observação sintética: após café' } } : {}), source: { stringValue: 'manual' }, measuredAt: at, createdAt: at } } });
+      }
+      await admin(`${FIRESTORE}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
+    }
+    openApp();
+    await tap(/^Histórico/, shows('Gerar relatório PDF'), { timeout: 120_000 });
+    await sleep(15_000);
+    const dump = (name) => {
+      report(shell('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').filter(line => line.includes('TEMPO')).map(line => `# EXPORTAR ${total} ${name} ${line.slice(6, 18)} ${line.slice(line.indexOf('TEMPO'))}`).join('\n'));
+      shell('logcat', '-c');
+    };
+    shell('logcat', '-c');
+    await tap('Exportar CSV', shows('Período da exportação'));
+    await tap('Exportar', isSharing, { timeout: 120_000 });
+    await sleep(3000);
+    dump('CSV');
+    shell('input', 'keyevent', KEYCODE_BACK);
+    await waitFor('Gerar relatório PDF');
+    await tap('Gerar relatório PDF', shows('Preparar relatório'));
+    if (shows('Tudo')(readScreen())) await tap('Tudo', screen => pick(screen, 'Tudo').some(({ isChecked }) => isChecked));
+    shell('logcat', '-c');
+    await tap('Preparar relatório', shows('Salvar ou compartilhar PDF'), { timeout: 180_000 });
+    dump('PDF');
+    capture(`exportar-${total}`);
+    await cancelDialog().catch(() => shell('input', 'keyevent', KEYCODE_BACK));
+    await sleep(2000);
+  }
+});
