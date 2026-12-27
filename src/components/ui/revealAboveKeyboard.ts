@@ -39,9 +39,15 @@ export function offsetToReveal({ area, content, target, field }: { area: Box; co
 export async function revealAboveKeyboard({ scroll, content }: ScrollArea, target: View | null): Promise<void> {
   const area = scroll.current?.getNativeScrollRef();
   const field = TextInput.State.currentlyFocusedInput();
+  console.warn(`REVELA area=${!!area} campo=${!!field} conteudo=${!!content.current} alvo=${!!target}`);
   if (!area || !field || content.current === null || target === null) return;
+  for (const [name, view] of Object.entries({ area, conteudo: content.current, alvo: target, campo: field })) {
+    void measure(view).then((box) => console.warn(`REVELA ${name} ${Math.round(box.top)} a ${Math.round(box.bottom)}`));
+  }
 
   const [areaBox, contentBox, targetBox, fieldBox] = await Promise.all([area, content.current, target, field].map(measure));
   const y = offsetToReveal({ area: areaBox, content: contentBox, target: targetBox, field: fieldBox });
+  console.warn(`REVELA y=${y}`);
+  setTimeout(() => void Promise.all([area, content.current as View, target].map(measure)).then((after) => console.warn(`REVELA depois ${JSON.stringify(after)}`)), 800);
   if (y !== null) scroll.current?.scrollTo({ y, animated: true });
 }

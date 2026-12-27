@@ -631,6 +631,7 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
     const checkSave = async (label, name) => {
       await sleep(2000);
       shot(`${name}-salvar`);
+      report(shell('logcat', '-d', '-s', 'ReactNativeJS:W').split('\n').filter(line => line.includes('REVELA')).map(line => `# ${name} ${line.slice(6, 18)} ${line.slice(line.indexOf('REVELA'))}`).join('\n'));
       const button = pick(readScreen(), label)[0];
       const top = keyboardTop();
       report(`# ${label}: de ${button?.top} a ${button?.bottom}, teclado em ${top}`);

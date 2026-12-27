@@ -12,6 +12,7 @@ const LAYOUT_DELAY_MS = 100;
  */
 export function useRevealAboveKeyboard(area: ScrollArea | null, target: RefObject<View | null>, isReady: boolean): void {
   useEffect(() => {
+    console.warn(`REVELA pronto=${isReady} area=${area !== null} teclado=${Keyboard.isVisible()}`);
     if (!isReady || area === null) return undefined;
 
     let timer: ReturnType<typeof setTimeout> | undefined;
