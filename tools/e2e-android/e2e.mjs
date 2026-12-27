@@ -1245,6 +1245,43 @@ test('o lembrete seguinte, com o app ainda aberto, também abre com o teclado', 
   await openReminder();
 });
 
+test('"Lembrar em 30 min" adia o aviso com o app fechado, e medir antes cancela o adiado', async () => {
+  const snooze = async (identifier, name) => {
+    shell('cmd', 'statusbar', 'expand-notifications');
+    await waitFor(/^Lembrar em 30 min$/i);
+    capture(name);
+    await tap(/^Lembrar em 30 min$/i, () => !isInTray(identifier));
+  };
+  const extra = () => [...scheduledReminders().keys()].filter(alarm => !/(08|14|20):00$/.test(alarm));
+
+  shell('cmd', 'statusbar', 'collapse');
+  shell('input', 'keyevent', KEYCODE_HOME);
+  await sleep(2000);
+  // Como o Android faz para liberar memória; o `force-stop` apagaria os avisos.
+  shell('am', 'kill', PACKAGE);
+  await advanceClockTo(24 + 14);
+  await waitForTray('o aviso das 14:00 está na barra', () => isInTray('reminder-14:00'));
+  await snooze('reminder-14:00', 'lembrete-na-barra');
+  await until('há um aviso para 30 minutos depois', () => /^1 14:3\d$/.test(extra().join()));
+  assert.equal(scheduledReminders().get(extra()[0]), 'exato');
+  assert.doesNotMatch(shell('dumpsys', 'activity', 'activities'), new RegExp(`Resumed.*${PACKAGE}/`), 'o app não abriu');
+
+  await advanceClockTo(24 + 14.6);
+  await waitForTray('o aviso adiado está na barra', () => isInTray('reminder-snoozed'));
+  await snooze('reminder-snoozed', 'lembrete-adiado');
+  await until('pode ser adiado de novo', () => /^1 15:0\d$/.test(extra().join()));
+
+  shell('cmd', 'statusbar', 'collapse');
+  openApp();
+  await waitFor(/^Ajustes/, { search: scrollUp });
+  assert.equal(extra().length, 1, 'abrir o app sem medir mantém o aviso adiado');
+  await fill('Sistólica', '121');
+  await fill('Diastólica', '79');
+  await tap('Salvar medição', shows('Não, obrigado'), { timeout: 180_000 });
+  await until('medir cancela o aviso adiado', () => extra().length === 0);
+  await tap('Não, obrigado', isGone('Não, obrigado'));
+});
+
 // Por último: reiniciar o aparelho zera o relógio adiantado e as notificações dos testes anteriores.
 test('depois de atualizar o app e de reiniciar o celular, os lembretes chegam sem abrir o app', async () => {
   shell('cmd', 'statusbar', 'collapse');

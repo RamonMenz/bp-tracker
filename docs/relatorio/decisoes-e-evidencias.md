@@ -1488,3 +1488,23 @@ Branch `feat/grafico-no-tempo-certo`, a partir da `staging` com o PR #210.
 | E-273 | **Bateria completa nos Androids 17, 14 e 10:** 25 de 25 testes em cada um. Web: 26 de 26. Regras: 136 de 136 | Execuções 52172263317 (Android 17), 52172273818 (Android 14) e 52172283785 (Android 10) |
 
 **Limites:** medido no emulador, não em aparelho; a aparência do calendário e do relógio no Samsung pode ser outra. O que é do Android exige APK novo.
+
+## Entradas de 27/12/2026 — adiar o lembrete
+
+Branch `feat/lembrar-em-30-min`, a partir de `feat/grafico-no-tempo-certo`.
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-099 | **O lembrete traz o botão "Lembrar em 30 min"**, que troca o aviso por outro 30 minutos depois sem abrir o app e pode ser usado de novo. Medir depois do toque cancela o adiado; abrir o app sem medir, não. Com "Avisar de novo" ligado, o botão fica só no segundo aviso. Feito no módulo dos lembretes (`ReminderNotificationsService.kt`), sem dependência nova. Escolha do assistente | Quem não podia medir na hora só tinha como dispensar o aviso, e esquecia. O `expo-notifications` entrega o toque ao JavaScript, que não roda com o app fechado |
+
+| ID | Evidência | Como reproduzir |
+|---|---|---|
+| E-274 | **O botão funciona com o app fechado:** o aviso sai da barra, outro é agendado para 30 minutos depois, no horário exato, e chega; adiado de novo, é cancelado ao medir. Androids 17, 14 e 10, com 26 de 26 testes da bateria em cada um | Execuções 52178703392 (Android 17), 52174272642 (Android 14) e 52178717089 (Android 10); teste "Lembrar em 30 min" em `tools/e2e-android/e2e.mjs`; `reminder-lifecycle.test.tsx` |
+
+**Limites:** medido no emulador e só chega com APK novo. Pela leitura do código, sem medição: na primeira vez depois dessa atualização, cada horário pode tocar duas vezes seguidas, porque o alarme antigo aponta para o receptor da biblioteca e o novo, para o do app.
+
+## Entradas de 27/12/2026 — publicação na Vercel
+
+| ID | Decisão | Motivo |
+|---|---|---|
+| D-100 | **A Vercel publica só a `main` e a `staging`** (`git.deploymentEnabled` em `vercel.json`). Aprovado pelo autor. As branches criadas antes desta mudança seguem a regra antiga até recebê-la | O limite gratuito de 100 publicações por dia estourou em 27/12, e com ele estourado uma atualização da `main` pode não ir ao ar |
