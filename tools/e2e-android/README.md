@@ -30,7 +30,8 @@ partes, ou à mão pela aba Actions, em qualquer branch. Não roda em PR, porque
 o teste mudou, porque o APK fica em cache). Não usa a EAS nem segredos.
 
 A bateria completa corre em três emuladores ao mesmo tempo: as telas, mais demoradas, em dois, e o resto em outro. Em
-`e2e.mjs`, `test` põe um teste na parte 1, e `inPart('2')` ou `inPart('3')` nas outras. Capturas de tela e log, só com dados sintéticos, ficam anexados à execução.
+`e2e.mjs`, `test` põe um teste na parte 1, e `inPart('2')` ou `inPart('3')` nas outras. Capturas de tela e log, só com
+dados sintéticos, ficam anexados à execução.
 
 Para procurar um travamento raro na abertura, preencha `aberturas` (por exemplo, 300) na execução manual: só
 rodam o login com a primeira medição e as reaberturas sem rede, e o app travado tem as pilhas gravadas no log.
