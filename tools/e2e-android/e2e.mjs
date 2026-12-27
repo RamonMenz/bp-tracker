@@ -61,14 +61,24 @@ function readScreen() {
   // Um aviso de "não está respondendo" cobre a tela até alguém escolher. Esperar é o que uma pessoa
   // faria; o aviso não é escondido: sai contado no log, com o motivo dado pelo Android.
   const has = target => elements.find(({ names }) => names.some(name => matches(name, target)));
-  const wait = has(ANR_DIALOG) && has('Wait');
-  if (!wait) return elements;
-  // Nos Androids mais novos, quem trava é a tela inicial do emulador: o aviso é respondido, mas não conta.
   const isFromApp = has(APP_ANR_DIALOG) !== undefined;
+  // Nos Androids mais novos, quem trava é a tela inicial do emulador: não conta, e só fechá-la acaba com o aviso.
+  const answer = has(ANR_DIALOG) && has(isFromApp ? 'Wait' : 'Close app');
+  if (!answer) return elements;
   if (isFromApp) anrCount += 1;
   report(`# ANR ${isFromApp ? anrCount : 'de fora do app'}: ${has(ANR_DIALOG).names.join(' ')}`);
-  shell('input', 'tap', String(wait.x), String(wait.y));
+  shell('input', 'tap', String(answer.x), String(answer.y));
   return [];
+}
+
+/** Para uma leitura avulsa, fora de `until`: o Android às vezes devolve a tela vazia. */
+function readSettledScreen() {
+  for (let attempt = 1; attempt <= 10; attempt += 1) {
+    const screen = readScreen();
+    if (screen.length > 0) return screen;
+    shell('sleep', '1');
+  }
+  return assert.fail('a leitura da tela voltou vazia dez vezes seguidas');
 }
 
 const matches = (name, target) => (typeof target === 'string' ? name === target : target.test(name));
@@ -693,7 +703,7 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
   inPart(size === 'normal' ? '2' : '3')(`com a letra ${size}, o teclado não cobre o campo em uso e nada sai da tela`, () => withOldReadings(async () => {
     const problems = [];
     const checkField = (label) => {
-      const field = pick(readScreen(), label).find(({ isField }) => isField);
+      const field = pick(readSettledScreen(), label).find(({ isField }) => isField);
       const top = keyboardTop();
       report(`# ${label}: campo de ${field?.top} a ${field?.bottom}, teclado em ${top}`);
       if (!field || top === null || field.bottom > top) problems.push(`${label} atrás do teclado (${field?.bottom} > ${top})`);
@@ -702,13 +712,13 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
     const checkSave = async (label, name) => {
       await sleep(2000);
       shot(`${name}-salvar`);
-      const button = pick(readScreen(), label)[0];
+      const button = pick(readSettledScreen(), label)[0];
       const top = keyboardTop();
       report(`# ${label}: de ${button?.top} a ${button?.bottom}, teclado em ${top}`);
       if (scale === '1.0' && (!button || top === null || button.bottom > top)) problems.push(`${label} atrás do teclado (${button?.bottom} > ${top})`);
     };
     const checkSides = (where) => {
-      for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${where}: "${text}" encosta na borda`);
+      for (const { text, left, right } of readSettledScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${where}: "${text}" encosta na borda`);
     };
     const shot = name => capture(`letra-${scale}-${name}`);
     shell('settings', 'put', 'system', 'font_scale', scale);
@@ -718,8 +728,8 @@ for (const [size, scale] of [['normal', '1.0'], ['no máximo', '2.0']]) {
       shot('registrar');
       checkSides('Registrar');
       // Arrastar a página com o dedo sobre um campo de número também precisa rolá-la.
-      const heading = () => pick(readScreen(), 'Nova medição')[0]?.top;
-      const field = pick(readScreen(), 'Sistólica').find(({ isField }) => isField);
+      const heading = () => pick(readSettledScreen(), 'Nova medição')[0]?.top;
+      const field = pick(readSettledScreen(), 'Sistólica').find(({ isField }) => isField);
       const before = heading();
       shell('input', 'swipe', String(field.x), String(field.y), String(field.x), String(field.y - 400), '300');
       await sleep(1500);
@@ -904,7 +914,7 @@ inPart('2')('num celular pequeno com gestos e letra no máximo, todas as telas p
   const show = async (name) => {
     await sleep(1500);
     capture(`pequeno-${name}`);
-    for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${name}: "${text}" encosta na borda`);
+    for (const { text, left, right } of readSettledScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${name}: "${text}" encosta na borda`);
   };
   // 360 x 760 dp, a largura dos celulares de entrada.
   display = { width: 720, height: 1520 };
@@ -988,11 +998,11 @@ inPart('3')('com o celular deitado, o que foi digitado continua e dá para termi
   const show = async (name) => {
     await sleep(1500);
     capture(`deitado-${name}`);
-    for (const { text, left, right } of readScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${name}: "${text}" encosta na borda`);
+    for (const { text, left, right } of readSettledScreen()) if (text && (left <= 0 || right >= display.width)) problems.push(`${name}: "${text}" encosta na borda`);
   };
   // Um teclado de tela cheia esconderia o rótulo, e daria para trocar um número pelo outro.
   const checkField = (where) => {
-    const field = pick(readScreen(), 'Diastólica').find(({ isField }) => isField);
+    const field = pick(readSettledScreen(), 'Diastólica').find(({ isField }) => isField);
     report(`# deitado, ${where}: Diastólica de ${field?.top} a ${field?.bottom}, teclado em ${keyboardTop()}`);
     if (!field || field.bottom > keyboardTop()) problems.push(`${where}: Diastólica atrás do teclado`);
   };
@@ -1068,7 +1078,7 @@ async function turnRemindersOn() {
   // Sem salvar nada antes: ligar já vale para os três horários que a tela mostra ativos.
   const permission = () => /POST_NOTIFICATIONS: granted=\w+/.exec(shell('dumpsys', 'package', PACKAGE))?.[0] ?? 'POST_NOTIFICATIONS ausente';
   report(`# antes de ligar: ${permission()}`);
-  if (isSwitchOn('Ativar notificações de lembrete')(readScreen())) return;
+  if (isSwitchOn('Ativar notificações de lembrete')(readSettledScreen())) return;
   // Com a permissão já dada, o Android não pergunta: insistir no toque desligaria os lembretes.
   const isOn = isSwitchOn('Ativar notificações de lembrete');
   const screen = await tap('Ativar notificações de lembrete', current => shows(ALLOW)(current) || isOn(current));
@@ -1090,7 +1100,7 @@ test('lembrete seguinte é dispensado por quem acabou de medir, e só ele', asyn
 });
 
 test('a permissão de alarmes aberta por Ajustes torna os avisos exatos', async () => {
-  if (SDK < ANDROID_12) return assert.ok(isGone('Permitir avisos na hora certa')(readScreen()), 'não há o que permitir nesta versão');
+  if (SDK < ANDROID_12) return assert.ok(isGone('Permitir avisos na hora certa')(readSettledScreen()), 'não há o que permitir nesta versão');
   await tap('Permitir avisos na hora certa', shows(/^Alarms & reminders$/i));
   await tap('Aferi', shows(/^Allow setting alarms and reminders/i));
   await tap(/^Allow setting alarms and reminders/i, () => /allow/.test(shell('appops', 'get', PACKAGE, 'SCHEDULE_EXACT_ALARM')));
@@ -1132,11 +1142,10 @@ test('sem rede, mudar os horários vale na hora, sobrevive ao fechamento do app 
 
 test('com as notificações bloqueadas no Android, Registrar avisa e leva a permitir', async () => {
   const MASTER = /^(All Aferi notifications|Show notifications)/i;
-  // A resposta é do sistema: a tela muda de um Android para outro, e no 16 nem lista os canais ao abrir.
-  const isAllowed = () => (SDK >= ANDROID_13
+  // Até o Android 12, bloquear esconde os canais do app. Depois há uma permissão, e a tela do 16 nem lista os canais ao abrir.
+  const isAllowed = screen => (SDK >= ANDROID_13
     ? /POST_NOTIFICATIONS: granted=true/.test(shell('dumpsys', 'package', PACKAGE))
-    : !/ignore/.test(shell('cmd', 'appops', 'get', PACKAGE, 'POST_NOTIFICATION')));
-  assert.ok(isAllowed(), 'as notificações começam permitidas');
+    : shows(/^Lembretes de medição/)(screen));
   openApp();
   await tap(/^Ajustes/, shows('Lembretes'), { search: scrollUp });
   await turnRemindersOn();
@@ -1144,7 +1153,7 @@ test('com as notificações bloqueadas no Android, Registrar avisa e leva a perm
   const planned = [...scheduledReminders().keys()];
   shell('am', 'start', '-a', 'android.settings.APP_NOTIFICATION_SETTINGS', '--es', 'android.provider.extra.APP_PACKAGE', PACKAGE);
   await waitFor(MASTER);
-  await tap(MASTER, screen => shows(MASTER)(screen) && !isAllowed());
+  await tap(MASTER, screen => shows(MASTER)(screen) && !isAllowed(screen));
 
   openApp();
   // Ajustes mostra o mesmo aviso: só o título diz em que tela se está.
