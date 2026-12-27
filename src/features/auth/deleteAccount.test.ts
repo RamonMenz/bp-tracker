@@ -4,6 +4,7 @@ import * as Notifications from 'expo-notifications';
 import { deleteUser, type User } from 'firebase/auth';
 import { getDocs, setDoc, writeBatch } from 'firebase/firestore/lite';
 
+import { historyCopyStorage } from '@/features/readings/history-copy-storage';
 import { syncLocalReminders } from '@/features/reminders/localReminders';
 import { accountDeletionDocPath, devicesCollectionPath, readingsCollectionPath, userDocPath } from '@/lib/firestore-paths';
 import { logError } from '@/lib/logger';
@@ -282,6 +283,19 @@ it('apaga as medições guardadas só no aparelho antes do Auth e fica recuperá
 
   await expect(deleteAccount(UID)).resolves.toEqual({ status: 'deleted' });
   await expect(AsyncStorage.getItem(pending)).resolves.toBeNull();
+});
+
+it('apaga a cópia do Histórico antes do Auth e fica recuperável se não conseguir', async () => {
+  if (historyCopyStorage === null) throw new Error('esperava o armazenamento do Android');
+  await historyCopyStorage.write(UID, 'medicoes');
+  const removal = jest.spyOn(historyCopyStorage, 'remove').mockRejectedValueOnce(new Error('SENTINELA'));
+
+  await expect(deleteAccount(UID)).resolves.toMatchObject({ status: 'failed', canResume: true });
+  expect(mockDeleteUser).not.toHaveBeenCalled();
+
+  await expect(deleteAccount(UID)).resolves.toEqual({ status: 'deleted' });
+  await expect(historyCopyStorage.read(UID)).resolves.toBeNull();
+  removal.mockRestore();
 });
 
 it('mantém a conta recuperável se o Android não confirma o cancelamento local', async () => {

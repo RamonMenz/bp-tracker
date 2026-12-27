@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import { onIdTokenChanged, signOut, type User, type UserCredential } from 'firebase/auth';
 import type { ReactNode } from 'react';
 
+import { historyCopyStorage } from '@/features/readings/history-copy-storage';
 import { clearExportedCsvFiles } from '@/lib/file';
 import { auth } from '@/services/firebase';
 
@@ -176,6 +177,23 @@ test('a entrada de outra conta apaga a cópia deixada pela anterior', async () =
   await act(async () => { authChanged(bob); await flush(); });
   expect((await AsyncStorage.getAllKeys()).filter(key => key.includes('outbox'))).toEqual([`@aferi/reading-outbox/${bob.uid}/m2`]);
   await AsyncStorage.clear();
+});
+
+test('a cópia do Histórico sai com a conta e quando outra entra; a sessão expirada a preserva', async () => {
+  const disk = historyCopyStorage!;
+  await disk.write(alice.uid, 'medicoes');
+  const { result } = await renderHook(useSession, { wrapper });
+  await act(async () => { authChanged(alice); pending.get(alice.uid)!(); await flush(); });
+  await act(async () => { authChanged(null); await flush(); });
+  expect(await disk.owners()).toEqual([alice.uid]);
+
+  await act(async () => { authChanged(bob); await flush(); });
+  expect(await disk.owners()).toEqual([]);
+
+  await act(async () => { authChanged(alice); pending.get(alice.uid)!(); await flush(); });
+  await disk.write(alice.uid, 'medicoes');
+  await act(async () => { await result.current.signOut(); });
+  expect(await disk.owners()).toEqual([]);
 });
 
 test('abrir e sair apagam os CSVs exportados; renovar o token não', async () => {

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, disableNetwork, doc, enableNetwork, getDocs, onSnapshot, setDoc, updateDoc, waitForPendingWrites, type Firestore } from 'firebase/firestore';
+import { collection, deleteDoc, disableNetwork, doc, enableNetwork, getDocs, onSnapshot, setDoc, updateDoc, waitForPendingWrites, type Firestore } from 'firebase/firestore';
 
 import type { ReadingInput } from '@/types/models';
 
@@ -33,6 +33,16 @@ jest.mock('@/features/readings/reading-outbox-storage', () => ({
   },
 }));
 
+const mockFiles = new Map<string, string>();
+jest.mock('@/features/readings/history-copy-storage', () => ({
+  historyCopyStorage: {
+    read: async (uid: string) => mockFiles.get(uid) ?? null,
+    write: async (uid: string, content: string) => { mockFiles.set(uid, content); },
+    remove: async (uid: string) => { mockFiles.delete(uid); },
+    owners: async () => [...mockFiles.keys()],
+  },
+}));
+
 type Repository = typeof import('@/features/readings/readings.repo');
 type ReadingWrite = import('@/features/readings/readings.repo').ReadingWrite;
 
@@ -47,6 +57,7 @@ const AVERAGE: ReadingInput = { ...INPUT, systolic: 130, sessionReadings: [
 let testEnv: RulesTestEnvironment;
 let phone: Firestore;
 let repo: Repository;
+let historyCopy: typeof import('@/features/readings/history-copy.repo');
 
 /** Processo novo: outra instância do Firestore e módulos do app zerados. O disco permanece. */
 async function openApp({ online }: { online: boolean }): Promise<void> {
@@ -58,6 +69,8 @@ async function openApp({ online }: { online: boolean }): Promise<void> {
   jest.isolateModules(() => {
     // eslint-disable-next-line @typescript-eslint/no-require-imports
     repo = require('@/features/readings/readings.repo') as Repository;
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    historyCopy = require('@/features/readings/history-copy.repo') as typeof historyCopy;
   });
 }
 
@@ -88,6 +101,7 @@ beforeAll(async () => {
 });
 beforeEach(async () => {
   mockDisk.clear();
+  mockFiles.clear();
   await testEnv.clearFirestore();
 });
 afterAll(() => testEnv.cleanup());
@@ -227,4 +241,107 @@ test('excluída sem rede antes de sincronizar, a medição não reaparece', asyn
     });
   });
   expect(await serverReadings()).toEqual([]);
+});
+
+type Item = import('@/features/readings/readings.repo').ReadingListItem;
+
+/** Escuta o Histórico até `isDone`; devolve a última lista. */
+function watchHistory(isDone: (items: Item[], isServerConfirmed: boolean) => boolean): Promise<Item[]> {
+  return new Promise((resolve, reject) => {
+    const unsubscribe = repo.subscribeReadings(ALICE, (items, isServerConfirmed) => {
+      if (!isDone(items, isServerConfirmed)) return;
+      // O aviso pode chegar antes de `subscribeReadings` devolver o cancelamento.
+      setTimeout(() => { unsubscribe(); resolve(items); }, 0);
+    }, reject);
+  });
+}
+
+/** Abre com rede, com o que está no servidor, e espera a cópia ficar no aparelho. */
+async function openOnlineOnce(count: number): Promise<void> {
+  await openApp({ online: true });
+  const unsubscribe = repo.subscribeReadings(ALICE, () => undefined, () => undefined);
+  while (!(mockFiles.get(ALICE)?.match(/"document":/g)?.length === count)) await new Promise((resolve) => setTimeout(resolve, 50));
+  unsubscribe();
+}
+
+async function seed(inputs: Partial<ReadingInput>[]): Promise<string[]> {
+  await openApp({ online: true });
+  const ids: string[] = [];
+  for (const input of inputs) {
+    const write = await repo.addReading(ALICE, { ...INPUT, ...input });
+    if (write.status === 'pending') await write.sync;
+    ids.push(write.readingId);
+  }
+  return ids;
+}
+
+describe('cópia do Histórico no aparelho', () => {
+  const NOTE = 'Após café; ação “ç” 😀';
+
+  test('aberto sem rede, o Histórico mostra tudo o que já tinha chegado, igual ao servidor', async () => {
+    await seed([{ note: NOTE }, { ...AVERAGE, measuredAt: new Date('2026-01-14T10:00:00.000Z') }]);
+    await openOnlineOnce(2);
+    await openApp({ online: false });
+
+    const items = await watchHistory((list) => list.length > 0);
+    expect(items).toMatchObject([
+      { ...INPUT, note: NOTE, hasPendingWrites: false },
+      { ...AVERAGE, measuredAt: new Date('2026-01-14T10:00:00.000Z'), hasPendingWrites: false },
+    ]);
+    expect(items[0].createdAt).toBeInstanceOf(Date);
+  });
+
+  test('aberto sem rede, dá para corrigir, excluir e registrar; fechado e reaberto, continua assim e sobe', async () => {
+    const [kept, removed] = await seed([{ systolic: 121 }, { systolic: 122 }]);
+    await openOnlineOnce(2);
+
+    await openApp({ online: false });
+    await watchHistory((list) => list.length === 2);
+    await new Promise<void>((resolve, reject) => { repo.updateReading(ALICE, kept, { ...INPUT, systolic: 131 }, () => resolve()).catch(reject); });
+    void repo.deleteReading(ALICE, removed);
+    await repo.addReading(ALICE, { ...INPUT, systolic: 141 });
+    const systolics = (list: Item[]) => list.map((item) => item.systolic).sort();
+    await watchHistory((list) => systolics(list).join() === '131,141');
+
+    await openApp({ online: false });
+    const writes = await resume();
+    await watchHistory((list) => systolics(list).join() === '131,141');
+    await enableNetwork(phone);
+    await synchronize(writes);
+    await waitForPendingWrites(phone);
+    expect((await serverReadings()).map(({ systolic }) => systolic).sort()).toEqual([131, 141]);
+  });
+
+  test('o que mudou em outro aparelho substitui a cópia assim que o servidor responde', async () => {
+    const [changed, removed] = await seed([{ systolic: 121 }, { systolic: 122 }]);
+    await openOnlineOnce(2);
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      const server = admin.firestore() as unknown as Firestore;
+      await updateDoc(doc(server, READINGS_PATH, changed), { systolic: 151 });
+      await deleteDoc(doc(server, READINGS_PATH, removed));
+    });
+
+    await openApp({ online: true });
+    const items = await watchHistory((_list, isServerConfirmed) => isServerConfirmed);
+    expect(items.map((item) => item.systolic)).toEqual([151]);
+  });
+
+  test('uma cópia ilegível é ignorada, e a abertura com rede continua normal', async () => {
+    await seed([{}]);
+    mockFiles.set(ALICE, '99{"metadata":');
+    await openApp({ online: true });
+    expect(await watchHistory((_list, isServerConfirmed) => isServerConfirmed)).toHaveLength(1);
+  });
+
+  test('sair apaga a cópia, e nada volta a gravá-la', async () => {
+    await seed([{}]);
+    await openOnlineOnce(1);
+    await openApp({ online: true });
+    const unsubscribe = repo.subscribeReadings(ALICE, () => undefined, () => undefined);
+    await repo.addReading(ALICE, { ...INPUT, systolic: 141 });
+    unsubscribe();
+    await historyCopy.clearHistoryCopy(ALICE);
+    await new Promise((resolve) => setTimeout(resolve, 2500));
+    expect(mockFiles.size).toBe(0);
+  });
 });

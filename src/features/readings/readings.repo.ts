@@ -29,6 +29,7 @@ import type { ReportSourceReading, ReportSourceSnapshot } from '@/lib/report/rep
 import { firestore } from '@/services/firebase';
 import type { Reading, ReadingInput } from '@/types/models';
 
+import { loadHistoryCopy, openHistoryCopyWriter } from './history-copy.repo';
 import {
   hasUnsyncedReadings, isOutboxEnabled, recordInOutbox, takeInterruptedWrites, type OutboxEntry, type OutboxTicket,
 } from './reading-outbox';
@@ -229,6 +230,8 @@ export async function resumeInterruptedWrites(
   onWrite: (write: ReadingWrite) => void,
 ): Promise<void> {
   try {
+    // Uma correção só se aplica a uma medição que o Firestore já conhece.
+    await loadHistoryCopy(uid);
     for (const { readingId, entry, confirm } of await takeInterruptedWrites(uid)) {
       // Outra sessão não pode enviar (nem ter recusada) a escrita desta conta.
       if (!isCurrentSession()) return;
@@ -287,10 +290,12 @@ export function subscribeReadings(
 ): Unsubscribe {
   // Cada aviso do SDK traz a lista inteira: com anos de medições, validar tudo de novo a cada registro trava a tela.
   const known = new Map<string, ReadingListItem>();
-  return onSnapshot(
+  const copy = openHistoryCopyWriter(uid);
+  const listen = () => onSnapshot(
     query(collection(firestore, readingsCollectionPath(uid)), orderBy('measuredAt', 'desc')),
     { includeMetadataChanges: true },
     snapshot => {
+      copy.update(snapshot);
       for (const { doc: changed } of snapshot.docChanges({ includeMetadataChanges: true })) known.delete(changed.id);
       const readings: ReadingListItem[] = [];
       for (const document of snapshot.docs) {
@@ -314,6 +319,19 @@ export function subscribeReadings(
     },
     onError,
   );
+
+  const loading = loadHistoryCopy(uid);
+  if (loading === null) return listen();
+  let isClosed = false;
+  let unsubscribe: Unsubscribe | undefined;
+  void loading.then(() => {
+    if (!isClosed) unsubscribe = listen();
+  });
+  return () => {
+    isClosed = true;
+    copy.close();
+    unsubscribe?.();
+  };
 }
 
 export async function deleteReading(uid: string, readingId: string): Promise<void> {
