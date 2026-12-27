@@ -17,7 +17,15 @@ import {
   ChevronDownIcon,
   TriangleAlertIcon,
 } from '@/components/ui/icons';
-import { NOTE_MAX_LENGTH } from '@/features/readings/reading.schema';
+import {
+  DIASTOLIC_MAX,
+  DIASTOLIC_MIN,
+  NOTE_MAX_LENGTH,
+  PULSE_MAX,
+  PULSE_MIN,
+  SYSTOLIC_MAX,
+  SYSTOLIC_MIN,
+} from '@/features/readings/reading.schema';
 import type { UseReadingFormResult } from '@/features/readings/useReadingForm';
 import { formatShortDateTime } from '@/lib/datetime';
 import { colors } from '@/theme/colors';
@@ -80,6 +88,8 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
           value={form.systolic}
           onChangeText={form.setSystolic}
           maxLength={3}
+          min={SYSTOLIC_MIN}
+          max={SYSTOLIC_MAX}
           reserveThreeDigits
           errorMessage={form.fieldErrors.systolic ?? undefined}
           onDigitsComplete={() => diastolicRef.current?.focus()}
@@ -95,6 +105,8 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
           value={form.diastolic}
           onChangeText={form.setDiastolic}
           maxLength={3}
+          min={DIASTOLIC_MIN}
+          max={DIASTOLIC_MAX}
           reserveThreeDigits
           errorMessage={form.fieldErrors.diastolic ?? undefined}
           onDigitsComplete={() => pulseRef.current?.focus()}
@@ -132,6 +144,8 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
             value={form.pulse}
             onChangeText={form.setPulse}
             maxLength={3}
+            min={PULSE_MIN}
+            max={PULSE_MAX}
             errorMessage={form.fieldErrors.pulse ?? undefined}
             returnKeyType="done"
             onSubmitEditing={() => focusOnWeb(saveRef)}

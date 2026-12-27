@@ -502,6 +502,19 @@ test('Voltar na edição leva ao Histórico e descarta o que foi digitado', asyn
   await waitFor(/^125 por 85.*medido às/);
 });
 
+test('o número pela metade só é acusado depois de fechar o teclado', async () => {
+  await restartApp();
+  const field = screen => pick(screen, 'Sistólica').find(({ isField }) => isField);
+  pressAt(field(await until('o campo', field)));
+  await until('o teclado', isKeyboardOpen);
+  shell('input', 'text', '12');
+  const typed = await until('digitado', screen => field(screen)?.text === '12');
+  assert.ok(isGone(/^Informe um valor/)(typed), 'nada é acusado no meio da digitação');
+  shell('input', 'keyevent', KEYCODE_BACK);
+  await waitFor(/^Informe um valor/);
+  await restartApp();
+});
+
 /** Medições antigas, gravadas direto no servidor: longe dos lembretes que os testes seguintes conferem. */
 async function withOldReadings(run) {
   const uid = await findUid('android@example.com');

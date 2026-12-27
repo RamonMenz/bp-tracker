@@ -32,7 +32,6 @@ export function InlineFeedback({ tone, message, className, style, ...props }: In
 
   return (
     <View
-      accessibilityRole="alert"
       className={['flex-row items-center gap-2 rounded-2xl border bg-light-surface px-3 py-2.5 dark:bg-dark-surface', className]
         .filter(Boolean)
         .join(' ')}
@@ -40,7 +39,7 @@ export function InlineFeedback({ tone, message, className, style, ...props }: In
       {...props}
     >
       <Icon size={16} color={color} strokeWidth={2.25} />
-      <Text variant="caption" color={color} className="flex-1">
+      <Text variant="caption" accessibilityRole="alert" color={color} className="flex-1">
         {message}
       </Text>
     </View>

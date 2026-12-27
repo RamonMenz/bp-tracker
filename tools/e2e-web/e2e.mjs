@@ -499,6 +499,13 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await page.getByRole('main').getByRole('heading', { name: 'Registrar medição', level: 1 }).waitFor();
       await page.getByRole('main').getByRole('heading', { name: 'Nova medição', level: 2 }).waitFor();
       const systolic = page.getByLabel('Sistólica', { exact: true });
+      // "12" é o começo de "120": só é erro para quem sai do campo e o deixa assim.
+      const alerts = page.getByRole('alert').filter({ visible: true });
+      await systolic.pressSequentially('12');
+      assert.equal(await systolic.inputValue(), '12');
+      assert.equal(await alerts.count(), 0, 'nada é acusado no meio da digitação');
+      await systolic.press('Tab');
+      await alerts.waitFor();
       await systolic.fill('500');
       await page.getByLabel('Diastólica', { exact: true }).fill('80');
       const error = await page.getByRole('alert').first().innerText();

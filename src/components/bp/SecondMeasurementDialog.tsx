@@ -9,6 +9,7 @@ import { focusOnWeb } from '@/components/ui/focusOnWeb';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Text } from '@/components/ui/Text';
 import { computeBpFieldErrors, isBpPairValid } from '@/features/readings/reading-field-errors';
+import { DIASTOLIC_MAX, DIASTOLIC_MIN, PULSE_MAX, PULSE_MIN, SYSTOLIC_MAX, SYSTOLIC_MIN } from '@/features/readings/reading.schema';
 
 export interface SecondMeasurementDialogProps {
   visible: boolean;
@@ -93,6 +94,8 @@ export function SecondMeasurementDialog({
                 value={systolic}
                 onChangeText={setSystolic}
                 maxLength={3}
+                min={SYSTOLIC_MIN}
+                max={SYSTOLIC_MAX}
                 errorMessage={fieldErrors.systolic ?? undefined}
                 onDigitsComplete={() => diastolicRef.current?.focus()}
                 returnKeyType="next"
@@ -105,6 +108,8 @@ export function SecondMeasurementDialog({
                 value={diastolic}
                 onChangeText={setDiastolic}
                 maxLength={3}
+                min={DIASTOLIC_MIN}
+                max={DIASTOLIC_MAX}
                 errorMessage={fieldErrors.diastolic ?? undefined}
                 onDigitsComplete={() => pulseRef.current?.focus()}
                 returnKeyType="next"
@@ -122,6 +127,8 @@ export function SecondMeasurementDialog({
                 value={pulse}
                 onChangeText={setPulse}
                 maxLength={3}
+                min={PULSE_MIN}
+                max={PULSE_MAX}
                 errorMessage={fieldErrors.pulse ?? undefined}
                 returnKeyType="done"
                 onSubmitEditing={() => focusOnWeb(saveRef)}
