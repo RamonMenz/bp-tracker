@@ -44,14 +44,14 @@ const TORCH_MESSAGES: Record<PhotoTorchIssue, string> = {
 // gestos. Sem animação própria; com movimento reduzido, nem o indicador de atividade gira.
 const CAMERA_CSS = `
 .aferi-cam{position:fixed;inset:0;z-index:1000;height:100vh;height:100dvh;background:${cameraColors.bg};display:grid;
-  grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(160px,1fr) auto;overflow-y:auto;overscroll-behavior:contain}
+  grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto minmax(160px,1fr) auto;overflow-y:auto;overscroll-behavior:contain}
 .aferi-cam:focus{outline:none}
 .aferi-cam-top{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:max(8px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 8px max(12px,env(safe-area-inset-left))}
-.aferi-cam-viewer{position:relative;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.aferi-cam-viewer{grid-row:3;position:relative;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
 .aferi-cam-labels{flex:1 1 160px;min-width:0}
-.aferi-cam-hint{position:absolute;top:12px;left:12px;right:12px;display:flex;justify-content:center;pointer-events:none}
+.aferi-cam-hint{grid-row:2;padding:0 16px 8px}
 .aferi-cam-side-hint{display:none}
-.aferi-cam-bottom{display:flex;flex-direction:column;align-items:center;gap:12px;
+.aferi-cam-bottom{grid-row:4;display:flex;flex-direction:column;align-items:center;gap:12px;
   padding:12px max(16px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-left))}
 .aferi-cam-status{width:100%;font-size:1rem;line-height:1.5;min-block-size:6rem;min-block-size:4lh;
   display:grid;align-content:center;text-align:center;overflow-wrap:anywhere}
@@ -207,6 +207,8 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
             <div className="aferi-cam-side-hint"><Text color={cameraColors.muted}>{CAMERA_HINT}</Text></div>
           </div>
         ) : null}
+        {/* Numa faixa própria: sobre a imagem, a instrução cobria a guia. Em paisagem baixa vai para a coluna. */}
+        {showVideo ? <div className="aferi-cam-hint"><Text color={ON_DARK} className="text-center">{CAMERA_HINT}</Text></div> : null}
         <div ref={viewer} className="aferi-cam-viewer">
           <div style={{ position: 'relative', background: cameraColors.bg, overflow: 'hidden',
             ...(box ? { width: box.width, height: box.height } : { width: '100%', aspectRatio: `${frame.width} / ${frame.height}` }) }}>
@@ -216,14 +218,6 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
             <div aria-hidden style={{ position: 'absolute', ...rectToPercent(guide, frame),
               border: `3px solid ${cameraColors.guide}`, boxShadow: `0 0 0 9999px rgba(15,23,42,0.55), inset 0 0 0 1px ${cameraColors.guideInset}` }} />
           </div>
-          {/* Instrução curta sobre o visor; em paisagem baixa vai para a coluna, para não cobrir a guia. */}
-          {showVideo ? (
-            <div className="aferi-cam-hint">
-              <div style={{ background: cameraColors.hintBg, borderRadius: 16, padding: '8px 12px', maxWidth: 520 }}>
-                <Text color={ON_DARK} className="text-center">{CAMERA_HINT}</Text>
-              </div>
-            </div>
-          ) : null}
         </div>
         {showVideo ? (
           <div className="aferi-cam-bottom">

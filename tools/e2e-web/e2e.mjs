@@ -337,6 +337,22 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.equal(pdf.match(/<<\/S \/TD /g)?.length, 6);
     }));
 
+  for (const [width, height] of [[1280, 800], [320, 640]]) {
+    test(`A instrução da câmera não cobre a guia em ${width}×${height}`, () =>
+      withSignedInPage(`guia-${width}`, async ({ page }) => {
+        await fakeCamera(page);
+        await button(page, 'Registrar por fotografia').click();
+        await button(page, 'Abrir câmera').click();
+        await button(page, 'Capturar').waitFor();
+        const box = selector => page.locator(selector).filter({ visible: true }).last().boundingBox();
+        // A imagem só chega ao tamanho final depois de a câmera informar a proporção dela.
+        await waitUntil(async () => {
+          const [hint, guide] = [await box('.aferi-cam-hint'), await box('.aferi-cam-viewer [aria-hidden="true"]')];
+          return hint.y + hint.height <= guide.y;
+        }, 'instrução acima da guia', 5000);
+      }, { viewport: { width, height } }));
+  }
+
   test('Se o servidor se cala com o app aberto, CSV e PDF saem com a cópia do aparelho e avisam', () =>
     withSignedInPage('servidor-calado', async ({ context, page, uid }) => {
       await saveReading(page, 118, 76);
