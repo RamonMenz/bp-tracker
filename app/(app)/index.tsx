@@ -14,6 +14,8 @@ import { Card } from '@/components/ui/Card';
 import { Disclaimer } from '@/components/ui/Disclaimer';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
+import { useFocusAfterDialog } from '@/components/ui/useFocusAfterDialog';
+import { focusTarget } from '@/components/ui/web-semantics';
 import type { SessionReading } from '@/domain/session-average';
 import { useSession } from '@/features/auth/useSession';
 import { useReadingSyncStatus } from '@/features/readings/reading-sync-status';
@@ -105,6 +107,7 @@ export default function RecordScreen() {
   // `accessibilityViewIsModal` do Card resolve isso só no iOS, e o app é Android + web.
   // gap-4 = tokens.spacing.lg, o mesmo espaçamento que o Screen já aplicava entre estes filhos.
   const isSecondMeasurementOpen = flow.state !== 'idle';
+  const titleRef = useFocusAfterDialog(isSecondMeasurementOpen);
 
   return (
     <Screen>
@@ -113,7 +116,9 @@ export default function RecordScreen() {
         importantForAccessibility={isSecondMeasurementOpen ? 'no-hide-descendants' : 'auto'}
         className="gap-4"
       >
-        <Text variant="title">Registrar medição</Text>
+        <View ref={titleRef} {...focusTarget()}>
+          <Text variant="title">Registrar medição</Text>
+        </View>
 
         {reminderOffer !== null ? (
           <ReminderOfferCard
