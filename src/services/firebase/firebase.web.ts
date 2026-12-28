@@ -4,10 +4,13 @@ import { getAuth, type Auth } from 'firebase/auth';
 import {
   getFirestore,
   initializeFirestore,
+  memoryLocalCache,
   persistentLocalCache,
   persistentMultipleTabManager,
+  persistentSingleTabManager,
   terminate,
   type Firestore,
+  type FirestoreLocalCache,
 } from 'firebase/firestore';
 import { getMessaging, isSupported, type Messaging } from 'firebase/messaging';
 
@@ -49,9 +52,28 @@ export const auth: Auth = getAuth(app);
  * propagar — igual ao `firebaseConfig` ausente logo no topo.
  */
 function createFirestore(): Firestore {
-  return initializeFirestore(app, {
-    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-  });
+  return initializeFirestore(app, { localCache: chooseLocalCache() });
+}
+
+/**
+ * As abas se falam pelo localStorage. Sem poder gravar nele, o Firestore inteiro falharia, e o app com ele.
+ * Cheio: o cache em disco continua, só sem a conversa entre abas. Bloqueado: o disco também está, e resta a memória.
+ */
+function chooseLocalCache(): FirestoreLocalCache {
+  const key = 'bp-tracker:storage-check';
+  let storage: Storage;
+  try {
+    storage = window.localStorage;
+  } catch {
+    return memoryLocalCache();
+  }
+  try {
+    storage.setItem(key, '');
+    storage.removeItem(key);
+    return persistentLocalCache({ tabManager: persistentMultipleTabManager() });
+  } catch {
+    return persistentLocalCache({ tabManager: persistentSingleTabManager(undefined) });
+  }
 }
 
 /** `let`: `renewFirestore` o troca. Quem importa vê sempre o atual; não o guarde em variável de módulo. */
