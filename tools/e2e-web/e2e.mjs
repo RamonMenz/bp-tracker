@@ -657,6 +657,20 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await visible(page, 'Média das duas medições');
     }));
 
+  test('Rolar a página no meio da digitação não tira o cursor do campo', () =>
+    withSignedInPage('rolar-digitando', async ({ page }) => {
+      const field = page.getByLabel('Sistólica', { exact: true });
+      await field.click();
+      await page.keyboard.type('1');
+      const before = (await field.boundingBox()).y;
+      await page.mouse.move(200, 500);
+      await page.mouse.wheel(0, 80);
+      await waitUntil(async () => (await field.boundingBox()).y < before, 'página rolada');
+      await page.waitForTimeout(200);
+      await page.keyboard.type('28');
+      assert.equal(await field.inputValue(), '128');
+    }, { viewport: { width: 412, height: 600 } }));
+
   test('Por voz, só com o teclado, o foco acompanha cada etapa até a medição ser salva', () =>
     withSignedInPage('voz-teclado', async ({ page, uid }) => {
       await button(page, 'Registrar por voz').focus();
