@@ -268,14 +268,15 @@ interface LegendItemProps {
 function LegendItem({ color, label, isDashed = false }: LegendItemProps) {
   const [dash, gap] = DIASTOLIC_DASH;
   return (
+    // As cores do gráfico não mudam no alto contraste do sistema; as da legenda precisam acompanhá-las.
     <View className="flex-row items-center gap-2">
       {isDashed ? (
-        <View className="flex-row" style={{ gap }}>
+        <View className="flex-row web:forced-color-adjust-none" style={{ gap }}>
           <View style={{ width: dash, height: 3, backgroundColor: color }} />
           <View style={{ width: dash, height: 3, backgroundColor: color }} />
         </View>
       ) : (
-        <View style={{ width: 15, height: 3, borderRadius: 2, backgroundColor: color }} />
+        <View className="web:forced-color-adjust-none" style={{ width: 15, height: 3, borderRadius: 2, backgroundColor: color }} />
       )}
       <Text variant="caption">{label}</Text>
     </View>

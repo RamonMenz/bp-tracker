@@ -943,6 +943,21 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.ok(row.x >= 323 && trash.x + trash.width <= 1043, `linha de ${row.x} a ${trash.x + trash.width}`);
     }, { viewport: { width: 1366, height: 768 } }));
 
+  test('No alto contraste do sistema, o botão Salvar e a legenda do gráfico não perdem as cores', () =>
+    withSignedInPage('alto-contraste', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      const background = locator => locator.evaluate(element => getComputedStyle(element).backgroundColor);
+      await page.getByLabel('Sistólica', { exact: true }).fill('118');
+      await page.getByLabel('Diastólica', { exact: true }).fill('76');
+      assert.equal(await background(button(page, 'Salvar medição')), 'rgb(37, 99, 235)');
+      await button(page, 'Salvar medição').click();
+      await button(page, 'Não, obrigado').click();
+
+      await openTab(page, 'Histórico');
+      const swatch = page.getByText('Sistólica', { exact: true }).filter({ visible: true }).last().locator('xpath=preceding-sibling::*[1]');
+      assert.equal(await background(swatch), 'rgb(37, 99, 235)');
+    }));
+
   test('W4: Ajustes avisa que a Web não tem lembretes por notificação', () =>
     withSignedInPage('lembretes', async ({ page }) => {
       await openTab(page, 'Ajustes');
