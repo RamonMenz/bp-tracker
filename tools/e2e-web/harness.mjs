@@ -59,6 +59,12 @@ const MIME = {
   '.json': 'application/json', '.ttf': 'font/ttf',
 };
 
+// Os que a Vercel manda em todas as páginas.
+const { headers: vercelHeaders } = require('../../vercel.json');
+const SITE_HEADERS = Object.fromEntries(vercelHeaders
+  .filter(({ source }) => source === '/(.*)')
+  .flatMap(({ headers }) => headers.map(({ key, value }) => [key, value])));
+
 function serveApp() {
   server = createServer(async (request, response) => {
     const pathname = decodeURIComponent(new URL(request.url ?? '/', ORIGIN).pathname);
@@ -67,7 +73,7 @@ function serveApp() {
     try {
       if (!file.startsWith(output + path.sep)) throw new Error('fora-do-export');
       const content = await readFile(file);
-      response.writeHead(200, { 'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
+      response.writeHead(200, { ...SITE_HEADERS, 'Content-Type': MIME[path.extname(file)] ?? 'application/octet-stream', 'Cache-Control': 'no-store' });
       response.end(content);
     } catch {
       response.writeHead(404).end();

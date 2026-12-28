@@ -1020,6 +1020,26 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await button(page, 'Abrir câmera').waitFor();
     }));
 
+  test('Outro site não consegue abrir o app dentro da própria página', () => withEmptyContext(async (context) => {
+    // Um servidor de verdade: numa página simulada, o Chromium recusaria a moldura por outro motivo.
+    const other = createServer((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'text/html' });
+      response.end('<iframe src="http://127.0.0.1:8097/" onload="document.title = \'pronto\'"></iframe>');
+    });
+    await new Promise(resolve => other.listen(8098, '127.0.0.1', resolve));
+    try {
+      const page = await context.newPage();
+      const refused = [];
+      page.on('requestfailed', request => refused.push(request.failure()?.errorText));
+      await page.goto('http://127.0.0.1:8098/');
+      await page.waitForFunction(() => document.title === 'pronto');
+      assert.equal(await page.frames()[1].locator('#root').count(), 0, 'o app não abre na moldura');
+      assert.deepEqual(refused, ['net::ERR_BLOCKED_BY_RESPONSE']);
+    } finally {
+      other.close();
+    }
+  }));
+
   test('O gesto de voltar do celular fecha o diálogo e deixa a pessoa na mesma tela', () =>
     withSignedInPage('voltar-dialogo', async ({ page }) => {
       // O gesto só existe no Android; aqui o próprio Chromium faz o mesmo pedido pela API que o recebe.
