@@ -99,6 +99,8 @@ export async function findUid(email) {
   return userInfo.find(user => user.email === email)?.localId;
 }
 
+export const deleteAuthAccount = uid => admin(`${AUTH}/accounts:delete`, { method: 'POST', body: JSON.stringify({ localId: uid }) });
+
 export async function waitUntil(condition, description, timeout = TIMEOUT) {
   const deadline = Date.now() + timeout;
   while (Date.now() < deadline) {

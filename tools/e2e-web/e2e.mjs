@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 import { after, before, describe, test } from 'node:test';
 
 import {
-  admin, button, fakeCamera, findUid, FIRESTORE, getDocument, listDocuments, openTab, registerForms, startApp, stopApp,
+  admin, button, deleteAuthAccount, fakeCamera, findUid, FIRESTORE, getDocument, listDocuments, openTab, registerForms, startApp, stopApp,
   visible, waitUntil, withEmptyContext, withSignedInPage,
 } from './harness.mjs';
 
@@ -1018,6 +1018,24 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await context.setOffline(false);
       await open.click();
       await button(page, 'Abrir câmera').waitFor();
+    }));
+
+  test('Conta excluída em outro aparelho: o app aberto diz isso, sai e apaga a cópia do navegador', () =>
+    withSignedInPage('excluida-fora', async ({ page, uid }) => {
+      await saveReading(page, 118, 76);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      // A mesma ordem do app: marcador, dados e, por último, a conta de acesso.
+      await admin(`${FIRESTORE}/accountDeletions/${uid}`, { method: 'PATCH', body: '{"fields":{}}' });
+      await visible(page, 'Exclusão pendente');
+      const [{ name }] = await listDocuments(`users/${uid}/readings`);
+      await admin(`${FIRESTORE}/users/${uid}/readings/${name.split('/').pop()}`, { method: 'DELETE' });
+      await admin(`${FIRESTORE}/users/${uid}`, { method: 'DELETE' });
+      await deleteAuthAccount(uid);
+
+      await visible(page, 'Conta excluída');
+      assert.equal(await browserKeeps(page, uid), false, 'nada da conta fica no navegador');
+      await button(page, 'OK').click();
+      await button(page, 'Entrar com Google').waitFor();
     }));
 
   test('Exclusão de conta apaga os dados e o acesso, cria o marcador e preserva outra conta', () =>

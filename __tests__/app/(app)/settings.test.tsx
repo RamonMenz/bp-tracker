@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-
 import { AppState, Linking, Platform } from 'react-native';
 
 import { AccountDeletionProvider } from '@/features/auth/AccountDeletionProvider';
-import { deleteAccount, watchPendingAccountDeletion } from '@/features/auth/deleteAccount';
+import { deleteAccount, finishDeletionDoneElsewhere, watchPendingAccountDeletion } from '@/features/auth/deleteAccount';
 import { formatShortDate } from '@/lib/datetime';
 import { PRIVACY_POLICY_URL } from '@/lib/legal';
 import * as logger from '@/lib/logger';
@@ -41,6 +41,7 @@ jest.mock('@/features/reminders/localReminders', () => ({
 jest.mock('@/features/auth/deleteAccount', () => ({
   deleteAccount: jest.fn(),
   watchPendingAccountDeletion: jest.fn(),
+  finishDeletionDoneElsewhere: jest.fn().mockResolvedValue(false),
 }));
 
 // Mesmo motivo dos mocks acima: a tela consome o contexto de tema, e estes testes são sobre os
@@ -545,6 +546,26 @@ describe('SettingsScreen — exclusão de conta', () => {
     expect(deleteAccount).not.toHaveBeenCalled();
     await unmount();
     expect(unsubscribe).toHaveBeenCalledTimes(1);
+  });
+
+  it('avisa que a conta foi excluída quando outro aparelho termina a exclusão', async () => {
+    jest.useFakeTimers();
+    try {
+      jest.mocked(watchPendingAccountDeletion).mockImplementationOnce((_uid, onPending) => {
+        onPending();
+        return () => undefined;
+      });
+      jest.mocked(finishDeletionDoneElsewhere).mockResolvedValueOnce(false).mockResolvedValueOnce(true);
+      await render(<></>, { wrapper: AccountDeletionProvider });
+      expect(screen.getByText('Exclusão pendente')).toBeVisible();
+
+      await act(() => jest.advanceTimersByTime(3_000));
+      expect(await screen.findByText('Conta excluída')).toBeVisible();
+      expect(screen.queryByText('Exclusão pendente')).toBeNull();
+      expect(deleteAccount).not.toHaveBeenCalled();
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('só abre a confirmação do Google ao tocar no botão, sem mostrar sucesso antes do Auth', async () => {
