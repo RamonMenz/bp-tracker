@@ -10,7 +10,7 @@ passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
 | — | Sem rede, mudar os horários vale na hora, sobrevive a forçar a parada do app e sobe quando a rede volta |
 | — | O convite da segunda medição, sem resposta, some com o tempo: a medição seguinte é um registro novo |
 | — | Tocar no lembrete abre o formulário com o teclado, no primeiro do dia e nos seguintes |
-| A4/A5 | Lembretes: o aviso seguinte a uma medição não toca e volta se ela for apagada; o segundo aviso segue a mesma regra; a permissão de alarmes torna os avisos exatos; o aviso chega no horário e abre o formulário; medir com o app aberto pelo ícone o tira da barra |
+| A4/A5 | Lembretes: o aviso seguinte a uma medição não toca e volta se ela for apagada; o segundo aviso segue a mesma regra; a permissão de alarmes torna os avisos exatos; o aviso chega no horário e abre o formulário; medir com o app aberto pelo ícone o tira da barra; o aviso novo toma o lugar do anterior |
 | — | Depois de atualizar o app por cima e de reiniciar o celular, a agenda continua a mesma e o lembrete seguinte chega sem abrir o app |
 | — | Mudar o fuso do celular põe os lembretes no horário novo sem abrir o app |
 | — | Com as notificações do app bloqueadas no Android, Registrar avisa que os lembretes não vão tocar e leva à tela que os libera |
@@ -39,8 +39,8 @@ rodam o login com a primeira medição e as reaberturas sem rede, e o app travad
 Para testar outra versão do Android, preencha `android` com o número da API (29 é o Android 10, 36 o 16 e `37.0` o 17;
 o padrão, 34, é o Android 14).
 
-Para rodar só parte dos testes, preencha `testes` com uma palavra do nome (por exemplo, `teclado`). As capturas
-de tela e os arquivos exportados saem também no log, em base64.
+Para rodar só parte dos testes, preencha `testes` com um trecho do nome, que pode ter espaços (por exemplo, `teclado`).
+As capturas de tela e os arquivos exportados saem também no log, em base64.
 
 ## Como funciona
 

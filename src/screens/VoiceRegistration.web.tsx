@@ -5,6 +5,7 @@ import { VoiceReadingReview } from '@/components/bp/VoiceReadingReview';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
+import { focusOnWebIfLost } from '@/components/ui/focusOnWeb';
 import { useWebVoiceReview } from '@/features/assisted-entry/useWebVoiceReview.web';
 import { prepareAssistedReadingWriter } from '@/features/readings/assisted-reading-writer';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
@@ -38,6 +39,7 @@ export function VoiceRegistration({ getCurrentContext, onClose, onSaved }: {
   });
 
   const root = useRef<View>(null);
+  const mainAction = useRef<View>(null);
   const isReviewing = Boolean(review.state.draft || review.state.confirmed);
   // O cartão (ao abrir) e a revisão (ao chegar) ocupam o lugar da entrada, abaixo do formulário:
   // traz o topo para a tela, para o botão de fala e os campos não ficarem abaixo da dobra.
@@ -45,6 +47,10 @@ export function VoiceRegistration({ getCurrentContext, onClose, onSaved }: {
     const element = root.current as unknown as { scrollIntoView?: (options: ScrollIntoViewOptions) => void } | null;
     element?.scrollIntoView?.({ block: 'start' });
   }, [isReviewing]);
+  // Cada etapa tira de cena, ou desativa, o botão que acabou de ser usado.
+  useEffect(() => {
+    focusOnWebIfLost(isReviewing ? root : mainAction);
+  }, [isReviewing, state.phase, review.state.phase]);
 
   function cancel() {
     review.cancel();
@@ -52,7 +58,7 @@ export function VoiceRegistration({ getCurrentContext, onClose, onSaved }: {
   }
 
   if (isReviewing) {
-    return <View ref={root}>
+    return <View ref={root} tabIndex={-1} role="group" aria-label="Revisar voz">
       <VoiceReadingReview review={{ ...review, cancel, cancelDisabled: review.state.phase === 'confirming' }} />
     </View>;
   }
@@ -69,8 +75,8 @@ export function VoiceRegistration({ getCurrentContext, onClose, onSaved }: {
         {state.issue ? <Text accessibilityRole="alert">{WEB_VOICE_MESSAGES[state.issue]}</Text> : null}
         {review.inputIssue ? <Text accessibilityRole="alert">{review.inputIssue}</Text> : null}
         {state.phase === 'listening'
-          ? <Button label="Terminar fala" size="lg" onPress={finish} />
-          : <Button label={state.phase === 'idle' ? 'Começar a falar' : 'Falar novamente'} size="lg" disabled={busy} onPress={start} />}
+          ? <Button ref={mainAction} label="Terminar fala" size="lg" onPress={finish} />
+          : <Button ref={mainAction} label={state.phase === 'idle' ? 'Começar a falar' : 'Falar novamente'} size="lg" disabled={busy} onPress={start} />}
         <Button label="Cancelar" variant="ghost" onPress={cancel} />
       </Card>
     </View>

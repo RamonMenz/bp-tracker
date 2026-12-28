@@ -1,8 +1,10 @@
 import { useIsFocused } from 'expo-router';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
+import { focusOnWebIfLost } from '@/components/ui/focusOnWeb';
 import { isWebVoiceEnabled, useAssistedWriteContext } from '@/features/assisted-entry/useAssistedWriteContext';
 import { useWebVoiceCapability } from '@/features/assisted-entry/useWebVoiceCapability.web';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
@@ -34,6 +36,8 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
   const [hasLoadError, setHasLoadError] = useState(false);
   const active = useRef(false);
   const pending = useRef<Promise<unknown> | null>(null);
+  const entry = useRef<View>(null);
+  const hasOpened = useRef(false);
 
   function isCurrent(): boolean {
     const context = getCurrentContext();
@@ -53,10 +57,16 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
     };
   }, []);
 
+  // Cancelado, ou se não abriu: volta para o botão de onde a pessoa saiu.
+  useEffect(() => {
+    if (hasOpened.current && RegistrationView === null && !isLoading) focusOnWebIfLost(entry);
+  }, [RegistrationView, isLoading]);
+
   function open() {
     if (code !== 'available' || pending.current || !isCurrent()) return;
     setHasLoadError(false);
     setIsLoading(true);
+    hasOpened.current = true;
     const load = loadVoiceRegistration();
     pending.current = load;
     void load.then(
@@ -89,7 +99,7 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
     <Text>Voz (homologação)</Text>
     {modelState ? <Text accessibilityLiveRegion="polite" role="status">{modelState === 'installed'
       ? 'O pacote pt-BR para voz local está pronto.' : WEB_VOICE_MODEL_MESSAGES[modelState]}</Text> : null}
-    {code === 'available' ? <Button label="Registrar por voz" variant="secondary" loading={isLoading} onPress={open} /> : <>
+    {code === 'available' ? <Button ref={entry} label="Registrar por voz" variant="secondary" loading={isLoading} onPress={open} /> : <>
       {modelState !== 'installing' ? <Text accessibilityLiveRegion="polite" role="status">{CAPABILITY_MESSAGES[code]}</Text> : null}
       {code === 'downloadable' && modelState !== 'installing'
         ? <Text>O navegador baixa o pacote uma vez; depois, a fala é reconhecida neste aparelho.</Text> : null}

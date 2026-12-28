@@ -7,6 +7,7 @@ import { syncLocalReminders } from '@/features/reminders/localReminders';
 import { clearStoredReminderSettings } from '@/features/reminders/reminder-settings.storage';
 import { logError } from '@/lib/logger';
 import { auth } from '@/services/firebase';
+import { clearLocalDatabase } from '@/services/firebase/local-database';
 
 import { accountDeletionExists, subscribeAccountDeletion } from './auth.repo';
 import { loadAccountDeletionRepository } from './loadAccountDeletionRepository';
@@ -156,6 +157,13 @@ async function performDeletion(uid: string, shouldReauthenticate: boolean): Prom
       return { status: 'failed', message: NOT_SIGNED_IN_MESSAGE, canResume: true };
     }
     return { status: 'failed', message: AUTH_FAILURE_MESSAGE, canResume: true };
+  }
+
+  try {
+    await clearLocalDatabase(uid);
+  } catch {
+    // A conta já não existe, então não há o que refazer: sobra a cópia deste navegador.
+    logError('auth.deleteAccount.browserCopy', new Error('Falha ao limpar a cópia do navegador'), { uid });
   }
 
   try {

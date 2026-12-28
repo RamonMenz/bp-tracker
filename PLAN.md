@@ -1,4 +1,30 @@
-# BP Tracker — Plano de Desenvolvimento
+# Aferi (antes BP Tracker) — Plano de Desenvolvimento
+
+> **Este é o plano original, mantido como foi escrito.** Leia antes a seção seguinte: ela diz onde o projeto tomou
+> outro caminho. As caixas das fases (§5) não foram atualizadas.
+
+## O que mudou desde o plano
+
+Conferido no código em 28/12/2026. Os códigos D- estão no
+[registro de decisões](./docs/relatorio/decisoes-e-evidencias.md).
+
+| Assunto | No plano | Hoje |
+|---|---|---|
+| Nome | BP Tracker | Aferi. Não mudam o pacote `com.ramonmenz.bptracker`, o link `bptracker://` nem o slug do Expo (D-067) |
+| Lembretes (§3) | FCM disparado por Cloud Functions, com notificação local como reforço | Só notificação local, no Android. As Functions existem em `functions/`, mas não estão implantadas: exigem o plano Blaze. A Web não tem lembretes |
+| Hospedagem da Web (§5) | Firebase Hosting | Vercel, a partir da `main` e da `staging` (`vercel.json`, D-100) |
+| Estado de UI (§1.1) | Zustand | Não foi usado; não existe `src/store/` |
+| `firebase.ts` (§1.2) | `src/lib/` | `src/services/firebase/`, com `.native.ts` e `.web.ts` |
+| Medição (§2.1) | `source: 'manual'` | `manual`, `photo` ou `voice`, e `sessionReadings` para a média de duas leituras |
+| Perfil (§2.1) | — | `privacyConsent`, a prova do consentimento |
+| Rules (§2.3) | O texto do plano | Vale o arquivo `firestore.rules`, que inclui `accountDeletions/{uid}` |
+| Exclusão de conta (§2.3) | Function `onUserDelete` | Feita pelo app, sem Functions (`src/features/auth/deleteAccount.ts`) |
+| App Check (§2.3) | Obrigatório antes do lançamento | O código pede o token, mas a exigência não está ligada (E-061, Q-030) |
+| Offline (§4.4) | O Firestore enfileira tudo | Na Web, sim. No Android a fila some ao fechar o app, então o app guarda uma cópia própria (D-048, D-081) |
+| Cores (§4.2) | Teal `#0E7C86` | Azul `#2563EB`; a fonte é `src/theme/colors.ts` |
+| Relatório | Só CSV | CSV e PDF |
+
+---
 
 Aplicativo de registro de pressão arterial. Objetivo central: **fazer o usuário medir 3x ao dia sem esquecer**, com registro em menos de 10 segundos.
 

@@ -40,7 +40,9 @@ export function Screen({ children, contentContainerStyle, ref, ...props }: Scree
           // teclado e o botão precisa de um segundo toque — um toque a mais no caminho que o
           // CLAUDE.md §1 limita a 4.
           keyboardShouldPersistTaps="handled"
-          keyboardDismissMode="on-drag"
+          // Na Web, qualquer rolagem conta como arrasto, até a que o navegador faz para mostrar o campo em
+          // uso: o cursor saía do campo, e os dígitos seguintes se perdiam.
+          keyboardDismissMode={Platform.OS === 'web' ? 'none' : 'on-drag'}
           contentContainerStyle={[
             tokens.page,
             { flexGrow: 1, padding: tokens.spacing.lg, gap: tokens.spacing.lg },

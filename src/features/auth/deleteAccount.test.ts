@@ -9,6 +9,7 @@ import { syncLocalReminders } from '@/features/reminders/localReminders';
 import { accountDeletionDocPath, devicesCollectionPath, readingsCollectionPath, userDocPath } from '@/lib/firestore-paths';
 import { logError } from '@/lib/logger';
 import { auth } from '@/services/firebase';
+import { clearLocalDatabase } from '@/services/firebase/local-database';
 
 import { accountDeletionExists, userProfileExists, writeUserProfile } from './auth.repo';
 import { deleteAccount, hasPendingAccountDeletion } from './deleteAccount';
@@ -36,6 +37,7 @@ jest.mock('firebase/firestore/lite', () => ({
   writeBatch: jest.fn(),
 }));
 jest.mock('@/services/firebase', () => ({ auth: { currentUser: null }, app: {}, firestore: {} }));
+jest.mock('@/services/firebase/local-database', () => ({ clearLocalDatabase: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 jest.mock('./reauthenticateWithGoogle', () => ({ reauthenticateWithGoogle: jest.fn() }));
 // O Jest CommonJS troca só o import() pelo require do repositório real.
@@ -296,6 +298,15 @@ it('apaga a cópia do Histórico antes do Auth e fica recuperável se não conse
   await expect(deleteAccount(UID)).resolves.toEqual({ status: 'deleted' });
   await expect(historyCopyStorage.read(UID)).resolves.toBeNull();
   removal.mockRestore();
+});
+
+it('apaga a cópia do navegador depois do Auth, e uma falha nisso não desfaz a exclusão', async () => {
+  jest.mocked(clearLocalDatabase).mockImplementationOnce(async () => {
+    expect(mockDeleteUser).toHaveBeenCalled();
+    throw new Error('bloqueado');
+  });
+  await expect(deleteAccount(UID)).resolves.toEqual({ status: 'deleted' });
+  expect(clearLocalDatabase).toHaveBeenCalledWith(UID);
 });
 
 it('mantém a conta recuperável se o Android não confirma o cancelamento local', async () => {

@@ -11,6 +11,9 @@ const onWeb = (props: WebProps): WebProps => (Platform.OS === 'web' ? props : {}
 /** Conteúdo principal da tela, para onde se pula direto. */
 export const mainLandmark = (): WebProps => onWeb({ role: 'main' });
 
+/** Aceita o foco dado pelo app, sem virar parada do Tab. */
+export const focusTarget = (): WebProps => onWeb({ tabIndex: -1 });
+
 /** 1 é o título da tela; 2, o de uma seção ou diálogo. */
 export const headingLevel = (level: 1 | 2): WebProps => onWeb({ 'aria-level': level });
 

@@ -24,6 +24,47 @@ async function saveReading(page, systolic, diastolic) {
   await button(page, 'Não, obrigado').click();
 }
 
+const signOutButton = page => page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true });
+
+/** Procura a conta em tudo o que o Firestore guardou neste navegador. */
+const browserKeeps = (page, uid) => page.evaluate(async wanted => {
+  const settle = request => new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  for (const { name } of await indexedDB.databases()) {
+    if (!name.startsWith('firestore/')) continue;
+    const database = await settle(indexedDB.open(name));
+    try {
+      for (const store of database.objectStoreNames) {
+        const records = await settle(database.transaction(store).objectStore(store).getAll());
+        if (JSON.stringify(records).includes(wanted)) return true;
+      }
+    } finally {
+      database.close();
+    }
+  }
+  return false;
+}, uid);
+
+/** Espera o foco chegar ao controle com este nome: é ali que Enter, Tab e o leitor de tela continuam. */
+const waitForFocus = (page, name) => waitUntil(() => page.evaluate(wanted => {
+  const element = document.activeElement;
+  return element !== document.body && (element.getAttribute('aria-label') ?? element.textContent) === wanted;
+}, name), `foco em "${name}"`);
+
+/** Anda com o Tab até o controle e o aperta com Enter. */
+async function pressByKeyboard(page, name) {
+  for (let step = 0; step < 20; step += 1) {
+    if (await page.evaluate(wanted => document.activeElement.getAttribute('aria-label') === wanted, name)) {
+      await page.keyboard.press('Enter');
+      return;
+    }
+    await page.keyboard.press('Tab');
+  }
+  assert.fail(`o Tab não chegou a "${name}"`);
+}
+
 // Em paralelo: cada teste tem perfil de navegador e conta próprios. Todos de uma vez, a abertura do app
 // passava do prazo numa máquina de 4 núcleos.
 describe('App Web nos emuladores', { concurrency: 8 }, () => {
@@ -470,6 +511,61 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await button(page, 'Entrar com Google').waitFor();
     }));
 
+  test('Sair apaga do navegador a cópia das medições, também com outra aba aberta, e entrar de novo as traz do servidor', () =>
+    withSignedInPage('sair-limpo', async ({ context, page, uid }) => {
+      await saveReading(page, 123, 79);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      const other = await context.newPage();
+      await other.goto(page.url());
+      await openTab(other, 'Histórico');
+      await other.getByLabel(/^123 por 79/).first().waitFor();
+      assert.ok(await browserKeeps(page, uid), 'com a conta aberta, a cópia existe');
+
+      await openTab(page, 'Ajustes');
+      await signOutButton(page).click();
+      await button(page, 'Entrar com Google').waitFor();
+      await button(other, 'Entrar com Google').waitFor();
+      await waitUntil(async () => !(await browserKeeps(page, uid)), 'cópia apagada do navegador');
+
+      // Pela aba que não pediu para sair: o banco dela foi encerrado por baixo.
+      await button(other, 'Entrar com Google').click();
+      await openTab(other, 'Histórico');
+      await other.getByLabel(/^123 por 79/).first().waitFor();
+      await openTab(other, 'Registrar');
+      await saveReading(other, 124, 80);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 2, 'a aba voltou a gravar');
+    }));
+
+  test('Sair não apaga do navegador a medição não enviada de outra conta', () =>
+    withSignedInPage('deixou-pendente', async ({ context, page, uid, account }) => {
+      await context.setOffline(true);
+      await saveReading(page, 131, 83);
+      await openTab(page, 'Ajustes');
+      await signOutButton(page).click();
+      await button(page, 'Sair mesmo assim').click();
+      await button(page, 'Entrar com Google').waitFor();
+
+      await context.setOffline(false);
+      await page.evaluate(() => { globalThis.__aferiE2EAccount = { sub: 'e2e-visita', email: 'visita@example.com', name: 'Conta visita' }; });
+      await button(page, 'Entrar com Google').click();
+      await page.getByRole('checkbox').click();
+      await button(page, 'Continuar').click();
+      await button(page, 'Salvar medição').waitFor();
+      await openTab(page, 'Ajustes');
+      await signOutButton(page).click();
+      await button(page, 'Entrar com Google').waitFor();
+
+      await page.evaluate(value => { globalThis.__aferiE2EAccount = value; }, account);
+      await button(page, 'Entrar com Google').click();
+      await button(page, 'Salvar medição').waitFor();
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'a medição guardada subiu');
+
+      // Sem mais nada a enviar, a saída limpa tudo.
+      await openTab(page, 'Ajustes');
+      await signOutButton(page).click();
+      await waitUntil(async () => !(await browserKeeps(page, uid)), 'cópia apagada do navegador');
+    }));
+
   test('Sem rede, entrar diz o que aconteceu e deixa tentar de novo', () =>
     withSignedInPage('login-sem-rede', async ({ context, page }) => {
       await openTab(page, 'Ajustes');
@@ -559,6 +655,72 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await isFocused('Salvar segunda medição');
       await page.keyboard.press('Enter');
       await visible(page, 'Média das duas medições');
+    }));
+
+  test('Rolar a página no meio da digitação não tira o cursor do campo', () =>
+    withSignedInPage('rolar-digitando', async ({ page }) => {
+      const field = page.getByLabel('Sistólica', { exact: true });
+      await field.click();
+      await page.keyboard.type('1');
+      const before = (await field.boundingBox()).y;
+      await page.mouse.move(200, 500);
+      await page.mouse.wheel(0, 80);
+      await waitUntil(async () => (await field.boundingBox()).y < before, 'página rolada');
+      await page.waitForTimeout(200);
+      await page.keyboard.type('28');
+      assert.equal(await field.inputValue(), '128');
+    }, { viewport: { width: 412, height: 600 } }));
+
+  test('Por voz, só com o teclado, o foco acompanha cada etapa até a medição ser salva', () =>
+    withSignedInPage('voz-teclado', async ({ page, uid }) => {
+      await button(page, 'Registrar por voz').focus();
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Começar a falar');
+      await pressByKeyboard(page, 'Cancelar');
+      await waitForFocus(page, 'Registrar por voz');
+
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Começar a falar');
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Terminar fala');
+      await page.keyboard.press('Enter');
+      // No cartão, e não em Confirmar: os valores precisam ser conferidos antes.
+      await waitForFocus(page, 'Revisar voz');
+      await pressByKeyboard(page, 'Falar novamente');
+      await waitForFocus(page, 'Terminar fala');
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Revisar voz');
+      assert.deepEqual(await listDocuments(`users/${uid}/readings`), [], 'nada é salvo sem confirmar');
+
+      await page.keyboard.press('Tab');
+      await waitForFocus(page, 'Sistólica');
+      await page.keyboard.type('121');
+      await pressByKeyboard(page, 'Confirmar e salvar medição');
+      await waitForFocus(page, 'Medir novamente');
+      await pressByKeyboard(page, 'Não, obrigado');
+      await waitForFocus(page, 'Registrar medição');
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+    }));
+
+  test('Pela fotografia, só com o teclado, o foco acompanha cada etapa e Esc fecha a câmera', () =>
+    withSignedInPage('foto-teclado', async ({ page }) => {
+      const camera = 'Câmera para fotografar o visor do aparelho';
+      await fakeCamera(page);
+      await button(page, 'Registrar por fotografia').focus();
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Registrar por fotografia');
+      await pressByKeyboard(page, 'Abrir câmera');
+      await waitForFocus(page, camera);
+      await page.keyboard.press('Escape');
+      await waitForFocus(page, 'Registrar por fotografia');
+
+      await page.keyboard.press('Enter');
+      await pressByKeyboard(page, 'Abrir câmera');
+      await waitForFocus(page, camera);
+      await button(page, 'Capturar').waitFor();
+      await pressByKeyboard(page, 'Capturar');
+      await visible(page, /^Nenhum valor foi lido com segurança/);
+      await waitForFocus(page, 'Abrir câmera');
     }));
 
   test('Leitor de tela: títulos, estados e nomes chegam à árvore de acessibilidade', () =>
@@ -705,6 +867,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.ok(await getDocument(`users/${uid}`), 'nada é apagado antes da segunda confirmação');
       await button(page, 'Excluir definitivamente').click();
       await visible(page, 'Conta excluída');
+      assert.equal(await browserKeeps(page, uid), false, 'nada da conta fica no navegador');
       await button(page, 'OK').click();
       await button(page, 'Entrar com Google').waitFor();
 

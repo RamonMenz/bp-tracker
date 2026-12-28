@@ -15,7 +15,12 @@ module.exports = {
   transformIgnorePatterns: ['/node_modules/(?!(firebase|@firebase)/)'],
   // Alias `@/` do tsconfig: tests/report-readings.rules.test.ts exercita o repositório real
   // (getReadingsForReport) contra o emulador, e o repositório importa por `@/`.
-  moduleNameMapper: { '^@/(.*)$': '<rootDir>/src/$1' },
+  moduleNameMapper: {
+    // Node não tem o banco do navegador (IndexedDB), e a variante Web abriria o Firebase real, por fora do
+    // simulado em cada teste. O e2e da Web é quem exercita essa variante.
+    '^@/services/firebase/local-database$': '<rootDir>/src/services/firebase/local-database.native.ts',
+    '^@/(.*)$': '<rootDir>/src/$1',
+  },
   // Pares .native/.web: em Node vale a variante Web, que não depende de módulo nativo. O teste que
   // precisa do comportamento do Android simula o armazenamento (tests/offline-resume.rules.test.ts).
   moduleFileExtensions: ['web.ts', 'ts', 'tsx', 'js', 'mjs', 'cjs', 'jsx', 'json', 'node'],

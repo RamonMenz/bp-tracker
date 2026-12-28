@@ -1,9 +1,10 @@
 import { useIsFocused } from 'expo-router';
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
+import { focusOnWebIfLost } from '@/components/ui/focusOnWeb';
 import { isWebPhotoEnabled, useAssistedWriteContext } from '@/features/assisted-entry/useAssistedWriteContext';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
 
@@ -25,6 +26,8 @@ function AvailablePhotoEntry({ onSaved, getCurrentContext }: PhotoEntryProps & {
   const [loadError, setLoadError] = useState<'offline' | 'unavailable' | null>(null);
   const active = useRef(false);
   const pending = useRef<Promise<unknown> | null>(null);
+  const entry = useRef<View>(null);
+  const hasOpened = useRef(false);
 
   useLayoutEffect(() => {
     active.current = true;
@@ -33,6 +36,11 @@ function AvailablePhotoEntry({ onSaved, getCurrentContext }: PhotoEntryProps & {
       pending.current = null;
     };
   }, []);
+
+  // Cancelado, ou se não abriu: volta para o botão de onde a pessoa saiu.
+  useEffect(() => {
+    if (hasOpened.current && RegistrationView === null && !isLoading) focusOnWebIfLost(entry);
+  }, [RegistrationView, isLoading]);
 
   function isCurrent(): boolean {
     const context = getCurrentContext();
@@ -44,6 +52,7 @@ function AvailablePhotoEntry({ onSaved, getCurrentContext }: PhotoEntryProps & {
     const isOfflineAtStart = navigator.onLine === false;
     setLoadError(null);
     setIsLoading(true);
+    hasOpened.current = true;
     const load = loadPhotoRegistration();
     pending.current = load;
     void load.then(
@@ -73,7 +82,7 @@ function AvailablePhotoEntry({ onSaved, getCurrentContext }: PhotoEntryProps & {
   }
   return <View className="gap-2">
     <Text>{EXPERIMENTAL_LABEL}</Text>
-    <Button label="Registrar por fotografia" variant="secondary" loading={isLoading} onPress={open} />
+    <Button ref={entry} label="Registrar por fotografia" variant="secondary" loading={isLoading} onPress={open} />
     {loadError === 'offline' ? <Text accessibilityLiveRegion="polite" role="status">{OFFLINE_LOAD_MESSAGE}</Text> : null}
     {loadError === 'unavailable' ? <Text accessibilityRole="alert">Não foi possível abrir o registro por fotografia. Tente novamente ou use o registro manual.</Text> : null}
   </View>;
