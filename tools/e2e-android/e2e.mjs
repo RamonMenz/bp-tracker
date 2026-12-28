@@ -318,6 +318,10 @@ async function advanceClockTo(hour) {
 const isInTray = identifier =>
   new RegExp(`NotificationRecord\\(.*pkg=${PACKAGE} .*tag=${identifier} `).test(shell('dumpsys', 'notification', '--noredact'));
 
+/** Lembretes do app que estão na barra. */
+const remindersInTray = () =>
+  [...shell('dumpsys', 'notification', '--noredact').matchAll(new RegExp(`NotificationRecord\\(.*pkg=${PACKAGE} .*tag=reminder-(\\S+) `, 'g'))].map(([, key]) => key);
+
 async function waitForTray(description, isDone) {
   const deadline = Date.now() + 60_000;
   while (!isDone()) {
@@ -1280,6 +1284,24 @@ test('"Lembrar em 30 min" adia o aviso com o app fechado, e medir antes cancela 
   await tap('Salvar medição', shows('Não, obrigado'), { timeout: 180_000 });
   await until('medir cancela o aviso adiado', () => extra().length === 0);
   await tap('Não, obrigado', isGone('Não, obrigado'));
+});
+
+test('o lembrete novo toma o lugar do anterior na barra', async () => {
+  shell('cmd', 'statusbar', 'collapse');
+  shell('input', 'keyevent', KEYCODE_HOME);
+  await advanceClockTo(24 + 20);
+  await waitForTray('o aviso das 20:00 está na barra', () => isInTray('reminder-20:00'));
+  await advanceClockTo(48 + 8);
+  await waitForTray('o aviso das 08:00 está na barra', () => isInTray('reminder-08:00'));
+  // O aviso novo aparece e o antigo sai em passos separados.
+  await sleep(5000);
+  shell('cmd', 'statusbar', 'expand-notifications');
+  await sleep(3000);
+  capture('um-lembrete-na-barra');
+  const canSnooze = shows(/^Lembrar em 30 min$/i)(readSettledScreen());
+  shell('cmd', 'statusbar', 'collapse');
+  assert.deepEqual(remindersInTray(), ['08:00'], 'só o lembrete mais novo fica na barra');
+  assert.ok(canSnooze, 'com um aviso só, o botão de adiar fica à vista');
 });
 
 // Por último: reiniciar o aparelho zera o relógio adiantado e as notificações dos testes anteriores.
