@@ -39,6 +39,17 @@ function rangeError(value: string, min: number, max: number): string | null {
 }
 
 /**
+ * No Brasil se fala "12 por 8", e o aparelho mostra 120 por 80. Quem digita como fala precisa saber como
+ * escrever, não a faixa. O app não converte: "12" também pode ser um 128 pela metade.
+ */
+function pressureError(value: string, min: number, max: number): string | null {
+  const error = rangeError(value, min, max);
+  const asShown = `${value}0`;
+  if (error === null || value.startsWith('0') || rangeError(asShown, min, max) !== null) return error;
+  return `Use ${asShown.length} dígitos, como ${asShown}.`;
+}
+
+/**
  * O número está fora da faixa, mas mais dígitos ainda podem pô-lo nela: "12" é o começo de "120".
  * Quem digita não errou ainda, e a mensagem espera.
  */
@@ -64,8 +75,8 @@ export function isUnfinishedNumber(value: string, { min, max, maxLength }: { min
  * "sistólica deve ser maior que a diastólica", que não pode existir em duas cópias divergentes.
  */
 export function computeBpFieldErrors({ systolic, diastolic, pulse }: BpNumericFields): BpNumericFieldErrors {
-  const systolicRange = rangeError(systolic, SYSTOLIC_MIN, SYSTOLIC_MAX);
-  const diastolicRange = rangeError(diastolic, DIASTOLIC_MIN, DIASTOLIC_MAX);
+  const systolicRange = pressureError(systolic, SYSTOLIC_MIN, SYSTOLIC_MAX);
+  const diastolicRange = pressureError(diastolic, DIASTOLIC_MIN, DIASTOLIC_MAX);
 
   // A relação entre os dois só é checável quando ambos estão dentro da própria faixa; senão a
   // mensagem "menor que a sistólica" apareceria por cima de um valor que já é inválido sozinho.

@@ -583,9 +583,9 @@ test('o número pela metade só é acusado depois de fechar o teclado', async ()
   await until('o teclado', isKeyboardOpen);
   shell('input', 'text', '12');
   const typed = await until('digitado', screen => field(screen)?.text === '12');
-  assert.ok(isGone(/^Informe um valor/)(typed), 'nada é acusado no meio da digitação');
+  assert.ok(isGone(/^Use 3 dígitos/)(typed), 'nada é acusado no meio da digitação');
   shell('input', 'keyevent', KEYCODE_BACK);
-  await waitFor(/^Informe um valor/);
+  await waitFor('Use 3 dígitos, como 120.');
   await restartApp();
 });
 
