@@ -1,4 +1,4 @@
-import { chartDayRatio, chartValueRatio, type ChartPanel, type ReportChart } from '@/lib/report/report-chart';
+import { chartDayRatio, chartValueRatio, describeChartPanel, type ChartPanel, type ReportChart } from '@/lib/report/report-chart';
 import type { ReportModel, ReportTableRow } from '@/lib/report/report-model';
 import { splitDetailLines, wrapTextByChars } from '@/lib/report/report-table';
 
@@ -166,10 +166,8 @@ function panelSvg(chart: ReportChart, panel: ChartPanel): string {
     parts.push(marker('diastolic', xOf(point.dayIndex), yOf(point.diastolic)));
   }
 
-  const label = `Gráfico de tendência, ${panel.caption}: ${panel.points.length} ${panel.points.length === 1 ? 'dia' : 'dias'} com medição.`;
-
   return (
-    `<svg class="panel" role="img" aria-label="${escapeHtml(label)}" width="${CONTENT_WIDTH_MM}mm" height="${PANEL_HEIGHT_MM}mm" ` +
+    `<svg class="panel" role="img" aria-label="${escapeHtml(describeChartPanel(panel))}" width="${CONTENT_WIDTH_MM}mm" height="${PANEL_HEIGHT_MM}mm" ` +
     `viewBox="0 0 ${CONTENT_WIDTH_MM} ${PANEL_HEIGHT_MM}" font-family="sans-serif">${parts.join('')}</svg>`
   );
 }

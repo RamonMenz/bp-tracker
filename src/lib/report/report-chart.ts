@@ -208,6 +208,11 @@ export function buildReportChart(
   };
 }
 
+/** O gráfico em texto, para leitor de tela: os valores estão na tabela de registros. */
+export function describeChartPanel({ caption, points }: ChartPanel): string {
+  return `Gráfico de tendência, ${caption}: ${points.length} ${points.length === 1 ? 'dia' : 'dias'} com medição.`;
+}
+
 /**
  * Posição horizontal de um dia no painel, de 0 (borda esquerda da área de plotagem) a 1 (direita):
  * cada dia ocupa uma faixa e o ponto fica no centro dela — datas reais, inclusive com um dia só.

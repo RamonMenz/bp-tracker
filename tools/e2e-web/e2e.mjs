@@ -308,6 +308,22 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await visible(page, '118/76');
     }));
 
+  test('O PDF baixado traz a estrutura que o leitor de tela usa', () =>
+    withSignedInPage('pdf-marcado', async ({ page }) => {
+      await saveReading(page, 118, 76);
+      await openTab(page, 'Histórico');
+      await button(page, 'Gerar relatório PDF').click();
+      await button(page, 'Preparar relatório').click();
+      await page.getByText('Revisar relatório').waitFor({ timeout: 25_000 });
+      const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Salvar PDF').click()]);
+      const pdf = readFileSync(await download.path(), 'latin1');
+
+      assert.match(pdf, /\/MarkInfo <<\/Marked true>>/);
+      assert.equal(pdf.match(/<<\/S \/H1 /g)?.length, 1);
+      assert.equal(pdf.match(/<<\/S \/TH /g)?.length, 6);
+      assert.equal(pdf.match(/<<\/S \/TD /g)?.length, 6);
+    }));
+
   test('Se o servidor se cala com o app aberto, CSV e PDF saem com a cópia do aparelho e avisam', () =>
     withSignedInPage('servidor-calado', async ({ context, page, uid }) => {
       await saveReading(page, 118, 76);

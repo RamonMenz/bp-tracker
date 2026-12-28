@@ -305,10 +305,18 @@ A diferença da rodada 1 se inverte na rodada 2, quando a ordem é trocada. É e
 - **Não verificado:**
   - leitor de tela real (NVDA, VoiceOver, TalkBack);
   - contraste medido nos estados;
-  - modo escuro;
-  - PDF marcado (o PDF tem texto selecionável mas `Tagged: no`).
+  - modo escuro.
 
 **Não há declaração de conformidade WCAG AA.**
+
+### 9.8 Estrutura para leitor de tela (`pdf-structure.ts`)
+
+O PDF da Web passou de `Tagged: no` a `Tagged: yes`: títulos (H1, H2), parágrafos, a tabela com cabeçalho de coluna e uma descrição para cada painel do gráfico, a mesma do HTML do Android. Rodapé, legenda visual e cabeçalho repetido em cada página são marcados como enfeite, para não interromper a leitura.
+
+- **Como:** o jsPDF não faz isso; o módulo usa os eventos que ele oferece aos próprios plugins, sem dependência nova. Uma atualização do jsPDF pode exigir ajuste, e os testes leem a estrutura com o `pdfinfo` do poppler.
+- **Aparência:** as páginas de quatro relatórios saíram idênticas, pixel a pixel, às de antes (`pdftoppm`, 70 dpi).
+- **Custo:** o arquivo cresce (100 registros: 18 → 86 KB; 1.000: 143 → 808 KB) e o tempo de geração fica igual.
+- **Não verificado:** leitura por um leitor de tela real e conformidade com PDF/UA, que também exigiria embutir a fonte.
 
 ## 10. Matriz de critérios PDF-01..22 (após a P4)
 
