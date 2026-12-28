@@ -60,7 +60,14 @@
         margin: auto;
         color: #5f6f86;
         font: 500 20px system-ui, sans-serif;
+        text-align: center;
         animation: boot 0s 0.4s both;
+      }
+      #boot a {
+        display: block;
+        padding: 16px;
+        color: inherit;
+        text-decoration: underline;
       }
       @keyframes boot {
         from {
@@ -76,6 +83,14 @@
         }
       }
     </style>
+    <!-- Arquivo do app que não chegou, ou que o navegador não entende: sem isto, "Carregando" ficaria
+         para sempre. Sintaxe antiga de propósito. Depois que o app abre, #boot já não existe. -->
+    <script>
+      addEventListener('error', function () {
+        var boot = document.getElementById('boot');
+        if (boot) boot.innerHTML = 'O Aferi não abriu. Verifique a internet ou atualize o navegador. <a href="">Tentar novamente</a>';
+      }, true);
+    </script>
   </head>
 
   <body>
