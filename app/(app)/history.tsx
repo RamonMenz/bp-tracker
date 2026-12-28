@@ -32,6 +32,8 @@ import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 import { tokens } from '@/theme/tokens';
 
+export { ErrorScreen as ErrorBoundary } from '@/screens/ErrorScreen';
+
 interface HeaderItem {
   type: 'header';
   key: string;

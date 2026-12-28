@@ -14,6 +14,8 @@ import { formatShortDateTime } from '@/lib/datetime';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
+export { ErrorScreen as ErrorBoundary } from '@/screens/ErrorScreen';
+
 const NOT_FOUND_MESSAGE = 'Essa medição não está mais disponível. Ela pode ter sido excluída.';
 
 /**
