@@ -279,7 +279,7 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
             <Text variant="sectionHeader" accessibilityRole="header">Registrar por fotografia</Text>
             <Text>{PHOTO_EXPERIMENTAL_LABEL}</Text>
           </View>
-          <Pressable accessibilityRole="button" accessibilityLabel="Como a fotografia é lida"
+          <Pressable accessibilityRole="button"
             aria-expanded={isPrivacyOpen} onPress={() => setIsPrivacyOpen(open => !open)}
             className="min-h-[48px] flex-row items-center justify-between gap-2">
             <Text className="flex-1">Lida neste navegador e descartada; nada é enviado. <Text color={palette.primary} style={{ fontWeight: '600' }}>Saiba mais</Text></Text>

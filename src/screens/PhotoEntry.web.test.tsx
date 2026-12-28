@@ -321,7 +321,7 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     // Privacidade em uma linha, detalhe recolhível; o aviso experimental segue visível.
     expect(screen.getByText(LABEL)).toBeOnTheScreen();
     expect(screen.queryByText(/não é o leitor definitivo/)).toBeNull();
-    await fireEvent.press(screen.getByRole('button', { name: 'Como a fotografia é lida' }));
+    await fireEvent.press(screen.getByRole('button', { name: /nada é enviado.*Saiba mais/ }));
     expect(screen.getByText(/não é o leitor definitivo/)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Abrir câmera' }));
     expect(await screen.findByRole('button', { name: 'Capturar' })).toBeOnTheScreen();

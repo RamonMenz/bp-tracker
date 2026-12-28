@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import { TrendingUpIcon } from '@/components/ui/icons';
+import { spokenAsLabel } from '@/components/ui/web-semantics';
 import type { PeriodAverage, TrendDay, TrendWindow } from '@/features/readings/useReadingsTrend';
 // react-native-gifted-charts, não victory-native: para uma linha dupla simples (sistólica +
 // diastólica) ela pede só SVG + gradiente (ambos padrão em projeto Expo, via expo-linear-gradient
@@ -244,6 +245,7 @@ function PeriodAverageLine({ average, days }: PeriodAverageLineProps) {
   return (
     <View
       accessible
+      {...spokenAsLabel()}
       accessibilityLabel={`Média dos últimos ${days} dias: ${average.systolic} por ${average.diastolic} milímetros de mercúrio, ${count}`}
     >
       <Text variant="body">
