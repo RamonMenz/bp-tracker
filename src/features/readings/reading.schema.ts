@@ -10,11 +10,7 @@ export const PULSE_MIN = 20;
 export const PULSE_MAX = 250;
 export const NOTE_MAX_LENGTH = 280;
 
-/**
- * Tolerância para relógio adiantado. `measuredAt` vem do relógio do aparelho: sem folga, uma
- * medição salva num dispositivo alguns segundos adiantado passaria a falhar na validação de
- * leitura para sempre, sumindo do histórico.
- */
+/** Folga entre abrir o formulário e salvar: `measuredAt` vem do mesmo relógio que o confere. */
 const FUTURE_TOLERANCE_MS = 60_000;
 
 /**
@@ -87,9 +83,11 @@ const readingShape = z.object({
   diastolic: diastolicField,
   pulse: pulseField,
 
-  measuredAt: dateLike.refine((value) => value.getTime() <= Date.now() + FUTURE_TOLERANCE_MS, {
-    message: 'A data da medição não pode estar no futuro.',
-  }),
+  /**
+   * Sem conferir o futuro: as rules já o recusaram na gravação. Conferir pelo relógio daqui, se ele
+   * estiver atrasado, esconderia do Histórico uma medição feita há pouco em outro aparelho.
+   */
+  measuredAt: dateLike,
 
   createdAt: dateLike,
 
@@ -113,7 +111,11 @@ export const readingSchema = readingShape.refine(SYSTOLIC_GT_DIASTOLIC_RULE.chec
  * Mesma validação de `readingSchema`, sem `createdAt` — no momento da criação esse campo ainda
  * não existe, é gerado no servidor (serverTimestamp), nunca fornecido pelo cliente.
  */
-export const readingInputSchema = readingShape.omit({ createdAt: true }).strict().refine(SYSTOLIC_GT_DIASTOLIC_RULE.check, {
+export const readingInputSchema = readingShape.omit({ createdAt: true }).extend({
+  measuredAt: dateLike.refine((value) => value.getTime() <= Date.now() + FUTURE_TOLERANCE_MS, {
+    message: 'A data da medição não pode estar no futuro.',
+  }),
+}).strict().refine(SYSTOLIC_GT_DIASTOLIC_RULE.check, {
   message: SYSTOLIC_GT_DIASTOLIC_RULE.message,
   path: ['systolic'],
 });

@@ -153,7 +153,7 @@ test('salva offline e o Histórico mostra o mesmo ID pendente até o ACK', async
   });
 
   expect(result.current.history.readings).toEqual([expect.objectContaining({ id: 'synthetic-doc', hasPendingWrites: false })]);
-  expect(result.current.sync).toEqual({ pending: 0, synchronized: true, error: null });
+  expect(result.current.sync).toEqual({ pending: 0, synchronized: true, error: null, correctedAt: null });
   expect(setDoc).toHaveBeenCalledTimes(1);
   expect(logError).not.toHaveBeenCalled();
 });

@@ -87,3 +87,16 @@ describe('TASK-11 — origens e superfície clínica', () => {
     expect(() => parseReadingInput(input)).toThrow();
   });
 });
+
+describe('data no futuro, pelo relógio deste aparelho', () => {
+  const measuredAt = new Date(Date.now() + 10 * 60_000);
+
+  it('não esconde a medição que já está no servidor', () => {
+    expect(parseReading(storedDocument({ measuredAt })).measuredAt).toEqual(measuredAt);
+  });
+
+  it('não é aceita numa medição nova', () => {
+    const { createdAt: _createdAt, ...input } = storedDocument({ measuredAt });
+    expect(() => parseReadingInput(input)).toThrow('A data da medição não pode estar no futuro.');
+  });
+});

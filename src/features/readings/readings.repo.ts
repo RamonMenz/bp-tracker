@@ -30,6 +30,7 @@ import { logError } from '@/lib/logger';
 import type { ReportSourceReading, ReportSourceSnapshot } from '@/lib/report/report-model';
 import { firestore } from '@/services/firebase';
 import { hasUnsentWritesOf } from '@/services/firebase/local-database';
+import { fetchServerTime } from '@/services/firebase/server-time';
 import type { Reading, ReadingInput } from '@/types/models';
 
 import { openHistoryCopy } from './history-copy.repo';
@@ -41,9 +42,12 @@ import { parseReading, parseReadingInput } from './reading.schema';
 
 type ReadingWritePayload = ReadingInput & { createdAt: FieldValue };
 
+/** O horário com que a medição foi salva, quando o do aparelho estava adiantado; senão, nada. */
+type CorrectedTime = Date | void;
+
 export type ReadingWrite = { readingId: string } & (
-  | { status: 'pending'; sync: Promise<void> }
-  | { status: 'synchronized' }
+  | { status: 'pending'; sync: Promise<CorrectedTime> }
+  | { status: 'synchronized'; correctedAt?: CorrectedTime }
 );
 
 export interface ReadingListItem extends Reading {
@@ -108,18 +112,21 @@ function readingWriteError(error: unknown): ReadingWriteError {
 
 function waitForLocalWrite(
   reference: DocumentReference,
-  write: Promise<void>,
+  write: Promise<CorrectedTime>,
   ticket: OutboxTicket,
 ): Promise<ReadingWrite> {
   const readingId = reference.id;
   let reportedPending = false;
-  const sync = write.then(ticket.confirm, async (error) => {
+  const sync = write.then(async (correctedAt) => {
+    await ticket.confirm();
+    return correctedAt;
+  }, async (error) => {
     // Recusa antes de a tela dizer "pendente": o usuário vê a falha e a cópia sai. Depois disso o
     // formulário já foi limpo, então no Android a cópia é o único registro que restou: ela fica.
     if (!reportedPending) await ticket.discard();
     throw reportedPending && ticket.isDurable ? new ReadingWriteError(KEPT_MESSAGE) : readingWriteError(error);
   });
-  const acknowledged = sync.then((): ReadingWrite => ({ readingId, status: 'synchronized' }));
+  const acknowledged = sync.then((correctedAt): ReadingWrite => ({ readingId, status: 'synchronized', correctedAt }));
 
   // O SDK executa a leitura de cache na mesma fila, após aplicar a mutação local.
   // O ACK continua observável para distinguir sincronização de rejeição pelo servidor.
@@ -159,35 +166,70 @@ const deletedPaths = new Set<string>();
 function existsOnServer(reference: DocumentReference): Promise<boolean> {
   return new Promise((resolve, reject) => {
     const unsubscribe = onSnapshot(reference, { includeMetadataChanges: true }, (snapshot) => {
-      if (snapshot.metadata.fromCache) return;
+      // Com uma alteração ainda na fila, `exists()` fala do que está neste aparelho, e não do servidor.
+      if (snapshot.metadata.fromCache || snapshot.metadata.hasPendingWrites) return;
       unsubscribe();
       resolve(snapshot.exists());
     }, reject);
   });
 }
 
+/** As rules aceitam até 5 minutos no futuro. A folga menor cobre o tempo entre a recusa e a hora do servidor. */
+const REFUSED_FUTURE_MS = 4 * 60_000;
+
+/**
+ * Com o relógio do aparelho adiantado, as rules recusam a medição por estar no futuro, e a tela já a deu
+ * por registrada. Devolve o horário certo, ou `null` se a recusa teve outro motivo.
+ */
+async function correctFutureTime(error: unknown, measuredAt: Date): Promise<Date | null> {
+  if (getErrorCode(error) !== 'permission-denied') return null;
+  const serverTime = await fetchServerTime();
+  if (serverTime === null || measuredAt.getTime() - serverTime < REFUSED_FUTURE_MS) return null;
+  const clockAhead = Math.max(0, Date.now() - serverTime);
+  return new Date(Math.min(measuredAt.getTime() - clockAhead, serverTime));
+}
+
+/** Criações ainda sem desfecho: uma alteração recusada junto só pode ser repetida depois delas. */
+const creations = new Map<string, Promise<CorrectedTime>>();
+
 /**
  * A conexão pode cair (ou o app fechar) depois de o servidor gravar e antes de ele responder. A escrita
  * é então repetida, e as rules recusam a segunda criação, porque `createdAt` não muda. A medição está
  * salva: dizer que falhou faria o usuário registrá-la de novo.
  */
-async function settleCreation(reference: DocumentReference, write: Promise<void>): Promise<void> {
-  try {
-    await write;
-  } catch (error) {
-    const isSaved = await existsOnServer(reference).catch(() => false);
-    // Conferido por último: a exclusão pode ter sido pedida durante a consulta.
-    if (isSaved || deletedPaths.has(reference.path)) return;
-    throw error;
-  }
+function settleCreation(reference: DocumentReference, input: ReadingInput): Promise<CorrectedTime> {
+  const write = writeNewReading(reference, input);
+  const settled = (async (): Promise<CorrectedTime> => {
+    try {
+      await write;
+    } catch (error) {
+      const isSaved = await existsOnServer(reference).catch(() => false);
+      const measuredAt = isSaved ? null : await correctFutureTime(error, input.measuredAt);
+      // Conferido por último: a exclusão pode ter sido pedida durante as consultas.
+      if (isSaved || deletedPaths.has(reference.path)) return;
+      if (measuredAt === null) throw error;
+      await writeNewReading(reference, { ...input, measuredAt });
+      return measuredAt;
+    }
+  })();
+  const forget = () => { creations.delete(reference.path); };
+  creations.set(reference.path, settled);
+  settled.then(forget, forget);
+  return settled;
 }
 
 /** A repetição de uma alteração chega tarde se a exclusão seguinte também já foi gravada. */
-async function settleChanges(reference: DocumentReference, write: Promise<void>): Promise<void> {
+async function settleChanges(reference: DocumentReference, input: ReadingInput): Promise<CorrectedTime> {
+  const write = writeReadingChanges(reference, input);
   try {
     await write;
   } catch (error) {
-    if (!deletedPaths.has(reference.path)) throw error;
+    await creations.get(reference.path)?.catch(() => undefined);
+    const measuredAt = await correctFutureTime(error, input.measuredAt);
+    if (deletedPaths.has(reference.path)) return;
+    if (measuredAt === null) throw error;
+    await writeReadingChanges(reference, { ...input, measuredAt });
+    return measuredAt;
   }
 }
 
@@ -197,7 +239,7 @@ export async function addReading(uid: string, input: ReadingInput): Promise<Read
     // inclusive mídia/transcrição/confiança; createdAt continua exclusivo do servidor.
     const validated = parseReadingInput(input);
     const reference = doc(collection(firestore, readingsCollectionPath(uid)));
-    const write = settleCreation(reference, writeNewReading(reference, validated));
+    const write = settleCreation(reference, validated);
     const ticket = recordInOutbox(uid, reference.id, { kind: 'create', input: validated });
     return await waitForLocalWrite(reference, write, ticket);
   } catch (error) {
@@ -205,18 +247,18 @@ export async function addReading(uid: string, input: ReadingInput): Promise<Read
   }
 }
 
-async function repeatWrite(reference: DocumentReference, entry: OutboxEntry): Promise<void> {
+async function repeatWrite(reference: DocumentReference, entry: OutboxEntry): Promise<CorrectedTime> {
   if (entry.kind === 'delete') return deleteDoc(reference);
   if (entry.kind === 'create') {
     // Se a criação já estava no servidor, a repetição é recusada e resta a alteração. As duas entram
     // na fila juntas: aplicada só depois da recusa, a alteração desfaria outra feita nesse intervalo.
-    const creation = settleCreation(reference, writeNewReading(reference, entry.input));
-    const changes = entry.amended ? settleChanges(reference, writeReadingChanges(reference, entry.input)) : undefined;
-    await Promise.all([creation, changes]);
-    return;
+    const creation = settleCreation(reference, entry.input);
+    const changes = entry.amended ? settleChanges(reference, entry.input) : undefined;
+    const [createdAs, changedTo] = await Promise.all([creation, changes]);
+    return changedTo ?? createdAs;
   }
   try {
-    await settleChanges(reference, writeReadingChanges(reference, entry.input));
+    return await settleChanges(reference, entry.input);
   } catch (error) {
     // Uma medição que não existe mais no servidor não tem o que alterar.
     if (await existsOnServer(reference)) throw error;
@@ -238,7 +280,10 @@ export async function resumeInterruptedWrites(
     for (const { readingId, entry, confirm } of interrupted) {
       // Outra sessão não pode enviar (nem ter recusada) a escrita desta conta.
       if (!isCurrentSession()) return;
-      const sync = repeatWrite(doc(firestore, readingDocPath(uid, readingId)), entry).then(confirm, () => {
+      const sync = repeatWrite(doc(firestore, readingDocPath(uid, readingId)), entry).then(async (correctedAt) => {
+        await confirm();
+        return correctedAt;
+      }, () => {
         logError('readings.resume', new Error('reading-resume-failed'), { uid });
         throw new ReadingWriteError(KEPT_MESSAGE);
       });
@@ -274,7 +319,7 @@ export async function updateReading(
   try {
     const validated = parseReadingInput(input);
     const reference = doc(firestore, readingDocPath(uid, readingId));
-    const write = settleChanges(reference, writeReadingChanges(reference, validated));
+    const write = settleChanges(reference, validated);
     const ticket = recordInOutbox(uid, readingId, { kind: 'update', input: validated });
     onQueued(await waitForLocalWrite(reference, write, ticket));
   } catch (error) {

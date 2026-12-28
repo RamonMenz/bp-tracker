@@ -2,7 +2,13 @@ import { useSyncExternalStore } from 'react';
 
 import type { ReadingWrite } from './readings.repo';
 
-const initial = { pending: 0, synchronized: false, error: null as string | null };
+const initial = {
+  pending: 0,
+  synchronized: false,
+  error: null as string | null,
+  /** Horário com que a última medição foi salva, se o relógio do aparelho estava adiantado. */
+  correctedAt: null as Date | null,
+};
 export type ReadingSyncStatus = typeof initial;
 
 // Só feedback da sessão, sem dados clínicos. O Firestore é dono da fila e do cache.
@@ -21,13 +27,15 @@ export function trackReadingSync(epoch: object, write: ReadingWrite): void {
   }
 
   if (write.status === 'synchronized') {
-    update(previous => ({ ...previous, synchronized: true, error: null }));
+    update(previous => ({ ...previous, synchronized: true, error: null, correctedAt: write.correctedAt ?? null }));
     return;
   }
 
-  update(previous => ({ pending: previous.pending + 1, synchronized: false, error: null }));
+  update(previous => ({ pending: previous.pending + 1, synchronized: false, error: null, correctedAt: null }));
   void write.sync.then(
-    () => update(previous => ({ ...previous, pending: previous.pending - 1, synchronized: true })),
+    (correctedAt) => update(previous => ({
+      ...previous, pending: previous.pending - 1, synchronized: true, correctedAt: correctedAt ?? previous.correctedAt,
+    })),
     (error: Error) => update(previous => ({ ...previous, pending: previous.pending - 1, error: error.message })),
   );
 }

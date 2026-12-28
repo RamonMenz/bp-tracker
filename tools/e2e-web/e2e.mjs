@@ -353,6 +353,49 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       }, { viewport: { width, height } }));
   }
 
+  for (const [name, minutes] of [['10 minutos', 10], ['um dia', 24 * 60]]) {
+    test(`Com o relógio ${name} adiantado, as medições são salvas com a hora certa e o app avisa`, () =>
+      withSignedInPage(`adiantado-${minutes}`, async ({ page, context, uid }) => {
+        await page.clock.install({ time: Date.now() + minutes * 60_000 });
+        await page.reload();
+        const saved = async (count) => {
+          const documents = await listDocuments(`users/${uid}/readings`);
+          return documents.length === count && documents.every(({ fields }) =>
+            Math.abs(Date.parse(fields.measuredAt.timestampValue) - Date.now()) < 60_000);
+        };
+
+        await saveReading(page, 118, 76);
+        await waitUntil(() => saved(1), 'primeira medição com a hora certa');
+        await visible(page, /^Medição salva como .* o relógio deste aparelho parece adiantado/);
+        assert.equal(await page.getByText('Sem permissão para salvar').filter({ visible: true }).count(), 0);
+
+        // Sem rede, a segunda medição altera a primeira antes de o servidor recusar as duas escritas.
+        await context.setOffline(true);
+        await page.getByLabel('Sistólica', { exact: true }).fill('130');
+        await page.getByLabel('Diastólica', { exact: true }).fill('84');
+        await button(page, 'Salvar medição').click();
+        await button(page, 'Medir novamente').click();
+        const second = page.getByRole('dialog');
+        await second.getByLabel('Sistólica', { exact: true }).fill('126');
+        await second.getByLabel('Diastólica', { exact: true }).fill('80');
+        await second.getByRole('button', { name: /^Salvar/ }).click();
+        await context.setOffline(false);
+        await waitUntil(() => saved(2), 'segunda medição com a hora certa', 30_000);
+        await waitUntil(async () => (await listDocuments(`users/${uid}/readings`))
+          .some(({ fields }) => fields.systolic.integerValue === '128' && fields.diastolic.integerValue === '82'), 'média das duas leituras', 30_000);
+      }));
+  }
+
+  test('Com o relógio atrasado, o Histórico mostra a medição feita há pouco em outro aparelho', () =>
+    withSignedInPage('atrasado', async ({ page }) => {
+      await saveReading(page, 118, 76);
+      await visible(page, 'Medição sincronizada');
+      await page.clock.install({ time: Date.now() - 10 * 60_000 });
+      await page.reload();
+      await openTab(page, 'Histórico');
+      await rows(page).first().waitFor({ timeout: 10_000 });
+    }));
+
   test('Se o servidor se cala com o app aberto, CSV e PDF saem com a cópia do aparelho e avisam', () =>
     withSignedInPage('servidor-calado', async ({ context, page, uid }) => {
       await saveReading(page, 118, 76);
