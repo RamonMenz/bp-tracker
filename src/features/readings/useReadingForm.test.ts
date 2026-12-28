@@ -22,7 +22,7 @@ jest.mock('./useUpdateReading', () => ({
   useUpdateReading: () => ({ updateReading: mockUpdateReading, isSaving: false, error: null }),
 }));
 
-function makeEditableReading(overrides: Partial<Reading> = {}): EditableReading {
+function makeEditableReading(overrides: Partial<EditableReading> = {}): EditableReading {
   return {
     id: 'reading-1',
     systolic: 128,
@@ -339,6 +339,29 @@ describe('useReadingForm — edição e sessionReadings', () => {
     await act(async () => { await result.current.submit(); });
 
     expect(mockUpdateReading.mock.calls[0]?.[1]).toMatchObject({ changed: ['note'] });
+  });
+
+  it('o campo que a pessoa não mexeu acompanha o outro aparelho; o que ela mexeu, não', async () => {
+    const { result, rerender } = await renderHook(({ reading }: { reading: EditableReading }) => useReadingForm(reading), {
+      initialProps: { reading: makeEditableReading() },
+    });
+    await act(() => result.current.setDiastolic('80'));
+    await rerender({ reading: makeEditableReading({ systolic: 120, diastolic: 81, note: null }) });
+
+    expect(result.current).toMatchObject({ systolic: '120', diastolic: '80', note: '' });
+    await act(async () => { await result.current.submit(); });
+    expect(mockUpdateReading.mock.calls[0]?.[1]).toMatchObject({ systolic: '120', diastolic: '80', changed: ['values'] });
+  });
+
+  it('a gravação deste aparelho, se recusada, não leva embora o que foi digitado', async () => {
+    const { result, rerender } = await renderHook(({ reading }: { reading: EditableReading }) => useReadingForm(reading), {
+      initialProps: { reading: makeEditableReading() },
+    });
+    await act(() => result.current.setSystolic('120'));
+    await rerender({ reading: makeEditableReading({ systolic: 120, hasPendingWrites: true }) });
+    await rerender({ reading: makeEditableReading() });
+
+    expect(result.current.systolic).toBe('120');
   });
 
   it('edição de medição comum continua enviando sessionReadings null', async () => {

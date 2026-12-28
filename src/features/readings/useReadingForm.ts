@@ -17,6 +17,7 @@ import { useUpdateReading } from './useUpdateReading';
  */
 export interface EditableReading extends Reading {
   id: string;
+  hasPendingWrites?: boolean;
 }
 
 export interface ReadingFieldErrors {
@@ -82,6 +83,12 @@ function hasSameBpValues(
   );
 }
 
+function isSameReading(a: Reading, b: Reading): boolean {
+  return a.systolic === b.systolic && a.diastolic === b.diastolic && a.pulse === b.pulse && a.note === b.note
+    && a.measuredAt.getTime() === b.measuredAt.getTime()
+    && JSON.stringify(a.sessionReadings) === JSON.stringify(b.sessionReadings);
+}
+
 /**
  * Estado e validação do formulário de medição, em dois modos.
  *
@@ -98,9 +105,9 @@ function hasSameBpValues(
  * Só reporta erro em campo preenchido: acusar "valor inválido" num campo vazio que o usuário
  * ainda nem tocou é ruído, não ajuda.
  *
- * `initialReading` é lido só na montagem (é semente de `useState`, não estado derivado): quem abre
- * o formulário em modo edição deve montá-lo apenas depois de ter a medição em mãos — senão os
- * campos nasceriam vazios e continuariam vazios. É o que a rota de edição faz.
+ * O modo é decidido na montagem: quem abre o formulário em modo edição deve montá-lo apenas depois
+ * de ter a medição em mãos — senão os campos nasceriam vazios e continuariam vazios. É o que a rota
+ * de edição faz.
  */
 export function useReadingForm(initialReading?: EditableReading): UseReadingFormResult {
   const add = useAddReading();
@@ -109,8 +116,8 @@ export function useReadingForm(initialReading?: EditableReading): UseReadingForm
   // Os dois hooks são sempre chamados (regra dos hooks), mas só um deles é acionado no submit.
   const isEditing = initialReading !== undefined;
 
-  // A medição recebida muda se outro aparelho a corrigir: o que a pessoa mudou se mede pelo que ela viu ao abrir.
-  const [original] = useState(initialReading);
+  // A medição como veio do servidor: é em relação a ela que se sabe o que a pessoa mudou.
+  const [original, setOriginal] = useState(initialReading);
   const [systolic, setSystolic] = useState(() => numberToField(initialReading?.systolic));
   const [diastolic, setDiastolic] = useState(() => numberToField(initialReading?.diastolic));
   const [pulse, setPulse] = useState(() => numberToField(initialReading?.pulse));
@@ -120,6 +127,17 @@ export function useReadingForm(initialReading?: EditableReading): UseReadingForm
   const [chosenAt, setChosenAt] = useState<Date | null>(() => initialReading?.measuredAt ?? null);
   const [shownNow, setShownNow] = useState(() => new Date());
   const measuredAt = chosenAt ?? shownNow;
+
+  // Corrigida em outro aparelho com o formulário aberto: o que ninguém mexeu aqui passa a mostrar o valor novo.
+  // A gravação deste aparelho não conta: se for recusada, a medição volta atrás, e o que foi digitado tem de ficar.
+  if (original && initialReading && !initialReading.hasPendingWrites && !isSameReading(original, initialReading)) {
+    setOriginal(initialReading);
+    if (systolic === numberToField(original.systolic)) setSystolic(numberToField(initialReading.systolic));
+    if (diastolic === numberToField(original.diastolic)) setDiastolic(numberToField(initialReading.diastolic));
+    if (pulse === numberToField(original.pulse)) setPulse(numberToField(initialReading.pulse));
+    if (note === (original.note ?? '')) setNote(initialReading.note ?? '');
+    if (chosenAt?.getTime() === original.measuredAt.getTime()) setChosenAt(initialReading.measuredAt);
+  }
 
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {

@@ -576,6 +576,17 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await page.getByRole('button', { name: /^120 por 85.*depois do café/ }).waitFor();
       const { fields } = await getDocument(path);
       assert.equal(fields.systolic.integerValue, '120');
+
+      // Mudar só um dos números também não: o outro, que ninguém mexeu aqui, acompanha o servidor na tela.
+      await page.getByRole('button', { name: /^120 por 85/ }).click();
+      const field = label => page.getByLabel(label, { exact: true }).filter({ visible: true });
+      await field('Diastólica').fill('80');
+      await admin(`${FIRESTORE}/${path}?updateMask.fieldPaths=systolic`, {
+        method: 'PATCH', body: JSON.stringify({ fields: { systolic: { integerValue: 118 } } }),
+      });
+      await waitUntil(async () => (await field('Sistólica').inputValue()) === '118', 'a correção do outro aparelho na tela');
+      await button(page, 'Salvar alterações').click();
+      await page.getByRole('button', { name: /^118 por 80.*depois do café/ }).waitFor();
     }));
 
   test('Com o campo de data aberto, o primeiro clique em Salvar ou Exportar vale', () =>
