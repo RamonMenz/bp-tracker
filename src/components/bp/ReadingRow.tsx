@@ -135,16 +135,6 @@ export function ReadingRow({
               {reading.pulse !== null ? <Text variant="caption">· {reading.pulse} bpm</Text> : null}
               {hasPendingWrites ? <Text variant="caption">· Pendente de sincronização</Text> : null}
             </View>
-
-            {reading.sessionReadings !== null ? (
-              <Text variant="caption">Média de 2 medições: {formatSessionReadings(reading.sessionReadings)}</Text>
-            ) : null}
-
-            {reading.note !== null && reading.note !== '' ? (
-              <Text variant="caption" numberOfLines={1}>
-                {reading.note}
-              </Text>
-            ) : null}
           </View>
 
           {isDeleting ? (
@@ -152,6 +142,19 @@ export function ReadingRow({
           ) : (
             <BpCategoryBadge category={category} size="sm" />
           )}
+
+          {/* Largura toda da linha, abaixo do selo: ao lado dele, a observação era cortada em poucas palavras. */}
+          {reading.sessionReadings !== null ? (
+            <Text variant="caption" className="w-full">
+              Média de 2 medições: {formatSessionReadings(reading.sessionReadings)}
+            </Text>
+          ) : null}
+
+          {reading.note !== null && reading.note !== '' ? (
+            <Text variant="caption" className="w-full">
+              {reading.note}
+            </Text>
+          ) : null}
         </Pressable>
 
         {/* Botão de excluir, sempre visível (CLAUDE.md §4.7). 48×48dp mínimo. */}

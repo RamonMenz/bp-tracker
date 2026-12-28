@@ -1,5 +1,5 @@
 import { useContext, useRef, useState, type RefObject } from 'react';
-import { Pressable, TextInput, useWindowDimensions, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 
 import { BpCategoryBadge } from '@/components/bp/BpCategoryBadge';
 import { BpNumberInput } from '@/components/bp/BpNumberInput';
@@ -32,9 +32,6 @@ import type { UseReadingFormResult } from '@/features/readings/useReadingForm';
 import { formatShortDateTime } from '@/lib/datetime';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
-
-/** Largura de "OBSERVAÇÃO" na fonte padrão: sem ela, a letra grande parte a palavra em duas linhas. */
-const NOTE_LABEL_WIDTH = 95;
 
 export interface ReadingFormProps {
   /**
@@ -70,7 +67,6 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
   // usuário pode fechar de novo sem o valor recalculado forçar a reabrir a cada tecla.
   const [areOptionalFieldsOpen, setAreOptionalFieldsOpen] = useState(() => form.pulse !== '' || form.note !== '');
 
-  const { fontScale } = useWindowDimensions();
   const fallbackSystolicRef = useRef<TextInput>(null);
   const resolvedSystolicRef = systolicRef ?? fallbackSystolicRef;
   const diastolicRef = useRef<TextInput>(null);
@@ -139,23 +135,23 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
       </Pressable>
 
       {areOptionalFieldsOpen ? (
-        <View className="flex-row flex-wrap items-start gap-3">
-          <BpNumberInput
-            ref={pulseRef}
-            label="Pulso"
-            unit="bpm"
-            value={form.pulse}
-            onChangeText={form.setPulse}
-            maxLength={3}
-            min={PULSE_MIN}
-            max={PULSE_MAX}
-            errorMessage={form.fieldErrors.pulse ?? undefined}
-            returnKeyType="done"
-            onSubmitEditing={() => focusOnWeb(saveRef)}
-          />
-          {/* Observação ao lado do pulso: ocupa a coluna que antes ficava vazia, na mesma largura
-              dos campos numéricos, em vez de um bloco à parte esticado pela largura toda. */}
-          <View className="flex-1 gap-1" style={{ minWidth: Math.max(120, NOTE_LABEL_WIDTH * fontScale) }}>
+        <View className="gap-3">
+          <View className="flex-row">
+            <BpNumberInput
+              ref={pulseRef}
+              label="Pulso"
+              unit="bpm"
+              value={form.pulse}
+              onChangeText={form.setPulse}
+              maxLength={3}
+              min={PULSE_MIN}
+              max={PULSE_MAX}
+              errorMessage={form.fieldErrors.pulse ?? undefined}
+              returnKeyType="done"
+              onSubmitEditing={() => focusOnWeb(saveRef)}
+            />
+          </View>
+          <View className="gap-1">
             <Field
               label="Observação"
               value={form.note}
