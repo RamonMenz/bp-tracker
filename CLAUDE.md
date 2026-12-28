@@ -1,7 +1,7 @@
 # CLAUDE.md — Manual de Instruções do Repositório
 
 > Instruções permanentes para o Claude ao trabalhar neste repositório.
-> O plano de desenvolvimento completo (modelagem, security rules, pipeline de lembretes, fases) está em [`PLAN.md`](./PLAN.md) — consulte-o antes de tomar decisões de arquitetura.
+> O plano original (modelagem, security rules, pipeline de lembretes, fases) está em [`PLAN.md`](./PLAN.md) — consulte-o antes de tomar decisões de arquitetura, começando pela seção "O que mudou desde o plano". As decisões posteriores estão em [`decisoes-e-evidencias.md`](./docs/relatorio/decisoes-e-evidencias.md), que é só de acréscimo.
 
 ---
 
@@ -14,11 +14,12 @@
 | App (Android + Web) | React Native via **Expo** (Expo Router, Dev Client, EAS Build) |
 | Autenticação | **Firebase Auth** — login com Google, provedor único |
 | Banco de dados | **Cloud Firestore** (offline-first, `onSnapshot` para realtime) |
-| Backend serverless | **Cloud Functions v2** + **Cloud Scheduler** + **FCM** |
+| Lembretes | **Notificações locais** no Android (`expo-notifications` + `native-modules/aferi-reminders`); a Web não tem lembretes |
+| Backend serverless | **Cloud Functions v2** + **Cloud Scheduler** + **FCM** — código em `functions/`, **não implantado**: exige o plano Blaze |
 | Estilo | **NativeWind v4** (tokens compartilhados entre nativo e web) |
 | Ícones | **Lucide** (`lucide-react-native`), importados um a um em `src/components/ui/icons.ts` |
 
-**Princípio de arquitetura:** o cliente fala **direto** com o Firestore — não existe API intermediária. O backend serverless existe para **uma única coisa**: disparar lembretes push. Todo o resto (CRUD, histórico, export CSV) é client-side, protegido por Security Rules.
+**Princípio de arquitetura:** o cliente fala **direto** com o Firestore — não existe API intermediária. O backend serverless foi escrito para **uma única coisa**: disparar lembretes push. Ele não está no ar (produção no plano Spark), e nada no app pode depender dele. Todo o resto (CRUD, histórico, CSV, PDF, lembretes locais, exclusão de conta) é client-side, protegido por Security Rules.
 
 **Objetivo de UX (norteia toda decisão de interface):**
 - Registrar uma medição em **≤ 10 segundos e 4 toques**. A home **é** o formulário — nunca introduza um passo "toque no + para adicionar".
@@ -47,7 +48,7 @@ npx expo start -c                # limpar cache do Metro (1º recurso em bug est
 firebase emulators:start                       # Auth + Firestore + Functions locais
 firebase deploy --only firestore:rules         # publicar security rules
 firebase deploy --only firestore:indexes       # publicar índices
-firebase deploy --only functions               # publicar Cloud Functions
+firebase deploy --only functions               # publicar Cloud Functions (exige o plano Blaze; hoje não implantadas)
 
 npm --prefix functions install                 # dependências das Functions
 npm --prefix functions run build               # compilar TS das Functions
@@ -67,10 +68,12 @@ npm run test:e2e:web             # e2e da Web com Playwright e emuladores de Aut
 ### Build e distribuição
 ```bash
 eas build --profile development --platform android   # Dev Client
+eas build --profile standalone-teste --platform android # APK para testar no aparelho, com voz; também em Actions → EAS Build
 eas build --profile production --platform android    # AAB para a Play Store
-npx expo export -p web                               # bundle web estático
-firebase deploy --only hosting                       # publicar web
+npx expo export -p web                               # bundle web estático (a Vercel roda isto)
 ```
+
+A Web é publicada pela **Vercel** (`vercel.json`), sozinha, a cada merge na `main` (produção) e na `staging`; outras branches não são publicadas. Não há Firebase Hosting.
 
 **Regra:** ao adicionar um script novo ao `package.json`, atualize esta seção no mesmo commit.
 
@@ -119,11 +122,11 @@ src/
   services/firebase/        # inicialização e acesso ao Firebase (ver 3.3)
   domain/                   # lógica PURA, sem I/O: bp-classification.ts
   lib/                      # utilitários: datetime.ts, file.ts, firestore-paths.ts
-  store/                    # Zustand (estado de UI apenas)
   theme/                    # tokens.ts, colors.ts
   types/                    # models.ts
 
-functions/src/              # Cloud Functions (projeto TS isolado)
+native-modules/             # módulos Expo em Kotlin/Java: voz, fotografia, lembretes, PDF, barras do sistema
+functions/src/              # Cloud Functions (projeto TS isolado, não implantado)
   scheduler/ triggers/ lib/
 ```
 
