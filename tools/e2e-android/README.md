@@ -10,7 +10,7 @@ passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
 | — | Sem rede, mudar os horários vale na hora, sobrevive a forçar a parada do app e sobe quando a rede volta |
 | — | O convite da segunda medição, sem resposta, some com o tempo: a medição seguinte é um registro novo |
 | — | Tocar no lembrete abre o formulário com o teclado, no primeiro do dia e nos seguintes |
-| A4/A5 | Lembretes: o aviso seguinte a uma medição não toca e volta se ela for apagada; o segundo aviso segue a mesma regra; a permissão de alarmes torna os avisos exatos; o aviso chega no horário e abre o formulário; medir com o app aberto pelo ícone o tira da barra |
+| A4/A5 | Lembretes: o aviso seguinte a uma medição não toca e volta se ela for apagada; o segundo aviso segue a mesma regra; a permissão de alarmes torna os avisos exatos; o aviso chega no horário e abre o formulário; medir com o app aberto pelo ícone o tira da barra; o aviso novo toma o lugar do anterior |
 | — | Depois de atualizar o app por cima e de reiniciar o celular, a agenda continua a mesma e o lembrete seguinte chega sem abrir o app |
 | — | Mudar o fuso do celular põe os lembretes no horário novo sem abrir o app |
 | — | Com as notificações do app bloqueadas no Android, Registrar avisa que os lembretes não vão tocar e leva à tela que os libera |
