@@ -107,7 +107,7 @@ Não criam IDs próprios. A última coluna é a bateria do emulador que roda na 
 | [#203](https://github.com/RamonMenz/bp-tracker/pull/203) | release: digitação com o celular deitado, interruptores no tema escuro e diálogos | Mesclado `264f8ed` | #202 | Verde (51998239809) |
 | [#206](https://github.com/RamonMenz/bp-tracker/pull/206) | release: nome Aferi, relatórios que não travam e Web mais leve | Mesclado `2804e9c` | #204, #205 | Verde (52041626999) |
 | [#213](https://github.com/RamonMenz/bp-tracker/pull/213) | release: lembrete que pode ser adiado, histórico sem travar e Web sem internet | Mesclado `4aa4ed4` | #207 a #212 | Verde (52184970547) |
-| [#215](https://github.com/RamonMenz/bp-tracker/pull/215) | release: observação inteira e nova publicação da Web | Mesclado `7a6deaf` | #214 | **Em andamento** ao fechar este arquivo (52198901133) |
+| [#215](https://github.com/RamonMenz/bp-tracker/pull/215) | release: observação inteira e nova publicação da Web | Mesclado `7a6deaf` | #214 | Verde (52198901133), concluído depois de fechar este arquivo |
 
 **Estado final medido em 27/12, na `main` `7a6deaf`:** Jest com 1.881 aprovados e 3 pulados. No início eram 1.534
 e 3. O status da Vercel nesse commit diz "Deployment has completed", mas não abri o site publicado.
@@ -236,7 +236,7 @@ Os códigos N, WN e C são novos. Os nomes dos menus do Samsung podem variar.
 | # | Passo | Esperado |
 |---|---|---|
 | C1 | Google Cloud Console, no projeto do Firebase do app → tela de consentimento OAuth (Branding) → nome do app **Aferi** → salve. Depois saia e entre no app | A tela de login do Google mostra "Aferi". O Google pode pedir revisão ou mostrar o domínio; anote |
-| C2 | Firebase Console → App Check → métricas do Cloud Firestore, depois de usar a Web e o APK no mesmo dia | A maior parte das solicitações aparece como verificada. **Não** ligue a exigência ainda |
+| C2 | Firebase Console → App Check: veja se os apps Web e Android estão registrados e, se houver, as métricas do Cloud Firestore | Pelo E-061, nenhum está configurado: solicitações não verificadas são o esperado. Anote o que aparecer e **não** ligue a exigência (corrigido em 28/12) |
 | C3 | Sentry: no computador, em janela anônima, entre no site e abra as ferramentas do desenvolvedor. Em Network, bloqueie `*jspdf*`. No Histórico, prepare um PDF. Depois veja Issues no Sentry | O app mostra um erro em português; o Sentry recebe um evento cuja mensagem é "[mensagem removida por privacidade]", sem medição nem e-mail |
 | C4 | Crashlytics: com o app aberto e o celular no computador, `adb shell am crash com.ramonmenz.bptracker`. Reabra o app com internet e espere alguns minutos | A falha aparece no Firebase Console → Crashlytics, sem medição nem e-mail |
 

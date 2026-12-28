@@ -11,7 +11,7 @@ on:
         description: Só procurar o travamento, com este número de aberturas sem rede (vazio = todos os testes)
         required: false
       testes:
-        description: Só os testes com esta palavra no nome; as capturas saem também no log (vazio = todos os testes)
+        description: Só os testes com este trecho no nome; as capturas saem também no log (vazio = todos os testes)
         required: false
       android:
         description: Versão da API do Android (29 = Android 10, 34 = Android 14)
@@ -186,7 +186,8 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: npx firebase emulators:exec --only auth,firestore --project demo-aferi-e2e "node --test ${{ inputs.aberturas && '--test-name-pattern=nica.vez --test-name-pattern=reabrir' || '' }} ${{ inputs.testes && '--test-name-pattern=$E2E_TESTS' || '' }} tools/e2e-android/e2e.mjs"
+          # As aspas escapadas chegam ao shell que o Firebase abre: sem elas, um trecho com espaços se parte.
+          script: npx firebase emulators:exec --only auth,firestore --project demo-aferi-e2e "node --test ${{ inputs.aberturas && '--test-name-pattern=nica.vez --test-name-pattern=reabrir' || '' }} ${{ inputs.testes && '--test-name-pattern=\"\$E2E_TESTS\"' || '' }} tools/e2e-android/e2e.mjs"
 
       # Só dados sintéticos: a conta e a medição são as do próprio teste.
       - name: Guardar capturas e log

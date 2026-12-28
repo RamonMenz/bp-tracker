@@ -1,10 +1,13 @@
 # Checklist de Release — Aferi
 
-> Verificado contra o commit 5b1969a em 2026-10-08. Se o repositório mudou desde então, reconfira
-> antes de confiar.
+> Verificado contra o commit 028681c em 2026-12-28, só por leitura do repositório: nenhum console foi
+> aberto. Se o repositório mudou desde então, reconfira antes de confiar.
 >
 > Checklist operacional da Fase 7 (PLAN.md): do estado atual do repositório até o app instalado
 > da Play Store (internal testing), registrando e notificando de ponta a ponta.
+>
+> Para o uso atual, com um só usuário e sem loja, o caminho é outro: PR `staging` → `main` (a Vercel
+> publica a Web) e o APK do perfil `standalone-teste` (Actions → EAS Build).
 >
 > 🔴 = exige credencial, conta ou decisão sua — não dá para executar nem inventar o valor.
 > ⚠️ = bloqueio real, verificado no repositório neste commit.
@@ -29,6 +32,11 @@ cima do existente.
       em `app.config.ts` lança erro sem elas) e as opcionais `EXPO_PUBLIC_FIREBASE_VAPID_KEY`,
       `EXPO_PUBLIC_APPCHECK_RECAPTCHA_SITE_KEY`, `EXPO_PUBLIC_SENTRY_DSN`. O `.env.local` é
       local e gitignored: a EAS não o lê.
+- [ ] 🔴 **Voz e fotografia em produção são uma decisão sua (D-044).** As flags
+      `EXPO_PUBLIC_WEB_VOICE_ENABLED`, `_ANDROID_VOICE_ENABLED` e `_WEB_PHOTO_ENABLED` só ligam
+      com o valor `true`, e o build de produção falha com alguma ligada sem
+      `ASSISTED_ENTRY_PRODUCTION_ACK=homologacao` (`tools/assisted-prod-flags.check.cjs`). Reveja
+      isso antes de o app ter outros usuários.
 - [ ] 🔴 **As mesmas variáveis cadastradas na Vercel** (Project Settings → Environment
       Variables), porque o build web roda lá (`npx expo export -p web`).
 - [ ] 🔴 **`EXPO_PUBLIC_APPCHECK_DEBUG_TOKEN` nunca fora do `.env.local`** — nem na EAS, nem na
@@ -45,14 +53,16 @@ Comandos reais (todos existem no `package.json`; os de Functions em `functions/p
 - [ ] `npm run lint`
 - [ ] `npm run typecheck`
 - [ ] `npm test`
-- [ ] `npm run test:rules` — suíte de Security Rules (Jest, `jest.rules.config.js`, em
-      `tests/firestore.rules.test.ts`) no emulador do Firestore; exige Java 21+.
+- [ ] `npm run test:rules` — Security Rules e retomada offline (Jest, `jest.rules.config.js`,
+      `tests/*.rules.test.ts`) no emulador do Firestore; exige Java 21+.
+- [ ] `npm run test:e2e:web` e `npm run check:touch-targets` — fluxos da Web e alvos de toque.
 - [ ] `npm --prefix functions run build`
 - [ ] `npm --prefix functions test`
 
-**CI:** `.github/workflows/ci.yml` existe neste commit e roda, a cada PR e a cada push em `main`,
-três jobs: app (lint, typecheck, `npm test -- --ci`), Functions (build + testes) e Security Rules
-(`npm run test:rules`, com Java 21). Não usa `secrets.*`. Rode localmente antes de commitar
+**CI:** `.github/workflows/ci.yml` roda a cada PR e a cada push em `main`: app (lint, typecheck, Jest,
+bundles), Functions, Security Rules, Web (fluxos e alvos de toque) e os módulos nativos de fotografia
+e voz. São obrigatórios para mesclar os três primeiros. `android-e2e.yml` testa o app num emulador
+Android na `main` ou à mão, fora dos PRs. Nenhum dos dois usa `secrets.*`. Rode localmente antes de commitar
 (CLAUDE.md §4.2); o CI é a rede de segurança.
 
 **Só prossiga para a seção 2 com tudo verde.**
@@ -71,7 +81,7 @@ três jobs: app (lint, typecheck, `npm test -- --ci`), Functions (build + testes
       `@react-native-firebase/app` e `.../crashlytics` e aponta `android.googleServicesFile`; sem
       o arquivo o `prebuild`/`eas build` falha com mensagem explícita — comportamento desejado.
 - [x] ✅ **Web: resolvido.** `src/services/crashReporter.web.ts` usa `@sentry/browser` (não existe
-      SDK web do Crashlytics). Inicializa de forma preguiçosa na primeira chamada de
+      SDK web do Crashlytics). O SDK só é baixado e iniciado na primeira chamada de
       `recordError`, com `sendDefaultPii: false`, `tracesSampleRate: 0` e rastreio de sessão
       desligado — requisito de LGPD (CLAUDE.md §4.4). Coberto por
       `src/services/crashReporter.web.test.ts`.
@@ -87,6 +97,8 @@ O `eas.json` **já existe**. Não rode `eas build:configure` para recriá-lo. Co
 
 - `cli.appVersionSource: "remote"` (o `versionCode` é gerenciado pela EAS);
 - perfil `development`: `developmentClient: true`, `distribution: "internal"`;
+- perfil `standalone-teste`: APK sem Dev Client, ambiente `development` da EAS e voz ligada; é o que se
+  usa hoje para testar no aparelho;
 - perfil `preview`: `distribution: "internal"`;
 - perfil `production`: `autoIncrement: true` (sem `android.buildType`, sem `env`);
 - `submit.production: {}` (vazio).
@@ -120,21 +132,22 @@ Conferir:
 ## 3. Web — deploy pela Vercel
 
 A web **não** sai pelo Firebase Hosting: `firebase.json` não tem (e não deve ganhar) bloco
-`hosting`. Config em `vercel.json`: `buildCommand` `npx expo export -p web`,
-`outputDirectory` `dist`, `installCommand` `npm ci`, `framework: null`; headers para
-`/firebase-messaging-sw.js` (`Service-Worker-Allowed: /`, sem cache) e cache imutável em
-`/_expo/static/*`; rewrite de SPA para `/index.html`.
+`hosting`. Config em `vercel.json`: `buildCommand` com a guarda das flags assistidas e
+`npx expo export -p web`, `outputDirectory` `dist`, `installCommand` `npm ci`, `framework: null`;
+`/firebase-messaging-sw.js` e `/app-sw.js` sem cache, cache imutável em `/_expo/static/*`; rewrite de
+SPA para `/index.html`. Só a `main` e a `staging` são publicadas: o plano gratuito limita as
+publicações por dia (D-100).
 
 - [ ] 🔴 Projeto Vercel conectado ao repositório, com as variáveis da seção 0.
-- [ ] 🔴 **`EXPO_PUBLIC_FIREBASE_VAPID_KEY` no ambiente da Vercel** — sem ela não há push web
-      (`public/firebase-messaging-sw.js` existe, mas a chave é necessária; o app funciona sem
-      a camada de push web).
+- **`EXPO_PUBLIC_FIREBASE_VAPID_KEY` não é necessária hoje:** a Web não tem lembretes. Ela só volta a
+  importar se as Cloud Functions forem implantadas (exige o plano Blaze).
 - [ ] Testar o build antes de publicar: `npx expo export -p web` e `npx serve dist`; percorra
       login → registrar → histórico.
 - [ ] 🔴 **Domínio de produção da Vercel** adicionado à lista permitida da chave no Cloud Console
       → reCAPTCHA Enterprise (a chave foi criada com `localhost`). Adicione também o domínio em
       Firebase Console → Authentication → Domínios autorizados.
-- [ ] Confirmar no Firebase Console → App Check que a plataforma web recebe tráfego verificado.
+- [ ] Depois de configurar o App Check (seção 5), confirmar no Firebase Console que a plataforma web
+      recebe tráfego verificado.
 
 ---
 
@@ -145,15 +158,19 @@ A web **não** sai pelo Firebase Hosting: `firebase.json` não tem (e não deve 
 - [ ] Escrever e publicar a política, seguindo o plano do item 1
       (`docs/plans/plano_lacunas_criticas.md`, "Item 1 — Política de privacidade"). Obrigatória
       para app que coleta dado de saúde.
-- [ ] ⚠️ **Placeholder ainda presente:** `app/(app)/settings.tsx:41` tem
-      `PRIVACY_POLICY_URL = 'https://SUBSTITUIR-PELA-URL-REAL-DA-POLITICA-DE-PRIVACIDADE.exemplo'`.
-      Substituir pela URL real antes de publicar.
+- [ ] ⚠️ **Placeholder ainda presente:** `src/lib/legal.ts` tem
+      `PRIVACY_POLICY_URL = 'https://SUBSTITUIR-PELA-URL-REAL-DA-POLITICA-DE-PRIVACIDADE.exemplo'`,
+      usado no consentimento e em Ajustes. Substituir pela URL real antes de publicar (Q-058).
+- [ ] ⚠️ **`public/privacidade.html` é rascunho:** tem campos `[PREENCHER]`, não cita voz nem
+      fotografia e atribui às Cloud Functions os lembretes e a exclusão da conta, que hoje são
+      feitos pelo app.
 - [ ] Colar a mesma URL em Play Console → Presença na loja → Política de privacidade.
 
 ### Data Safety 🔴 (Play Console → Política → Segurança dos dados)
 
 - [ ] **Dados coletados:** "Saúde e fitness" (pressão arterial, pulso); "Informações pessoais"
-      (nome, e-mail — vêm do Google Sign-In); "Identificadores de app" (token FCM).
+      (nome, e-mail — vêm do Google Sign-In). O token FCM só entra se o push for implantado: hoje
+      o app não o registra.
 - [ ] **Crash data:** relatórios de falha vão para Crashlytics (nativo) e Sentry (web), sem
       identificar o usuário (sem PII, contexto sanitizado — ver Observabilidade). Declare
       "Logs de falhas / Diagnóstico" conforme o formulário pedir.
@@ -161,9 +178,12 @@ A web **não** sai pelo Firebase Hosting: `firebase.json` não tem (e não deve 
 - [ ] **Compartilhado com terceiros?** Não — Firestore/FCM são infraestrutura (processador).
       Confirme o enquadramento com a política escrita.
 - [ ] **Criptografado em trânsito:** sim (TLS).
-- [ ] **Exclusão de dados:** sim — "Excluir minha conta" (`deleteAccount.ts` + trigger
-      `onUserDelete`).
+- [ ] **Exclusão de dados:** sim — "Excluir minha conta", feita pelo app
+      (`src/features/auth/deleteAccount.ts`), sem Functions. Fica um marcador vazio em
+      `accountDeletions/{uid}`. Falta testar em produção (Q-046).
 - [ ] Dado de saúde pode exigir revisão adicional da Google — planeje prazo maior.
+- [ ] 🔴 **Alarme exato:** confira a política da loja para `SCHEDULE_EXACT_ALARM`, declarada em
+      `app.config.ts` (Q-054). O app também declara `RECORD_AUDIO`, para a voz.
 
 ### Ícone e assets visuais 🔴
 
@@ -188,12 +208,14 @@ A web **não** sai pelo Firebase Hosting: `firebase.json` não tem (e não deve 
 - [ ] Só ligue o enforcement do Firestore **depois** que web **e** Android aparecerem como
       verificados no painel de métricas do App Check. O enforcement vale por serviço, para todas
       as plataformas: ligar antes derruba quem ainda não envia token.
-- [ ] O Android depende do item 5 do plano (`docs/plans/plano_lacunas_criticas.md`, "Item 5 —
-      App Check nativo"). Neste commit, `appCheck.native.ts` só inicializa se receber um
-      `attestationExchange`, e `src/services/firebase/index.ts` chama `initAppCheck()` sem
-      opções — ou seja, o nativo ainda segue **sem App Check** em produção. ⚠️ Enquanto isso
-      valer, não ligue o enforcement.
-- [ ] 🔴 Play Integrity requer o app registrado no Play Console (seção 2).
+- [ ] 🔴 **Falta configurar no Console:** segundo o relato registrado em E-061, o App Check não está
+      configurado, nem na Web nem no Android (Q-030). ⚠️ Enquanto isso valer, não ligue o
+      enforcement.
+- [x] ✅ **Código pronto nas duas plataformas.** Web: reCAPTCHA Enterprise, se
+      `EXPO_PUBLIC_APPCHECK_RECAPTCHA_SITE_KEY` existir. Android: `appCheck.native.ts` obtém o token
+      do Play Integrity por `appCheckBridge.native.ts`. Sem token, os dois seguem funcionando.
+- [ ] 🔴 Play Integrity requer o app registrado no Play Console (seção 2). O APK instalado fora da loja
+      pode não ser verificado; confira nas métricas antes de exigir o token.
 
 ---
 
@@ -206,5 +228,4 @@ A web **não** sai pelo Firebase Hosting: `firebase.json` não tem (e não deve 
 4. Seção 3 (web) em paralelo com a 2.
 5. Seção 4 (Play Store) em paralelo: política e assets não dependem de build; o submit só depois
    do AAB.
-6. Seção 5 (App Check) por último: só após o item 5 do plano implementado e web + Android
-   verificados nas métricas.
+6. Seção 5 (App Check) por último: só com web + Android verificados nas métricas.
