@@ -46,6 +46,7 @@ function exportApp() {
     EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: '1234567890',
     EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: '1234567890-fixture.apps.googleusercontent.com',
     EXPO_PUBLIC_WEB_PHOTO_ENABLED: 'true',
+    EXPO_PUBLIC_WEB_VOICE_ENABLED: 'true',
   };
   const result = spawnSync(process.execPath, [
     require.resolve('expo/bin/cli'), 'export', '-p', 'web', '--output-dir', output,
@@ -132,6 +133,7 @@ export async function withSignedInPage(name, run, contextOptions = {}) {
       if (/^(https?|wss?):$/.test(url.protocol) && url.hostname !== '127.0.0.1' && address !== SDK_PROBE) external.push(address);
     });
     await context.addInitScript(value => { globalThis.__aferiE2EAccount = value; }, account);
+    await context.addInitScript(fakeVoice);
     const page = await context.newPage();
     page.on('pageerror', error => errors.push(error.message));
 
@@ -160,6 +162,34 @@ export async function withEmptyContext(run) {
   } finally {
     await context.close();
   }
+}
+
+/**
+ * Voz SIMULADA, posta antes de a página carregar: consultar a real derruba o Chromium sem tela. Ao terminar,
+ * "reconhece" sempre a mesma medição.
+ */
+function fakeVoice() {
+  const soon = action => setTimeout(action, 20);
+  globalThis.SpeechRecognition = class {
+    static available = async () => 'available';
+
+    // No protótipo, como no navegador: é ali que o app procura a opção.
+    get processLocally() { return this.isLocal ?? false; }
+
+    set processLocally(value) { this.isLocal = value; }
+
+    start() { soon(() => this.onstart?.()); }
+
+    stop() {
+      soon(() => {
+        const result = Object.assign([{ transcript: 'doze por oito, pulso setenta' }], { isFinal: true });
+        this.onresult?.({ resultIndex: 0, results: [result] });
+        this.onend?.();
+      });
+    }
+
+    abort() { soon(() => this.onend?.()); }
+  };
 }
 
 /** Câmera SIMULADA por um canvas escuro e uniforme, como lente coberta. `torch` simula a luz de apoio. */

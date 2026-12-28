@@ -47,6 +47,24 @@ const browserKeeps = (page, uid) => page.evaluate(async wanted => {
   return false;
 }, uid);
 
+/** Espera o foco chegar ao controle com este nome: é ali que Enter, Tab e o leitor de tela continuam. */
+const waitForFocus = (page, name) => waitUntil(() => page.evaluate(wanted => {
+  const element = document.activeElement;
+  return element !== document.body && (element.getAttribute('aria-label') ?? element.textContent) === wanted;
+}, name), `foco em "${name}"`);
+
+/** Anda com o Tab até o controle e o aperta com Enter. */
+async function pressByKeyboard(page, name) {
+  for (let step = 0; step < 20; step += 1) {
+    if (await page.evaluate(wanted => document.activeElement.getAttribute('aria-label') === wanted, name)) {
+      await page.keyboard.press('Enter');
+      return;
+    }
+    await page.keyboard.press('Tab');
+  }
+  assert.fail(`o Tab não chegou a "${name}"`);
+}
+
 // Em paralelo: cada teste tem perfil de navegador e conta próprios. Todos de uma vez, a abertura do app
 // passava do prazo numa máquina de 4 núcleos.
 describe('App Web nos emuladores', { concurrency: 8 }, () => {
@@ -637,6 +655,72 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await isFocused('Salvar segunda medição');
       await page.keyboard.press('Enter');
       await visible(page, 'Média das duas medições');
+    }));
+
+  test('Rolar a página no meio da digitação não tira o cursor do campo', () =>
+    withSignedInPage('rolar-digitando', async ({ page }) => {
+      const field = page.getByLabel('Sistólica', { exact: true });
+      await field.click();
+      await page.keyboard.type('1');
+      const before = (await field.boundingBox()).y;
+      await page.mouse.move(200, 500);
+      await page.mouse.wheel(0, 80);
+      await waitUntil(async () => (await field.boundingBox()).y < before, 'página rolada');
+      await page.waitForTimeout(200);
+      await page.keyboard.type('28');
+      assert.equal(await field.inputValue(), '128');
+    }, { viewport: { width: 412, height: 600 } }));
+
+  test('Por voz, só com o teclado, o foco acompanha cada etapa até a medição ser salva', () =>
+    withSignedInPage('voz-teclado', async ({ page, uid }) => {
+      await button(page, 'Registrar por voz').focus();
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Começar a falar');
+      await pressByKeyboard(page, 'Cancelar');
+      await waitForFocus(page, 'Registrar por voz');
+
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Começar a falar');
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Terminar fala');
+      await page.keyboard.press('Enter');
+      // No cartão, e não em Confirmar: os valores precisam ser conferidos antes.
+      await waitForFocus(page, 'Revisar voz');
+      await pressByKeyboard(page, 'Falar novamente');
+      await waitForFocus(page, 'Terminar fala');
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Revisar voz');
+      assert.deepEqual(await listDocuments(`users/${uid}/readings`), [], 'nada é salvo sem confirmar');
+
+      await page.keyboard.press('Tab');
+      await waitForFocus(page, 'Sistólica');
+      await page.keyboard.type('121');
+      await pressByKeyboard(page, 'Confirmar e salvar medição');
+      await waitForFocus(page, 'Medir novamente');
+      await pressByKeyboard(page, 'Não, obrigado');
+      await waitForFocus(page, 'Registrar medição');
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+    }));
+
+  test('Pela fotografia, só com o teclado, o foco acompanha cada etapa e Esc fecha a câmera', () =>
+    withSignedInPage('foto-teclado', async ({ page }) => {
+      const camera = 'Câmera para fotografar o visor do aparelho';
+      await fakeCamera(page);
+      await button(page, 'Registrar por fotografia').focus();
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Registrar por fotografia');
+      await pressByKeyboard(page, 'Abrir câmera');
+      await waitForFocus(page, camera);
+      await page.keyboard.press('Escape');
+      await waitForFocus(page, 'Registrar por fotografia');
+
+      await page.keyboard.press('Enter');
+      await pressByKeyboard(page, 'Abrir câmera');
+      await waitForFocus(page, camera);
+      await button(page, 'Capturar').waitFor();
+      await pressByKeyboard(page, 'Capturar');
+      await visible(page, /^Nenhum valor foi lido com segurança/);
+      await waitForFocus(page, 'Abrir câmera');
     }));
 
   test('Leitor de tela: títulos, estados e nomes chegam à árvore de acessibilidade', () =>

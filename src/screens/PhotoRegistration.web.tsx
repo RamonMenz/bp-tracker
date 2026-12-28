@@ -6,6 +6,7 @@ import { CandidateReadingReview } from '@/components/bp/CandidateReadingReview';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Text } from '@/components/ui/Text';
+import { focusOnWebIfLost } from '@/components/ui/focusOnWeb';
 import { CheckIcon, ChevronDownIcon, SunIcon } from '@/components/ui/icons';
 import { usePhotoHsegReview } from '@/features/assisted-entry/usePhotoHsegReview.web';
 import { prepareAssistedReadingWriter } from '@/features/readings/assisted-reading-writer';
@@ -121,6 +122,7 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
   const viewer = useRef<HTMLDivElement | null>(null);
   const dialog = useRef<HTMLDivElement | null>(null);
   const root = useRef<View>(null);
+  const openCamera = useRef<View>(null);
 
   // Mede o espaço útil do visor (sistema externo: layout do navegador).
   useLayoutEffect(() => {
@@ -138,6 +140,13 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
   useEffect(() => {
     if (showVideo) dialog.current?.focus?.();
   }, [showVideo]);
+
+  // Capturar se desativa durante a leitura, e a câmera some ao terminar: sem isto, Esc deixava de fechá-la
+  // e a página ficava sem foco. Depois de uma tentativa, o foco vai para Abrir câmera.
+  useEffect(() => {
+    if (showVideo) focusOnWebIfLost(dialog);
+    else focusOnWebIfLost(state.phase === 'idle' || isReviewing ? root : openCamera);
+  }, [showVideo, isReviewing, state.phase, review.state.phase]);
 
   // O cartão (ao abrir) e a revisão (ao chegar) ocupam o lugar da entrada, no meio da página: traz
   // o topo para a tela, para o "Abrir câmera" e os campos não ficarem abaixo da dobra.
@@ -178,7 +187,7 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
   const isTorchOn = torchStatus === 'on';
 
   return (
-    <View ref={root} className="gap-4">
+    <View ref={root} tabIndex={-1} role="group" aria-label={isReviewing ? 'Revisar fotografia' : 'Registrar por fotografia'} className="gap-4">
       <style dangerouslySetInnerHTML={{ __html: CAMERA_CSS }} />
       {/* O elemento de vídeo fica sempre montado: "Tirar outra fotografia" abre a câmera no mesmo toque. */}
       {inPageRoot(<div ref={dialog} className="aferi-cam" role={showVideo ? 'dialog' : undefined} aria-modal={showVideo ? 'true' : undefined}
@@ -294,7 +303,7 @@ export function PhotoRegistration({ getCurrentContext, onClose, onSaved }: {
           {state.issue && state.issue !== 'cancelled' ? <Text accessibilityRole="alert">{PHOTO_HSEG_MESSAGES[state.issue]}</Text> : null}
           {torchIssue === 'torch-apply-failed' ? <Text accessibilityRole="alert">{TORCH_MESSAGES[torchIssue]} Código: {torchIssue}</Text> : null}
           {inputIssue ? <Text accessibilityRole="alert">{inputIssue}</Text> : null}
-          <Button label="Abrir câmera" size="lg" disabled={busy} onPress={start} />
+          <Button ref={openCamera} label="Abrir câmera" size="lg" disabled={busy} onPress={start} />
           <Button label="Cancelar" variant="ghost" onPress={close} />
         </Card>
       )}
