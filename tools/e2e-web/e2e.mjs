@@ -1060,6 +1060,19 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
     }
   }));
 
+  test('O título da aba diz qual tela está aberta, sem dados da medição', () =>
+    withSignedInPage('titulos', async ({ page }) => {
+      const hasTitle = title => page.waitForFunction(expected => document.title === expected, title);
+      await hasTitle('Registrar – Aferi');
+      await saveReading(page, 118, 76);
+      await openTab(page, 'Ajustes');
+      await hasTitle('Ajustes – Aferi');
+      await openTab(page, 'Histórico');
+      await hasTitle('Histórico – Aferi');
+      await page.getByRole('button', { name: /^118 por 76/ }).click();
+      await hasTitle('Editar medição – Aferi');
+    }));
+
   test('O gesto de voltar do celular fecha o diálogo e deixa a pessoa na mesma tela', () =>
     withSignedInPage('voltar-dialogo', async ({ page }) => {
       // O gesto só existe no Android; aqui o próprio Chromium faz o mesmo pedido pela API que o recebe.
