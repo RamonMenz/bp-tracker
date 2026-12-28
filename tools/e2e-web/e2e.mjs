@@ -24,6 +24,29 @@ async function saveReading(page, systolic, diastolic) {
   await button(page, 'Não, obrigado').click();
 }
 
+const signOutButton = page => page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true });
+
+/** Procura a conta em tudo o que o Firestore guardou neste navegador. */
+const browserKeeps = (page, uid) => page.evaluate(async wanted => {
+  const settle = request => new Promise((resolve, reject) => {
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error);
+  });
+  for (const { name } of await indexedDB.databases()) {
+    if (!name.startsWith('firestore/')) continue;
+    const database = await settle(indexedDB.open(name));
+    try {
+      for (const store of database.objectStoreNames) {
+        const records = await settle(database.transaction(store).objectStore(store).getAll());
+        if (JSON.stringify(records).includes(wanted)) return true;
+      }
+    } finally {
+      database.close();
+    }
+  }
+  return false;
+}, uid);
+
 // Em paralelo: cada teste tem perfil de navegador e conta próprios. Todos de uma vez, a abertura do app
 // passava do prazo numa máquina de 4 núcleos.
 describe('App Web nos emuladores', { concurrency: 8 }, () => {
@@ -470,6 +493,61 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await button(page, 'Entrar com Google').waitFor();
     }));
 
+  test('Sair apaga do navegador a cópia das medições, também com outra aba aberta, e entrar de novo as traz do servidor', () =>
+    withSignedInPage('sair-limpo', async ({ context, page, uid }) => {
+      await saveReading(page, 123, 79);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      const other = await context.newPage();
+      await other.goto(page.url());
+      await openTab(other, 'Histórico');
+      await other.getByLabel(/^123 por 79/).first().waitFor();
+      assert.ok(await browserKeeps(page, uid), 'com a conta aberta, a cópia existe');
+
+      await openTab(page, 'Ajustes');
+      await signOutButton(page).click();
+      await button(page, 'Entrar com Google').waitFor();
+      await button(other, 'Entrar com Google').waitFor();
+      await waitUntil(async () => !(await browserKeeps(page, uid)), 'cópia apagada do navegador');
+
+      // Pela aba que não pediu para sair: o banco dela foi encerrado por baixo.
+      await button(other, 'Entrar com Google').click();
+      await openTab(other, 'Histórico');
+      await other.getByLabel(/^123 por 79/).first().waitFor();
+      await openTab(other, 'Registrar');
+      await saveReading(other, 124, 80);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 2, 'a aba voltou a gravar');
+    }));
+
+  test('Sair não apaga do navegador a medição não enviada de outra conta', () =>
+    withSignedInPage('deixou-pendente', async ({ context, page, uid, account }) => {
+      await context.setOffline(true);
+      await saveReading(page, 131, 83);
+      await openTab(page, 'Ajustes');
+      await signOutButton(page).click();
+      await button(page, 'Sair mesmo assim').click();
+      await button(page, 'Entrar com Google').waitFor();
+
+      await context.setOffline(false);
+      await page.evaluate(() => { globalThis.__aferiE2EAccount = { sub: 'e2e-visita', email: 'visita@example.com', name: 'Conta visita' }; });
+      await button(page, 'Entrar com Google').click();
+      await page.getByRole('checkbox').click();
+      await button(page, 'Continuar').click();
+      await button(page, 'Salvar medição').waitFor();
+      await openTab(page, 'Ajustes');
+      await signOutButton(page).click();
+      await button(page, 'Entrar com Google').waitFor();
+
+      await page.evaluate(value => { globalThis.__aferiE2EAccount = value; }, account);
+      await button(page, 'Entrar com Google').click();
+      await button(page, 'Salvar medição').waitFor();
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'a medição guardada subiu');
+
+      // Sem mais nada a enviar, a saída limpa tudo.
+      await openTab(page, 'Ajustes');
+      await signOutButton(page).click();
+      await waitUntil(async () => !(await browserKeeps(page, uid)), 'cópia apagada do navegador');
+    }));
+
   test('Sem rede, entrar diz o que aconteceu e deixa tentar de novo', () =>
     withSignedInPage('login-sem-rede', async ({ context, page }) => {
       await openTab(page, 'Ajustes');
@@ -705,6 +783,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.ok(await getDocument(`users/${uid}`), 'nada é apagado antes da segunda confirmação');
       await button(page, 'Excluir definitivamente').click();
       await visible(page, 'Conta excluída');
+      assert.equal(await browserKeeps(page, uid), false, 'nada da conta fica no navegador');
       await button(page, 'OK').click();
       await button(page, 'Entrar com Google').waitFor();
 

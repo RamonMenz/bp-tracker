@@ -48,7 +48,8 @@ describe('política de privacidade', () => {
   });
 
   it('diz o que continua guardado depois de sair ou de excluir a conta', () => {
-    expect(policy).toContain('continua no navegador depois que você sai da conta');
+    expect(policy).toContain('alguma medição feita nesse navegador ainda não foi enviada: aí a cópia fica');
+    expect(policy).toContain('Se você só fechar a página, sem sair, ela também fica');
     expect(policy).toContain('um registro vazio com o identificador interno da conta excluída');
   });
 
