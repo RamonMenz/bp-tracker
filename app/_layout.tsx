@@ -19,6 +19,8 @@ import { ThemePreferenceProvider } from '@/features/theme/useThemePreference';
 import { registerAppShell } from '@/services/registerAppShell';
 import { useColorScheme } from '@/theme/useColorScheme';
 
+export { ErrorScreen as ErrorBoundary } from '@/screens/ErrorScreen';
+
 function RootNavigator() {
   const { user, isLoading, sessionEpoch } = useSession();
 
