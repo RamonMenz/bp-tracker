@@ -6,12 +6,18 @@ import type { ReactNode } from 'react';
 import { historyCopyStorage } from '@/features/readings/history-copy-storage';
 import { clearExportedCsvFiles } from '@/lib/file';
 import { auth } from '@/services/firebase';
+import { clearLocalDatabase, localDatabaseReady, releaseLocalDatabase } from '@/services/firebase/local-database';
 
 import { ensureUserProfile } from './ensureUserProfile';
 import { signInWithGoogle } from './signInWithGoogle';
 import { SessionProvider, useSession } from './useSession';
 
 jest.mock('@/services/firebase', () => ({ auth: {} }));
+jest.mock('@/services/firebase/local-database', () => ({
+  clearLocalDatabase: jest.fn().mockResolvedValue(undefined),
+  localDatabaseReady: jest.fn().mockResolvedValue(undefined),
+  releaseLocalDatabase: jest.fn(),
+}));
 jest.mock('@/features/reminders/localReminders', () => ({ clearLocalRemindersExcept: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('@/lib/file', () => ({ clearExportedCsvFiles: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('firebase/auth', () => ({ onIdTokenChanged: jest.fn(), signOut: jest.fn() }));
@@ -137,7 +143,7 @@ test('entrar e sair não acionam o carregamento do app, que desmontaria a tela e
   expect(result.current.isLoading).toBe(false);
   await act(async () => { fail(new Error('Login cancelado.')); await expect(attempt).rejects.toThrow('Login cancelado.'); });
 
-  await act(async () => { authChanged(alice); pending.get(alice.uid)!(); await flush(); });
+  await act(async () => { authChanged(alice); await flush(); pending.get(alice.uid)!(); await flush(); });
   jest.mocked(signOut).mockImplementationOnce(stuck);
   await act(async () => { attempt = result.current.signOut(); await flush(); });
   expect(result.current).toMatchObject({ isLoading: false, user: alice });
@@ -158,14 +164,14 @@ test('sair apaga a cópia local da conta; falha ao sair e sessão expirada a pre
   const copy = `@aferi/reading-outbox/${alice.uid}/m1`;
   await AsyncStorage.setItem(copy, '{}');
   const { result } = await renderHook(useSession, { wrapper });
-  await act(async () => { authChanged(alice); pending.get(alice.uid)!(); await flush(); });
+  await act(async () => { authChanged(alice); await flush(); pending.get(alice.uid)!(); await flush(); });
 
   jest.mocked(signOut).mockRejectedValueOnce(new Error('falha'));
   await act(async () => { await expect(result.current.signOut()).rejects.toThrow('Não foi possível sair'); });
   await act(async () => { authChanged(null); await flush(); });
   expect(await AsyncStorage.getItem(copy)).toBe('{}');
 
-  await act(async () => { authChanged(alice); pending.get(alice.uid)!(); await flush(); });
+  await act(async () => { authChanged(alice); await flush(); pending.get(alice.uid)!(); await flush(); });
   await act(async () => { await result.current.signOut(); });
   expect(await AsyncStorage.getItem(copy)).toBeNull();
 });
@@ -183,19 +189,45 @@ test('a cópia do Histórico sai com a conta e quando outra entra; a sessão exp
   const disk = historyCopyStorage!;
   await disk.write(alice.uid, 'medicoes');
   const { result } = await renderHook(useSession, { wrapper });
-  await act(async () => { authChanged(alice); pending.get(alice.uid)!(); await flush(); });
+  await act(async () => { authChanged(alice); await flush(); pending.get(alice.uid)!(); await flush(); });
   await act(async () => { authChanged(null); await flush(); });
   expect(await disk.owners()).toEqual([alice.uid]);
 
   await act(async () => { authChanged(bob); await flush(); });
   expect(await disk.owners()).toEqual([]);
 
-  await act(async () => { authChanged(alice); pending.get(alice.uid)!(); await flush(); });
+  await act(async () => { authChanged(alice); await flush(); pending.get(alice.uid)!(); await flush(); });
   await disk.write(alice.uid, 'medicoes');
   await act(async () => { await result.current.signOut(); });
   expect(await disk.owners()).toEqual([]);
 });
 
+test('a cópia do navegador só é apagada por quem pede para sair, e uma falha nisso não impede a saída', async () => {
+  const { result } = await renderHook(useSession, { wrapper });
+  await act(async () => { authChanged(null); await flush(); });
+  expect(releaseLocalDatabase).not.toHaveBeenCalled();
+  await act(async () => { authChanged(alice); await flush(); pending.get(alice.uid)!(); await flush(); });
+
+  // Sessão expirada ou encerrada em outra aba: só solta o banco.
+  await act(async () => { authChanged(null); await flush(); });
+  expect(releaseLocalDatabase).toHaveBeenCalledTimes(1);
+  expect(clearLocalDatabase).not.toHaveBeenCalled();
+
+  await act(async () => { authChanged(alice); await flush(); pending.get(alice.uid)!(); await flush(); });
+  jest.mocked(signOut).mockResolvedValueOnce(undefined);
+  jest.mocked(clearLocalDatabase).mockRejectedValueOnce(new Error('bloqueado'));
+  await act(async () => { await result.current.signOut(); });
+  expect(clearLocalDatabase).toHaveBeenCalledTimes(1);
+});
+test('quem entra durante a limpeza do navegador só usa o banco depois dela', async () => {
+  let finish = () => undefined as void;
+  jest.mocked(localDatabaseReady).mockReturnValueOnce(new Promise(resolve => { finish = resolve; }));
+  await renderHook(useSession, { wrapper });
+  await act(async () => { authChanged(alice); await flush(); });
+  expect(ensureUserProfile).not.toHaveBeenCalled();
+  await act(async () => { finish(); await flush(); });
+  expect(ensureUserProfile).toHaveBeenCalledWith(alice);
+});
 test('abrir e sair apagam os CSVs exportados; renovar o token não', async () => {
   await renderHook(useSession, { wrapper });
   await act(async () => { authChanged(alice); await flush(); });

@@ -7,6 +7,7 @@ import { clearLocalRemindersExcept } from '@/features/reminders/localReminders';
 import { clearExportedCsvFiles } from '@/lib/file';
 import { logError } from '@/lib/logger';
 import { auth } from '@/services/firebase';
+import { clearLocalDatabase, localDatabaseReady, releaseLocalDatabase } from '@/services/firebase/local-database';
 
 import { ensureUserProfile } from './ensureUserProfile';
 import { signInWithGoogle } from './signInWithGoogle';
@@ -68,6 +69,7 @@ function useSessionState(): UseSessionResult {
       // Ao abrir, sair ou trocar de conta, nenhum CSV exportado continua no armazenamento do app.
       void clearExportedCsvFiles();
       if (nextUser === null) {
+        if (!isOpening) releaseLocalDatabase();
         setIsLoading(false);
         return;
       }
@@ -94,7 +96,7 @@ function useSessionState(): UseSessionResult {
         setIsLoading(false);
       };
       const timeout = setTimeout(release, isOpening ? PROFILE_WAIT_MS - (Date.now() - startedAt) : PROFILE_WAIT_MS);
-      ensureUserProfile(nextUser).catch(() => undefined).finally(release);
+      localDatabaseReady().then(() => ensureUserProfile(nextUser)).catch(() => undefined).finally(release);
     });
 
     return () => { active = false; currentIdentity.current = null; unsubscribe(); };
@@ -131,6 +133,11 @@ function useSessionState(): UseSessionResult {
       await clearHistoryCopy(uid);
     } catch {
       logError('readings.copy.signOut', new Error('Não foi possível limpar o Histórico local ao sair.'), { uid });
+    }
+    try {
+      await clearLocalDatabase();
+    } catch {
+      logError('firestore.copy.signOut', new Error('Não foi possível limpar a cópia do navegador ao sair.'), { uid });
     }
   }
 

@@ -161,9 +161,10 @@ publicações por dia (D-100).
 - [ ] ⚠️ **Placeholder ainda presente:** `src/lib/legal.ts` tem
       `PRIVACY_POLICY_URL = 'https://SUBSTITUIR-PELA-URL-REAL-DA-POLITICA-DE-PRIVACIDADE.exemplo'`,
       usado no consentimento e em Ajustes. Substituir pela URL real antes de publicar (Q-058).
-- [ ] ⚠️ **`public/privacidade.html` é rascunho:** tem campos `[PREENCHER]`, não cita voz nem
-      fotografia e atribui às Cloud Functions os lembretes e a exclusão da conta, que hoje são
-      feitos pelo app.
+- [ ] ⚠️ **`public/privacidade.html` é rascunho:** faltam os campos `[PREENCHER]` e a revisão
+      jurídica. O conteúdo foi conferido com o código em 28/12/2026, e
+      `src/lib/privacy-policy.test.ts` falha se um dado novo não for explicado nela. Se as Cloud
+      Functions forem implantadas, a página precisa voltar a citá-las, junto com o FCM.
 - [ ] Colar a mesma URL em Play Console → Presença na loja → Política de privacidade.
 
 ### Data Safety 🔴 (Play Console → Política → Segurança dos dados)

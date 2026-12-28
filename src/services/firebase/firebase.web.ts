@@ -6,6 +6,7 @@ import {
   initializeFirestore,
   persistentLocalCache,
   persistentMultipleTabManager,
+  terminate,
   type Firestore,
 } from 'firebase/firestore';
 import { getMessaging, isSupported, type Messaging } from 'firebase/messaging';
@@ -47,11 +48,24 @@ export const auth: Auth = getAuth(app);
  * guard `isFirstInit`), e para esse tipo de erro o padrão já estabelecido neste arquivo é deixar
  * propagar — igual ao `firebaseConfig` ausente logo no topo.
  */
-export const firestore: Firestore = isFirstInit
-  ? initializeFirestore(app, {
-      localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
-    })
-  : getFirestore(app);
+function createFirestore(): Firestore {
+  return initializeFirestore(app, {
+    localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+  });
+}
+
+/** `let`: `renewFirestore` o troca. Quem importa vê sempre o atual; não o guarde em variável de módulo. */
+export let firestore: Firestore = isFirstInit ? createFirestore() : getFirestore(app);
+
+/**
+ * Encerra o Firestore e deixa outro no lugar, no mesmo passo: ninguém encontra um encerrado. O novo só
+ * abre o banco do navegador quando for usado. Resolve quando o anterior soltar o banco.
+ */
+export function renewFirestore(): Promise<void> {
+  const ended = terminate(firestore);
+  firestore = createFirestore();
+  return ended;
+}
 
 /**
  * Memoizado numa Promise módulo-level, não recalculado a cada chamada: `isSupported()` faz

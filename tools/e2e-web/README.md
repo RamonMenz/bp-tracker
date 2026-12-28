@@ -31,6 +31,7 @@ com a versão do Playwright fixada no próprio workflow.
 | — | O app guardado no navegador cede à versão nova na primeira abertura, resiste a uma publicação pela metade e abre com o servidor mudo |
 | — | Entrar sem rede diz por que não funcionou |
 | — | Sair com medição não enviada avisa antes; ela sobe quando a mesma conta entra de novo no navegador |
+| — | Sair e excluir a conta apagam a cópia das medições do navegador, também com outra aba aberta, que volta a funcionar no login seguinte; a medição não enviada de outra conta é preservada |
 | — | Com zoom de 200%: os diálogos rolam, a segunda medição é salva e o selo não cobre o valor no Histórico |
 | — | O convite da segunda medição não cobre outra aba e, horas depois, não junta a medição nova à antiga |
 | — | Só com o teclado, Enter leva de campo em campo até Salvar, sem salvar sozinho |

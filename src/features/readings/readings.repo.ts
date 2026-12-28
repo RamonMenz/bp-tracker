@@ -29,6 +29,7 @@ import { readingDocPath, readingsCollectionPath } from '@/lib/firestore-paths';
 import { logError } from '@/lib/logger';
 import type { ReportSourceReading, ReportSourceSnapshot } from '@/lib/report/report-model';
 import { firestore } from '@/services/firebase';
+import { hasUnsentWritesOf } from '@/services/firebase/local-database';
 import type { Reading, ReadingInput } from '@/types/models';
 
 import { openHistoryCopy } from './history-copy.repo';
@@ -574,12 +575,14 @@ export async function checkUnsentOnSignOut(uid: string): Promise<UnsentOnSignOut
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     // Resolve na hora quando não há nada na fila, mesmo sem rede.
-    return await Promise.race([
-      waitForPendingWrites(firestore).then((): UnsentOnSignOut => 'none'),
-      new Promise<UnsentOnSignOut>((resolve) => {
-        timer = setTimeout(() => resolve('kept'), PENDING_WRITES_WAIT_MS);
+    const isSent = await Promise.race([
+      waitForPendingWrites(firestore).then(() => true),
+      new Promise<boolean>((resolve) => {
+        timer = setTimeout(() => resolve(false), PENDING_WRITES_WAIT_MS);
       }),
     ]);
+    // A espera pode ser pelo que outra conta deixou neste navegador.
+    return isSent || !(await hasUnsentWritesOf(uid)) ? 'none' : 'kept';
   } catch {
     // Não saber não pode impedir a saída, e na Web nada se perde com ela.
     logError('readings.pending-check', new Error('pending-check-failed'), { uid });
