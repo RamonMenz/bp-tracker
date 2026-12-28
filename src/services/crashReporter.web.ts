@@ -6,9 +6,9 @@
  * O produto simplesmente não tem SDK web, então a paridade com `crashReporter.native.ts` só é
  * alcançável com um coletor de terceiros.
  *
- * Por que `@sentry/browser` e não `@sentry/react`: não há Error Boundary nem instrumentação de
- * componente sendo pedida — toda captura de erro do app passa por `logError` dentro de `try/catch`
- * explícito (CLAUDE.md §4.3), nunca por um boundary. O SDK vanilla entrega o mesmo resultado sem
+ * Por que `@sentry/browser` e não `@sentry/react`: não há instrumentação de componente
+ * sendo pedida — toda captura de erro do app passa por `logError`, também a do `ErrorScreen`, que
+ * recebe o que falhou ao desenhar a tela. O SDK vanilla entrega o mesmo resultado sem
  * as integrações React que o app não usa, com menos peso no bundle web. E não é
  * `@sentry/react-native` porque o nativo já tem Crashlytics funcionando — trocar de coletor lá
  * está fora de escopo.

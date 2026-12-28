@@ -46,6 +46,8 @@ import { enabledTimesOf } from '@/lib/reminder-slots';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
+export { ErrorScreen as ErrorBoundary } from '@/screens/ErrorScreen';
+
 interface ThemeOption {
   value: ThemePreference;
   label: string;

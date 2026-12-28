@@ -958,6 +958,41 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.equal(await background(swatch), 'rgb(37, 99, 235)');
     }));
 
+  test('Com o armazenamento do navegador cheio, o app abre e salva', () =>
+    withSignedInPage('armazenamento-cheio', async ({ page, uid }) => {
+      await page.addInitScript(() => {
+        Storage.prototype.setItem = () => { throw new DOMException('cheio', 'QuotaExceededError'); };
+      });
+      await page.reload();
+      await saveReading(page, 118, 76);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+    }));
+
+  test('Sem o arquivo do app, a página diz o que fazer em vez de carregar para sempre', () =>
+    withSignedInPage('sem-arquivo', async ({ page }) => {
+      const files = '**/_expo/static/js/**';
+      await page.route(files, route => route.fulfill({ status: 404, body: '' }));
+      await page.reload();
+      await visible(page, /O Aferi não abriu/);
+      await page.unroute(files);
+      await page.getByRole('link', { name: 'Tentar novamente' }).click();
+      await button(page, 'Salvar medição').waitFor();
+    }));
+
+  test('Uma aba que falha avisa, não derruba as outras e volta ao tentar novamente', () =>
+    withSignedInPage('aba-com-erro', async ({ page }) => {
+      await page.evaluate(() => {
+        Object.defineProperty(Intl.DateTimeFormat.prototype, 'format', { get() { throw new Error('erro de teste'); } });
+      });
+      // Trocar de aba desenha de novo a Registrar, que mostra dias da semana.
+      await openTab(page, 'Histórico');
+      await visible(page, 'Nenhuma medição ainda');
+      await openTab(page, 'Registrar');
+      await visible(page, /Não foi possível mostrar esta tela/);
+      await button(page, 'Tentar novamente').filter({ visible: true }).click();
+      await button(page, 'Salvar medição').waitFor();
+    }));
+
   test('W4: Ajustes avisa que a Web não tem lembretes por notificação', () =>
     withSignedInPage('lembretes', async ({ page }) => {
       await openTab(page, 'Ajustes');

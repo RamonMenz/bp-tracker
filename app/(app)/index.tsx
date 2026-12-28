@@ -30,6 +30,8 @@ import { useSkipCoveredReminder } from '@/features/reminders/useSkipCoveredRemin
 import { PhotoEntry } from '@/screens/PhotoEntry';
 import { VoiceEntry } from '@/screens/VoiceEntry';
 
+export { ErrorScreen as ErrorBoundary } from '@/screens/ErrorScreen';
+
 // Onboarding simples: o aviso aparece uma vez (no primeiro uso deste aparelho) e some ao ser
 // dispensado — nunca mais bloqueia o caminho de registrar em ≤10s (CLAUDE.md §1).
 const DISCLAIMER_DISMISSED_KEY = 'bp-tracker:disclaimer-dismissed';
