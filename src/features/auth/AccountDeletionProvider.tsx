@@ -3,10 +3,13 @@ import { useEffect, useState, type ReactNode } from 'react';
 
 import { ConfirmDialog, type ConfirmDialogProps } from '@/components/ui/ConfirmDialog';
 
-import { deleteAccount, watchPendingAccountDeletion, type AccountDeletionResult } from './deleteAccount';
+import { deleteAccount, finishDeletionDoneElsewhere, watchPendingAccountDeletion, type AccountDeletionResult } from './deleteAccount';
 import { DeleteAccountContext } from './useDeleteAccount';
 import { useIsSlow } from './useIsSlow';
 import { useSession } from './useSession';
+
+/** Outro aparelho pode estar terminando a exclusão neste momento. */
+const ELSEWHERE_CHECK_MS = 3_000;
 
 interface AccountConfirmation {
   user: User;
@@ -34,6 +37,20 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
     if (uid === undefined) return;
     return watchPendingAccountDeletion(uid, () => setPendingUid(uid));
   }, [uid]);
+
+  const isWaitingElsewhere = uid !== undefined && pendingUid === uid && deletingUid === null;
+  useEffect(() => {
+    if (!isWaitingElsewhere) return undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let isActive = true;
+    const check = async () => {
+      // A sessão termina no meio desta espera, e o resultado precisa aparecer mesmo assim.
+      if (await finishDeletionDoneElsewhere(uid)) setOutcome({ uid, result: { status: 'deleted' } });
+      else if (isActive) timer = setTimeout(() => void check(), ELSEWHERE_CHECK_MS);
+    };
+    void check();
+    return () => { isActive = false; clearTimeout(timer); };
+  }, [isWaitingElsewhere, uid]);
 
   function requestDeletion(): void {
     if (user !== null) setConfirmation({ user, step: 'details' });
@@ -110,7 +127,7 @@ export function AccountDeletionProvider({ children }: { children: ReactNode }) {
   } else if (hasPendingDeletion || currentOutcome?.status === 'failed' || isReauthRequired) {
     const message = currentOutcome && 'message' in currentOutcome
       ? currentOutcome.message
-      : 'Há uma exclusão pendente para esta conta. Tente novamente para concluí-la.';
+      : 'A exclusão desta conta foi iniciada e ainda não terminou. Se ela não terminar em instantes, tente novamente para concluí-la.';
     dialog = {
       visible: true,
       title: 'Exclusão pendente',

@@ -73,6 +73,36 @@ export function isAccountDeletionInProgress(uid: string): boolean {
   return activeDeletions.has(uid);
 }
 
+/**
+ * Com o marcador de exclusão no servidor, diz se outro aparelho já terminou: a conta de acesso é a última a
+ * sair. Nesse caso apaga o que ficou neste. Sem resposta, ou com a exclusão ainda em curso, é `false`.
+ */
+export async function finishDeletionDoneElsewhere(uid: string): Promise<boolean> {
+  const user = auth.currentUser;
+  if (user?.uid !== uid || activeDeletions.has(uid)) return false;
+  try {
+    await user.reload();
+    return false;
+  } catch (error) {
+    // O SDK dá este código também a uma conta que não existe mais, e encerra a sessão.
+    if (getErrorCode(error) !== 'auth/user-token-expired') return false;
+  }
+
+  const cleanups = [
+    clearReadingOutbox(uid),
+    clearHistoryCopy(uid),
+    clearStoredReminderSettings(),
+    clearLocalDatabase(uid),
+    AsyncStorage.removeItem(pendingDeletionKey(uid)),
+  ];
+  for (const cleanup of await Promise.allSettled(cleanups)) {
+    if (cleanup.status === 'rejected') {
+      logError('auth.deleteAccount.elsewhere', new Error('Limpeza local não concluída'), { uid });
+    }
+  }
+  return true;
+}
+
 /** Só chamar depois da confirmação explícita. Uma nova tentativa lista novamente o servidor. */
 export function deleteAccount(uid: string, shouldReauthenticate = false): Promise<AccountDeletionResult> {
   const active = activeDeletions.get(uid);

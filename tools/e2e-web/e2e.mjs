@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 import { after, before, describe, test } from 'node:test';
 
 import {
-  admin, button, fakeCamera, findUid, FIRESTORE, getDocument, listDocuments, openTab, registerForms, startApp, stopApp,
+  admin, button, deleteAuthAccount, fakeCamera, findUid, FIRESTORE, getDocument, listDocuments, openTab, registerForms, startApp, stopApp,
   visible, waitUntil, withEmptyContext, withSignedInPage,
 } from './harness.mjs';
 
@@ -1018,6 +1018,70 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await context.setOffline(false);
       await open.click();
       await button(page, 'Abrir câmera').waitFor();
+    }));
+
+  test('Outro site não consegue abrir o app dentro da própria página', () => withEmptyContext(async (context) => {
+    // Um servidor de verdade: numa página simulada, o Chromium recusaria a moldura por outro motivo.
+    const other = createServer((_request, response) => {
+      response.writeHead(200, { 'Content-Type': 'text/html' });
+      response.end('<iframe src="http://127.0.0.1:8097/" onload="document.title = \'pronto\'"></iframe>');
+    });
+    await new Promise(resolve => other.listen(8098, '127.0.0.1', resolve));
+    try {
+      const page = await context.newPage();
+      const refused = [];
+      page.on('requestfailed', request => refused.push(request.failure()?.errorText));
+      await page.goto('http://127.0.0.1:8098/');
+      await page.waitForFunction(() => document.title === 'pronto');
+      assert.equal(await page.frames()[1].locator('#root').count(), 0, 'o app não abre na moldura');
+      assert.deepEqual(refused, ['net::ERR_BLOCKED_BY_RESPONSE']);
+    } finally {
+      other.close();
+    }
+  }));
+
+  test('O gesto de voltar do celular fecha o diálogo e deixa a pessoa na mesma tela', () =>
+    withSignedInPage('voltar-dialogo', async ({ page }) => {
+      // O gesto só existe no Android; aqui o próprio Chromium faz o mesmo pedido pela API que o recebe.
+      await page.addInitScript(() => {
+        window.watchers = [];
+        window.CloseWatcher = class extends window.CloseWatcher {
+          constructor() { super(); window.watchers.push(this); }
+        };
+      });
+      await page.reload();
+      await openTab(page, 'Ajustes');
+      const dialog = page.getByRole('dialog');
+      await button(page, 'Excluir minha conta').click();
+      await visible(page, 'Excluir minha conta?');
+      await page.evaluate(() => window.watchers.at(-1).requestClose());
+      await dialog.waitFor({ state: 'detached' });
+      assert.match(page.url(), /settings$/);
+
+      // O Esc continua fechando.
+      await button(page, 'Excluir minha conta').click();
+      await visible(page, 'Excluir minha conta?');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      assert.match(page.url(), /settings$/);
+    }));
+
+  test('Conta excluída em outro aparelho: o app aberto diz isso, sai e apaga a cópia do navegador', () =>
+    withSignedInPage('excluida-fora', async ({ page, uid }) => {
+      await saveReading(page, 118, 76);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      // A mesma ordem do app: marcador, dados e, por último, a conta de acesso.
+      await admin(`${FIRESTORE}/accountDeletions/${uid}`, { method: 'PATCH', body: '{"fields":{}}' });
+      await visible(page, 'Exclusão pendente');
+      const [{ name }] = await listDocuments(`users/${uid}/readings`);
+      await admin(`${FIRESTORE}/users/${uid}/readings/${name.split('/').pop()}`, { method: 'DELETE' });
+      await admin(`${FIRESTORE}/users/${uid}`, { method: 'DELETE' });
+      await deleteAuthAccount(uid);
+
+      await visible(page, 'Conta excluída');
+      assert.equal(await browserKeeps(page, uid), false, 'nada da conta fica no navegador');
+      await button(page, 'OK').click();
+      await button(page, 'Entrar com Google').waitFor();
     }));
 
   test('Exclusão de conta apaga os dados e o acesso, cria o marcador e preserva outra conta', () =>
