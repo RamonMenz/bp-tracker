@@ -34,7 +34,12 @@ const browserKeeps = (page, uid) => page.evaluate(async wanted => {
   });
   for (const { name } of await indexedDB.databases()) {
     if (!name.startsWith('firestore/')) continue;
-    const database = await settle(indexedDB.open(name));
+    const request = indexedDB.open(name);
+    let isGone = false;
+    // Apagado depois de listado: abrir criaria um banco vazio, que o Firestore não consegue usar.
+    request.onupgradeneeded = () => { isGone = true; request.transaction.abort(); };
+    const database = await settle(request).catch(error => { if (!isGone) throw error; });
+    if (isGone) continue;
     try {
       for (const store of database.objectStoreNames) {
         const records = await settle(database.transaction(store).objectStore(store).getAll());
@@ -937,6 +942,21 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       const trash = await button(page, /^Excluir medição/).boundingBox();
       assert.ok(row.x >= 323 && trash.x + trash.width <= 1043, `linha de ${row.x} a ${trash.x + trash.width}`);
     }, { viewport: { width: 1366, height: 768 } }));
+
+  test('No alto contraste do sistema, o botão Salvar e a legenda do gráfico não perdem as cores', () =>
+    withSignedInPage('alto-contraste', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      const background = locator => locator.evaluate(element => getComputedStyle(element).backgroundColor);
+      await page.getByLabel('Sistólica', { exact: true }).fill('118');
+      await page.getByLabel('Diastólica', { exact: true }).fill('76');
+      assert.equal(await background(button(page, 'Salvar medição')), 'rgb(37, 99, 235)');
+      await button(page, 'Salvar medição').click();
+      await button(page, 'Não, obrigado').click();
+
+      await openTab(page, 'Histórico');
+      const swatch = page.getByText('Sistólica', { exact: true }).filter({ visible: true }).last().locator('xpath=preceding-sibling::*[1]');
+      assert.equal(await background(swatch), 'rgb(37, 99, 235)');
+    }));
 
   test('W4: Ajustes avisa que a Web não tem lembretes por notificação', () =>
     withSignedInPage('lembretes', async ({ page }) => {

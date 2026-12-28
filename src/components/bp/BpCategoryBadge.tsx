@@ -51,6 +51,7 @@ export function BpCategoryBadge({ category, size = 'md' }: BpCategoryBadgeProps)
       accessibilityLabel={`Categoria: ${CATEGORY_LABEL[category]}`}
     >
       <View
+        className="web:forced-color-adjust-none"
         style={{
           width: DOT_SIZE[size],
           height: DOT_SIZE[size],

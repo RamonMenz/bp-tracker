@@ -2,9 +2,12 @@ import { GoogleAuthProvider, signInWithPopup, type UserCredential } from 'fireba
 
 import { auth } from '@/services/firebase';
 
+import { POPUP_MESSAGES } from './popup-messages.web';
+
 const FRIENDLY_MESSAGES: Record<string, string> = {
   'auth/network-request-failed': 'Sem conexão com a internet. Verifique sua rede e tente novamente.',
   'auth/popup-closed-by-user': 'Login cancelado.',
+  ...POPUP_MESSAGES,
 };
 
 const GENERIC_MESSAGE = 'Não foi possível entrar. Tente novamente.';

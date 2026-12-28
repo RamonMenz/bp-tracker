@@ -23,10 +23,11 @@ export interface ButtonProps extends Omit<PressableProps, 'disabled' | 'children
 }
 
 const CONTAINER_CLASSNAME: Record<ButtonVariant, string> = {
-  primary: 'bg-light-primary dark:bg-dark-primary',
+  // Sem borda, o fundo é o contorno do botão: o alto contraste do sistema o apagaria no navegador.
+  primary: 'bg-light-primary dark:bg-dark-primary web:forced-color-adjust-none',
   secondary: 'bg-light-surface border border-light-border dark:bg-dark-surface dark:border-dark-border',
   ghost: 'bg-transparent',
-  destructive: 'bg-light-danger dark:bg-dark-danger',
+  destructive: 'bg-light-danger dark:bg-dark-danger web:forced-color-adjust-none',
   // Contorno em vez de preenchimento: a ação irreversível continua alcançável e sinalizada em
   // vermelho, mas para de competir em peso visual com a ação primária da tela. O CLAUDE.md §4.3
   // pede exatamente isso — excluir dado de saúde não pode acontecer por um toque acidental num
