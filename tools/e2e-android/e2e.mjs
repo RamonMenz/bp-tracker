@@ -1223,11 +1223,22 @@ test('medir com o app aberto pelo ícone tira o lembrete da barra', async () => 
   await tap('Salvar medição', () => !isInTray('reminder-20:00'));
 });
 
+test('com o relógio horas adiantado, a medição chega ao servidor com a hora certa', async () => {
+  // A medição de 118 por 76 do teste anterior, feita às 20:00 do aparelho.
+  const find = async () => (await serverReadings()).find(({ fields }) => fields.systolic.integerValue === '118');
+  const deadline = Date.now() + 60_000;
+  while (!(await find()) && Date.now() < deadline) await sleep(2000);
+  const reading = await find();
+  assert.ok(reading, 'a medição não pode se perder');
+  const distance = Math.abs(Date.parse(reading.fields.measuredAt.timestampValue) - Date.now());
+  assert.ok(distance < 5 * 60_000, `hora do servidor, e não a do aparelho: diferença de ${distance} ms`);
+});
+
 test('o convite esquecido não junta a medição seguinte à anterior', async () => {
   // O teste anterior salvou 118 por 76 e não respondeu ao convite da segunda medição.
   shell('input', 'keyevent', KEYCODE_HOME);
   await advanceClockTo(21);
-  // O relógio do aparelho está à frente do servidor, que recusaria uma medição no futuro.
+  // O relógio do aparelho está à frente do servidor: com rede, a hora da medição seria corrigida.
   setAirplaneMode(true);
   openApp();
   // Com o convite aberto, a leitura da tela só traz ele, sem as abas nem os campos.

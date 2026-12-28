@@ -1,5 +1,7 @@
 import { GoogleAuthProvider, reauthenticateWithPopup, type User } from 'firebase/auth';
 
+import { POPUP_MESSAGES } from './popup-messages.web';
+
 const CANCELLED_MESSAGE = 'Confirmação cancelada.';
 const GENERIC_MESSAGE = 'Não foi possível confirmar sua identidade. Tente novamente.';
 
@@ -25,6 +27,6 @@ export async function reauthenticateWithGoogle(user: User): Promise<void> {
       throw new Error(CANCELLED_MESSAGE);
     }
 
-    throw new Error(GENERIC_MESSAGE);
+    throw new Error(POPUP_MESSAGES[code ?? ''] ?? GENERIC_MESSAGE);
   }
 }

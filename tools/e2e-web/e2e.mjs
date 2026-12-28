@@ -34,7 +34,12 @@ const browserKeeps = (page, uid) => page.evaluate(async wanted => {
   });
   for (const { name } of await indexedDB.databases()) {
     if (!name.startsWith('firestore/')) continue;
-    const database = await settle(indexedDB.open(name));
+    const request = indexedDB.open(name);
+    let isGone = false;
+    // Apagado depois de listado: abrir criaria um banco vazio, que o Firestore não consegue usar.
+    request.onupgradeneeded = () => { isGone = true; request.transaction.abort(); };
+    const database = await settle(request).catch(error => { if (!isGone) throw error; });
+    if (isGone) continue;
     try {
       for (const store of database.objectStoreNames) {
         const records = await settle(database.transaction(store).objectStore(store).getAll());
@@ -352,6 +357,86 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
         }, 'instrução acima da guia', 5000);
       }, { viewport: { width, height } }));
   }
+
+  for (const [name, minutes] of [['10 minutos', 10], ['um dia', 24 * 60]]) {
+    test(`Com o relógio ${name} adiantado, as medições são salvas com a hora certa e o app avisa`, () =>
+      withSignedInPage(`adiantado-${minutes}`, async ({ page, context, uid }) => {
+        await page.clock.install({ time: Date.now() + minutes * 60_000 });
+        await page.reload();
+        const saved = async (count) => {
+          const documents = await listDocuments(`users/${uid}/readings`);
+          return documents.length === count && documents.every(({ fields }) =>
+            Math.abs(Date.parse(fields.measuredAt.timestampValue) - Date.now()) < 60_000);
+        };
+
+        await saveReading(page, 118, 76);
+        await waitUntil(() => saved(1), 'primeira medição com a hora certa');
+        await visible(page, /^Medição salva como .* o relógio deste aparelho parece adiantado/);
+        assert.equal(await page.getByText('Sem permissão para salvar').filter({ visible: true }).count(), 0);
+
+        // Sem rede, a segunda medição altera a primeira antes de o servidor recusar as duas escritas.
+        await context.setOffline(true);
+        await page.getByLabel('Sistólica', { exact: true }).fill('130');
+        await page.getByLabel('Diastólica', { exact: true }).fill('84');
+        await button(page, 'Salvar medição').click();
+        await button(page, 'Medir novamente').click();
+        const second = page.getByRole('dialog');
+        await second.getByLabel('Sistólica', { exact: true }).fill('126');
+        await second.getByLabel('Diastólica', { exact: true }).fill('80');
+        await second.getByRole('button', { name: /^Salvar/ }).click();
+        await context.setOffline(false);
+        await waitUntil(() => saved(2), 'segunda medição com a hora certa', 30_000);
+        await waitUntil(async () => (await listDocuments(`users/${uid}/readings`))
+          .some(({ fields }) => fields.systolic.integerValue === '128' && fields.diastolic.integerValue === '82'), 'média das duas leituras', 30_000);
+      }));
+  }
+
+  test('Com o relógio atrasado, o Histórico mostra a medição feita há pouco em outro aparelho', () =>
+    withSignedInPage('atrasado', async ({ page }) => {
+      await saveReading(page, 118, 76);
+      await visible(page, 'Medição sincronizada');
+      await page.clock.install({ time: Date.now() - 10 * 60_000 });
+      await page.reload();
+      await openTab(page, 'Histórico');
+      await rows(page).first().waitFor({ timeout: 10_000 });
+    }));
+
+  test('Alterar uma medição já excluída em outro aparelho diz isso, e não pede login', () =>
+    withSignedInPage('ja-excluida', async ({ page, context, uid }) => {
+      const deleteElsewhere = async () => {
+        const [reading] = await listDocuments(`users/${uid}/readings`);
+        await admin(`${FIRESTORE}/${reading.name.split('/documents/')[1]}`, { method: 'DELETE' });
+      };
+      const noLoginMessage = async () =>
+        assert.equal(await page.getByText('Faça login novamente').filter({ visible: true }).count(), 0);
+
+      await saveReading(page, 118, 76);
+      await visible(page, 'Medição sincronizada');
+      await openTab(page, 'Histórico');
+      await context.setOffline(true);
+      await page.getByRole('button', { name: /^118 por 76/ }).filter({ visible: true }).click();
+      await page.getByLabel('Sistólica', { exact: true }).last().fill('121');
+      await button(page, 'Salvar alterações').click();
+      await page.getByRole('button', { name: /^121 por 76/ }).filter({ visible: true }).waitFor();
+      await deleteElsewhere();
+      await context.setOffline(false);
+      await visible(page, /^Esta medição já foi excluída/);
+      await noLoginMessage();
+
+      await openTab(page, 'Registrar');
+      await page.getByLabel('Sistólica', { exact: true }).fill('130');
+      await page.getByLabel('Diastólica', { exact: true }).fill('84');
+      await button(page, 'Salvar medição').click();
+      await button(page, 'Medir novamente').click();
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'primeira medição no servidor');
+      await deleteElsewhere();
+      const second = page.getByRole('dialog');
+      await second.getByLabel('Sistólica', { exact: true }).fill('126');
+      await second.getByLabel('Diastólica', { exact: true }).fill('80');
+      await button(page, 'Salvar segunda medição').click();
+      await second.getByText(/^Esta medição já foi excluída/).waitFor();
+      await noLoginMessage();
+    }));
 
   test('Se o servidor se cala com o app aberto, CSV e PDF saem com a cópia do aparelho e avisam', () =>
     withSignedInPage('servidor-calado', async ({ context, page, uid }) => {
@@ -857,6 +942,21 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       const trash = await button(page, /^Excluir medição/).boundingBox();
       assert.ok(row.x >= 323 && trash.x + trash.width <= 1043, `linha de ${row.x} a ${trash.x + trash.width}`);
     }, { viewport: { width: 1366, height: 768 } }));
+
+  test('No alto contraste do sistema, o botão Salvar e a legenda do gráfico não perdem as cores', () =>
+    withSignedInPage('alto-contraste', async ({ page }) => {
+      await page.emulateMedia({ forcedColors: 'active' });
+      const background = locator => locator.evaluate(element => getComputedStyle(element).backgroundColor);
+      await page.getByLabel('Sistólica', { exact: true }).fill('118');
+      await page.getByLabel('Diastólica', { exact: true }).fill('76');
+      assert.equal(await background(button(page, 'Salvar medição')), 'rgb(37, 99, 235)');
+      await button(page, 'Salvar medição').click();
+      await button(page, 'Não, obrigado').click();
+
+      await openTab(page, 'Histórico');
+      const swatch = page.getByText('Sistólica', { exact: true }).filter({ visible: true }).last().locator('xpath=preceding-sibling::*[1]');
+      assert.equal(await background(swatch), 'rgb(37, 99, 235)');
+    }));
 
   test('W4: Ajustes avisa que a Web não tem lembretes por notificação', () =>
     withSignedInPage('lembretes', async ({ page }) => {
