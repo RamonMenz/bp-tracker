@@ -63,6 +63,8 @@ export interface ReadingDateRange {
 
 const PERMISSION_MESSAGE = 'Sem permissão para salvar. Faça login novamente.';
 const NETWORK_MESSAGE = 'Sem conexão com a internet. Verifique sua rede e tente novamente.';
+/** Sem rede a escrita entra na fila: ao gravar, `unavailable` é o banco deste aparelho que falhou. */
+const STORAGE_MESSAGE = 'Este aparelho não conseguiu guardar a mudança. O armazenamento pode estar cheio: libere espaço e tente novamente.';
 const GENERIC_MESSAGE = 'Não foi possível salvar sua medição. Tente novamente.';
 const KEPT_MESSAGE = 'Uma medição guardada neste aparelho ainda não foi aceita pelo servidor. O app tentará de novo na próxima abertura.';
 const DELETED_MESSAGE = 'Esta medição já foi excluída, e a alteração não foi salva. Se precisar, registre os valores de novo.';
@@ -114,7 +116,7 @@ function readingWriteError(error: unknown): ReadingWriteError {
   if (error instanceof ReadingWriteError) return error;
   const code = getErrorCode(error);
   if (code === 'permission-denied') return new ReadingWriteError(PERMISSION_MESSAGE);
-  if (code === 'unavailable') return new ReadingWriteError(NETWORK_MESSAGE);
+  if (code === 'unavailable') return new ReadingWriteError(STORAGE_MESSAGE);
   return new ReadingWriteError(GENERIC_MESSAGE);
 }
 
@@ -460,7 +462,7 @@ export async function deleteReading(uid: string, readingId: string): Promise<voi
     }
 
     if (code === 'unavailable') {
-      throw new Error(NETWORK_MESSAGE);
+      throw new Error(STORAGE_MESSAGE);
     }
 
     throw new Error(DELETE_GENERIC_MESSAGE);

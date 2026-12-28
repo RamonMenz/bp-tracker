@@ -121,6 +121,14 @@ test('exclusão não encaminha mensagem potencialmente clínica do SDK ao logger
   await expect(deleteReading('alice', 'synthetic-id')).rejects.toThrow('Sem permissão para excluir');
   expect(logError).toHaveBeenCalledWith('readings.delete', new Error('reading-delete-failed'), { uid: 'alice' });
 });
+test('sem espaço no aparelho, salvar e excluir não culpam a internet', async () => {
+  // Sem rede a escrita só entra na fila: nela, `unavailable` é o banco deste aparelho que falhou.
+  mockAdd.mockRejectedValueOnce({ code: 'unavailable' });
+  await expect(addReading('alice', INPUT)).rejects.toThrow('O armazenamento pode estar cheio');
+  jest.mocked(deleteDoc).mockRejectedValueOnce({ code: 'unavailable' });
+  await expect(deleteReading('alice', 'reading-1')).rejects.toThrow('O armazenamento pode estar cheio');
+});
+
 test('export descarta documento inválido sem logar conteúdo do erro e preserva os válidos', async () => {
   const good = { ...INPUT, createdAt: INPUT.measuredAt };
   const bad = { ...good, measuredAt: { toDate: () => { throw new Error('SENTINELA-SINTETICA'); } } };
