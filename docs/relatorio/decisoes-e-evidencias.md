@@ -1521,3 +1521,6 @@ Branch `feat/varredura-das-telas`, a partir da `staging` em `c502533`.
 |---|---|---|
 | E-275 | **Varredura visual da Web:** Registrar, Histórico, Ajustes, edição, exclusão, CSV, PDF e boas-vindas, em 390 px no claro e no escuro, e com zoom de 200%. As três abas também em 1280 px, sem zoom. Nenhuma tela em branco ou quebrada; o defeito achado foi o da observação | Capturas não versionadas. O teste "observação longa…" em `tools/e2e-web/e2e.mjs` falha com o formulário antigo e com o Histórico antigo, separadamente, e passa com os dois novos. Web: 27 de 27. Alvos de toque: nenhum abaixo de 48×48 |
 | E-276 | **Bateria completa nos Androids 17 e 14:** 26 de 26 em cada um, inclusive com a letra no máximo e o teclado aberto | Execuções 52185503617 (Android 17) e 52185506301 (Android 14) |
+| E-277 | **Capturas no Android 17 conferidas a olho**, com letra normal e no máximo: a observação ocupa a largura toda, e o campo em uso fica à vista com o teclado aberto. Essa execução terminou com 5 de 12 testes falhos por erro de seleção: a busca "com a letra" virou "com" e pulou os testes de que os cinco dependem. Os cinco passaram na bateria completa (E-276) | Execução 52189553396 |
+
+**Limites:** medido no emulador e no Chromium, não em aparelho. No Android, só chega com APK novo.
