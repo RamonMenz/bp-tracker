@@ -1,7 +1,9 @@
-import type { ChartPanel, ReportChart } from '@/lib/report/report-chart';
+import { describeChartPanel, type ChartPanel, type ReportChart } from '@/lib/report/report-chart';
 import { toWinAnsiText } from '@/lib/report/report-format';
 import type { ReportModel, ReportTableRow } from '@/lib/report/report-model';
 import { splitDetailLines } from '@/lib/report/report-table';
+
+import { createPdfStructure, separateLines, type StructureElement } from './pdf-structure';
 
 /**
  * Renderizador Web do relatório (spec-relatorio-pdf §7.1/§7.2): jsPDF + jspdf-autotable, desenho
@@ -125,6 +127,9 @@ export function renderReportPdf(source: ReportModel, { jsPDF, autoTable }: PdfLi
     creator: 'Aferi',
   });
   doc.setLanguage('pt-BR');
+  // A janela mostra o título do relatório, e não o nome do arquivo.
+  doc.viewerPreferences({ DisplayDocTitle: true });
+  const structure = createPdfStructure(doc);
   doc.setTextColor(...TEXT_RGB);
 
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -137,20 +142,26 @@ export function renderReportPdf(source: ReportModel, { jsPDF, autoTable }: PdfLi
     return sizePt * PT_TO_MM * LINE_HEIGHT_FACTOR;
   }
 
-  function write(text: string, sizePt: number, style: 'normal' | 'bold' = 'normal', gapAfterMm = 0): void {
+  function write(text: string, sizePt: number, style: 'normal' | 'bold' = 'normal', gapAfterMm = 0, type: 'P' | 'H1' | 'H2' = 'P'): void {
     doc.setFont('helvetica', style);
     doc.setFontSize(sizePt);
-    const lines = doc.splitTextToSize(text, contentWidth) as string[];
+    const lines = separateLines(doc.splitTextToSize(text, contentWidth) as string[]);
 
+    const element = structure.add(type);
+
+    structure.begin(element);
     for (const line of lines) {
       if (y + lineHeight(sizePt) > bottomLimit) {
+        structure.end();
         doc.addPage();
         y = MARGIN_MM;
+        structure.begin(element);
       }
 
       doc.text(line, MARGIN_MM, y, { baseline: 'top' });
       y += lineHeight(sizePt);
     }
+    structure.end();
 
     y += gapAfterMm;
   }
@@ -164,7 +175,7 @@ export function renderReportPdf(source: ReportModel, { jsPDF, autoTable }: PdfLi
     }
 
     y += 2;
-    write(title, SECTION_PT, 'bold', 1);
+    write(title, SECTION_PT, 'bold', 1, 'H2');
   }
 
   function buildTableBody(rows: readonly ReportTableRow[]): string[][] {
@@ -301,7 +312,10 @@ export function renderReportPdf(source: ReportModel, { jsPDF, autoTable }: PdfLi
       y = MARGIN_MM;
     }
 
+    // As cores e formas da legenda só servem a quem vê o gráfico.
+    structure.begin(null);
     drawLegend(y);
+    structure.end();
     y += 7;
 
     if (chart.explanation !== null) {
@@ -314,7 +328,9 @@ export function renderReportPdf(source: ReportModel, { jsPDF, autoTable }: PdfLi
         y = MARGIN_MM;
       }
 
+      structure.begin(structure.add('Figure', structure.root, describeChartPanel(panel)));
       drawPanel(chart, panel, y);
+      structure.end();
       y += PANEL_HEIGHT_MM;
     });
 
@@ -324,7 +340,7 @@ export function renderReportPdf(source: ReportModel, { jsPDF, autoTable }: PdfLi
   }
 
   // 1. Identificação do relatório e período.
-  write(model.header.title, TITLE_PT, 'bold', 2);
+  write(model.header.title, TITLE_PT, 'bold', 2, 'H1');
   write(`Período solicitado: ${model.header.requestedPeriod}`, BODY_PT);
   write(`Gerado em: ${model.header.generatedAt}`, BODY_PT);
   write(`Fuso horário: ${model.header.timeZone}`, BODY_PT, 'normal', 1);
@@ -354,6 +370,9 @@ export function renderReportPdf(source: ReportModel, { jsPDF, autoTable }: PdfLi
   // O cabeçalho (2 linhas) não pode ficar sozinho no pé da página: reserva também o 1º registro.
   const firstRowLines = tableBody.length > 0 ? tableBody[0][5].split('\n').length : 0;
   section('Registros', lineHeight(TABLE_PT) * (2 + firstRowLines) + 4 * CELL_PADDING_MM);
+  const table = structure.add('Table');
+  const tableRows = new Map<number, StructureElement>();
+  let headPage: number | null = null;
   let tableEnd = { page: doc.getNumberOfPages(), y };
 
   autoTable(doc, {
@@ -385,6 +404,21 @@ export function renderReportPdf(source: ReportModel, { jsPDF, autoTable }: PdfLi
       4: { cellWidth: COLUMN_WIDTHS_MM[4], halign: 'right' },
       5: { cellWidth: COLUMN_WIDTHS_MM[5] },
     },
+    willDrawCell: ({ section, row, cell, pageNumber }) => {
+      // As linhas já foram quebradas e medidas; as colunas à direita têm uma só.
+      cell.text = separateLines(cell.text);
+      headPage ??= pageNumber;
+      // O cabeçalho se repete em cada página, mas só o primeiro faz parte da tabela.
+      if (section === 'head' && pageNumber !== headPage) {
+        structure.begin(null);
+        return;
+      }
+      const rowKey = section === 'head' ? -1 : row.index;
+      const tableRow = tableRows.get(rowKey) ?? structure.add('TR', table);
+      tableRows.set(rowKey, tableRow);
+      structure.begin(structure.add(section === 'head' ? 'TH' : 'TD', tableRow));
+    },
+    didDrawCell: () => structure.end(),
     didDrawPage: (data) => {
       tableEnd = { page: data.pageNumber, y: data.cursor?.y ?? MARGIN_MM };
     },
@@ -414,8 +448,10 @@ export function renderReportPdf(source: ReportModel, { jsPDF, autoTable }: PdfLi
     doc.setFontSize(FOOTER_PT);
     doc.setTextColor(...MUTED_RGB);
     const footerY = pageHeight - MARGIN_MM;
+    structure.begin(null);
     doc.text(`Aferi — gerado em ${model.header.generatedAt} (${model.header.timeZone})`, MARGIN_MM, footerY);
     doc.text(`Página ${page} de ${pageCount}`, pageWidth - MARGIN_MM, footerY, { align: 'right' });
+    structure.end();
   }
 
   return { bytes: doc.output('arraybuffer'), pageCount };
