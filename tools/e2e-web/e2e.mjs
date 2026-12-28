@@ -34,7 +34,12 @@ const browserKeeps = (page, uid) => page.evaluate(async wanted => {
   });
   for (const { name } of await indexedDB.databases()) {
     if (!name.startsWith('firestore/')) continue;
-    const database = await settle(indexedDB.open(name));
+    const request = indexedDB.open(name);
+    let isGone = false;
+    // Apagado depois de listado: abrir criaria um banco vazio, que o Firestore não consegue usar.
+    request.onupgradeneeded = () => { isGone = true; request.transaction.abort(); };
+    const database = await settle(request).catch(error => { if (!isGone) throw error; });
+    if (isGone) continue;
     try {
       for (const store of database.objectStoreNames) {
         const records = await settle(database.transaction(store).objectStore(store).getAll());
