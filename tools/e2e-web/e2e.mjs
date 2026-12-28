@@ -1020,6 +1020,32 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await button(page, 'Abrir câmera').waitFor();
     }));
 
+  test('O gesto de voltar do celular fecha o diálogo e deixa a pessoa na mesma tela', () =>
+    withSignedInPage('voltar-dialogo', async ({ page }) => {
+      // O gesto só existe no Android; aqui o próprio Chromium faz o mesmo pedido pela API que o recebe.
+      await page.addInitScript(() => {
+        window.watchers = [];
+        window.CloseWatcher = class extends window.CloseWatcher {
+          constructor() { super(); window.watchers.push(this); }
+        };
+      });
+      await page.reload();
+      await openTab(page, 'Ajustes');
+      const dialog = page.getByRole('dialog');
+      await button(page, 'Excluir minha conta').click();
+      await visible(page, 'Excluir minha conta?');
+      await page.evaluate(() => window.watchers.at(-1).requestClose());
+      await dialog.waitFor({ state: 'detached' });
+      assert.match(page.url(), /settings$/);
+
+      // O Esc continua fechando.
+      await button(page, 'Excluir minha conta').click();
+      await visible(page, 'Excluir minha conta?');
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'detached' });
+      assert.match(page.url(), /settings$/);
+    }));
+
   test('Conta excluída em outro aparelho: o app aberto diz isso, sai e apaga a cópia do navegador', () =>
     withSignedInPage('excluida-fora', async ({ page, uid }) => {
       await saveReading(page, 118, 76);

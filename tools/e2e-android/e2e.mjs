@@ -6,7 +6,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { after, afterEach, before, test as nodeTest } from 'node:test';
 
-import { admin, FIRESTORE, findUid, getDocument, listDocuments } from '../e2e-web/harness.mjs';
+import { admin, deleteAuthAccount, FIRESTORE, findUid, getDocument, listDocuments } from '../e2e-web/harness.mjs';
 
 const PACKAGE = 'com.ramonmenz.bptracker';
 const APK = process.env.E2E_APK;
@@ -1382,4 +1382,31 @@ test('depois de mudar o fuso, os lembretes seguem o horário novo sem abrir o ap
   await until('os três horários valem no fuso novo', () => times() === '08:00,14:00,20:00', { timeout: 60_000 });
   assert.ok([...scheduledReminders().values()].every(timing => timing === 'exato'), 'os avisos continuam exatos');
   assert.doesNotMatch(shell('dumpsys', 'activity', 'activities'), new RegExp(`${PACKAGE}/\\.MainActivity`), 'nenhuma tela do app foi aberta');
+});
+
+// Por último: a conta deixa de existir. Na parte 2, o relógio do aparelho não foi mexido.
+inPart('2')('com a conta excluída em outro aparelho, o app aberto diz isso e apaga o que guardou', async () => {
+  const uid = await findUid('android@example.com');
+  await restartApp();
+  await fill('Sistólica', '119');
+  await fill('Diastólica', '77');
+  await tap('Salvar medição', shows('Não, obrigado'), { timeout: 180_000 });
+  await tap('Não, obrigado', isGone('Não, obrigado'));
+  await tap(/^Histórico/, shows(/^119 por 77(?!.*pendente)/i), { timeout: 120_000 });
+  await becomeRoot();
+  const copies = () => shell('ls', `/data/data/${PACKAGE}/files/aferi-historico`);
+  for (let attempt = 0; attempt < 20 && !copies().includes(uid); attempt += 1) await sleep(1000);
+  assert.ok(copies().includes(uid), 'a cópia do Histórico está no aparelho');
+
+  // A mesma ordem do app: marcador, dados e, por último, a conta de acesso.
+  await admin(`${FIRESTORE}/accountDeletions/${uid}`, { method: 'PATCH', body: '{"fields":{}}' });
+  await waitFor('Exclusão pendente');
+  for (const { name } of await listDocuments(`users/${uid}/readings`)) {
+    await admin(`${FIRESTORE}/users/${uid}/readings/${name.split('/').pop()}`, { method: 'DELETE' });
+  }
+  await admin(`${FIRESTORE}/users/${uid}`, { method: 'DELETE' });
+  await deleteAuthAccount(uid);
+  await waitFor('Conta excluída');
+  assert.ok(!copies().includes(uid), 'nada da conta fica no aparelho');
+  await tap('OK', shows('Entrar com Google'));
 });
