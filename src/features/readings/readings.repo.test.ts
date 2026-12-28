@@ -1,16 +1,17 @@
-import { setDoc, getDocFromCache, updateDoc, deleteDoc, getDocs } from 'firebase/firestore';
+import { setDoc, getDocFromCache, updateDoc, deleteDoc, getDocs, onSnapshot } from 'firebase/firestore';
 
 import { logError } from '@/lib/logger';
 import { fetchServerTime } from '@/services/firebase/server-time';
 import type { ReadingInput } from '@/types/models';
 
-import { addReading, updateReading, deleteReading, getAllReadings } from './readings.repo';
+import { clearReadingOutbox, hasUnsyncedReadings } from './reading-outbox';
+import { addReading, updateReading, deleteReading, getAllReadings, type ReadingWrite } from './readings.repo';
 
 jest.mock('@/services/firebase', () => ({ firestore: {} }));
 jest.mock('@/services/firebase/server-time', () => ({ fetchServerTime: jest.fn() }));
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 jest.mock('firebase/firestore', () => ({
-  setDoc: jest.fn(), getDocFromCache: jest.fn(), updateDoc: jest.fn(), deleteDoc: jest.fn(), getDocs: jest.fn(), limit: jest.fn(), query: jest.fn(), orderBy: jest.fn(), where: jest.fn(), Timestamp: class {}, serverTimestamp: () => 'SERVER-TIME',
+  setDoc: jest.fn(), getDocFromCache: jest.fn(), updateDoc: jest.fn(), deleteDoc: jest.fn(), getDocs: jest.fn(), onSnapshot: jest.fn(), limit: jest.fn(), query: jest.fn(), orderBy: jest.fn(), where: jest.fn(), Timestamp: class {}, serverTimestamp: () => 'SERVER-TIME',
   collection: (_db: unknown, path: string) => path, doc: (parent: unknown, path?: string) => path ?? { id: 'synthetic-id', path: `${parent}/synthetic-id` },
 }));
 const mockAdd = jest.mocked(setDoc);
@@ -23,6 +24,7 @@ beforeEach(() => {
   mockAdd.mockResolvedValue(undefined);
   jest.mocked(getDocFromCache).mockRejectedValue(new Error('SEM-CACHE'));
   mockUpdate.mockResolvedValue(undefined);
+  jest.mocked(onSnapshot).mockImplementation(() => { throw new Error('SEM-SERVIDOR'); });
 });
 test.each(['manual', 'photo', 'voice'] as const)('cria %s no caminho do dono, somente whitelist e timestamp do servidor', async source => {
   await expect(addReading('alice', { ...INPUT, source })).resolves.toEqual({ readingId: 'synthetic-id', status: 'synchronized' });
@@ -81,6 +83,31 @@ describe('relógio do aparelho adiantado', () => {
     await expect(addReading('alice', { ...INPUT, measuredAt: new Date() })).rejects.toThrow('Sem permissão para salvar');
     expect(mockAdd).toHaveBeenCalledTimes(1);
   });
+});
+
+test.each([
+  { exists: false, message: 'Esta medição já foi excluída', isKept: false },
+  { exists: true, message: 'O app tentará de novo na próxima abertura', isKept: true },
+])('alteração recusada depois de "pendente", com a medição no servidor: $exists', async ({ exists, message, isKept }) => {
+  jest.mocked(getDocFromCache).mockResolvedValue({ metadata: { hasPendingWrites: true } } as unknown as Awaited<ReturnType<typeof getDocFromCache>>);
+  jest.mocked(onSnapshot).mockImplementation((...args: unknown[]) => {
+    const onNext = args[2] as (snapshot: unknown) => void;
+    // Enquanto a alteração está na fila, o que se vê é o deste aparelho.
+    setImmediate(() => onNext({ exists: () => true, metadata: { fromCache: false, hasPendingWrites: true } }));
+    setImmediate(() => onNext({ exists: () => exists, metadata: { fromCache: false, hasPendingWrites: false } }));
+    return () => undefined;
+  });
+  let refuse!: () => void;
+  mockUpdate.mockReturnValueOnce(new Promise((_resolve, reject) => { refuse = () => reject({ code: 'permission-denied' }); }));
+  const onQueued = jest.fn<void, [ReadingWrite]>();
+  await updateReading('alice', 'reading-1', INPUT, onQueued);
+  const [write] = onQueued.mock.calls[0];
+  if (write.status !== 'pending') throw new Error('deveria estar pendente');
+
+  refuse();
+  await expect(write.sync).rejects.toThrow(message);
+  expect(await hasUnsyncedReadings('alice')).toBe(isKept);
+  await clearReadingOutbox('alice');
 });
 
 test('erro bruto de SDK na atualização não chega ao logger', async () => {

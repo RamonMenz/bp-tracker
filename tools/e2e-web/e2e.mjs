@@ -396,6 +396,43 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await rows(page).first().waitFor({ timeout: 10_000 });
     }));
 
+  test('Alterar uma medição já excluída em outro aparelho diz isso, e não pede login', () =>
+    withSignedInPage('ja-excluida', async ({ page, context, uid }) => {
+      const deleteElsewhere = async () => {
+        const [reading] = await listDocuments(`users/${uid}/readings`);
+        await admin(`${FIRESTORE}/${reading.name.split('/documents/')[1]}`, { method: 'DELETE' });
+      };
+      const noLoginMessage = async () =>
+        assert.equal(await page.getByText('Faça login novamente').filter({ visible: true }).count(), 0);
+
+      await saveReading(page, 118, 76);
+      await visible(page, 'Medição sincronizada');
+      await openTab(page, 'Histórico');
+      await context.setOffline(true);
+      await page.getByRole('button', { name: /^118 por 76/ }).filter({ visible: true }).click();
+      await page.getByLabel('Sistólica', { exact: true }).last().fill('121');
+      await button(page, 'Salvar alterações').click();
+      await page.getByRole('button', { name: /^121 por 76/ }).filter({ visible: true }).waitFor();
+      await deleteElsewhere();
+      await context.setOffline(false);
+      await visible(page, /^Esta medição já foi excluída/);
+      await noLoginMessage();
+
+      await openTab(page, 'Registrar');
+      await page.getByLabel('Sistólica', { exact: true }).fill('130');
+      await page.getByLabel('Diastólica', { exact: true }).fill('84');
+      await button(page, 'Salvar medição').click();
+      await button(page, 'Medir novamente').click();
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'primeira medição no servidor');
+      await deleteElsewhere();
+      const second = page.getByRole('dialog');
+      await second.getByLabel('Sistólica', { exact: true }).fill('126');
+      await second.getByLabel('Diastólica', { exact: true }).fill('80');
+      await button(page, 'Salvar segunda medição').click();
+      await second.getByText(/^Esta medição já foi excluída/).waitFor();
+      await noLoginMessage();
+    }));
+
   test('Se o servidor se cala com o app aberto, CSV e PDF saem com a cópia do aparelho e avisam', () =>
     withSignedInPage('servidor-calado', async ({ context, page, uid }) => {
       await saveReading(page, 118, 76);

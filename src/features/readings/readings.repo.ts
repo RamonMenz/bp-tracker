@@ -65,6 +65,7 @@ const PERMISSION_MESSAGE = 'Sem permissão para salvar. Faça login novamente.';
 const NETWORK_MESSAGE = 'Sem conexão com a internet. Verifique sua rede e tente novamente.';
 const GENERIC_MESSAGE = 'Não foi possível salvar sua medição. Tente novamente.';
 const KEPT_MESSAGE = 'Uma medição guardada neste aparelho ainda não foi aceita pelo servidor. O app tentará de novo na próxima abertura.';
+const DELETED_MESSAGE = 'Esta medição já foi excluída, e a alteração não foi salva. Se precisar, registre os valores de novo.';
 const DELETE_PERMISSION_MESSAGE = 'Sem permissão para excluir. Faça login novamente.';
 const DELETE_GENERIC_MESSAGE = 'Não foi possível excluir a medição. Tente novamente.';
 const READ_PERMISSION_MESSAGE = 'Sem permissão para ler seu histórico. Faça login novamente.';
@@ -102,6 +103,13 @@ function getErrorCode(error: unknown): string | undefined {
 
 class ReadingWriteError extends Error {}
 
+/** Excluída em outro aparelho ou aba: repetir a alteração nunca vai funcionar. */
+class DeletedReadingError extends ReadingWriteError {
+  constructor() {
+    super(DELETED_MESSAGE);
+  }
+}
+
 function readingWriteError(error: unknown): ReadingWriteError {
   if (error instanceof ReadingWriteError) return error;
   const code = getErrorCode(error);
@@ -123,7 +131,8 @@ function waitForLocalWrite(
   }, async (error) => {
     // Recusa antes de a tela dizer "pendente": o usuário vê a falha e a cópia sai. Depois disso o
     // formulário já foi limpo, então no Android a cópia é o único registro que restou: ela fica.
-    if (!reportedPending) await ticket.discard();
+    if (!reportedPending || error instanceof DeletedReadingError) await ticket.discard();
+    if (error instanceof DeletedReadingError) throw error;
     throw reportedPending && ticket.isDurable ? new ReadingWriteError(KEPT_MESSAGE) : readingWriteError(error);
   });
   const acknowledged = sync.then((correctedAt): ReadingWrite => ({ readingId, status: 'synchronized', correctedAt }));
@@ -225,8 +234,10 @@ async function settleChanges(reference: DocumentReference, input: ReadingInput):
     await write;
   } catch (error) {
     await creations.get(reference.path)?.catch(() => undefined);
-    const measuredAt = await correctFutureTime(error, input.measuredAt);
+    const isGone = await existsOnServer(reference).then((exists) => !exists, () => false);
+    const measuredAt = isGone ? null : await correctFutureTime(error, input.measuredAt);
     if (deletedPaths.has(reference.path)) return;
+    if (isGone) throw new DeletedReadingError();
     if (measuredAt === null) throw error;
     await writeReadingChanges(reference, { ...input, measuredAt });
     return measuredAt;
@@ -261,7 +272,7 @@ async function repeatWrite(reference: DocumentReference, entry: OutboxEntry): Pr
     return await settleChanges(reference, entry.input);
   } catch (error) {
     // Uma medição que não existe mais no servidor não tem o que alterar.
-    if (await existsOnServer(reference)) throw error;
+    if (!(error instanceof DeletedReadingError)) throw error;
   }
 }
 
