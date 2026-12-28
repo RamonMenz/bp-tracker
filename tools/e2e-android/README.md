@@ -39,8 +39,8 @@ rodam o login com a primeira medição e as reaberturas sem rede, e o app travad
 Para testar outra versão do Android, preencha `android` com o número da API (29 é o Android 10, 36 o 16 e `37.0` o 17;
 o padrão, 34, é o Android 14).
 
-Para rodar só parte dos testes, preencha `testes` com uma palavra do nome (por exemplo, `teclado`). As capturas
-de tela e os arquivos exportados saem também no log, em base64.
+Para rodar só parte dos testes, preencha `testes` com um trecho do nome, que pode ter espaços (por exemplo, `teclado`).
+As capturas de tela e os arquivos exportados saem também no log, em base64.
 
 ## Como funciona
 
