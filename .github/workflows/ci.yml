@@ -54,6 +54,26 @@ jobs:
             tools/lab-fotografia/hseg-java/SevenSegmentDecoderCheck.java
           java -cp "$RUNNER_TEMP/aferi-seven-segment" aferi.lab.sevensegment.SevenSegmentDecoderCheck
 
+  voice-module:
+    name: Voz Android (Kotlin, sem aparelho)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v4
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      # O `kotlinc` já vem na imagem do GitHub. Só as classes do Android e do Expo são dublês; o
+      # LocalSpeech.kt é o do app, que também é compilado de verdade no APK do emulador.
+      - name: Prazos, cancelamento e liberação do microfone (dublês do Android, frases sintéticas)
+        run: |
+          kotlinc -version
+          kotlinc native-modules/aferi-local-voice/android/src/main/java/expo/modules/aferivoice/LocalSpeech.kt \
+            native-modules/aferi-local-voice/checks -include-runtime -d "$RUNNER_TEMP/aferi-voice-checks.jar"
+          java -cp "$RUNNER_TEMP/aferi-voice-checks.jar" expo.modules.aferivoice.LocalSpeechCheckKt
+
   # O check obrigatório "App (lint, typecheck e testes)" é o job `app`, mais abaixo: ele só junta o
   # resultado dos três seguintes, que rodam ao mesmo tempo para o PR não esperar um pelo outro.
   app-tests:
