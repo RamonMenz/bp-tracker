@@ -279,7 +279,8 @@ describeWithPoppler('renderReportPdf — leitor de tela', () => {
   /** Estrutura do documento como o poppler a lê: um elemento ou trecho de texto por linha. */
   function structure(path: string): string[] {
     const output = execFileSync('pdfinfo', ['-struct-text', '-enc', 'UTF-8', path], { encoding: 'utf8' });
-    return output.split('\n').map((line) => line.trim().replace(/ \((?:block|inline)\)$|:$/, ''))
+    // A partir do poppler 26, a descrição do elemento vem na mesma linha: `Figure ["…"]`.
+    return output.split('\n').map((line) => line.trim().replace(/ \((?:block|inline)\)$| \[".*"\]$|:$/, ''))
       .filter((line) => line !== '');
   }
   const count = (lines: string[], name: string) => lines.filter((line) => line === name).length;
