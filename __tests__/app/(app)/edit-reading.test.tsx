@@ -159,9 +159,12 @@ describe('EditReadingScreen — aberta de novo sem ser desmontada', () => {
 
     expect(screen.getByLabelText('Sistólica').props.value).toBe('118');
     await act(async () => {
+      fireEvent.changeText(screen.getByLabelText('Diastólica'), '77');
+    });
+    await act(async () => {
       fireEvent.press(screen.getByRole('button', { name: 'Salvar alterações' }));
     });
-    expect(mockUpdateReading).toHaveBeenCalledWith('reading-2', expect.objectContaining({ systolic: '118', diastolic: '76' }));
+    expect(mockUpdateReading).toHaveBeenCalledWith('reading-2', expect.objectContaining({ systolic: '118', diastolic: '77' }));
   });
 
   it('não traz de volta o que foi digitado e cancelado', async () => {

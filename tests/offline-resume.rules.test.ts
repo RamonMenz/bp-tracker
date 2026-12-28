@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
-import { collection, deleteDoc, disableNetwork, doc, enableNetwork, getDocs, onSnapshot, setDoc, updateDoc, waitForPendingWrites, type Firestore } from 'firebase/firestore';
+import { collection, deleteDoc, disableNetwork, doc, enableNetwork, getDoc, getDocs, onSnapshot, setDoc, updateDoc, waitForPendingWrites, type Firestore } from 'firebase/firestore';
 
 import type { ReadingInput } from '@/types/models';
 
@@ -197,6 +197,29 @@ test('correção feita logo ao reabrir não é desfeita pela correção anterior
   await synchronize([...resumed, ...edits]);
   await waitForPendingWrites(phone);
   expect(await serverReadings()).toEqual([{ id: first.readingId, systolic: 142 }]);
+});
+
+test('observação corrigida sem rede não desfaz, ao reabrir, os valores corrigidos em outro aparelho', async () => {
+  await openApp({ online: true });
+  const added = await repo.addReading(ALICE, INPUT);
+  await synchronize([added]);
+  await disableNetwork(phone);
+  // Duas correções seguidas sem rede: a segunda não pode apagar a primeira da cópia.
+  await repo.updateReading(ALICE, added.readingId, { ...INPUT, note: 'depois do café' }, () => undefined, ['note']);
+  const measuredAt = new Date(INPUT.measuredAt.getTime() - 60_000);
+  await repo.updateReading(ALICE, added.readingId, { ...INPUT, note: 'depois do café', measuredAt }, () => undefined, ['measuredAt']);
+  await testEnv.withSecurityRulesDisabled(async (admin) => {
+    await updateDoc(doc(admin.firestore() as unknown as Firestore, READINGS_PATH, added.readingId), { systolic: 119 });
+  });
+
+  await openApp({ online: true });
+  await synchronize(await resume());
+  await waitForPendingWrites(phone);
+  await testEnv.withSecurityRulesDisabled(async (admin) => {
+    const saved = await getDoc(doc(admin.firestore() as unknown as Firestore, READINGS_PATH, added.readingId));
+    expect(saved.data()).toMatchObject({ systolic: 119, note: 'depois do café' });
+    expect((saved.data()?.measuredAt as { toMillis: () => number }).toMillis()).toBe(measuredAt.getTime());
+  });
 });
 
 test('recusa mantém a cópia para a próxima abertura; com a conta em exclusão nada é recriado', async () => {

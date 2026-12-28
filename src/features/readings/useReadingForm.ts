@@ -6,7 +6,7 @@ import { classifyBloodPressure, type BpCategory } from '@/domain/bp-classificati
 import type { Reading } from '@/types/models';
 
 import { computeBpFieldErrors, isBpPairValid } from './reading-field-errors';
-import { NOTE_MAX_LENGTH } from './reading.schema';
+import { NOTE_MAX_LENGTH, type ReadingChange } from './reading.schema';
 import { useAddReading } from './useAddReading';
 import { useUpdateReading } from './useUpdateReading';
 
@@ -109,6 +109,8 @@ export function useReadingForm(initialReading?: EditableReading): UseReadingForm
   // Os dois hooks são sempre chamados (regra dos hooks), mas só um deles é acionado no submit.
   const isEditing = initialReading !== undefined;
 
+  // A medição recebida muda se outro aparelho a corrigir: o que a pessoa mudou se mede pelo que ela viu ao abrir.
+  const [original] = useState(initialReading);
   const [systolic, setSystolic] = useState(() => numberToField(initialReading?.systolic));
   const [diastolic, setDiastolic] = useState(() => numberToField(initialReading?.diastolic));
   const [pulse, setPulse] = useState(() => numberToField(initialReading?.pulse));
@@ -156,11 +158,18 @@ export function useReadingForm(initialReading?: EditableReading): UseReadingForm
     const savedAt = chosenAt ?? new Date();
     const values = { systolic, diastolic, pulse, note, measuredAt: savedAt };
 
-    if (initialReading !== undefined) {
+    if (original !== undefined) {
       // Se sistólica/diastólica/pulso mudaram, o valor deixou de ser a média daquelas leituras e
       // vira correção manual — as leituras da sessão saem (null); observação/horário preservam.
-      const sessionReadings = hasSameBpValues(initialReading, values) ? initialReading.sessionReadings : null;
-      const success = await update.updateReading(initialReading.id, { ...values, sessionReadings });
+      const hasSameValues = hasSameBpValues(original, values);
+      const changed: ReadingChange[] = [];
+      if (!hasSameValues) changed.push('values');
+      if (note !== (original.note ?? '')) changed.push('note');
+      if (savedAt.getTime() !== original.measuredAt.getTime()) changed.push('measuredAt');
+      if (changed.length === 0) return { success: true, readingId: null, measuredAt: savedAt };
+
+      const sessionReadings = hasSameValues ? original.sessionReadings : null;
+      const success = await update.updateReading(original.id, { ...values, sessionReadings, changed });
       return { success, readingId: null, measuredAt: savedAt };
     }
 

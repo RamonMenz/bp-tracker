@@ -5,12 +5,17 @@ import { useSession } from '@/features/auth/useSession';
 import type { ReadingInput } from '@/types/models';
 
 import { trackReadingSync } from './reading-sync-status';
-import { parseReadingInput } from './reading.schema';
+import { parseReadingInput, type ReadingChange } from './reading.schema';
 import { updateReading as persistUpdate } from './readings.repo';
 import type { ReadingFormValues } from './useAddReading';
 
+export interface ReadingCorrection extends ReadingFormValues {
+  /** Ausente: tudo. */
+  changed?: readonly ReadingChange[];
+}
+
 export interface UseUpdateReadingResult {
-  updateReading: (readingId: string, values: ReadingFormValues) => Promise<boolean>;
+  updateReading: (readingId: string, values: ReadingCorrection) => Promise<boolean>;
   isSaving: boolean;
   error: string | null;
 }
@@ -25,7 +30,7 @@ export function useUpdateReading(): UseUpdateReadingResult {
   const [error, setError] = useState<string | null>(null);
   const saving = useRef(false);
 
-  async function updateReading(readingId: string, values: ReadingFormValues): Promise<boolean> {
+  async function updateReading(readingId: string, values: ReadingCorrection): Promise<boolean> {
     if (saving.current) return false;
     if (user === null) {
       setError(NOT_SIGNED_IN_MESSAGE);
@@ -62,7 +67,7 @@ export function useUpdateReading(): UseUpdateReadingResult {
 
       await persistUpdate(user.uid, readingId, input, (write) => {
         if (sessionEpoch) trackReadingSync(sessionEpoch, write);
-      });
+      }, values.changed);
       return !sessionEpoch || getSessionEpoch() === sessionEpoch;
     } catch (persistError) {
       setError(persistError instanceof Error ? persistError.message : GENERIC_MESSAGE);

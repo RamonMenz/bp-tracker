@@ -558,6 +558,26 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       }, 'só a medição corrigida muda no servidor');
     }));
 
+  test('Corrigir só a observação não desfaz a correção dos valores feita em outro aparelho', () =>
+    withSignedInPage('duas-correcoes', async ({ page, uid }) => {
+      await saveReading(page, 130, 85);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      const [{ name }] = await listDocuments(`users/${uid}/readings`);
+      const path = `users/${uid}/readings/${name.split('/').pop()}`;
+      await openTab(page, 'Histórico');
+      await page.getByRole('button', { name: /^130 por 85/ }).click();
+      await button(page, 'Pulso e observação').click();
+      await page.getByLabel('Observação', { exact: true }).filter({ visible: true }).fill('depois do café');
+
+      await admin(`${FIRESTORE}/${path}?updateMask.fieldPaths=systolic`, {
+        method: 'PATCH', body: JSON.stringify({ fields: { systolic: { integerValue: 120 } } }),
+      });
+      await button(page, 'Salvar alterações').click();
+      await page.getByRole('button', { name: /^120 por 85.*depois do café/ }).waitFor();
+      const { fields } = await getDocument(path);
+      assert.equal(fields.systolic.integerValue, '120');
+    }));
+
   test('Com o campo de data aberto, o primeiro clique em Salvar ou Exportar vale', () =>
     withSignedInPage('data-aberta', async ({ page, uid }) => {
       // Clique com duração, como o de uma pessoa: o campo perde o foco e some antes de o botão soltar.

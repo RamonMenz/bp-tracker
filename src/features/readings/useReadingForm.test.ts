@@ -222,6 +222,7 @@ describe('useReadingForm — modo edição', () => {
     mockUpdateReading.mockResolvedValue(false);
 
     const { result } = await renderHook(() => useReadingForm(makeEditableReading()));
+    await act(() => result.current.setSystolic('129'));
 
     let success: boolean | undefined;
     await act(async () => {
@@ -229,7 +230,7 @@ describe('useReadingForm — modo edição', () => {
     });
 
     expect(success).toBe(false);
-    expect(result.current.systolic).toBe('128');
+    expect(result.current.systolic).toBe('129');
   });
 
   it('aplica a mesma validação de faixa do modo criação', async () => {
@@ -311,11 +312,33 @@ describe('useReadingForm — edição e sessionReadings', () => {
   });
 
   it('digitar o mesmo valor com zero à esquerda não conta como mudança (comparação numérica)', async () => {
-    const values = await submitEdit(makeEditableReading({ sessionReadings: SESSION }), (form) =>
-      form.setSystolic('0128'),
-    );
+    await submitEdit(makeEditableReading({ sessionReadings: SESSION }), (form) => form.setSystolic('0128'));
 
-    expect(values).toEqual(expect.objectContaining({ sessionReadings: SESSION }));
+    expect(mockUpdateReading).not.toHaveBeenCalled();
+  });
+
+  it('diz o que a pessoa mudou, para não desfazer a correção feita em outro aparelho', async () => {
+    const changes: [(form: ReturnType<typeof useReadingForm>) => void, string[]][] = [
+      [(form) => form.setNote(''), ['note']],
+      [(form) => form.setPulse(''), ['values']],
+      [(form) => form.setMeasuredAt(new Date(2026, 7, 13, 9, 0, 0)), ['measuredAt']],
+      [(form) => { form.setNote('Outra.'); form.setDiastolic('81'); }, ['values', 'note']],
+    ];
+    for (const [change, changed] of changes) {
+      mockUpdateReading.mockClear();
+      expect(await submitEdit(makeEditableReading(), change)).toMatchObject({ changed });
+    }
+  });
+
+  it('a correção que chega de outro aparelho com o formulário aberto não conta como mudança da pessoa', async () => {
+    const { result, rerender } = await renderHook(({ reading }: { reading: EditableReading }) => useReadingForm(reading), {
+      initialProps: { reading: makeEditableReading() },
+    });
+    await rerender({ reading: makeEditableReading({ systolic: 120 }) });
+    await act(() => result.current.setNote('Outra.'));
+    await act(async () => { await result.current.submit(); });
+
+    expect(mockUpdateReading.mock.calls[0]?.[1]).toMatchObject({ changed: ['note'] });
   });
 
   it('edição de medição comum continua enviando sessionReadings null', async () => {
