@@ -275,6 +275,58 @@ describeWithPoppler('renderReportPdf — conteúdo conferido com pdftotext', () 
   });
 });
 
+describeWithPoppler('renderReportPdf — leitor de tela', () => {
+  /** Estrutura do documento como o poppler a lê: um elemento ou trecho de texto por linha. */
+  function structure(path: string): string[] {
+    const output = execFileSync('pdfinfo', ['-struct-text', '-enc', 'UTF-8', path], { encoding: 'utf8' });
+    // A partir do poppler 26, a descrição do elemento vem na mesma linha: `Figure ["…"]`.
+    return output.split('\n').map((line) => line.trim().replace(/ \((?:block|inline)\)$| \[".*"\]$|:$/, ''))
+      .filter((line) => line !== '');
+  }
+  const count = (lines: string[], name: string) => lines.filter((line) => line === name).length;
+
+  it('marca títulos, tabela e gráfico, na ordem de leitura', async () => {
+    const { path, raw } = await renderToFile('marcado', model(SPEC_READINGS(), { kind: 'last7' }));
+    const lines = structure(path);
+
+    expect(execFileSync('pdfinfo', [path], { encoding: 'utf8' })).toMatch(/Tagged:\s+yes/);
+    expect(raw).toContain('/Lang (pt-BR)');
+    expect(raw).toContain('/DisplayDocTitle true');
+    expect(lines[lines.indexOf('H1') + 1]).toBe('"Aferi — Relatório de pressão arterial"');
+    expect(lines.flatMap((line, index) => (line === 'H2' ? [lines[index + 1]] : []))).toEqual([
+      '"Cobertura"', '"Médias do intervalo"', '"Médias por parte do dia"', '"Tendência (médias diárias)"', '"Registros"',
+      '"Notas metodológicas"',
+    ]);
+    expect(count(lines, 'Figure')).toBe(1);
+    expect(count(lines, 'Table')).toBe(1);
+    expect(count(lines, 'TH')).toBe(6);
+    expect(count(lines, 'TR')).toBe(4);
+    expect(count(lines, 'TD')).toBe(18);
+    expect(lines).toContain('"Sistólica (mmHg)"');
+    // O gráfico é descrito; a descrição não aparece na folha.
+    expect(raw).toContain(`/Alt <FEFF${Buffer.from('Gráfico de tendência, 20/11/2026 a 26/11/2026: 2 dias com medição.', 'utf16le').swap16().toString('hex').toUpperCase()}`);
+  });
+
+  it('numa tabela de várias páginas, só o primeiro cabeçalho conta, e o rodapé não interrompe a leitura', async () => {
+    const start = new Date('2025-01-01T11:00:00.000Z').getTime();
+    const readings = Array.from({ length: 120 }, (_, index) => reading({
+      systolic: 100 + (index % 80), measuredAt: new Date(start + index * 86_400_000), note: index === 40 ? 'linha\n'.repeat(40) : null,
+    }));
+    const { path, pageCount } = await renderToFile('marcado-longo', model(readings));
+    const lines = structure(path);
+
+    expect(pageCount).toBeGreaterThan(3);
+    expect(count(lines, 'Table')).toBe(1);
+    expect(count(lines, 'TH')).toBe(6);
+    expect(count(lines, 'TR')).toBeGreaterThan(121);
+    expect(lines.join(' ')).not.toMatch(/Página \d+ de/);
+    // As notas, no fim, atravessam páginas ou não conforme o caso; o texto delas chega inteiro.
+    expect(lines.filter((line) => line.startsWith('"• Gráfico: cada ponto')).join('')).toMatch(/dias consecutivos\."$/);
+    // Todo registro está na estrutura, e uma vez só.
+    expect(lines.filter((line) => /^"\d{2}\/\d{2}\/\d{4}"$/.test(line)).length).toBe(count(lines, 'TR') - 1);
+  });
+});
+
 describeWithPoppler('renderReportPdf — gráfico de tendência e continuidade (P2)', () => {
   function rasterize(path: string, page: number, name: string): void {
     execFileSync('pdftoppm', ['-png', '-r', '90', '-f', String(page), '-l', String(page), path, join(EVIDENCE_DIR, name)]);

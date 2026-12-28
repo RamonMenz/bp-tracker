@@ -8,6 +8,7 @@ import { DialogBackdrop } from '@/components/ui/DialogBackdrop';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import { ActivityIcon } from '@/components/ui/icons';
+import { spokenAsLabel } from '@/components/ui/web-semantics';
 import { classifyBloodPressure } from '@/domain/bp-classification';
 import type { SessionReading } from '@/domain/session-average';
 
@@ -64,6 +65,7 @@ export function SecondMeasurementSummaryDialog({ visible, average, feedback, onD
                 terceiro formato só por estar em outro card. */}
             <View
               accessible
+              {...spokenAsLabel()}
               accessibilityLabel={`Média das duas medições: ${average.systolic} por ${average.diastolic} milímetros de mercúrio${pulsePhrase}, ${CATEGORY_LABEL[category].toLowerCase()}`}
               className="gap-2.5"
             >

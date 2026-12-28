@@ -90,6 +90,19 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.equal(isCut, false, 'a observação não pode ser cortada');
     }, { viewport: { width: 360, height: 740 } }));
 
+  test('O leitor de tela recebe "118 por 76", e não "118/76"', () =>
+    withSignedInPage('fala', async ({ page }) => {
+      const spoken = name => page.getByRole('img', { name }).filter({ visible: true }).first().waitFor();
+      await saveReading(page, 118, 76);
+      await spoken(/^Última medição: 118 por 76 milímetros de mercúrio, normal/);
+      await spoken(/^Hoje: 1 de 3 medições\. Últimos 7 dias: 1 medição/);
+      await button(page, 'Pulso e observação').click();
+      await spoken('0 de 280 caracteres');
+
+      await openTab(page, 'Histórico');
+      await spoken('Média dos últimos 7 dias: 118 por 76 milímetros de mercúrio, 1 medição');
+    }));
+
   test('Depois das boas-vindas há uma só tela Registrar e Voltar não as reabre', () =>
     withSignedInPage('boas-vindas', async ({ page }) => {
       // Reabertas por Ajustes, a saída também volta à tela que já estava montada.
@@ -307,6 +320,38 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await page.getByRole('image', { name: /^Tendência de pressão/ }).or(page.getByLabel(/^Tendência de pressão/)).first().waitFor();
       await visible(page, '118/76');
     }));
+
+  test('O PDF baixado traz a estrutura que o leitor de tela usa', () =>
+    withSignedInPage('pdf-marcado', async ({ page }) => {
+      await saveReading(page, 118, 76);
+      await openTab(page, 'Histórico');
+      await button(page, 'Gerar relatório PDF').click();
+      await button(page, 'Preparar relatório').click();
+      await page.getByText('Revisar relatório').waitFor({ timeout: 25_000 });
+      const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Salvar PDF').click()]);
+      const pdf = readFileSync(await download.path(), 'latin1');
+
+      assert.match(pdf, /\/MarkInfo <<\/Marked true>>/);
+      assert.equal(pdf.match(/<<\/S \/H1 /g)?.length, 1);
+      assert.equal(pdf.match(/<<\/S \/TH /g)?.length, 6);
+      assert.equal(pdf.match(/<<\/S \/TD /g)?.length, 6);
+    }));
+
+  for (const [width, height] of [[1280, 800], [320, 640]]) {
+    test(`A instrução da câmera não cobre a guia em ${width}×${height}`, () =>
+      withSignedInPage(`guia-${width}`, async ({ page }) => {
+        await fakeCamera(page);
+        await button(page, 'Registrar por fotografia').click();
+        await button(page, 'Abrir câmera').click();
+        await button(page, 'Capturar').waitFor();
+        const box = selector => page.locator(selector).filter({ visible: true }).last().boundingBox();
+        // A imagem só chega ao tamanho final depois de a câmera informar a proporção dela.
+        await waitUntil(async () => {
+          const [hint, guide] = [await box('.aferi-cam-hint'), await box('.aferi-cam-viewer [aria-hidden="true"]')];
+          return hint.y + hint.height <= guide.y;
+        }, 'instrução acima da guia', 5000);
+      }, { viewport: { width, height } }));
+  }
 
   test('Se o servidor se cala com o app aberto, CSV e PDF saem com a cópia do aparelho e avisam', () =>
     withSignedInPage('servidor-calado', async ({ context, page, uid }) => {
