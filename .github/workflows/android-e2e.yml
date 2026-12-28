@@ -27,6 +27,8 @@ on:
       - src/services/firebase/**
       - src/features/onboarding/**
       - src/features/reminders/**
+      - native-modules/**
+      - tools/with-*.js
       - app.config.ts
 
 permissions:

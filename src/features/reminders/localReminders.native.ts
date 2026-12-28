@@ -8,10 +8,10 @@ import type { PlannedAlarm } from '@/lib/reminder-plan';
 
 import { RemindersBlockedError } from './reminders-blocked';
 
-const REMINDER_IDENTIFIER_PREFIX = 'reminder-';
 const ANDROID_CHANNEL_ID = 'reminders';
 
-// O botão funciona com o app fechado, em `ReminderNotificationsService.kt`, que repete estes valores.
+// `ReminderNotificationsService.kt` cuida da barra e do botão com o app fechado, e repete estes valores.
+const REMINDER_IDENTIFIER_PREFIX = 'reminder-';
 const SNOOZE_CATEGORY = 'reminder';
 const SNOOZE_ACTION = 'snooze';
 const SNOOZED_IDENTIFIER = `${REMINDER_IDENTIFIER_PREFIX}snoozed`;
