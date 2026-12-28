@@ -139,33 +139,39 @@
 <p><em>Para quê:</em> identificar você, manter seus registros separados dos de outras pessoas e mostrar quem está conectado.</p>
 
 <h3>2.2 Dados de saúde (dado pessoal sensível)</h3>
-<p>Para cada medição que você registra, o app guarda: <strong>pressão sistólica</strong>, <strong>pressão diastólica</strong>, <strong>pulso</strong> (opcional), <strong>data e hora da medição</strong>, <strong>data e hora do registro</strong> e uma <strong>observação livre</strong> (opcional) que você mesmo escreve.</p>
-<p><em>Para quê:</em> exclusivamente para mostrar a você seu histórico, seus gráficos e permitir que você exporte suas medições. A classificação exibida ao lado de cada medição (normal, elevada etc.) é calculada no próprio app e não é armazenada.</p>
+<p>Para cada medição que você registra, o app guarda: <strong>pressão sistólica</strong>, <strong>pressão diastólica</strong>, <strong>pulso</strong> (opcional), <strong>data e hora da medição</strong>, <strong>data e hora do registro</strong> e uma <strong>observação livre</strong> (opcional) que você mesmo escreve. Guarda também <strong>como a medição foi registrada</strong> (digitada, por voz ou por fotografia) e, quando você mede duas vezes seguidas, <strong>as duas leituras</strong>, além da média.</p>
+<p><em>Para quê:</em> exclusivamente para mostrar a você seu histórico, seus gráficos e permitir que você exporte suas medições em planilha (CSV) ou relatório (PDF). A classificação exibida ao lado de cada medição (normal, elevada etc.) é calculada no próprio app e não é armazenada.</p>
+<p>O app guarda ainda a <strong>sua autorização</strong> para tratar esses dados: a versão da política que você aceitou e a data e hora do aceite.</p>
 <p>Evite escrever na observação livre informações que você não queira guardar, como nomes de outras pessoas ou dados de terceiros.</p>
 
 <h3>2.3 Preferências</h3>
-<p>No seu perfil ficam também: <strong>fuso horário</strong> do aparelho, os <strong>horários de lembrete</strong> que você escolheu e se os <strong>lembretes estão ativados</strong>.</p>
-<p><em>Para quê:</em> enviar os lembretes de medição no horário certo, no seu fuso.</p>
+<p>No seu perfil ficam também: os <strong>horários de lembrete</strong> que você escolheu, se os <strong>lembretes estão ativados</strong> e o <strong>fuso horário</strong> do aparelho.</p>
+<p><em>Para quê:</em> manter seus lembretes quando você entra em outro celular. O fuso horário fica guardado, mas hoje o app não o usa para nada.</p>
+<p>No Android, os lembretes são agendados no próprio celular, sem passar por nenhum servidor. O texto do aviso é genérico (“Hora de medir sua pressão”) e <strong>nunca inclui valores de medição</strong>. A versão web não envia lembretes.</p>
 
-<h3>2.4 Identificadores do aparelho</h3>
-<p>Quando você ativa os lembretes, o app registra o <strong>código de notificação (token de push)</strong> do aparelho ou navegador, o <strong>tipo de plataforma</strong> (Android ou web) e a <strong>data do último uso</strong> desse aparelho. Uma cópia dos tokens, dos horários e do fuso fica em um índice interno usado pelo servidor para disparar os lembretes, junto com o horário do próximo e do último envio.</p>
-<p><em>Para quê:</em> entregar as notificações de lembrete. O texto da notificação é genérico (“Hora de medir sua pressão”) e <strong>nunca inclui valores de medição</strong>.</p>
+<h3>2.4 Voz e fotografia (em teste)</h3>
+<p>Quando essas opções aparecem no app, você pode ditar a medição ou, na versão web, fotografar o visor do aparelho. São opcionais, e o microfone ou a câmera só são usados depois que você toca no botão e dá a permissão.</p>
+<ul>
+  <li><strong>Voz:</strong> o app só usa o reconhecimento de fala que funciona no próprio aparelho, oferecido pelo Android ou pelo navegador. O Aferi não grava, não guarda e não envia o áudio nem o texto do que você disse. Se o aparelho não tiver esse recurso, a opção não funciona.</li>
+  <li><strong>Fotografia:</strong> a imagem é lida no próprio navegador e descartada. O Aferi não a guarda nem a envia.</li>
+</ul>
+<p>Nos dois casos, você confere os números antes de salvar, e só o que você confirma é guardado.</p>
 
 <h3>2.5 Dados de diagnóstico de erro</h3>
-<p>Quando ocorre um erro no app, um relatório técnico é enviado para que possamos corrigi-lo: no Android, pelo Firebase Crashlytics; na versão web, pelo Sentry. O relatório contém a descrição técnica do erro, em que parte do app ele ocorreu e informações técnicas do aparelho ou navegador coletadas automaticamente por essas ferramentas (como modelo, versão do sistema e do app).</p>
+<p>Quando ocorre um erro no app, um relatório técnico é enviado para que possamos corrigi-lo: no Android, pelo Firebase Crashlytics; na versão web, pelo Sentry. O relatório contém o tipo do erro, em que parte do app ele ocorreu e informações técnicas do aparelho ou navegador coletadas automaticamente por essas ferramentas (como modelo, versão do sistema e do app).</p>
+<p>Ele pode conter também o <strong>identificador interno da sua conta</strong> e o de uma medição: códigos que não mostram seu nome, seu e-mail nem os valores medidos, mas que permitem ligar o erro à sua conta.</p>
 <p>O que esses relatórios <strong>não</strong> contêm, por desenho do app:</p>
 <ul>
-  <li>valores de medição, observações, nome, e-mail, foto ou tokens — esses campos são removidos automaticamente antes do envio;</li>
-  <li>identificação do usuário: o app não associa os relatórios à sua conta;</li>
+  <li>valores de medição, observações, nome, e-mail ou foto — esses campos e o texto das mensagens de erro são removidos antes do envio;</li>
   <li>na versão web, endereço IP, cookies e cabeçalhos da requisição (a coleta automática desses dados está desligada), nem monitoramento de sessão ou de desempenho.</li>
 </ul>
-<p>Os registros técnicos do servidor (Cloud Functions) podem conter o identificador interno da sua conta, nunca valores de medição.</p>
 <p><em>Para quê:</em> encontrar e corrigir falhas.</p>
 
 <h3>2.6 Dados que ficam só no seu aparelho</h3>
-<p>Algumas preferências são gravadas apenas no armazenamento local do aparelho ou do navegador e <strong>nunca são enviadas</strong> para nossos servidores: o <strong>tema</strong> escolhido (claro, escuro ou automático), se você já viu a <strong>apresentação inicial</strong> e se você dispensou o <strong>aviso</strong> da tela inicial. A sessão de login também fica guardada no aparelho para que você não precise entrar de novo a cada abertura do app.</p>
-<p>O arquivo de exportação (CSV) das suas medições é gerado no próprio aparelho. Depois que você o salva ou compartilha, o destino escolhido por você (e-mail, aplicativo de mensagens etc.) fica fora do controle do Aferi.</p>
+<p>Algumas preferências são gravadas apenas no armazenamento local do aparelho ou do navegador e <strong>nunca são enviadas</strong> para nossos servidores: o <strong>tema</strong> escolhido (claro, escuro ou automático), se você já viu a <strong>apresentação inicial</strong>, se dispensou o <strong>aviso</strong> da tela inicial ou o <strong>convite para ligar os lembretes</strong> e se ativou o <strong>segundo aviso</strong>. A sessão de login também fica guardada no aparelho para que você não precise entrar de novo a cada abertura do app.</p>
+<p>Os arquivos que você exporta (CSV e PDF) são gerados no próprio aparelho. Depois que você os salva ou compartilha, o destino escolhido por você (e-mail, aplicativo de mensagens etc.) fica fora do controle do Aferi.</p>
 <p>No aplicativo Android, uma <strong>cópia das suas medições</strong> fica na área privada do app, no próprio celular, para você ver, corrigir e registrar medições sem internet. Ela não vai para o backup do Google, não é lida por outros aplicativos e é apagada quando você sai da conta, quando outra conta entra no aparelho ou quando você exclui a conta.</p>
+<p>Na versão web, o navegador também guarda uma <strong>cópia das suas medições</strong>, para o app funcionar sem internet. Ela <strong>continua no navegador depois que você sai da conta</strong> e pode continuar depois que você a exclui. Em computador compartilhado, apague os dados do site nas configurações do navegador ao terminar.</p>
 
 <h3>2.7 O que o app não faz</h3>
 <ul>
@@ -177,18 +183,14 @@
 
 <h2 id="base-legal">3. Base legal</h2>
 <!-- REVISÃO JURÍDICA: a base escrita abaixo para dado de saúde é o consentimento específico e
-     destacado (LGPD art. 11, I). HOJE O APP NÃO COLETA ESSE CONSENTIMENTO: o usuário faz login e já
-     pode gravar medições, sem nenhuma tela de aceite e sem registro do aceite no servidor. Uma
-     política publicada não substitui o consentimento. A alternativa "tutela da saúde" (art. 11,
-     II, "f") é restrita a profissionais de saúde, serviços de saúde ou autoridade sanitária e
-     provavelmente não se aplica. Decidir antes de publicar esta página: (a) confirmar a base
-     legal; (b) se for consentimento, implementar a coleta e o registro do aceite (Prompt 1.3 do
-     docs/plans/plano_lacunas_criticas.md) ANTES de publicar o texto abaixo; (c) revisar também a
-     base dos dados de conta, preferências, identificadores e diagnóstico. -->
+     destacado (LGPD art. 11, I). O app já o coleta: a tela de autorização vem antes do primeiro uso, e a
+     versão e a data do aceite ficam em users/{uid}.privacyConsent. Confirmar antes de publicar:
+     (a) a base legal; (b) a base dos dados de conta, preferências e diagnóstico. O relatório de erro
+     leva o identificador interno da conta (seção 2.5), então não é um dado anônimo. -->
 <ul>
   <li><strong>Dados de saúde (medições):</strong> seu consentimento específico e destacado, para a finalidade de registrar e consultar suas próprias medições (LGPD, art. 11, I). Você pode revogar o consentimento a qualquer momento excluindo suas medições ou sua conta (veja a seção 10).</li>
-  <li><strong>Dados de conta, preferências e identificadores do aparelho:</strong> necessários para fornecer o serviço que você solicitou ao criar a conta e ativar os lembretes (LGPD, art. 7º, V).</li>
-  <li><strong>Dados de diagnóstico de erro:</strong> legítimo interesse em manter o app funcionando e seguro, limitado a dados técnicos sem identificação do usuário e sem dados de saúde (LGPD, art. 7º, IX).</li>
+  <li><strong>Dados de conta e preferências:</strong> necessários para fornecer o serviço que você solicitou ao criar a conta e ativar os lembretes (LGPD, art. 7º, V).</li>
+  <li><strong>Dados de diagnóstico de erro:</strong> legítimo interesse em manter o app funcionando e seguro, limitado a dados técnicos, sem dados de saúde, com no máximo os identificadores internos descritos na seção 2.5 (LGPD, art. 7º, IX).</li>
 </ul>
 
 <h2 id="compartilhamento">4. Com quem os dados são tratados</h2>
@@ -197,11 +199,9 @@
   <li><strong>Google (Firebase)</strong>
     <ul>
       <li><em>Firebase Authentication</em> — login com a conta Google;</li>
-      <li><em>Cloud Firestore</em> — banco de dados onde ficam perfil, medições, preferências e identificadores de aparelho;</li>
-      <li><em>Cloud Functions</em> — servidor que agenda e envia os lembretes e apaga seus dados quando você exclui a conta;</li>
-      <li><em>Firebase Cloud Messaging</em> — entrega das notificações de lembrete;</li>
+      <li><em>Cloud Firestore</em> — banco de dados onde ficam perfil, medições e preferências;</li>
       <li><em>Firebase Crashlytics</em> — relatórios de erro no Android;</li>
-      <li><em>Firebase App Check</em> — verificação de que as requisições vêm do app legítimo, usando o Play Integrity (Android) e o reCAPTCHA Enterprise (web), ambos do Google.</li>
+      <li><em>Firebase App Check</em> — sinais de que o acesso vem do app legítimo, pelo Play Integrity (Android) e pelo reCAPTCHA Enterprise (web), ambos do Google. Hoje eles não bloqueiam acessos.</li>
     </ul>
   </li>
   <li><strong>Vercel</strong> — hospedagem da versão web do app e desta página. Como qualquer servidor web, recebe dados técnicos de acesso (como endereço IP e navegador) ao entregar as páginas.</li>
@@ -209,30 +209,27 @@
 </ul>
 
 <h2 id="transferencia">5. Transferência internacional</h2>
-<p>Os prestadores listados acima são empresas com sede nos Estados Unidos e podem processar dados fora do Brasil — em especial a autenticação, o envio de notificações, os relatórios de erro, a verificação do App Check e a hospedagem web. Essas transferências se apoiam nas garantias contratuais oferecidas por esses prestadores (LGPD, art. 33).</p>
+<p>Os prestadores listados acima são empresas com sede nos Estados Unidos e podem processar dados fora do Brasil — em especial a autenticação, os relatórios de erro, a verificação do App Check e a hospedagem web. Essas transferências se apoiam nas garantias contratuais oferecidas por esses prestadores (LGPD, art. 33).</p>
 <p>Os relatórios de erro da versão web ficam armazenados na região <span class="fill">[PREENCHER: região da organização no Sentry — EUA ou UE]</span>.</p>
 <!-- REVISÃO JURÍDICA: confirmar o mecanismo de transferência (art. 33) de cada operador —
      cláusulas-padrão / termos de tratamento de dados de Google Cloud, Vercel e Sentry. -->
 
 <h2 id="armazenamento">6. Onde os dados ficam armazenados</h2>
-<p>Seu perfil, suas medições, suas preferências e os identificadores de aparelho ficam no Cloud Firestore, na região <span class="fill">[PREENCHER: região do Firestore — a confirmar no Console do Firebase; o planejado era southamerica-east1 (São Paulo)]</span>. As funções de servidor do app rodam na região southamerica-east1 (São Paulo).</p>
+<p>Seu perfil, suas medições e suas preferências ficam no Cloud Firestore, na região <span class="fill">[PREENCHER: região do Firestore — a confirmar no Console do Firebase; o planejado era southamerica-east1 (São Paulo)]</span>.</p>
 
 <h2 id="retencao">7. Por quanto tempo os dados são guardados</h2>
 <ul>
-  <li><strong>Conta, medições, preferências e identificadores de aparelho:</strong> enquanto sua conta existir. Medições que você exclui são apagadas do banco de dados. Ao excluir a conta, tudo é apagado (veja a seção 10).</li>
-  <li><strong>Tokens de push inválidos</strong> (de aparelhos desinstalados ou que revogaram a permissão) são removidos automaticamente do índice de lembretes quando um envio falha.</li>
+  <li><strong>Conta, medições e preferências:</strong> enquanto sua conta existir. Medições que você exclui são apagadas do banco de dados. Ao excluir a conta, tudo isso é apagado (veja a seção 10).</li>
+  <li><strong>Marca de conta excluída:</strong> fica guardado, sem prazo, um registro vazio com o identificador interno da conta excluída. Ele impede que um aparelho sem internet grave dados de novo depois da exclusão.</li>
   <li><strong>Relatórios de erro:</strong> Crashlytics por <span class="fill">[PREENCHER: prazo de retenção configurado no Crashlytics]</span>; Sentry por <span class="fill">[PREENCHER: prazo de retenção configurado no Sentry]</span>.</li>
-  <li><strong>Registros técnicos do servidor:</strong> pelo prazo de retenção do Cloud Logging do projeto <span class="fill">[PREENCHER: prazo de retenção do Cloud Logging]</span>.</li>
 </ul>
 <p>Cópias residuais nos sistemas dos prestadores (por exemplo, em backups internos do Google) são eliminadas conforme os prazos de exclusão de cada prestador.</p>
 
 <h2 id="seguranca">8. Segurança</h2>
 <ul>
   <li><strong>Acesso só seu:</strong> regras de acesso no banco de dados garantem que cada conta só consiga ler e gravar os próprios dados. Ninguém que use o app consegue ver dados de outra pessoa.</li>
-  <li><strong>Índice de lembretes</strong> inacessível pelo app: só o servidor pode lê-lo ou alterá-lo.</li>
-  <li><strong>App Check:</strong> verificação de que as requisições ao banco de dados vêm do aplicativo legítimo.</li>
   <li><strong>Criptografia:</strong> os dados trafegam por conexão criptografada (HTTPS/TLS) e são armazenados criptografados pelo Google. Isso <strong>não</strong> é criptografia de ponta a ponta: o provedor de infraestrutura tecnicamente processa os dados em nosso nome.</li>
-  <li><strong>Logs sem dado de saúde:</strong> valores de medição e dados de identificação são removidos automaticamente de qualquer registro de erro.</li>
+  <li><strong>Relatórios de erro sem dado de saúde:</strong> valores de medição, nome e e-mail são removidos antes do envio (seção 2.5).</li>
 </ul>
 <p>Nenhum sistema é totalmente imune a incidentes. Se ocorrer um incidente de segurança que possa trazer risco ou dano relevante a você, comunicaremos você e a Autoridade Nacional de Proteção de Dados (ANPD), como exige a LGPD (art. 48).</p>
 
@@ -253,20 +250,20 @@
 <ul>
   <li><strong>Acesso:</strong> todas as suas medições aparecem no Histórico.</li>
   <li><strong>Correção:</strong> você pode editar ou excluir qualquer medição.</li>
-  <li><strong>Portabilidade:</strong> no Histórico, o botão “Exportar CSV” gera um arquivo com suas medições, que abre em qualquer planilha.</li>
+  <li><strong>Portabilidade:</strong> no Histórico, “Exportar CSV” gera um arquivo que abre em planilhas, e “Gerar relatório PDF”, um relatório para imprimir ou enviar.</li>
   <li><strong>Eliminação e revogação:</strong> exclua medições individualmente ou a conta inteira (seção 10).</li>
 </ul>
 <p>Para qualquer outro pedido, escreva para <span class="fill">[PREENCHER: e-mail do encarregado]</span>. Responderemos nos prazos da LGPD.</p>
 
 <h2 id="exclusao">10. Como excluir sua conta e todos os seus dados</h2>
-<p>Você pode excluir sua conta a qualquer momento pelo próprio app:</p>
+<p>Você pode excluir sua conta a qualquer momento pelo próprio app, com internet:</p>
 <ol>
   <li>Abra <strong>Ajustes</strong>.</li>
   <li>Toque em <strong>“Excluir minha conta”</strong>.</li>
-  <li>Confirme em <strong>“Excluir definitivamente”</strong>. Se o seu login for antigo, o Google pode pedir que você entre de novo para confirmar sua identidade.</li>
+  <li>Toque em <strong>“Continuar”</strong> e depois em <strong>“Excluir definitivamente”</strong>. Se o seu login for antigo, o Google pode pedir que você entre de novo para confirmar sua identidade.</li>
 </ol>
-<p>A exclusão é <strong>definitiva</strong> e apaga sua conta de login, seu perfil, todas as suas medições, seus horários de lembrete, os aparelhos registrados e o índice de lembretes. A limpeza dos dados é feita pelo servidor logo após a exclusão da conta e é repetida automaticamente se falhar por algum erro temporário.</p>
-<p>A exclusão não alcança cópias que você mesmo tenha exportado e guardado fora do app, nem as preferências locais do aparelho (tema, apresentação vista, aviso dispensado) — essas somem ao desinstalar o app ou limpar os dados do navegador.</p>
+<p>A exclusão é <strong>definitiva</strong> e apaga sua conta de login, seu perfil, todas as suas medições e seus horários de lembrete. Fica apenas a marca de conta excluída, descrita na seção 7. É o próprio app que apaga os dados: espere a mensagem <strong>“Conta excluída”</strong>. Se algo interromper a exclusão, entre de novo com a mesma conta, e o app oferece terminar.</p>
+<p>A exclusão não alcança cópias que você mesmo tenha exportado e guardado fora do app, nem o que fica só no aparelho ou no navegador (seção 2.6), como as preferências e a cópia da versão web — isso some ao desinstalar o app ou limpar os dados do navegador.</p>
 
 <h2 id="publico">11. Público-alvo</h2>
 <p>O Aferi é destinado a <strong>adultos (18 anos ou mais)</strong>. O app não é direcionado a crianças ou adolescentes e não coleta intencionalmente dados de menores de 18 anos.</p>
