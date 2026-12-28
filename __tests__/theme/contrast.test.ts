@@ -142,7 +142,7 @@ for (const scheme of schemes) {
   }
 }
 
-const { fg, bg, muted, guide, shutterDisabled, cancelBorder, hintBg, guideInset } = cameraColors;
+const { fg, bg, muted, guide, shutterDisabled, cancelBorder, guideInset } = cameraColors;
 add('câmera · texto / fundo', fg, bg, NORMAL_TEXT);
 add('câmera · texto secundário / fundo', muted, bg, NORMAL_TEXT);
 add('câmera · ícone branco ou obturador pronto / fundo', fg, bg, NON_TEXT);
@@ -151,8 +151,7 @@ add('câmera · borda de cancelar / fundo', rgbaOver(cancelBorder, bg), bg, NON_
 add('câmera · foco da luz de apoio / fundo', guide, bg, NON_TEXT);
 add('câmera · obturador desabilitado / fundo', shutterDisabled, bg, NON_TEXT);
 add('câmera · indicador / obturador desabilitado', fg, shutterDisabled, NON_TEXT);
-// Branco é o pixel mais claro possível sob a camada escura da dica e do contorno interno da guia.
-add('câmera · dica sobre o vídeo (pior caso)', fg, rgbaOver(hintBg, '#FFFFFF'), NORMAL_TEXT);
+// Branco é o pixel mais claro possível sob o contorno interno da guia.
 add('câmera · guia / contorno interno sobre o vídeo (pior caso)', guide, rgbaOver(guideInset, '#FFFFFF'), NON_TEXT);
 
 test.each(cases)('$name ≥ $minimum:1', ({ ratio, minimum }) => {

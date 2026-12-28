@@ -12,6 +12,7 @@ import { ScrollAreaContext } from '@/components/ui/revealAboveKeyboard';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import { useRevealAboveKeyboard } from '@/components/ui/useRevealAboveKeyboard';
+import { spokenAsLabel } from '@/components/ui/web-semantics';
 import {
   ActivityIcon,
   CalendarDaysIcon,
@@ -163,7 +164,12 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
               className="min-h-[88px] py-3"
               textAlignVertical="top"
             />
-            <Text variant="caption" className="text-right">
+            <Text
+              variant="caption"
+              className="text-right"
+              {...spokenAsLabel()}
+              accessibilityLabel={`${form.note.length} de ${NOTE_MAX_LENGTH} caracteres`}
+            >
               {form.note.length}/{NOTE_MAX_LENGTH}
             </Text>
           </View>

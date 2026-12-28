@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import { ClockIcon, HeartPulseIcon } from '@/components/ui/icons';
+import { spokenAsLabel } from '@/components/ui/web-semantics';
 import { classifyBloodPressure } from '@/domain/bp-classification';
 import type { ReadingListItem } from '@/features/readings/useReadings';
 import { formatDayAndTime } from '@/lib/datetime';
@@ -59,6 +60,7 @@ function LastReadingContent({ reading, mutedColor }: LastReadingContentProps) {
   return (
     <View
       accessible
+      {...spokenAsLabel()}
       accessibilityLabel={`Última medição: ${reading.systolic} por ${reading.diastolic} milímetros de mercúrio${pulsePhrase}, ${CATEGORY_LABEL[category].toLowerCase()}, ${formatDayAndTime(reading.measuredAt)}${pendingPhrase}`}
       className="gap-2.5"
     >

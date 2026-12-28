@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
+import { spokenAsLabel } from '@/components/ui/web-semantics';
 import type { BpCategory } from '@/domain/bp-classification';
 import { categoryColors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
@@ -46,6 +47,7 @@ export function BpCategoryBadge({ category, size = 'md' }: BpCategoryBadgeProps)
     <View
       className={['flex-row items-center self-start rounded-full border', SIZE_CLASSNAME[size]].join(' ')}
       style={{ backgroundColor: palette.tint, borderColor: palette.border }}
+      {...spokenAsLabel()}
       accessibilityLabel={`Categoria: ${CATEGORY_LABEL[category]}`}
     >
       <View

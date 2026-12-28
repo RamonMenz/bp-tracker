@@ -144,7 +144,7 @@ const ORDERED_CATEGORIES = Object.keys(CATEGORY_LABEL) as BpCategory[];
 
 /** Regra de desempate documentada em `classifyBloodPressure` — o exemplo é o mesmo de lá. */
 const OVERLAP_NOTE =
-  'Quando os dois valores caem em faixas diferentes, vale sempre a mais alta: 120/80 é Estágio 1 ' +
+  'Quando os dois valores caem em faixas diferentes, vale sempre a mais alta: 120 por 80 é Estágio 1 ' +
   'pela diastólica, não Elevada pela sistólica.';
 
 const ACTIVE_DOT_HEIGHT = 10;

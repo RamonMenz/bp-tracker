@@ -90,6 +90,19 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.equal(isCut, false, 'a observação não pode ser cortada');
     }, { viewport: { width: 360, height: 740 } }));
 
+  test('O leitor de tela recebe "118 por 76", e não "118/76"', () =>
+    withSignedInPage('fala', async ({ page }) => {
+      const spoken = name => page.getByRole('img', { name }).filter({ visible: true }).first().waitFor();
+      await saveReading(page, 118, 76);
+      await spoken(/^Última medição: 118 por 76 milímetros de mercúrio, normal/);
+      await spoken(/^Hoje: 1 de 3 medições\. Últimos 7 dias: 1 medição/);
+      await button(page, 'Pulso e observação').click();
+      await spoken('0 de 280 caracteres');
+
+      await openTab(page, 'Histórico');
+      await spoken('Média dos últimos 7 dias: 118 por 76 milímetros de mercúrio, 1 medição');
+    }));
+
   test('Depois das boas-vindas há uma só tela Registrar e Voltar não as reabre', () =>
     withSignedInPage('boas-vindas', async ({ page }) => {
       // Reabertas por Ajustes, a saída também volta à tela que já estava montada.
@@ -323,6 +336,22 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.equal(pdf.match(/<<\/S \/TH /g)?.length, 6);
       assert.equal(pdf.match(/<<\/S \/TD /g)?.length, 6);
     }));
+
+  for (const [width, height] of [[1280, 800], [320, 640]]) {
+    test(`A instrução da câmera não cobre a guia em ${width}×${height}`, () =>
+      withSignedInPage(`guia-${width}`, async ({ page }) => {
+        await fakeCamera(page);
+        await button(page, 'Registrar por fotografia').click();
+        await button(page, 'Abrir câmera').click();
+        await button(page, 'Capturar').waitFor();
+        const box = selector => page.locator(selector).filter({ visible: true }).last().boundingBox();
+        // A imagem só chega ao tamanho final depois de a câmera informar a proporção dela.
+        await waitUntil(async () => {
+          const [hint, guide] = [await box('.aferi-cam-hint'), await box('.aferi-cam-viewer [aria-hidden="true"]')];
+          return hint.y + hint.height <= guide.y;
+        }, 'instrução acima da guia', 5000);
+      }, { viewport: { width, height } }));
+  }
 
   test('Se o servidor se cala com o app aberto, CSV e PDF saem com a cópia do aparelho e avisam', () =>
     withSignedInPage('servidor-calado', async ({ context, page, uid }) => {

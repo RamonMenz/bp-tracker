@@ -4,6 +4,7 @@ import { Card } from '@/components/ui/Card';
 import { SectionHeader } from '@/components/ui/SectionHeader';
 import { Text } from '@/components/ui/Text';
 import { CalendarDaysIcon } from '@/components/ui/icons';
+import { spokenAsLabel } from '@/components/ui/web-semantics';
 import { MEASUREMENTS_PER_DAY, type DailyCount } from '@/lib/daily-count';
 
 export interface DailyCountCardProps {
@@ -41,6 +42,7 @@ export function DailyCountCard({ days }: DailyCountCardProps) {
 
       <View
         accessible
+        {...spokenAsLabel()}
         accessibilityLabel={`Hoje: ${todayPhrase(today.count)}. Últimos 7 dias: ${measurements(total)}. ${spokenDays}; hoje, ${today.count}.`}
         className="gap-3"
       >

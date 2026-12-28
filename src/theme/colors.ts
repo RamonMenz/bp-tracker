@@ -80,7 +80,6 @@ export const cameraColors = {
   guide: '#FACC15',
   shutterDisabled: '#64748B',
   cancelBorder: 'rgba(255,255,255,0.6)',
-  hintBg: 'rgba(15,23,42,0.85)',
   guideInset: 'rgba(15,23,42,0.9)',
 } as const;
 
