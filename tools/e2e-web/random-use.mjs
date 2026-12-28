@@ -1,11 +1,11 @@
 // Uso ao acaso do app Web real: salva, mede de novo, corrige, exclui, perde a rede, recarrega no meio, usa
-// uma segunda aba e sai da conta. No fim, com rede, o servidor e o Histórico têm de mostrar exatamente o
+// uma segunda aba, sai da conta e deixa outra pessoa usar o mesmo navegador. No fim, com rede, o servidor e o Histórico têm de mostrar exatamente o
 // que a tela disse que guardou. Fora do CI; ver README.md. USO_RODADAS, USO_SEMENTE e USO_PARALELO
 // ampliam a busca ou repetem uma falha.
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
-import { button, listDocuments, openTab, startApp, stopApp, waitUntil, withSignedInPage } from './harness.mjs';
+import { button, findUid, listDocuments, openTab, startApp, stopApp, waitUntil, withSignedInPage } from './harness.mjs';
 
 const RUNS = Number(process.env.USO_RODADAS ?? 8);
 const FIRST_SEED = Number(process.env.USO_SEMENTE ?? 1);
@@ -48,8 +48,12 @@ async function runScenario(seed) {
   };
 
   try {
-    await withSignedInPage(`uso-${seed}`, async ({ context, page: first, uid }) => {
+    await withSignedInPage(`uso-${seed}`, async ({ context, page: first, uid, account }) => {
       const pages = [first];
+      /** Outra conta, no mesmo navegador: também não pode perder nada, nem mesmo o que mediu sem rede. */
+      const visitor = { sub: `e2e-visita-${seed}`, email: `visita-${seed}@example.com`, name: 'Conta visita' };
+      const visitorLabels = [];
+      let hasVisited = false;
       const errors = [];
       let isOffline = false;
       /** Sem rede: conexões abertas caem e as novas aos emuladores falham, também depois de recarregar. */
@@ -171,34 +175,64 @@ async function runScenario(seed) {
         version.isTold = true;
       };
 
-      const signOutAndIn = async page => {
-        if (pages.length > 1) return;
+      const signOut = async page => {
         await goTo(page, 'Ajustes');
-        note('sai e entra de novo');
         await page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true }).click();
         const anyway = button(page, 'Sair mesmo assim');
-        const entry = button(page, 'Entrar com Google');
-        await anyway.or(entry).first().waitFor();
-        if (await anyway.count() > 0) await anyway.click();
-        await entry.waitFor();
+        await anyway.or(button(page, 'Entrar com Google')).first().waitFor();
+        if (await anyway.count() > 0) {
+          note('sai mesmo assim');
+          await anyway.click();
+        }
+        for (const open of pages) await button(open, 'Entrar com Google').waitFor();
+      };
+      const signIn = async (page, who) => {
         if (isOffline) await setOffline(false);
-        await entry.click();
-        await button(page, 'Salvar medição').waitFor();
+        await page.evaluate(value => { globalThis.__aferiE2EAccount = value; }, who);
+        await button(page, 'Entrar com Google').click();
+        if (who === visitor && !hasVisited) {
+          await page.getByRole('checkbox').click();
+          await button(page, 'Continuar').click();
+          hasVisited = true;
+        }
+        for (const open of pages) await button(open, 'Salvar medição').waitFor();
+      };
+      const visit = async page => {
+        note('outra conta entra');
+        await signIn(page, visitor);
+        const pair = nextPair();
+        const label = `${pair.systolic} por ${pair.diastolic}`;
+        if (random.next() < 0.6) await setOffline(true);
+        await visibleField(page, 'Sistólica').fill(String(pair.systolic));
+        await visibleField(page, 'Diastólica').fill(String(pair.diastolic));
+        note(`outra conta salva ${label}${isOffline ? ' sem rede' : ''}`);
+        await button(page, 'Salvar medição').click();
+        await button(page, 'Não, obrigado').click();
+        visitorLabels.push(label);
+        await signOut(page);
+      };
+      const signOutAndIn = async page => {
+        note('sai');
+        await signOut(page);
+        const again = random.pick(pages);
+        if (random.next() < 0.5) await visit(again);
+        note('entra de novo');
+        await signIn(again, account);
       };
 
       for (let step = 0; step < STEPS; step += 1) {
         const page = random.pick(pages);
         const dice = random.next();
-        if (dice < 0.36) await save(page);
-        else if (dice < 0.6) await edit(page);
-        else if (dice < 0.7) await remove(page);
-        else if (dice < 0.82) {
+        if (dice < 0.34) await save(page);
+        else if (dice < 0.56) await edit(page);
+        else if (dice < 0.65) await remove(page);
+        else if (dice < 0.76) {
           note(isOffline ? 'rede volta' : 'rede cai');
           await setOffline(!isOffline);
-        } else if (dice < 0.9) {
+        } else if (dice < 0.84) {
           note(isOffline ? 'recarrega sem rede' : 'recarrega');
           await reload(page);
-        } else if (dice < 0.96 && pages.length === 1 && !isOffline) {
+        } else if (dice < 0.9 && pages.length === 1 && !isOffline) {
           note('abre uma segunda aba');
           const second = await context.newPage();
           second.on('pageerror', error => errors.push(error.message));
@@ -259,6 +293,16 @@ async function runScenario(seed) {
       }
       if (new Set(server).size !== server.length) problems.push('medição repetida no servidor');
       server.filter(label => !expected.has(label)).forEach(label => problems.push(`${label}: ninguém salvou`));
+      if (visitorLabels.length > 0) {
+        // Com tudo de novo em dia, a outra conta volta: é quando sobe o que ela mediu sem rede.
+        note('outra conta volta');
+        await signOut(pages[0]);
+        await signIn(pages[0], visitor);
+        const visitorUid = await findUid(visitor.email);
+        const wanted = JSON.stringify([...visitorLabels].sort());
+        await waitUntil(async () => JSON.stringify(await serverLabels(visitorUid)) === wanted, 'as medições da outra conta', SETTLE_MS)
+          .catch(async () => problems.push(`outra conta: o servidor tem ${await serverLabels(visitorUid)}, e deveria ter ${wanted}`));
+      }
       assert.deepEqual([...new Set(problems)], []);
     });
     return null;
