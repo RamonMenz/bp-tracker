@@ -15,6 +15,8 @@ export interface ReportReviewPanelProps {
   isPreparing: boolean;
   error: string | null;
   onSave: () => void;
+  /** Web, só com `review.canShare`: folha de compartilhamento do aparelho. */
+  onShare?: () => void;
   onRetry: () => void;
   onChangePeriod: () => void;
   onCancel: () => void;
@@ -35,6 +37,7 @@ export function ReportReviewPanel({
   isPreparing,
   error,
   onSave,
+  onShare,
   onRetry,
   onChangePeriod,
   onCancel,
@@ -109,7 +112,7 @@ export function ReportReviewPanel({
       )}
 
       <Text variant="caption">
-        {isShare
+        {isShare || review.canShare
           ? 'O PDF foi preparado neste aparelho. Ao salvar ou compartilhar, o destino escolhido pode manter uma cópia fora do controle do Aferi.'
           : 'O PDF foi preparado neste aparelho. Ao salvar, a cópia fica no destino que você escolher, fora do controle do Aferi.'}
       </Text>
@@ -122,6 +125,14 @@ export function ReportReviewPanel({
           onPress={onSave}
           disabled={isPreparing}
         />
+        {review.canShare && onShare ? (
+          <Button
+            label={isPartial ? 'Compartilhar recorte parcial' : 'Compartilhar PDF'}
+            variant="secondary"
+            onPress={onShare}
+            disabled={isPreparing}
+          />
+        ) : null}
         {isPartial ? (
           <Button label="Tentar novamente" variant="secondary" onPress={onRetry} loading={isPreparing} />
         ) : null}

@@ -26,6 +26,7 @@ export interface ExportPdfDialogProps {
   error: string | null;
   onPrepare: (request: ReportPeriodRequest) => void;
   onSave: () => void;
+  onShare?: () => void;
   onRetry: () => void;
   onChangePeriod: () => void;
   /** Fecha o diálogo; durante a preparação ou revisão, também as descarta (quem monta decide). */
@@ -79,6 +80,7 @@ export function ExportPdfDialog({
   error,
   onPrepare,
   onSave,
+  onShare,
   onRetry,
   onChangePeriod,
   onCancel,
@@ -123,6 +125,7 @@ export function ExportPdfDialog({
                 isPreparing={isGenerating}
                 error={error}
                 onSave={onSave}
+                onShare={onShare}
                 onRetry={onRetry}
                 onChangePeriod={onChangePeriod}
                 onCancel={onCancel}

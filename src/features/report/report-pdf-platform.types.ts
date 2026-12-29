@@ -61,6 +61,13 @@ export interface ReportPdfPlatform {
    * prova envio nem que o app de destino terminou de ler o arquivo.
    */
   deliver: (fileName: string, pdf: ReportPdfArtifact) => void | Promise<void>;
+  /** Só na Web, onde "Salvar PDF" é download: se este navegador também consegue compartilhar este arquivo. */
+  canShare?: (fileName: string, pdf: ReportPdfArtifact) => boolean;
+  /**
+   * Abre a folha de compartilhamento do aparelho. Só pode ser chamada no próprio toque da pessoa. Desistir
+   * no meio não é erro: a Promise termina normalmente.
+   */
+  share?: (fileName: string, pdf: ReportPdfArtifact) => Promise<void>;
   /**
    * Prévia local (sem upload, sem impressão). No Android não há prévia embutida: a `url` é vazia e
    * `release` é a limpeza do arquivo temporário.

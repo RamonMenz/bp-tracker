@@ -124,6 +124,7 @@ export default function HistoryScreen() {
     prepareReport,
     retry: retryReport,
     saveReport,
+    shareReport,
     changePeriod: changeReportPeriod,
     cancel: cancelReport,
   } = useReportPdf();
@@ -389,6 +390,7 @@ export default function HistoryScreen() {
         onPrepare={(request) => void prepareReport(request)}
         onRetry={() => void retryReport()}
         onChangePeriod={changeReportPeriod}
+        onShare={() => void shareReport()}
         onSave={() => {
           if (saveReport()) {
             setIsReportDialogOpen(false);

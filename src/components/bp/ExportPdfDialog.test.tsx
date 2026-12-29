@@ -258,3 +258,26 @@ describe('ExportPdfDialog — Android (deliveryMode "share")', () => {
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('compartilhar pela Web', () => {
+  const onShare = jest.fn();
+
+  it('aparece ao lado de salvar onde o navegador sabe compartilhar, e avisa sobre a cópia', async () => {
+    await renderDialog({ stage: 'review', review: { ...REVIEW, canShare: true }, onShare });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Compartilhar PDF' }));
+    expect(onShare).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole('button', { name: 'Salvar PDF' })).toBeTruthy();
+    expect(screen.getByText(/Ao salvar ou compartilhar, o destino escolhido pode manter uma cópia/)).toBeTruthy();
+  });
+
+  it('com cobertura não confirmada, diz que o recorte é parcial', async () => {
+    await renderDialog({ stage: 'review', review: { ...PARTIAL_REVIEW, canShare: true }, onShare });
+    expect(screen.getByRole('button', { name: 'Compartilhar recorte parcial' })).toBeTruthy();
+  });
+
+  it('nos outros navegadores, só existe salvar', async () => {
+    await renderDialog({ stage: 'review', review: { ...REVIEW, canShare: false }, onShare });
+    expect(screen.queryByRole('button', { name: /^Compartilhar/ })).toBeNull();
+  });
+});

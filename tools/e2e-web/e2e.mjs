@@ -334,6 +334,39 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await visible(page, '118/76');
     }));
 
+  test('Onde o navegador sabe compartilhar, o relatório vai inteiro e a revisão continua aberta', () =>
+    withSignedInPage('pdf-compartilhar', async ({ page }) => {
+      // A folha de compartilhamento é do aparelho: aqui só se confere o que o app entrega a ela, no próprio toque.
+      await page.evaluate(() => {
+        globalThis.__shared = [];
+        Navigator.prototype.canShare = ({ files }) => files?.[0]?.type === 'application/pdf';
+        Navigator.prototype.share = async data => {
+          const [file] = data.files;
+          const isInTouch = navigator.userActivation?.isActive ?? true;
+          globalThis.__shared.push({ keys: Object.keys(data), name: file.name, start: await file.slice(0, 5).text(), size: file.size, isInTouch });
+          if (globalThis.__shared.length === 1) throw new DOMException('desistiu', 'AbortError');
+        };
+      });
+      await saveReading(page, 118, 76);
+      await openTab(page, 'Histórico');
+      await button(page, 'Gerar relatório PDF').click();
+      await button(page, 'Preparar relatório').click();
+      await page.getByText('Revisar relatório').waitFor({ timeout: 25_000 });
+      for (const count of [1, 2]) {
+        await button(page, 'Compartilhar PDF').click();
+        await waitUntil(() => page.evaluate(wanted => globalThis.__shared.length === wanted, count), `compartilhamento ${count}`);
+      }
+      for (const shared of await page.evaluate(() => globalThis.__shared)) {
+        assert.deepEqual(shared.keys, ['files']);
+        assert.match(shared.name, /^aferi-relatorio-.*\.pdf$/);
+        assert.equal(shared.start, '%PDF-');
+        assert.ok(shared.size > 5000, 'o arquivo inteiro');
+        assert.equal(shared.isInTouch, true, 'fora do toque, o navegador recusaria');
+      }
+      assert.equal(await page.getByRole('alert').filter({ hasText: /compartilhar/ }).count(), 0, 'desistir não é erro');
+      await Promise.all([page.waitForEvent('download'), button(page, 'Salvar PDF').click()]);
+    }));
+
   test('O PDF baixado traz a estrutura que o leitor de tela usa', () =>
     withSignedInPage('pdf-marcado', async ({ page }) => {
       await saveReading(page, 118, 76);
@@ -1013,6 +1046,26 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       const trash = await button(page, /^Excluir medição/).boundingBox();
       assert.ok(row.x >= 323 && trash.x + trash.width <= 1043, `linha de ${row.x} a ${trash.x + trash.width}`);
     }, { viewport: { width: 1366, height: 768 } }));
+
+  test('O tema escolhido em Ajustes vale também para o que o navegador desenha', () =>
+    withSignedInPage('tema-da-pagina', async ({ page }) => {
+      // Bordas da tela no iPhone e barras de rolagem: antes seguiam sempre o tema do sistema.
+      const pageTheme = () => page.evaluate(() =>
+        `${getComputedStyle(document.documentElement).colorScheme} ${getComputedStyle(document.body).backgroundColor}`);
+      const isThemed = wanted => waitUntil(async () => (await pageTheme()) === wanted, `página em ${wanted}`);
+      const [light, dark] = ['light rgb(248, 250, 252)', 'dark rgb(11, 18, 32)'];
+      await isThemed(light);
+      await openTab(page, 'Ajustes');
+      await page.getByRole('radio', { name: 'Escuro' }).filter({ visible: true }).click();
+      await isThemed(dark);
+      await page.reload();
+      await isThemed(dark);
+      await page.getByRole('radio', { name: 'Claro' }).filter({ visible: true }).click();
+      await isThemed(light);
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.waitForTimeout(300);
+      assert.equal(await pageTheme(), light, 'com o tema escolhido, o do sistema não muda a página');
+    }, { colorScheme: 'light' }));
 
   test('No alto contraste do sistema, o botão Salvar e a legenda do gráfico não perdem as cores', () =>
     withSignedInPage('alto-contraste', async ({ page }) => {

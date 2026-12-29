@@ -22,6 +22,8 @@ export interface ReportReview {
   isCoverageConfirmed: boolean;
   coverageStatement: string;
   warnings: string[];
+  /** Web: o navegador também sabe compartilhar este arquivo, além de baixá-lo. */
+  canShare?: boolean;
 }
 
 export type ReportStage = 'idle' | 'preparing' | 'review';
@@ -45,6 +47,8 @@ export interface UseReportPdfResult {
    * aparece depois em `error`, com o diálogo já fechado.
    */
   saveReport: () => boolean;
+  /** Compartilha o PDF revisado (só com `review.canShare`). A revisão continua aberta, para ainda poder salvar. */
+  shareReport: () => Promise<void>;
   /** Descarta a revisão e volta à escolha do período, mantendo a escolha anterior no diálogo. */
   changePeriod: () => void;
   /** Descarta qualquer preparação ou revisão; resultados tardios são ignorados. */
@@ -59,6 +63,7 @@ const EMPTY_UNCONFIRMED_MESSAGE =
 const GENERIC_MESSAGE = 'Não foi possível gerar o relatório. Tente novamente.';
 const DOWNLOAD_MESSAGE = 'Não foi possível baixar o relatório. Tente novamente.';
 const SHARE_MESSAGE = 'Não foi possível abrir o compartilhamento do relatório. Gere o relatório novamente.';
+const WEB_SHARE_MESSAGE = 'Não foi possível compartilhar o relatório. Use “Salvar PDF” e envie o arquivo salvo.';
 const TIMEOUT_MESSAGE =
   'A preparação do relatório demorou demais. Verifique sua conexão ou escolha um período menor e tente novamente.';
 
@@ -158,6 +163,7 @@ export function useReportPdf(): UseReportPdfResult {
 
   const generationRef = useRef(0);
   const inFlightRef = useRef(false);
+  const isSharingRef = useRef(false);
   const uidRef = useRef(uid);
   const lastRequestRef = useRef<ReportPeriodRequest | null>(null);
   const pdfRef = useRef<ReportPdfArtifact | null>(null);
@@ -291,6 +297,7 @@ export function useReportPdf(): UseReportPdfResult {
           isCoverageConfirmed: model.coverage.isConfirmed && model.warnings.length === 0,
           coverageStatement: model.coverage.statement,
           warnings: model.warnings,
+          canShare: reportPdfPlatform.canShare?.(model.fileName, pdf) ?? false,
         },
       };
       return true;
@@ -372,6 +379,32 @@ export function useReportPdf(): UseReportPdfResult {
     return true;
   }
 
+  async function shareReport(): Promise<void> {
+    const pdf = pdfRef.current;
+    const review = state.owner === uid ? state.review : null;
+
+    // Com a folha aberta, um segundo toque seria recusado pelo navegador como se fosse uma falha.
+    if (pdf === null || review === null || !reportPdfPlatform.share || isSharingRef.current) {
+      return;
+    }
+
+    isSharingRef.current = true;
+    let error: string | null = null;
+
+    try {
+      await reportPdfPlatform.share(review.fileName, pdf);
+    } catch {
+      // Sem a exceção do navegador, como em `saveReport`.
+      logError('report.share', new Error('report-deliver-failed'), { uid });
+      error = WEB_SHARE_MESSAGE;
+    } finally {
+      isSharingRef.current = false;
+    }
+
+    // A folha pode fechar depois de outra revisão, outra conta ou o diálogo fechado: aí não há o que avisar.
+    setState((previous) => (previous.review === review ? { ...previous, error } : previous));
+  }
+
   function reset(): void {
     generationRef.current += 1;
     inFlightRef.current = false;
@@ -391,6 +424,7 @@ export function useReportPdf(): UseReportPdfResult {
     prepareReport,
     retry,
     saveReport,
+    shareReport,
     changePeriod: reset,
     cancel: reset,
   };

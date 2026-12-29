@@ -79,6 +79,7 @@ const reportPdf: UseReportPdfResult = {
   prepareReport: jest.fn(),
   retry: jest.fn(),
   saveReport: jest.fn(),
+  shareReport: jest.fn(),
   changePeriod: jest.fn(),
   cancel: jest.fn(),
 };
