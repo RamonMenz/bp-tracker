@@ -13,7 +13,7 @@ import {
   visible, waitUntil, withEmptyContext, withSignedInPage,
 } from './harness.mjs';
 
-const PENDING = 'Pendente de sincronização';
+const PENDING = /^Pendente$/;
 const rows = page => page.getByRole('button', { name: /^\d+ por \d+/ }).filter({ visible: true });
 
 async function saveReading(page, systolic, diastolic) {
@@ -668,7 +668,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await page.getByLabel('Sistólica', { exact: true }).filter({ visible: true }).fill('119');
       await button(page, 'Salvar alterações').click();
 
-      const pending = page.getByText('Pendente', { exact: true }).filter({ visible: true });
+      const pending = page.getByText(PENDING).filter({ visible: true });
       await pending.scrollIntoViewIfNeeded();
       const heightOf = async () => (await rows(page).first().boundingBox()).height;
       const pendingHeight = await heightOf();
