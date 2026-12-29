@@ -99,8 +99,8 @@ describe('SecondMeasurementDialog — validação bloqueia o salvar', () => {
 
     await leave();
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Informe um valor entre 50 e 300.');
-    expect(screen.getByLabelText('Sistólica').props.accessibilityHint).toBe('Informe um valor entre 50 e 300.');
+    expect(screen.getByRole('alert')).toHaveTextContent('Use 3 dígitos, como 120.');
+    expect(screen.getByLabelText('Sistólica').props.accessibilityHint).toBe('Use 3 dígitos, como 120.');
   });
 
   it.each([[29, 1], [30, 0]])('Android %s: parado com o número pela metade, sem o aviso de que o teclado fechou', async (version, alerts) => {

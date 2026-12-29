@@ -12,7 +12,7 @@ import { auth } from '@/services/firebase';
 import { clearLocalDatabase } from '@/services/firebase/local-database';
 
 import { accountDeletionExists, userProfileExists, writeUserProfile } from './auth.repo';
-import { deleteAccount, hasPendingAccountDeletion } from './deleteAccount';
+import { deleteAccount, finishDeletionDoneElsewhere, hasPendingAccountDeletion } from './deleteAccount';
 import { ensureUserProfile } from './ensureUserProfile';
 import { reauthenticateWithGoogle } from './reauthenticateWithGoogle';
 
@@ -395,4 +395,41 @@ it('pede novo login se a sessão expirar depois de confirmar a limpeza', async (
     status: 'failed', message: 'Sessão expirada. Faça login novamente.', canResume: true,
   });
   await expect(hasPendingAccountDeletion(UID)).resolves.toBe(true);
+});
+
+describe('exclusão concluída em outro aparelho', () => {
+  const signedIn = (reload: () => Promise<void>) => { mockAuth.currentUser = { uid: UID, reload } as unknown as User; };
+  const outbox = `@aferi/reading-outbox/${UID}/m1`;
+  beforeEach(async () => { await AsyncStorage.setItem(outbox, '{}'); });
+
+  test('a conta de acesso não existe mais: apaga o que ficou neste aparelho', async () => {
+    await historyCopyStorage!.write(UID, 'medicoes');
+    signedIn(async () => {
+      mockAuth.currentUser = null;
+      throw Object.assign(new Error('SENTINELA'), { code: 'auth/user-token-expired' });
+    });
+
+    expect(await finishDeletionDoneElsewhere(UID)).toBe(true);
+    expect(await AsyncStorage.getItem(outbox)).toBeNull();
+    expect(await historyCopyStorage!.owners()).toEqual([]);
+    expect(clearLocalDatabase).toHaveBeenCalledWith(UID);
+    expect(mockDeleteUser).not.toHaveBeenCalled();
+  });
+
+  test.each([
+    ['a conta ainda existe', async () => undefined],
+    ['sem internet', async () => { throw { code: 'auth/network-request-failed' }; }],
+  ])('%s: nada é apagado', async (_name, reload) => {
+    signedIn(reload);
+    expect(await finishDeletionDoneElsewhere(UID)).toBe(false);
+    expect(await AsyncStorage.getItem(outbox)).toBe('{}');
+    expect(clearLocalDatabase).not.toHaveBeenCalled();
+  });
+
+  test('uma falha ao limpar não impede o resto', async () => {
+    signedIn(async () => { throw { code: 'auth/user-token-expired' }; });
+    jest.mocked(clearLocalDatabase).mockRejectedValueOnce(new Error('bloqueado'));
+    expect(await finishDeletionDoneElsewhere(UID)).toBe(true);
+    expect(await AsyncStorage.getItem(outbox)).toBeNull();
+  });
 });

@@ -40,6 +40,12 @@ test('update preserva source existente por omissão, createdAt e detalhes da ses
   expect(mockUpdate.mock.calls[0][1]).not.toHaveProperty('source');
   expect(mockUpdate.mock.calls[0][1]).not.toHaveProperty('createdAt');
 });
+test('correção só da observação não regrava os valores, que podem ter mudado em outro aparelho', async () => {
+  await updateReading('alice', 'reading-1', { ...INPUT, note: 'nova' }, jest.fn(), ['note']);
+  expect(mockUpdate).toHaveBeenCalledWith('users/alice/readings/reading-1', { note: 'nova' });
+  await updateReading('alice', 'reading-1', INPUT, jest.fn(), ['values']);
+  expect(mockUpdate).toHaveBeenLastCalledWith('users/alice/readings/reading-1', { systolic: 125, diastolic: 85, pulse: null, sessionReadings: null });
+});
 test.each(['transcript', 'audio', 'image', 'rawText', 'confidence'])('repositório recusa %s antes de chegar ao SDK', async key => {
   await expect(addReading('alice', { ...INPUT, [key]: 'SENTINELA' })).rejects.toThrow('Não foi possível salvar');
   expect(mockAdd).not.toHaveBeenCalled();

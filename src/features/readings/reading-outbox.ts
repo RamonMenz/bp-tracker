@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { logError } from '@/lib/logger';
 import type { ReadingInput } from '@/types/models';
 
-import { readingInputSchema } from './reading.schema';
+import { READING_CHANGES, readingInputSchema, type ReadingChange } from './reading.schema';
 import { readingOutboxStorage } from './reading-outbox-storage';
 
 /**
@@ -25,14 +25,17 @@ export interface ReadingOutboxStorage {
 }
 
 export type OutboxEntry =
-  /** `amended`: alterada depois de criada; se a criação já chegou ao servidor, falta a alteração. */
-  | { kind: 'create'; amended: boolean; input: ReadingInput }
-  | { kind: 'update'; input: ReadingInput }
+  /**
+   * `amended`: alterada depois de criada; se a criação já chegou ao servidor, falta a alteração.
+   * `changed` diz o que ela mudou; sem ele (cópia de versão anterior do app), vale inteira.
+   */
+  | { kind: 'create'; amended: boolean; input: ReadingInput; changed?: readonly ReadingChange[] }
+  | { kind: 'update'; input: ReadingInput; changed?: readonly ReadingChange[] }
   | { kind: 'delete' };
 
 export type OutboxWrite =
   | { kind: 'create'; input: ReadingInput }
-  | { kind: 'update'; input: ReadingInput }
+  | { kind: 'update'; input: ReadingInput; changed?: readonly ReadingChange[] }
   /** A linha some do Histórico na hora: sem a cópia, reapareceria se o app fechasse sem rede. */
   | { kind: 'delete' };
 
@@ -61,9 +64,11 @@ const storedInputSchema = z.preprocess((value) => {
   return { ...value, measuredAt: typeof value.measuredAt === 'string' ? new Date(value.measuredAt) : value.measuredAt };
 }, readingInputSchema);
 
+const storedChangesSchema = z.array(z.enum(READING_CHANGES)).optional();
+
 const entrySchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('create'), amended: z.boolean(), input: storedInputSchema }).strict(),
-  z.object({ kind: z.literal('update'), input: storedInputSchema }).strict(),
+  z.object({ kind: z.literal('create'), amended: z.boolean(), input: storedInputSchema, changed: storedChangesSchema }).strict(),
+  z.object({ kind: z.literal('update'), input: storedInputSchema, changed: storedChangesSchema }).strict(),
   z.object({ kind: z.literal('delete') }).strict(),
 ]);
 
@@ -108,11 +113,16 @@ function mergeEntry(previous: OutboxEntry | null, write: OutboxWrite): OutboxEnt
   if (write.kind === 'create') return { kind: 'create', amended: false, input: write.input };
   if (write.kind === 'delete') return { kind: 'delete' };
   if (previous?.kind === 'delete') return previous;
+  // Duas correções sem rede: a segunda partiu da primeira, e as duas ainda precisam subir.
+  const { changed: latest } = write;
+  const isFirst = previous === null || (previous.kind === 'create' && !previous.amended);
+  const earlier = isFirst ? [] : previous.changed;
+  const changed = latest && earlier && READING_CHANGES.filter((change) => latest.includes(change) || earlier.includes(change));
   if (previous?.kind === 'create') {
     // A alteração nunca reclassifica a origem da medição (mesma regra de updateReading).
-    return { kind: 'create', amended: true, input: { ...write.input, source: previous.input.source } };
+    return { kind: 'create', amended: true, input: { ...write.input, source: previous.input.source }, changed };
   }
-  return { kind: 'update', input: write.input };
+  return { kind: 'update', input: write.input, changed };
 }
 
 function claim(key: string): number {
@@ -135,7 +145,7 @@ function confirmRevision(storage: ReadingOutboxStorage, uid: string, key: string
     // Há alteração mais nova em trânsito. Se a criação já foi aceita, resta só a alteração.
     const current = await readEntry(storage, uid, key);
     if (current?.kind === 'create') {
-      await storage.setItem(key, JSON.stringify({ kind: 'update', input: current.input }));
+      await storage.setItem(key, JSON.stringify({ kind: 'update', input: current.input, changed: current.changed }));
     }
   });
 }

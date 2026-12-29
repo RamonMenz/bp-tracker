@@ -181,6 +181,7 @@ export function useSecondMeasurementFlow(): UseSecondMeasurementFlowResult {
         { systolic: firstReading.systolic, diastolic: firstReading.diastolic, pulse: firstReading.pulse },
         { systolic: second.systolic, diastolic: second.diastolic, pulse: second.pulse },
       ],
+      changed: ['values'],
     });
 
     if (success) {

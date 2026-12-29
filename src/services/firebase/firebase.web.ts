@@ -11,6 +11,7 @@ import {
   terminate,
   type Firestore,
   type FirestoreLocalCache,
+  type FirestoreSettings,
 } from 'firebase/firestore';
 import { getMessaging, isSupported, type Messaging } from 'firebase/messaging';
 
@@ -52,7 +53,11 @@ export const auth: Auth = getAuth(app);
  * propagar — igual ao `firebaseConfig` ausente logo no topo.
  */
 function createFirestore(): Firestore {
-  return initializeFirestore(app, { localCache: chooseLocalCache() });
+  // Desde o Safari 26.4 (e todo navegador de iPhone), o `fetch` em pedaços segura o fim da resposta até chegar
+  // mais alguma coisa, e o app ficava esperando (firebase-js-sdk#9789). Sem ele, o SDK usa XMLHttpRequest.
+  // A opção existe no SDK, mas não no tipo público.
+  const settings = { localCache: chooseLocalCache(), useFetchStreams: false };
+  return initializeFirestore(app, settings satisfies FirestoreSettings);
 }
 
 /**
