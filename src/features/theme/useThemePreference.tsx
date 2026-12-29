@@ -1,8 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
+import { getInitialThemePreference } from './initial-theme-preference';
 import { useApplyThemePreference } from './useApplyThemePreference';
 import {
-  DEFAULT_THEME_PREFERENCE,
   readThemePreference,
   writeThemePreference,
   type ThemePreference,
@@ -26,10 +26,9 @@ const ThemePreferenceContext = createContext<ThemePreferenceValue | null>(null);
  * É o que mantém uma fonte única para as duas trilhas de tema (classes `dark:` e `colors[scheme]`).
  */
 export function ThemePreferenceProvider({ children }: { children: ReactNode }): React.JSX.Element {
-  // Começa em 'system' (o comportamento anterior do app) e é corrigido assim que o AsyncStorage
-  // responde. Só a preferência GRAVADA vale como escolha do usuário — não há como saber qual é
-  // antes da leitura assíncrona terminar.
-  const [preference, setPreferenceState] = useState<ThemePreference>(DEFAULT_THEME_PREFERENCE);
+  // Na web já começa com a preferência gravada. No Android começa em 'system' e é corrigido assim que
+  // o AsyncStorage responde: não há como saber a escolha antes de a leitura assíncrona terminar.
+  const [preference, setPreferenceState] = useState<ThemePreference>(getInitialThemePreference);
 
   // Aplica a preferência atual no NativeWind — na primeira carga junto, não só quando o usuário
   // toca em algo. Sem isto o app abriria no tema errado até a primeira interação.
