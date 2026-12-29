@@ -338,10 +338,19 @@ jobs:
         run: npm ci
 
       - name: Instalar Playwright e o navegador
+        timeout-minutes: 10
         run: |
           set -euo pipefail
           npm install --global "playwright@$PLAYWRIGHT_VERSION"
-          playwright install --with-deps "$E2E_BROWSER"
+          # O normal é menos de um minuto e meio. Sem prazo, um servidor mudo segura a verificação até o limite do job.
+          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' |
+            sudo tee /etc/apt/apt.conf.d/99-prazo > /dev/null
+          playwright install-deps "$E2E_BROWSER"
+          for attempt in 1 2 3; do
+            if timeout --kill-after=10 120 playwright install "$E2E_BROWSER"; then break; fi
+            if [ "$attempt" = 3 ]; then echo "::error::O navegador não baixou em três tentativas."; exit 1; fi
+            echo "::warning::O download do navegador não terminou; tentando de novo."
+          done
           echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
 
       - name: Verificar
