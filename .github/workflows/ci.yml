@@ -338,14 +338,22 @@ jobs:
         run: npm ci
 
       - name: Instalar Playwright e o navegador
-        timeout-minutes: 10
+        timeout-minutes: 12
         run: |
           set -euo pipefail
           npm install --global "playwright@$PLAYWRIGHT_VERSION"
-          # O normal é menos de um minuto e meio. Sem prazo, um servidor mudo segura a verificação até o limite do job.
-          printf 'Acquire::Retries "3";\nAcquire::http::Timeout "20";\nAcquire::https::Timeout "20";\n' |
-            sudo tee /etc/apt/apt.conf.d/99-prazo > /dev/null
-          playwright install-deps "$E2E_BROWSER"
+          # O Chromium abre com o que a máquina do GitHub já traz; só o WebKit precisa de pacotes. O normal é
+          # menos de um minuto, mas o servidor de costume às vezes entrega a conta-gotas, sem nunca cair: a
+          # segunda tentativa vai a outro.
+          if [ "$E2E_BROWSER" = webkit ]; then
+            for attempt in 1 2; do
+              if sudo timeout --kill-after=10 150 env "PATH=$PATH" playwright install-deps webkit; then break; fi
+              if [ "$attempt" = 2 ]; then echo "::error::Os pacotes do WebKit não foram instalados em duas tentativas."; exit 1; fi
+              echo "::warning::A instalação dos pacotes não terminou; tentando por outro servidor."
+              sudo sed -i '/azure/d' /etc/apt/apt-mirrors.txt
+              sudo dpkg --configure -a
+            done
+          fi
           for attempt in 1 2 3; do
             if timeout --kill-after=10 120 playwright install "$E2E_BROWSER"; then break; fi
             if [ "$attempt" = 3 ]; then echo "::error::O navegador não baixou em três tentativas."; exit 1; fi
