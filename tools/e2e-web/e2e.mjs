@@ -934,6 +934,24 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
     }));
 
+  test('Por voz, um toque em Terminar fala assim que ele aparece já encerra a fala', () =>
+    withSignedInPage('voz-toque-imediato', async ({ page }) => {
+      await button(page, 'Registrar por voz').click();
+      await button(page, 'Começar a falar').waitFor();
+      // Logo que o texto muda na página, antes de qualquer outro trabalho da tela.
+      await page.evaluate(() => {
+        const observer = new MutationObserver(() => {
+          const finish = document.querySelector('[aria-label="Terminar fala"]');
+          if (!finish) return;
+          observer.disconnect();
+          finish.click();
+        });
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+      });
+      await button(page, 'Começar a falar').click();
+      await button(page, 'Confirmar e salvar medição').waitFor();
+    }));
+
   test('Pela fotografia, só com o teclado, o foco acompanha cada etapa e Esc fecha a câmera', () =>
     withSignedInPage('foto-teclado', async ({ page }) => {
       const camera = 'Câmera para fotografar o visor do aparelho';
