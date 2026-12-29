@@ -150,6 +150,7 @@ describe('useSecondMeasurementFlow', () => {
           { systolic: 120, diastolic: 80, pulse: 70 },
           { systolic: 130, diastolic: 90, pulse: 80 },
         ],
+        changed: ['values'],
       });
     });
 
