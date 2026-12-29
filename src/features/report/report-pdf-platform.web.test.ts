@@ -1,4 +1,6 @@
-import { downloadPdf, OBJECT_URL_REVOKE_DELAY_MS, openPdfPreview, reportPdfPlatform } from './report-pdf-platform.web';
+import { OBJECT_URL_REVOKE_DELAY_MS } from '@/lib/download-blob';
+
+import { downloadPdf, openPdfPreview, reportPdfPlatform } from './report-pdf-platform.web';
 
 /**
  * O ambiente do Jest não tem DOM: `document` e as funções de URL de objeto são substituídos por

@@ -20,9 +20,13 @@ const ORIGIN = `http://127.0.0.1:${PORT}`;
 const AUTH = `http://127.0.0.1:9099/identitytoolkit.googleapis.com/v1/projects/${PROJECT}`;
 export const FIRESTORE = `http://127.0.0.1:8080/v1/projects/${PROJECT}/databases/(default)/documents`;
 const TIMEOUT = 15_000;
+/** `chromium` ou `webkit`, o motor do Safari e de todo navegador de iPhone. */
+export const BROWSER = process.env.E2E_BROWSER ?? 'chromium';
 // Sonda de conectividade que o SDK do Firestore dispara quando perde a rede. É a única exceção à
 // checagem de requisições externas, e também não sai: nenhum host resolve no Chromium do teste.
 const SDK_PROBE = 'https://www.google.com/images/cleardot.gif';
+// No Safari, o Firebase Auth baixa isto ao abrir, para o login poder abrir a janela do Google no próprio clique.
+const SAFARI_LOGIN = 'https://apis.google.com/js/api.js';
 
 let output;
 let server;
@@ -65,8 +69,9 @@ const SITE_HEADERS = Object.fromEntries(vercelHeaders
   .filter(({ source }) => source === '/(.*)')
   .flatMap(({ headers }) => headers.map(({ key, value }) => [key, value])));
 
-function serveApp() {
-  server = createServer(async (request, response) => {
+/** Serve o app numa porta. O teste que derruba o servidor usa a sua: a outra é de todos. */
+export async function serveApp(port) {
+  const appServer = createServer(async (request, response) => {
     const pathname = decodeURIComponent(new URL(request.url ?? '/', ORIGIN).pathname);
     // Como o rewrite do vercel.json: rota do app sem extensão devolve o index.html.
     const file = path.join(output, path.extname(pathname) ? pathname : 'index.html');
@@ -79,10 +84,17 @@ function serveApp() {
       response.writeHead(404).end();
     }
   });
-  return new Promise((resolve, reject) => {
-    server.once('error', reject);
-    server.listen(PORT, '127.0.0.1', resolve);
+  await new Promise((resolve, reject) => {
+    appServer.once('error', reject);
+    appServer.listen(port, '127.0.0.1', resolve);
   });
+  return {
+    origin: `http://127.0.0.1:${port}`,
+    stop: () => {
+      appServer.close();
+      appServer.closeAllConnections();
+    },
+  };
 }
 
 // ---------- Emuladores (acesso administrativo, ignora as rules) ----------
@@ -124,13 +136,23 @@ export const openTab = (page, name) => page.getByRole('tab', { name }).click();
 // Conta também cópias escondidas (display: none), por isso não usa getByRole.
 export const registerForms = page => page.getByLabel('Sistólica', { exact: true });
 
+/** Guarda em `errors` as exceções do app nesta aba. */
+export function collectPageErrors(page, errors) {
+  page.on('pageerror', error => {
+    // O WebKit também anuncia assim cada conexão cortada, ao recarregar ou sem rede: não é exceção do app.
+    if (BROWSER !== 'webkit' || !error.message.endsWith('due to access control checks.')) errors.push(error.message);
+  });
+}
+
 /**
  * Abre um perfil de navegador novo, entra com uma conta sintética e passa por aceite e boas-vindas.
- * `contextOptions` troca opções do contexto do Playwright, como o viewport.
+ * `contextOptions` troca opções do contexto do Playwright, como o viewport. `origin` é para quem serve o próprio app.
+ * No WebKit do Playwright, `route` não corta os pedidos de uma página com service worker, que o app liga 10 s depois
+ * de abrir: ele fica de fora, menos nos testes que o pedem com `serviceWorkers: 'allow'`.
  */
-export async function withSignedInPage(name, run, contextOptions = {}) {
+export async function withSignedInPage(name, run, { origin = ORIGIN, ...contextOptions } = {}) {
   const account = { sub: `e2e-${name}`, email: `${name}@example.com`, name: `Conta ${name}` };
-  const context = await browser.newContext({ viewport: { width: 412, height: 915 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', ...contextOptions });
+  const context = await browser.newContext({ viewport: { width: 412, height: 915 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', serviceWorkers: BROWSER === 'webkit' ? 'block' : 'allow', ...contextOptions });
   try {
     context.setDefaultTimeout(TIMEOUT);
     const external = [];
@@ -138,14 +160,15 @@ export async function withSignedInPage(name, run, contextOptions = {}) {
     context.on('request', request => {
       const url = new URL(request.url());
       const address = url.origin + url.pathname;
-      if (/^(https?|wss?):$/.test(url.protocol) && url.hostname !== '127.0.0.1' && address !== SDK_PROBE) external.push(address);
+      if (/^(https?|wss?):$/.test(url.protocol) && url.hostname !== '127.0.0.1' && address !== SDK_PROBE
+        && !(BROWSER === 'webkit' && address === SAFARI_LOGIN)) external.push(address);
     });
     await context.addInitScript(value => { globalThis.__aferiE2EAccount = value; }, account);
     await context.addInitScript(fakeVoice);
     const page = await context.newPage();
-    page.on('pageerror', error => errors.push(error.message));
+    collectPageErrors(page, errors);
 
-    await page.goto(ORIGIN);
+    await page.goto(origin);
     await button(page, 'Entrar com Google').click();
     await page.getByRole('checkbox').click();
     await button(page, 'Continuar').click();
@@ -202,7 +225,8 @@ function fakeVoice() {
 
 /** Câmera SIMULADA por um canvas escuro e uniforme, como lente coberta. `torch` simula a luz de apoio. */
 export const fakeCamera = (page, { torch = false } = {}) => page.evaluate(hasTorch => {
-  navigator.mediaDevices.getUserMedia = async () => {
+  // No protótipo: o WebKit descarta e recria `navigator.mediaDevices`, e a troca se perderia com ele.
+  MediaDevices.prototype.getUserMedia = async () => {
     const canvas = document.createElement('canvas');
     canvas.width = 1280;
     canvas.height = 720;
@@ -223,17 +247,18 @@ export async function startApp() {
   assert.equal(process.env.FIREBASE_AUTH_EMULATOR_HOST, '127.0.0.1:9099', 'rode pelo script npm, que sobe os emuladores');
   output = mkdtempSync(path.join(tmpdir(), 'aferi-e2e-web-'));
   exportApp();
-  await serveApp();
-  const { chromium } = require('playwright');
-  browser = await chromium.launch({
-    executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH,
-    // Segunda barreira: nenhum nome de host resolve, nem para requisições fora da página.
-    args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'],
+  server = await serveApp(PORT);
+  browser = await require('playwright')[BROWSER].launch({
+    executablePath: process.env.E2E_BROWSER_EXECUTABLE_PATH ?? (BROWSER === 'chromium' ? process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH : undefined),
+    // Segunda barreira: nada fora de 127.0.0.1 é alcançado, nem por requisições fora da página.
+    ...(BROWSER === 'chromium'
+      ? { args: ['--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'] }
+      : { proxy: { server: 'http://127.0.0.1:9', bypass: '127.0.0.1' } }),
   });
 }
 
 export async function stopApp() {
   await browser?.close();
-  server?.close();
+  server?.stop();
   if (output) rmSync(output, { recursive: true, force: true });
 }

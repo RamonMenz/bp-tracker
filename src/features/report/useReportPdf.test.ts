@@ -8,6 +8,7 @@ import {
   ReadingsQueryError,
   updateReading,
 } from '@/features/readings/readings.repo';
+import { OBJECT_URL_REVOKE_DELAY_MS } from '@/lib/download-blob';
 import { logError } from '@/lib/logger';
 import {
   buildReportModel,
@@ -26,7 +27,7 @@ import { reportPdfPipeline } from './report-pdf-pipeline';
 import { reportPdfPlatform } from './report-pdf-platform';
 import type { ReportPdfPipeline } from './report-pdf-platform.types';
 // eslint-disable-next-line import/no-duplicates
-import { OBJECT_URL_REVOKE_DELAY_MS, openPdfPreview } from './report-pdf-platform.web';
+import { openPdfPreview } from './report-pdf-platform.web';
 import { REPORT_PREPARATION_TIMEOUT_MS, useReportPdf } from './useReportPdf';
 
 jest.mock('@/features/auth/useSession', () => ({ useSession: jest.fn() }));
