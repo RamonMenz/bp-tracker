@@ -910,6 +910,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await waitForFocus(page, 'Registrar por fotografia');
       await pressByKeyboard(page, 'Abrir câmera');
       await waitForFocus(page, camera);
+      // Fechada antes de a câmera responder, ela só pode ser reaberta depois da resposta.
+      await button(page, 'Capturar').waitFor();
       await page.keyboard.press('Escape');
       await waitForFocus(page, 'Registrar por fotografia');
 
