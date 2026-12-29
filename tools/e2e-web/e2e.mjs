@@ -1067,6 +1067,35 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.equal(await pageTheme(), light, 'com o tema escolhido, o do sistema não muda a página');
     }, { colorScheme: 'light' }));
 
+  for (const [chosen, system] of [['Escuro', 'light'], ['Claro', 'dark']]) {
+    test(`Com ${chosen} em Ajustes e o contrário no sistema, abrir o app não pisca na outra cor`, () =>
+      withSignedInPage(`abertura-${system}`, async ({ page }) => {
+        await openTab(page, 'Ajustes');
+        await page.getByRole('radio', { name: chosen }).filter({ visible: true }).click();
+        await waitUntil(() => page.evaluate(() => localStorage.getItem('bp-tracker:theme-preference') !== null), 'tema guardado');
+        // Quadro a quadro, a cor que aparece no alto da tela.
+        await page.addInitScript(() => {
+          const seen = new Set();
+          globalThis.__aferiSeenColors = seen;
+          const look = () => {
+            for (let node = document.elementFromPoint(innerWidth / 2, 4); node; node = node.parentElement) {
+              const color = getComputedStyle(node).backgroundColor;
+              if (color === 'rgba(0, 0, 0, 0)') continue;
+              seen.add(color);
+              break;
+            }
+            requestAnimationFrame(look);
+          };
+          look();
+        });
+        await page.reload();
+        await page.getByRole('radio', { name: chosen }).filter({ visible: true }).waitFor();
+        await page.waitForTimeout(500);
+        assert.deepEqual(await page.evaluate(() => [...globalThis.__aferiSeenColors]),
+          [chosen === 'Escuro' ? 'rgb(11, 18, 32)' : 'rgb(248, 250, 252)']);
+      }, { colorScheme: system }));
+  }
+
   test('No alto contraste do sistema, o botão Salvar e a legenda do gráfico não perdem as cores', () =>
     withSignedInPage('alto-contraste', async ({ page }) => {
       await page.emulateMedia({ forcedColors: 'active' });

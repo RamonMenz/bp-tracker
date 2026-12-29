@@ -26,7 +26,7 @@ const THEME_PREFERENCES: readonly ThemePreference[] = ['light', 'dark', 'system'
  * versão anterior do app ou de outra origem no mesmo domínio (web). Validar aqui é o equivalente
  * local da regra "dado externo é `unknown` até ser validado" do CLAUDE.md §3.1.
  */
-function isThemePreference(value: unknown): value is ThemePreference {
+export function isThemePreference(value: unknown): value is ThemePreference {
   return typeof value === 'string' && (THEME_PREFERENCES as readonly string[]).includes(value);
 }
 
