@@ -49,7 +49,7 @@ jest.mock('@/features/readings/readings.repo', () => {
 // Só o teste do prazo do jsPDF usa o pipeline real; nele, o import das bibliotecas é simulado.
 jest.mock('./render-report-pdf', () => ({ loadPdfLibraries: jest.fn(), renderReportPdf: jest.fn() }));
 jest.mock('./report-pdf-platform', () => ({
-  reportPdfPlatform: { isAvailable: true, loadPipeline: jest.fn(), deliver: jest.fn(), openPreview: jest.fn() },
+  reportPdfPlatform: { isAvailable: true, loadPipeline: jest.fn(), deliver: jest.fn(), openPreview: jest.fn(), canShare: jest.fn(), share: jest.fn() },
 }));
 
 const mockUseSession = jest.mocked(useSession);
@@ -862,5 +862,52 @@ describe('useReportPdf — repetição, ciclos, limite e prazo (PDF-14/22)', () 
     expect(result.current.stage).toBe('review');
     expect(result.current.error).toBeNull();
     expect(renderReportPdf).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('compartilhar pela Web', () => {
+  const share = () => jest.mocked(mockPlatform.share!);
+
+  it('entrega o mesmo PDF da revisão, que continua aberta para salvar', async () => {
+    jest.mocked(mockPlatform.canShare!).mockReturnValue(true);
+    const hook = await prepared();
+    expect(hook.result.current.review?.canShare).toBe(true);
+    const { fileName } = hook.result.current.review!;
+
+    await act(() => hook.result.current.shareReport());
+
+    expect(share()).toHaveBeenCalledWith(fileName, FAKE_PDF);
+    expect(hook.result.current).toMatchObject({ stage: 'review', error: null });
+    expect(mockRelease).not.toHaveBeenCalled();
+    expectNoWrites();
+  });
+
+  it('com a folha aberta, outro toque não abre a segunda', async () => {
+    const hook = await prepared();
+    const open = deferred<void>();
+    share().mockReturnValue(open.promise);
+    await act(async () => {
+      void hook.result.current.shareReport();
+      void hook.result.current.shareReport();
+      open.resolve();
+    });
+    expect(share()).toHaveBeenCalledTimes(1);
+  });
+
+  it('na falha, avisa sem o erro do navegador e indica o outro caminho', async () => {
+    const hook = await prepared();
+    share().mockRejectedValue(new Error('detalhe interno'));
+    await act(() => hook.result.current.shareReport());
+    expect(hook.result.current.error).toMatch(/^Não foi possível compartilhar o relatório\. Use “Salvar PDF”/);
+    expect(JSON.stringify(jest.mocked(logError).mock.calls.map(([, error]) => (error as Error).message))).not.toContain('detalhe interno');
+  });
+
+  it('uma falha que chega depois de cancelar não aparece', async () => {
+    const hook = await prepared();
+    let fail: () => void = () => undefined;
+    share().mockReturnValue(new Promise((_resolve, reject) => { fail = () => reject(new Error('tarde')); }));
+    await act(async () => { void hook.result.current.shareReport(); });
+    await act(async () => { hook.result.current.cancel(); fail(); });
+    expect(hook.result.current).toMatchObject({ stage: 'idle', error: null });
   });
 });
