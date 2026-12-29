@@ -10,7 +10,7 @@ import { PdfPreviewFrame } from './PdfPreviewFrame.web';
 // descritor original, para não depender da versão do Node nem vazar para outras suítes.
 const ORIGINAL_NAVIGATOR = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
 
-function setNavigator(value: { pdfViewerEnabled?: boolean } | undefined): void {
+function setNavigator(value: { pdfViewerEnabled?: boolean; platform?: string; maxTouchPoints?: number } | undefined): void {
   Object.defineProperty(globalThis, 'navigator', { value, configurable: true, writable: true });
 }
 
@@ -39,6 +39,25 @@ describe('PdfPreviewFrame (Web)', () => {
     expect(link.props.href).toBe('blob:previa-sintetica');
     expect(link.props.rel).toBe('noopener noreferrer');
     expect(screen.getByText('Abrir a pré-visualização em outra aba')).toBeTruthy();
+  });
+
+  it.each([
+    ['iPhone', { platform: 'iPhone', maxTouchPoints: 5 }],
+    ['iPad, que se apresenta como Mac', { platform: 'MacIntel', maxTouchPoints: 5 }],
+  ])('no %s, que só desenharia a primeira página, oferece o relatório inteiro em outra aba', async (_name, device) => {
+    setNavigator({ pdfViewerEnabled: true, ...device });
+    const { container } = await render(<PdfPreviewFrame url="blob:previa-sintetica" title="Prévia" />);
+
+    expect(container.queryAll((node) => node.type === 'iframe')).toHaveLength(0);
+    expect(container.queryAll((node) => node.type === 'a')[0]?.props.href).toBe('blob:previa-sintetica');
+    expect(screen.getByText(/só a primeira página/)).toBeTruthy();
+  });
+
+  it('no Mac, que mostra o documento inteiro, continua embutindo', async () => {
+    setNavigator({ pdfViewerEnabled: true, platform: 'MacIntel', maxTouchPoints: 0 });
+    const { container } = await render(<PdfPreviewFrame url="blob:previa-sintetica" title="Prévia" />);
+
+    expect(container.queryAll((node) => node.type === 'iframe')).toHaveLength(1);
   });
 
   it.each([false, undefined])(

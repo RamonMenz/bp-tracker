@@ -1,10 +1,11 @@
 import { BottomTabBarHeightContext } from 'expo-router/js-tabs';
 import { type Ref, type RefObject, useContext, useImperativeHandle, useMemo, useRef } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, type ScrollViewProps, type View } from 'react-native';
+import { Platform, ScrollView, type ScrollViewProps, type View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { tokens } from '@/theme/tokens';
 
+import { KeyboardSpace } from './KeyboardSpace';
 import { ScrollAreaContext } from './revealAboveKeyboard';
 import { mainLandmark } from './web-semantics';
 
@@ -25,7 +26,7 @@ export function Screen({ children, contentContainerStyle, ref, ...props }: Scree
       edges={isInsideTabs ? ['top', 'left', 'right'] : ['top', 'left', 'right', 'bottom']}
       className="flex-1 bg-light-bg dark:bg-dark-bg"
     >
-      <KeyboardAvoidingView
+      <KeyboardSpace
         {...mainLandmark()}
         style={{ flex: 1 }}
         // Também no Android: com a tela de borda a borda, que o Expo liga por padrão, o "resize" do
@@ -52,7 +53,7 @@ export function Screen({ children, contentContainerStyle, ref, ...props }: Scree
         >
           <ScrollAreaContext value={area}>{children}</ScrollAreaContext>
         </ScrollView>
-      </KeyboardAvoidingView>
+      </KeyboardSpace>
     </SafeAreaView>
   );
 }

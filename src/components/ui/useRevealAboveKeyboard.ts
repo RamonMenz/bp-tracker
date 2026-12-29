@@ -1,14 +1,15 @@
 import { useEffect, type RefObject } from 'react';
-import { Keyboard, type View } from 'react-native';
+import type { View } from 'react-native';
 
+import { isKeyboardOpen, onKeyboardShow } from './keyboard-area';
 import { revealAboveKeyboard, type ScrollArea } from './revealAboveKeyboard';
 
-/** A tela ainda se ajusta ao teclado quando o Android avisa que ele abriu. */
+/** A tela ainda se ajusta ao teclado quando chega o aviso de que ele abriu. */
 const LAYOUT_DELAY_MS = 100;
 
 /**
  * Enquanto `isReady`, mantém `target` à vista com o teclado aberto: quem acabou de digitar toca em Salvar
- * sem precisar fechar o teclado antes. Na Web, o navegador não avisa do teclado e nada acontece.
+ * sem precisar fechar o teclado antes.
  */
 export function useRevealAboveKeyboard(area: ScrollArea | null, target: RefObject<View | null>, isReady: boolean): void {
   useEffect(() => {
@@ -19,12 +20,12 @@ export function useRevealAboveKeyboard(area: ScrollArea | null, target: RefObjec
       clearTimeout(timer);
       timer = setTimeout(() => void revealAboveKeyboard(area, target.current), LAYOUT_DELAY_MS);
     };
-    if (Keyboard.isVisible()) reveal();
-    const subscription = Keyboard.addListener('keyboardDidShow', reveal);
+    if (isKeyboardOpen()) reveal();
+    const unsubscribe = onKeyboardShow(reveal);
 
     return () => {
       clearTimeout(timer);
-      subscription.remove();
+      unsubscribe();
     };
   }, [area, target, isReady]);
 }
