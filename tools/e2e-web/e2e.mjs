@@ -1071,6 +1071,19 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
     }
   }));
 
+  // O Chromium não tem o defeito do Safari 26.4; aqui se confere só que o app não usa o caminho afetado.
+  test('A conversa com o banco não usa o fetch em pedaços, que o Safari segura', () =>
+    withSignedInPage('canal', async ({ page, uid }) => {
+      const channels = [];
+      page.on('request', request => {
+        if (/\/google\.firestore\.v1\.Firestore\/(Listen|Write)\/channel/.test(request.url())) channels.push(request.resourceType());
+      });
+      await saveReading(page, 118, 76);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      assert.ok(channels.length > 0, 'o teste precisa ver a conversa com o banco');
+      assert.deepEqual([...new Set(channels)], ['xhr']);
+    }));
+
   test('O título da aba diz qual tela está aberta, sem dados da medição', () =>
     withSignedInPage('titulos', async ({ page }) => {
       const hasTitle = title => page.waitForFunction(expected => document.title === expected, title);
