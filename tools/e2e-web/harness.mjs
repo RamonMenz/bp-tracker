@@ -227,6 +227,8 @@ function fakeVoice() {
 export const fakeCamera = (page, { torch = false } = {}) => page.evaluate(hasTorch => {
   // No protótipo: o WebKit descarta e recria `navigator.mediaDevices`, e a troca se perderia com ele.
   MediaDevices.prototype.getUserMedia = async () => {
+    // Como numa câmera de verdade. Respondendo na hora em que o vídeo aparece, o WebKit às vezes nunca recebe a imagem.
+    await new Promise(resolve => { setTimeout(resolve, 300); });
     const canvas = document.createElement('canvas');
     canvas.width = 1280;
     canvas.height = 720;
