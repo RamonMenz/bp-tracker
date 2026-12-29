@@ -1141,6 +1141,39 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await hasValues('118', '76');
     }));
 
+  test('Com o espaçamento entre letras aumentado, as datas do gráfico aparecem inteiras', () =>
+    withSignedInPage('datas-do-grafico', async ({ page, uid }) => {
+      const writes = Array.from({ length: 28 }, (_, day) => {
+        const at = { timestampValue: new Date(Date.now() - (day * 24 + 1) * 3_600_000).toISOString() };
+        return { update: {
+          name: `projects/demo-aferi-e2e/databases/(default)/documents/users/${uid}/readings/dia${day}`,
+          fields: {
+            systolic: { integerValue: 120 + day % 9 }, diastolic: { integerValue: 76 + day % 5 }, pulse: { nullValue: null },
+            note: { nullValue: null }, source: { stringValue: 'manual' }, measuredAt: at, createdAt: at,
+          },
+        } };
+      });
+      await admin(`${FIRESTORE}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
+      await openTab(page, 'Histórico');
+      const dates = () => page.evaluate(() => [...document.querySelectorAll('[role=img] div')]
+        .filter(({ children, textContent }) => children.length === 0 && /^\d{2}\/\d{2}$/.test(textContent))
+        .filter(node => getComputedStyle(node).opacity !== '0')
+        .map(node => {
+          const { left, right } = node.getBoundingClientRect();
+          return { left, right, isCut: node.scrollWidth > node.clientWidth };
+        }));
+      await waitUntil(async () => (await dates()).length === 7, 'uma data por dia no espaçamento normal');
+      // O espaçamento que a WCAG 1.4.12 pede para o texto aguentar.
+      await page.addStyleTag({ content: '* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important }' });
+      for (const days of ['7 dias', '30 dias']) {
+        await page.getByRole('radio', { name: `Ver tendência dos últimos ${days}` }).click();
+        await waitUntil(async () => {
+          const shown = await dates();
+          return shown.length > 2 && shown.every(({ left, isCut }, index) => !isCut && (index === 0 || left >= shown[index - 1].right));
+        }, `datas inteiras e separadas em ${days}`);
+      }
+    }, { viewport: { width: 360, height: 800 } }));
+
   test('No alto contraste do sistema, o botão Salvar e a legenda do gráfico não perdem as cores', () =>
     withSignedInPage('alto-contraste', async ({ page }) => {
       await page.emulateMedia({ forcedColors: 'active' });
