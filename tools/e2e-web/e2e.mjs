@@ -1047,6 +1047,26 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.ok(row.x >= 323 && trash.x + trash.width <= 1043, `linha de ${row.x} a ${trash.x + trash.width}`);
     }, { viewport: { width: 1366, height: 768 } }));
 
+  test('O tema escolhido em Ajustes vale também para o que o navegador desenha', () =>
+    withSignedInPage('tema-da-pagina', async ({ page }) => {
+      // Bordas da tela no iPhone e barras de rolagem: antes seguiam sempre o tema do sistema.
+      const pageTheme = () => page.evaluate(() =>
+        `${getComputedStyle(document.documentElement).colorScheme} ${getComputedStyle(document.body).backgroundColor}`);
+      const isThemed = wanted => waitUntil(async () => (await pageTheme()) === wanted, `página em ${wanted}`);
+      const [light, dark] = ['light rgb(248, 250, 252)', 'dark rgb(11, 18, 32)'];
+      await isThemed(light);
+      await openTab(page, 'Ajustes');
+      await page.getByRole('radio', { name: 'Escuro' }).filter({ visible: true }).click();
+      await isThemed(dark);
+      await page.reload();
+      await isThemed(dark);
+      await page.getByRole('radio', { name: 'Claro' }).filter({ visible: true }).click();
+      await isThemed(light);
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await page.waitForTimeout(300);
+      assert.equal(await pageTheme(), light, 'com o tema escolhido, o do sistema não muda a página');
+    }, { colorScheme: 'light' }));
+
   test('No alto contraste do sistema, o botão Salvar e a legenda do gráfico não perdem as cores', () =>
     withSignedInPage('alto-contraste', async ({ page }) => {
       await page.emulateMedia({ forcedColors: 'active' });
