@@ -1,7 +1,9 @@
 import { createContext, type RefObject } from 'react';
-import { TextInput, type ScrollView, type View } from 'react-native';
+import type { ScrollView, View } from 'react-native';
 
 import { tokens } from '@/theme/tokens';
+
+import { focusedField, scrollContent, visibleTop } from './keyboard-area';
 
 /** Uma área que rola e se encolhe para caber acima do teclado. */
 export interface ScrollArea {
@@ -29,20 +31,22 @@ function measure(view: Pick<View, 'measureInWindow'>): Promise<Box> {
 }
 
 /** Até onde rolar para o alvo aparecer inteiro, ou `null` se já aparece ou se o campo em uso sairia da vista. */
-export function offsetToReveal({ area, content, target, field }: { area: Box; content: Box; target: Box; field: Box }): number | null {
+export function offsetToReveal({ area, content, target, field, top = 0 }: { area: Box; content: Box; target: Box; field: Box; top?: number }): number | null {
   const hidden = target.bottom - area.bottom;
-  const room = field.top - FIELD_HEADING - area.top;
+  const room = field.top - FIELD_HEADING - Math.max(area.top, top);
   // A folga abaixo do alvo encolhe antes de se desistir de mostrá-lo.
   return hidden <= 0 || hidden > room ? null : area.top - content.top + Math.min(hidden + MARGIN, room);
 }
 
 /** Com o teclado aberto, sobe a tela até `target` aparecer acima dele, sem perder de vista o campo em uso. */
 export async function revealAboveKeyboard({ scroll, content }: ScrollArea, target: View | null): Promise<void> {
-  const area = scroll.current?.getNativeScrollRef();
-  const field = TextInput.State.currentlyFocusedInput();
-  if (!area || !field || content.current === null || target === null) return;
+  if (scroll.current === null) return;
+  const area = scroll.current.getNativeScrollRef();
+  const field = focusedField();
+  const inner = content.current ?? scrollContent(scroll.current);
+  if (!area || !field || !inner || target === null) return;
 
-  const [areaBox, contentBox, targetBox, fieldBox] = await Promise.all([area, content.current, target, field].map(measure));
-  const y = offsetToReveal({ area: areaBox, content: contentBox, target: targetBox, field: fieldBox });
+  const [areaBox, contentBox, targetBox, fieldBox] = await Promise.all([area, inner, target, field].map(measure));
+  const y = offsetToReveal({ area: areaBox, content: contentBox, target: targetBox, field: fieldBox, top: visibleTop() });
   if (y !== null) scroll.current?.scrollTo({ y, animated: true });
 }

@@ -840,6 +840,36 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.equal(await field.inputValue(), '128');
     }, { viewport: { width: 412, height: 600 } }));
 
+  test('Com o teclado do celular aberto, o botão de salvar fica à vista', () =>
+    withSignedInPage('teclado-celular', async ({ page }) => {
+      // O navegador de teste não abre teclado: aqui só a área à vista encolhe, como no Chrome e no Safari do celular.
+      const keyboard = height => page.evaluate(value => {
+        Object.defineProperty(VisualViewport.prototype, 'height', { configurable: true, get: () => window.innerHeight - value });
+        window.visualViewport.dispatchEvent(new Event('resize'));
+      }, height);
+      const isAboveKeyboard = async (name, height) => {
+        const { y, height: size } = await button(page, name).boundingBox();
+        return y >= 0 && y + size <= page.viewportSize().height - height;
+      };
+      const save = 'Salvar medição';
+      await page.getByLabel('Sistólica', { exact: true }).click();
+      await keyboard(336);
+      assert.equal(await isAboveKeyboard(save, 336), false, 'o teclado precisa cobrir o botão para o teste valer');
+      await page.keyboard.type('12880');
+      await waitUntil(() => isAboveKeyboard(save, 336), 'Salvar acima do teclado');
+      assert.ok((await page.getByLabel('Diastólica', { exact: true }).boundingBox()).y >= 0, 'campo em uso à vista');
+
+      await button(page, save).click();
+      await button(page, 'Medir novamente').click();
+      await page.getByRole('dialog').getByLabel('Sistólica', { exact: true }).click();
+      await page.keyboard.type('12278');
+      await waitUntil(() => isAboveKeyboard('Salvar segunda medição', 336), 'Salvar da segunda medição acima do teclado');
+      // Ao fechar, o espaço some.
+      const before = (await button(page, 'Cancelar').boundingBox()).y;
+      await keyboard(0);
+      await waitUntil(async () => (await button(page, 'Cancelar').boundingBox()).y > before, 'pop-up de volta ao centro');
+    }, { viewport: { width: 390, height: 844 } }));
+
   test('Por voz, só com o teclado, o foco acompanha cada etapa até a medição ser salva', () =>
     withSignedInPage('voz-teclado', async ({ page, uid }) => {
       await button(page, 'Registrar por voz').focus();
