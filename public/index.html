@@ -49,6 +49,21 @@
         flex: 1;
       }
     </style>
+    <!-- O tema de Ajustes antes da primeira pintura; sem escolha, o do sistema. A classe é a mesma que o
+         app usa. A chave é a THEME_PREFERENCE_KEY de src/features/theme/theme-preference.storage.ts. -->
+    <script>
+      (function () {
+        var chosen = null;
+        try {
+          chosen = localStorage.getItem('bp-tracker:theme-preference');
+        } catch (error) {
+          // Navegador que bloqueia o armazenamento: vale o tema do sistema.
+          chosen = null;
+        }
+        var isDark = chosen === 'dark' || (chosen !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+        if (isDark) document.documentElement.classList.add('dark');
+      })();
+    </script>
     <!-- Espera pelo código do app: some sozinha, porque o React substitui o conteúdo de #root. Só
          aparece depois de 0,4 s, para não piscar quando tudo já está no cache. Cores de
          src/theme/colors.ts (bg e muted). -->
@@ -74,13 +89,14 @@
           visibility: hidden;
         }
       }
-      @media (prefers-color-scheme: dark) {
-        body {
-          background-color: #0b1220;
-        }
-        #boot {
-          color: #94a3b8;
-        }
+      .dark {
+        color-scheme: dark;
+      }
+      .dark body {
+        background-color: #0b1220;
+      }
+      .dark #boot {
+        color: #94a3b8;
       }
     </style>
     <!-- Arquivo do app que não chegou, ou que o navegador não entende: sem isto, "Carregando" ficaria

@@ -16,6 +16,25 @@ export function downloadPdf(fileName: string, pdf: ReportPdfArtifact): void {
   downloadBlob(fileName, asBlob(pdf));
 }
 
+/** Só o arquivo vai para o compartilhamento: sem título nem texto, que alguns destinos guardam à parte. */
+function asShareData(fileName: string, pdf: ReportPdfArtifact): ShareData {
+  return { files: [new File([asBlob(pdf)], fileName, { type: 'application/pdf' })] };
+}
+
+export function canSharePdf(fileName: string, pdf: ReportPdfArtifact): boolean {
+  return typeof navigator !== 'undefined' && typeof navigator.canShare === 'function' && navigator.canShare(asShareData(fileName, pdf));
+}
+
+export async function sharePdf(fileName: string, pdf: ReportPdfArtifact): Promise<void> {
+  try {
+    await navigator.share(asShareData(fileName, pdf));
+  } catch (error) {
+    // Fechar a folha sem escolher um destino é desistência, e não falha.
+    if (error instanceof Error && error.name === 'AbortError') return;
+    throw error;
+  }
+}
+
 /**
  * URL de objeto para o `<iframe>` de pré-visualização (e para abrir numa aba). `release` é
  * idempotente e só AGENDA a revogação: uma aba aberta a partir da prévia ainda pode estar
@@ -44,4 +63,6 @@ export const reportPdfPlatform: ReportPdfPlatform = {
   loadPipeline: async () => (await import('./report-pdf-pipeline')).reportPdfPipeline,
   deliver: downloadPdf,
   openPreview: openPdfPreview,
+  canShare: canSharePdf,
+  share: sharePdf,
 };

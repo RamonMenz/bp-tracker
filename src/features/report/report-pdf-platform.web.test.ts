@@ -1,6 +1,6 @@
 import { OBJECT_URL_REVOKE_DELAY_MS } from '@/lib/download-blob';
 
-import { downloadPdf, openPdfPreview, reportPdfPlatform } from './report-pdf-platform.web';
+import { canSharePdf, downloadPdf, openPdfPreview, reportPdfPlatform, sharePdf } from './report-pdf-platform.web';
 
 /**
  * O ambiente do Jest não tem DOM: `document` e as funções de URL de objeto são substituídos por
@@ -107,5 +107,49 @@ describe('openPdfPreview (Web)', () => {
 
   it('o adaptador Web expõe a pré-visualização', () => {
     expect(reportPdfPlatform.openPreview).toBe(openPdfPreview);
+  });
+});
+
+describe('compartilhar (Web)', () => {
+  const pdf = { type: 'application/pdf', size: 10 } as Blob;
+  const originals = [globalThis, globalThis].map((target, index) => Object.getOwnPropertyDescriptor(target, ['navigator', 'File'][index]));
+  const setNavigator = (value: unknown) => Object.defineProperty(globalThis, 'navigator', { value, configurable: true, writable: true });
+
+  beforeEach(() => {
+    class FakeFile {
+      constructor(readonly parts: unknown[], readonly name: string, readonly options: { type: string }) {}
+    }
+    Object.defineProperty(globalThis, 'File', { value: FakeFile, configurable: true, writable: true });
+  });
+  afterEach(() => {
+    ['navigator', 'File'].forEach((name, index) => {
+      const original = originals[index];
+      if (original) Object.defineProperty(globalThis, name, original);
+      else delete (globalThis as Record<string, unknown>)[name];
+    });
+  });
+
+  it('só oferece onde o navegador aceita este arquivo', () => {
+    setNavigator({});
+    expect(canSharePdf('a.pdf', pdf)).toBe(false);
+    setNavigator({ canShare: () => false });
+    expect(canSharePdf('a.pdf', pdf)).toBe(false);
+    setNavigator({ canShare: () => true });
+    expect(canSharePdf('a.pdf', pdf)).toBe(true);
+  });
+
+  it('entrega só o arquivo, sem título nem texto', async () => {
+    const share = jest.fn().mockResolvedValue(undefined);
+    setNavigator({ share });
+    await sharePdf('aferi-relatorio.pdf', pdf);
+    expect(share).toHaveBeenCalledWith({ files: [{ parts: [pdf], name: 'aferi-relatorio.pdf', options: { type: 'application/pdf' } }] });
+  });
+
+  it('desistir na folha de compartilhamento não é falha; o resto é', async () => {
+    const share = jest.fn().mockRejectedValueOnce(Object.assign(new Error('cancelado'), { name: 'AbortError' }));
+    setNavigator({ share });
+    await expect(sharePdf('a.pdf', pdf)).resolves.toBeUndefined();
+    share.mockRejectedValueOnce(Object.assign(new Error('negado'), { name: 'NotAllowedError' }));
+    await expect(sharePdf('a.pdf', pdf)).rejects.toThrow();
   });
 });
