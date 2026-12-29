@@ -274,7 +274,7 @@ async function repeatWrite(reference: DocumentReference, entry: OutboxEntry): Pr
     // Se a criação já estava no servidor, a repetição é recusada e resta a alteração. As duas entram
     // na fila juntas: aplicada só depois da recusa, a alteração desfaria outra feita nesse intervalo.
     const creation = settleCreation(reference, entry.input);
-    const changes = entry.amended ? settleChanges(reference, entry.input) : undefined;
+    const changes = entry.amended ? settleChanges(reference, entry.input, entry.changed) : undefined;
     const [createdAs, changedTo] = await Promise.all([creation, changes]);
     return changedTo ?? createdAs;
   }
