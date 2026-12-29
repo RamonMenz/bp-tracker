@@ -19,9 +19,8 @@ export { ErrorScreen as ErrorBoundary } from '@/screens/ErrorScreen';
 const NOT_FOUND_MESSAGE = 'Essa medição não está mais disponível. Ela pode ter sido excluída.';
 
 /**
- * Formulário em si, num componente à parte de propósito: `useReadingForm` lê `initialReading`
- * apenas na montagem (é semente de `useState`). Montá-lo só depois que a medição existe é o que
- * garante os campos pré-preenchidos — se ele nascesse junto com a tela, nasceria vazio e assim
+ * Formulário em si, num componente à parte de propósito: `useReadingForm` decide na montagem se é
+ * uma edição. Montá-lo só depois que a medição existe é o que garante os campos pré-preenchidos — se ele nascesse junto com a tela, nasceria vazio e assim
  * ficaria quando o histórico terminasse de carregar.
  */
 function EditReadingFormCard({ reading, onDone }: { reading: EditableReading; onDone: () => void }) {
