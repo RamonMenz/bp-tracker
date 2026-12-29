@@ -4,16 +4,22 @@ Roda o app Web real (export do Expo) no Chromium, com Playwright, contra os emul
 Firestore. Projeto `demo-aferi-e2e`, contas e medições sintéticas, sem produção.
 
 ```bash
-npm run test:e2e:web
+npm run test:e2e:web                      # Chromium
+E2E_BROWSER=webkit npm run test:e2e:web   # WebKit, o motor do Safari e de todo navegador de iPhone
 ```
 
-Requisitos: `npm ci`, Java 21+, portas 8080, 8097 e 9099 livres e o pacote `playwright` com um Chromium
+O WebKit do Playwright não é o Safari: pega diferenças do motor, mas não as do sistema da Apple, como
+teclado, câmera e gestos, que dependem de aparelho. Também não repete a resposta segurada do Safari 26.4;
+dela cuida o teste "A conversa com o banco não usa o fetch em pedaços".
+
+Requisitos: `npm ci`, Java 21+, portas 8080, 8097 a 8099 e 9099 livres e o pacote `playwright` com um Chromium
 acessível ao Node. Como nos outros harness de `tools/`, o Playwright não é dependência do projeto: já vem
 no contêiner do Claude Code; em outra máquina, instale-o globalmente e aponte `NODE_PATH` para
-`npm root -g`. `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` escolhe outro navegador.
+`npm root -g`. `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH` escolhe outro Chromium, e
+`E2E_BROWSER_EXECUTABLE_PATH`, o navegador de `E2E_BROWSER`.
 
-No GitHub, o job `Web` de `.github/workflows/ci.yml` roda este comando e o de alvos de toque a cada PR,
-com a versão do Playwright fixada no próprio workflow.
+No GitHub, o job `Web` de `.github/workflows/ci.yml` roda este comando, nos dois motores, e o
+de alvos de toque a cada PR, com a versão do Playwright fixada no próprio workflow.
 
 ## O que cobre
 

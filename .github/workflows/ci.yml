@@ -286,7 +286,7 @@ jobs:
       - name: Testar security rules
         run: npm run test:rules
 
-  # App Web real (export do Expo) no Chromium, contra os emuladores de Auth e Firestore, com contas
+  # App Web real (export do Expo) no Chromium e no WebKit, contra os emuladores de Auth e Firestore, com contas
   # e medições sintéticas. Ver tools/e2e-web/README.md.
   web:
     name: Web (${{ matrix.check.name }})
@@ -299,12 +299,19 @@ jobs:
         check:
           - name: fluxos completos
             script: test:e2e:web
+            browser: chromium
+          # O motor do Safari e de todo navegador de iPhone.
+          - name: fluxos completos no WebKit
+            script: test:e2e:web
+            browser: webkit
           - name: alvos de toque
             script: check:touch-targets
+            browser: chromium
     env:
       # O Playwright não é dependência do projeto. A versão fixa é a mesma do ambiente em que os
-      # harness foram escritos; cada versão só abre o próprio Chromium.
+      # harness foram escritos; cada versão só abre os próprios navegadores.
       PLAYWRIGHT_VERSION: 1.63.0
+      E2E_BROWSER: ${{ matrix.check.browser }}
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@v4
@@ -330,11 +337,11 @@ jobs:
       - name: Instalar dependências
         run: npm ci
 
-      - name: Instalar Playwright e Chromium
+      - name: Instalar Playwright e o navegador
         run: |
           set -euo pipefail
           npm install --global "playwright@$PLAYWRIGHT_VERSION"
-          playwright install --with-deps chromium
+          playwright install --with-deps "$E2E_BROWSER"
           echo "NODE_PATH=$(npm root -g)" >> "$GITHUB_ENV"
 
       - name: Verificar

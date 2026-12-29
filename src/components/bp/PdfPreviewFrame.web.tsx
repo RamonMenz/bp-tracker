@@ -11,6 +11,11 @@ export interface PdfPreviewFrameProps {
   title: string;
 }
 
+/** O iPad se apresenta como Mac, mas nenhum Mac tem tela de toque. */
+function isAppleMobile(): boolean {
+  return /iPhone|iPad|iPod/.test(navigator.platform) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+
 /**
  * Pré-visualização Web do PDF num `<iframe>` com a URL local do Blob (spec-relatorio-pdf §3.4.1):
  * o visualizador do navegador exibe o documento sem iniciar impressão nem enviar nada.
@@ -19,6 +24,9 @@ export interface PdfPreviewFrameProps {
  * (Chromium headless, alguns navegadores móveis), um `<iframe>` com PDF vira DOWNLOAD automático —
  * uma entrega sem ação do usuário (PDF-15). Nesses casos não há prévia embutida: o resumo continua
  * valendo e o arquivo só sai por "Salvar PDF".
+ *
+ * No iPhone e no iPad, todo navegador desenha no `<iframe>` só uma imagem da primeira página, sem rolar: o
+ * relatório pareceria acabar ali. Em outra aba ele abre inteiro.
  */
 export function PdfPreviewFrame({ url, title }: PdfPreviewFrameProps) {
   const scheme = useColorScheme();
@@ -35,13 +43,19 @@ export function PdfPreviewFrame({ url, title }: PdfPreviewFrameProps) {
 
   return (
     <View className="gap-2">
-      <View className="h-[360px] overflow-hidden rounded-2xl border" style={{ borderColor: palette.border }}>
-        {createElement('iframe', {
-          src: url,
-          title,
-          style: { border: 0, width: '100%', height: '100%', backgroundColor: '#FFFFFF' },
-        })}
-      </View>
+      {isAppleMobile() ? (
+        <Text variant="body">
+          Dentro da página, este aparelho mostraria só a primeira página do PDF. Abra a pré-visualização para conferir o relatório inteiro.
+        </Text>
+      ) : (
+        <View className="h-[360px] overflow-hidden rounded-2xl border" style={{ borderColor: palette.border }}>
+          {createElement('iframe', {
+            src: url,
+            title,
+            style: { border: 0, width: '100%', height: '100%', backgroundColor: '#FFFFFF' },
+          })}
+        </View>
+      )}
       {createElement(
         'a',
         {

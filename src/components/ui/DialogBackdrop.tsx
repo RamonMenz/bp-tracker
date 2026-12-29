@@ -1,6 +1,8 @@
 import { type ReactNode, useContext } from 'react';
-import { KeyboardAvoidingView, View } from 'react-native';
+import { View } from 'react-native';
 import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
+
+import { KeyboardSpace } from './KeyboardSpace';
 
 export interface DialogBackdropProps {
   children: ReactNode;
@@ -17,12 +19,12 @@ export function DialogBackdrop({ children }: DialogBackdropProps) {
       style={{ paddingTop: insets?.top, paddingBottom: insets?.bottom, backgroundColor: 'rgba(15, 23, 42, 0.55)' }}
     >
       {/* O teclado não encolhe a janela do pop-up (ver Screen): sem isto, cobriria o campo em uso e o botão de salvar. */}
-      <KeyboardAvoidingView
+      <KeyboardSpace
         behavior="padding"
         style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 24 }}
       >
         {children}
-      </KeyboardAvoidingView>
+      </KeyboardSpace>
     </View>
   );
 }

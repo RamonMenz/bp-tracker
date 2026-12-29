@@ -1,4 +1,4 @@
-// E2E do app Web REAL no Chromium (Playwright), contra os emuladores de Auth e Firestore. Cobre W1/W2,
+// E2E do app Web REAL no Chromium ou no WebKit (Playwright), contra os emuladores de Auth e Firestore. Cobre W1/W2,
 // W3, W4 e W6 do roteiro docs/roteiro-aparelho-2026-12-22.md e a exclusão de conta. Só dados
 // sintéticos; requisições para fora de 127.0.0.1 são bloqueadas e reprovam o teste.
 //
@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 import { after, before, describe, test } from 'node:test';
 
 import {
-  admin, button, deleteAuthAccount, fakeCamera, findUid, FIRESTORE, getDocument, listDocuments, openTab, registerForms, startApp, stopApp,
+  admin, BROWSER, button, deleteAuthAccount, fakeCamera, findUid, FIRESTORE, getDocument, listDocuments, openTab, registerForms, serveApp, startApp, stopApp,
   visible, waitUntil, withEmptyContext, withSignedInPage,
 } from './harness.mjs';
 
@@ -228,8 +228,11 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       }));
   }
 
-  test('Fechada e reaberta sem internet, a Web abre, registra e envia quando a rede volta', () =>
-    withSignedInPage('reabrir-sem-rede', async ({ context, page, uid }) => {
+  test('Fechada e reaberta sem internet, a Web abre, registra e envia quando a rede volta', async () => {
+    // Servidor próprio, para derrubar: com `setOffline`, o WebKit do Playwright não abre nem página guardada.
+    let site = await serveApp(8099);
+    const backend = /^http:\/\/127\.0\.0\.1:(8080|9099)\//;
+    await withSignedInPage('reabrir-sem-rede', async ({ context, page, uid }) => {
       await saveReading(page, 118, 76);
       await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
       // A cópia dos arquivos do app começa 10 s depois da primeira abertura.
@@ -242,7 +245,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       const url = page.url();
       await page.close();
 
-      await context.setOffline(true);
+      site.stop();
+      await context.route(backend, route => route.abort('internetdisconnected'));
       const reopened = await context.newPage();
       await reopened.goto(url);
       await button(reopened, 'Salvar medição').waitFor({ timeout: 30_000 });
@@ -251,15 +255,19 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await openTab(reopened, 'Registrar');
       await saveReading(reopened, 122, 79);
 
-      await context.setOffline(false);
+      site = await serveApp(8099);
+      await context.unroute(backend);
+      await reopened.evaluate(() => dispatchEvent(new Event('online')));
       await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 2, 'a medição sem rede sobe depois', 60_000);
-    }));
+    }, { origin: site.origin, serviceWorkers: 'allow' }).finally(() => site.stop());
+  });
 
   test('O app guardado no navegador nunca prende ninguém numa versão antiga ou quebrada', () => withEmptyContext(async (context) => {
     const worker = readFileSync(new URL('../../public/app-sw.js', import.meta.url));
-    const site = { version: 1, isBroken: false, isMute: false };
+    const site = { version: 1, isBroken: false, isMute: false, isDown: false };
     const page = () => `<!doctype html><p id="v"></p><script src="/_expo/static/js/v${site.version}.js"></script>`;
     const server = createServer((request, response) => {
+      if (site.isDown) return void request.socket.destroy();
       if (site.isMute) return; // conexão aceita e nunca respondida, como em sinal fraco
       const send = (status, type, body) => response.writeHead(status, { 'Content-Type': `${type}; charset=utf-8`, 'Cache-Control': 'no-store' }).end(body);
       const script = /^\/_expo\/static\/js\/v(\d)\.js$/.exec(request.url)?.[1];
@@ -291,9 +299,9 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       site.version = 3;
       site.isBroken = true;
       await open();
-      await context.setOffline(true);
+      site.isDown = true;
       assert.match(await open(), /versão 2/, 'sem rede, abre a última versão completa');
-      await context.setOffline(false);
+      site.isDown = false;
       site.isBroken = false;
       assert.match(await open(), /versão 3/);
       await keeps('/', '/_expo/static/js/v3.js');
@@ -832,6 +840,36 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.equal(await field.inputValue(), '128');
     }, { viewport: { width: 412, height: 600 } }));
 
+  test('Com o teclado do celular aberto, o botão de salvar fica à vista', () =>
+    withSignedInPage('teclado-celular', async ({ page }) => {
+      // O navegador de teste não abre teclado: aqui só a área à vista encolhe, como no Chrome e no Safari do celular.
+      const keyboard = height => page.evaluate(value => {
+        Object.defineProperty(VisualViewport.prototype, 'height', { configurable: true, get: () => window.innerHeight - value });
+        window.visualViewport.dispatchEvent(new Event('resize'));
+      }, height);
+      const isAboveKeyboard = async (name, height) => {
+        const { y, height: size } = await button(page, name).boundingBox();
+        return y >= 0 && y + size <= page.viewportSize().height - height;
+      };
+      const save = 'Salvar medição';
+      await page.getByLabel('Sistólica', { exact: true }).click();
+      await keyboard(336);
+      assert.equal(await isAboveKeyboard(save, 336), false, 'o teclado precisa cobrir o botão para o teste valer');
+      await page.keyboard.type('12880');
+      await waitUntil(() => isAboveKeyboard(save, 336), 'Salvar acima do teclado');
+      assert.ok((await page.getByLabel('Diastólica', { exact: true }).boundingBox()).y >= 0, 'campo em uso à vista');
+
+      await button(page, save).click();
+      await button(page, 'Medir novamente').click();
+      await page.getByRole('dialog').getByLabel('Sistólica', { exact: true }).click();
+      await page.keyboard.type('12278');
+      await waitUntil(() => isAboveKeyboard('Salvar segunda medição', 336), 'Salvar da segunda medição acima do teclado');
+      // Ao fechar, o espaço some.
+      const before = (await button(page, 'Cancelar').boundingBox()).y;
+      await keyboard(0);
+      await waitUntil(async () => (await button(page, 'Cancelar').boundingBox()).y > before, 'pop-up de volta ao centro');
+    }, { viewport: { width: 390, height: 844 } }));
+
   test('Por voz, só com o teclado, o foco acompanha cada etapa até a medição ser salva', () =>
     withSignedInPage('voz-teclado', async ({ page, uid }) => {
       await button(page, 'Registrar por voz').focus();
@@ -872,6 +910,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await waitForFocus(page, 'Registrar por fotografia');
       await pressByKeyboard(page, 'Abrir câmera');
       await waitForFocus(page, camera);
+      // Fechada antes de a câmera responder, ela só pode ser reaberta depois da resposta.
+      await button(page, 'Capturar').waitFor();
       await page.keyboard.press('Escape');
       await waitForFocus(page, 'Registrar por fotografia');
 
@@ -1065,13 +1105,13 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await page.goto('http://127.0.0.1:8098/');
       await page.waitForFunction(() => document.title === 'pronto');
       assert.equal(await page.frames()[1].locator('#root').count(), 0, 'o app não abre na moldura');
-      assert.deepEqual(refused, ['net::ERR_BLOCKED_BY_RESPONSE']);
+      assert.deepEqual(refused, [BROWSER === 'webkit' ? 'Load request cancelled' : 'net::ERR_BLOCKED_BY_RESPONSE']);
     } finally {
       other.close();
     }
   }));
 
-  // O Chromium não tem o defeito do Safari 26.4; aqui se confere só que o app não usa o caminho afetado.
+  // O Chromium não tem o defeito do Safari 26.4: nele, isto confere só que o app não usa o caminho afetado.
   test('A conversa com o banco não usa o fetch em pedaços, que o Safari segura', () =>
     withSignedInPage('canal', async ({ page, uid }) => {
       const channels = [];
