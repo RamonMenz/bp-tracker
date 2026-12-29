@@ -256,7 +256,7 @@ async function runScenario(seed) {
       const settled = async () => {
         for (const page of pages) {
           await goTo(page, 'Histórico');
-          if (await page.getByText(/Pendente de sincronização/).filter({ visible: true }).count() > 0) return false;
+          if (await page.getByText('Pendente', { exact: true }).filter({ visible: true }).count() > 0) return false;
         }
         const server = await serverLabels(uid);
         const shown = (await rowsOf(pages[0]).evaluateAll(rows => rows.map(row => row.getAttribute('aria-label')))).map(labelOf).sort();
