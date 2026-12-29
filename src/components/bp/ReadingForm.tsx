@@ -75,6 +75,11 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
   const saveRef = useRef<View>(null);
   useRevealAboveKeyboard(useContext(ScrollAreaContext), saveRef, form.canSubmit);
 
+  const handlePastePair = (systolic: string, diastolic: string) => {
+    form.setSystolic(systolic);
+    form.setDiastolic(diastolic);
+  };
+
   return (
     <Card className="gap-4">
       <SectionHeader title={title} icon={ActivityIcon} />
@@ -93,6 +98,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
           reserveThreeDigits
           errorMessage={form.fieldErrors.systolic ?? undefined}
           onDigitsComplete={() => diastolicRef.current?.focus()}
+          onPastePair={handlePastePair}
           // Sistólica de 2 dígitos não dispara o avanço automático: a tecla "próximo" do teclado
           // leva à diastólica sem um toque a mais na tela.
           returnKeyType="next"
@@ -110,6 +116,7 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
           reserveThreeDigits
           errorMessage={form.fieldErrors.diastolic ?? undefined}
           onDigitsComplete={() => pulseRef.current?.focus()}
+          onPastePair={handlePastePair}
           // Com pulso fechado, "concluído" recolhe o teclado e deixa o Salvar à vista.
           returnKeyType={areOptionalFieldsOpen ? 'next' : 'done'}
           onSubmitEditing={() => (areOptionalFieldsOpen ? pulseRef.current?.focus() : focusOnWeb(saveRef))}
