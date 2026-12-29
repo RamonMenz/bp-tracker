@@ -558,6 +558,37 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       }, 'só a medição corrigida muda no servidor');
     }));
 
+  test('Corrigir só a observação não desfaz a correção dos valores feita em outro aparelho', () =>
+    withSignedInPage('duas-correcoes', async ({ page, uid }) => {
+      await saveReading(page, 130, 85);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      const [{ name }] = await listDocuments(`users/${uid}/readings`);
+      const path = `users/${uid}/readings/${name.split('/').pop()}`;
+      await openTab(page, 'Histórico');
+      await page.getByRole('button', { name: /^130 por 85/ }).click();
+      await button(page, 'Pulso e observação').click();
+      await page.getByLabel('Observação', { exact: true }).filter({ visible: true }).fill('depois do café');
+
+      await admin(`${FIRESTORE}/${path}?updateMask.fieldPaths=systolic`, {
+        method: 'PATCH', body: JSON.stringify({ fields: { systolic: { integerValue: 120 } } }),
+      });
+      await button(page, 'Salvar alterações').click();
+      await page.getByRole('button', { name: /^120 por 85.*depois do café/ }).waitFor();
+      const { fields } = await getDocument(path);
+      assert.equal(fields.systolic.integerValue, '120');
+
+      // Mudar só um dos números também não: o outro, que ninguém mexeu aqui, acompanha o servidor na tela.
+      await page.getByRole('button', { name: /^120 por 85/ }).click();
+      const field = label => page.getByLabel(label, { exact: true }).filter({ visible: true });
+      await field('Diastólica').fill('80');
+      await admin(`${FIRESTORE}/${path}?updateMask.fieldPaths=systolic`, {
+        method: 'PATCH', body: JSON.stringify({ fields: { systolic: { integerValue: 118 } } }),
+      });
+      await waitUntil(async () => (await field('Sistólica').inputValue()) === '118', 'a correção do outro aparelho na tela');
+      await button(page, 'Salvar alterações').click();
+      await page.getByRole('button', { name: /^118 por 80.*depois do café/ }).waitFor();
+    }));
+
   test('Com o campo de data aberto, o primeiro clique em Salvar ou Exportar vale', () =>
     withSignedInPage('data-aberta', async ({ page, uid }) => {
       // Clique com duração, como o de uma pessoa: o campo perde o foco e some antes de o botão soltar.
@@ -1039,6 +1070,19 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       other.close();
     }
   }));
+
+  test('O título da aba diz qual tela está aberta, sem dados da medição', () =>
+    withSignedInPage('titulos', async ({ page }) => {
+      const hasTitle = title => page.waitForFunction(expected => document.title === expected, title);
+      await hasTitle('Registrar – Aferi');
+      await saveReading(page, 118, 76);
+      await openTab(page, 'Ajustes');
+      await hasTitle('Ajustes – Aferi');
+      await openTab(page, 'Histórico');
+      await hasTitle('Histórico – Aferi');
+      await page.getByRole('button', { name: /^118 por 76/ }).click();
+      await hasTitle('Editar medição – Aferi');
+    }));
 
   test('O gesto de voltar do celular fecha o diálogo e deixa a pessoa na mesma tela', () =>
     withSignedInPage('voltar-dialogo', async ({ page }) => {

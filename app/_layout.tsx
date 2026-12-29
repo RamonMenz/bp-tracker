@@ -6,6 +6,7 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { AppStatusBar } from '@/components/ui/AppStatusBar';
 import { GestureRoot } from '@/components/ui/GestureRoot';
+import { usePageTitle } from '@/components/ui/usePageTitle';
 import { AccountDeletionProvider } from '@/features/auth/AccountDeletionProvider';
 import { useAuthRedirect } from '@/features/auth/useAuthRedirect';
 import { SessionProvider, useSession } from '@/features/auth/useSession';
@@ -23,6 +24,7 @@ export { ErrorScreen as ErrorBoundary } from '@/screens/ErrorScreen';
 
 function RootNavigator() {
   const { user, isLoading, sessionEpoch } = useSession();
+  usePageTitle();
 
   useAuthRedirect(user, isLoading);
   // Consentimento ANTES do onboarding (LGPD art. 11, I): o onboarding apresenta o registro de

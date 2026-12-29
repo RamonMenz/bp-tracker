@@ -10,6 +10,13 @@ export const PULSE_MIN = 20;
 export const PULSE_MAX = 250;
 export const NOTE_MAX_LENGTH = 280;
 
+/**
+ * O que uma correção muda. A medição pode ter sido corrigida em outro aparelho com o formulário aberto neste:
+ * gravar só o que a pessoa mudou não desfaz a outra correção. Os números vão juntos, porque são uma leitura só.
+ */
+export const READING_CHANGES = ['values', 'note', 'measuredAt'] as const;
+export type ReadingChange = (typeof READING_CHANGES)[number];
+
 /** Folga entre abrir o formulário e salvar: `measuredAt` vem do mesmo relógio que o confere. */
 const FUTURE_TOLERANCE_MS = 60_000;
 

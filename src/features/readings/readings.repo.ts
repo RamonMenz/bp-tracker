@@ -38,7 +38,7 @@ import { subscribeInWindows, type HistoryWindow, type OlderReadings, type Readin
 import {
   hasUnsyncedReadings, isOutboxEnabled, recordInOutbox, takeInterruptedWrites, type OutboxEntry, type OutboxTicket,
 } from './reading-outbox';
-import { parseReading, parseReadingInput } from './reading.schema';
+import { parseReading, parseReadingInput, READING_CHANGES, type ReadingChange } from './reading.schema';
 
 type ReadingWritePayload = ReadingInput & { createdAt: FieldValue };
 
@@ -163,11 +163,15 @@ function writeNewReading(reference: DocumentReference, input: ReadingInput): Pro
   return setDoc(reference, payload);
 }
 
-function writeReadingChanges(reference: DocumentReference, input: ReadingInput): Promise<void> {
+function writeReadingChanges(reference: DocumentReference, input: ReadingInput, changed: readonly ReadingChange[]): Promise<void> {
   // Os hooks legados validam source manual; atualizar nunca reclassifica a
   // origem já armazenada, inclusive na edição e média de sessionReadings.
-  const { source: _source, ...changes } = input;
-  return updateDoc(reference, changes);
+  const { source: _source, note, measuredAt, ...values } = input;
+  return updateDoc(reference, {
+    ...(changed.includes('values') ? values : undefined),
+    ...(changed.includes('note') ? { note } : undefined),
+    ...(changed.includes('measuredAt') ? { measuredAt } : undefined),
+  });
 }
 
 /** Medições que esta execução do app mandou excluir: a resposta das escritas anteriores não interessa mais. */
@@ -230,8 +234,12 @@ function settleCreation(reference: DocumentReference, input: ReadingInput): Prom
 }
 
 /** A repetição de uma alteração chega tarde se a exclusão seguinte também já foi gravada. */
-async function settleChanges(reference: DocumentReference, input: ReadingInput): Promise<CorrectedTime> {
-  const write = writeReadingChanges(reference, input);
+async function settleChanges(
+  reference: DocumentReference,
+  input: ReadingInput,
+  changed: readonly ReadingChange[] = READING_CHANGES,
+): Promise<CorrectedTime> {
+  const write = writeReadingChanges(reference, input, changed);
   try {
     await write;
   } catch (error) {
@@ -241,7 +249,7 @@ async function settleChanges(reference: DocumentReference, input: ReadingInput):
     if (deletedPaths.has(reference.path)) return;
     if (isGone) throw new DeletedReadingError();
     if (measuredAt === null) throw error;
-    await writeReadingChanges(reference, { ...input, measuredAt });
+    await writeReadingChanges(reference, { ...input, measuredAt }, changed);
     return measuredAt;
   }
 }
@@ -271,7 +279,7 @@ async function repeatWrite(reference: DocumentReference, entry: OutboxEntry): Pr
     return changedTo ?? createdAs;
   }
   try {
-    return await settleChanges(reference, entry.input);
+    return await settleChanges(reference, entry.input, entry.changed);
   } catch (error) {
     // Uma medição que não existe mais no servidor não tem o que alterar.
     if (!(error instanceof DeletedReadingError)) throw error;
@@ -328,12 +336,13 @@ export async function updateReading(
   readingId: string,
   input: ReadingInput,
   onQueued: (write: ReadingWrite) => void,
+  changed: readonly ReadingChange[] = READING_CHANGES,
 ): Promise<void> {
   try {
     const validated = parseReadingInput(input);
     const reference = doc(firestore, readingDocPath(uid, readingId));
-    const write = settleChanges(reference, validated);
-    const ticket = recordInOutbox(uid, readingId, { kind: 'update', input: validated });
+    const write = settleChanges(reference, validated, changed);
+    const ticket = recordInOutbox(uid, readingId, { kind: 'update', input: validated, changed });
     onQueued(await waitForLocalWrite(reference, write, ticket));
   } catch (error) {
     // Erros de validação/SDK são potencialmente clínicos: não encaminhar o objeto bruto.
