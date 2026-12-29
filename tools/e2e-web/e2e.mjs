@@ -259,7 +259,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await context.unroute(backend);
       await reopened.evaluate(() => dispatchEvent(new Event('online')));
       await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 2, 'a medição sem rede sobe depois', 60_000);
-    }, { origin: site.origin }).finally(() => site.stop());
+    }, { origin: site.origin, serviceWorkers: 'allow' }).finally(() => site.stop());
   });
 
   test('O app guardado no navegador nunca prende ninguém numa versão antiga ou quebrada', () => withEmptyContext(async (context) => {

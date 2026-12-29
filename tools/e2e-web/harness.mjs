@@ -136,13 +136,23 @@ export const openTab = (page, name) => page.getByRole('tab', { name }).click();
 // Conta também cópias escondidas (display: none), por isso não usa getByRole.
 export const registerForms = page => page.getByLabel('Sistólica', { exact: true });
 
+/** Guarda em `errors` as exceções do app nesta aba. */
+export function collectPageErrors(page, errors) {
+  page.on('pageerror', error => {
+    // O WebKit também anuncia assim cada conexão cortada, ao recarregar ou sem rede: não é exceção do app.
+    if (BROWSER !== 'webkit' || !error.message.endsWith('due to access control checks.')) errors.push(error.message);
+  });
+}
+
 /**
  * Abre um perfil de navegador novo, entra com uma conta sintética e passa por aceite e boas-vindas.
  * `contextOptions` troca opções do contexto do Playwright, como o viewport. `origin` é para quem serve o próprio app.
+ * No WebKit do Playwright, `route` não corta os pedidos de uma página com service worker, que o app liga 10 s depois
+ * de abrir: ele fica de fora, menos nos testes que o pedem com `serviceWorkers: 'allow'`.
  */
 export async function withSignedInPage(name, run, { origin = ORIGIN, ...contextOptions } = {}) {
   const account = { sub: `e2e-${name}`, email: `${name}@example.com`, name: `Conta ${name}` };
-  const context = await browser.newContext({ viewport: { width: 412, height: 915 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', ...contextOptions });
+  const context = await browser.newContext({ viewport: { width: 412, height: 915 }, locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', serviceWorkers: BROWSER === 'webkit' ? 'block' : 'allow', ...contextOptions });
   try {
     context.setDefaultTimeout(TIMEOUT);
     const external = [];
@@ -156,10 +166,7 @@ export async function withSignedInPage(name, run, { origin = ORIGIN, ...contextO
     await context.addInitScript(value => { globalThis.__aferiE2EAccount = value; }, account);
     await context.addInitScript(fakeVoice);
     const page = await context.newPage();
-    page.on('pageerror', error => {
-      // O WebKit também anuncia assim cada conexão cortada, ao recarregar ou sem rede: não é exceção do app.
-      if (BROWSER !== 'webkit' || !error.message.endsWith('due to access control checks.')) errors.push(error.message);
-    });
+    collectPageErrors(page, errors);
 
     await page.goto(origin);
     await button(page, 'Entrar com Google').click();

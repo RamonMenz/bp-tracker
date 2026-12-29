@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 
-import { button, findUid, listDocuments, openTab, startApp, stopApp, waitUntil, withSignedInPage } from './harness.mjs';
+import { button, collectPageErrors, findUid, listDocuments, openTab, startApp, stopApp, waitUntil, withSignedInPage } from './harness.mjs';
 
 const RUNS = Number(process.env.USO_RODADAS ?? 8);
 const FIRST_SEED = Number(process.env.USO_SEMENTE ?? 1);
@@ -235,7 +235,7 @@ async function runScenario(seed) {
         } else if (dice < 0.9 && pages.length === 1 && !isOffline) {
           note('abre uma segunda aba');
           const second = await context.newPage();
-          second.on('pageerror', error => errors.push(error.message));
+          collectPageErrors(second, errors);
           watch(second);
           await second.goto(new URL(page.url()).origin);
           await button(second, 'Salvar medição').waitFor();
