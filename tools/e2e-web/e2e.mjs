@@ -1096,6 +1096,51 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       }, { colorScheme: system }));
   }
 
+  test('Colar uma medição preenche os campos certos, sem cortar números', () =>
+    withSignedInPage('colar', async ({ page }) => {
+      let form = page;
+      const field = label => form.getByLabel(label, { exact: true }).filter({ visible: true });
+      // Copiado de verdade, de um texto fora do app.
+      const copy = async text => {
+        await page.evaluate(value => {
+          const source = document.createElement('textarea');
+          source.id = 'copied-from';
+          source.value = value;
+          source.style.cssText = 'position:fixed;top:0;left:0;z-index:9999';
+          document.body.append(source);
+          source.select();
+        }, text);
+        await page.keyboard.press('ControlOrMeta+c');
+        await page.evaluate(() => document.getElementById('copied-from').remove());
+      };
+      const pasteIn = async (label, text) => {
+        if (text) await copy(text);
+        await field(label).focus();
+        await page.keyboard.press('ControlOrMeta+v');
+      };
+      const hasValues = (systolic, diastolic) => waitUntil(async () =>
+        (await field('Sistólica').inputValue()) === systolic && (await field('Diastólica').inputValue()) === diastolic,
+      `${systolic} por ${diastolic} no formulário`);
+
+      await pasteIn('Sistólica', ' 130 ');
+      await hasValues('130', '');
+      await pasteIn('Diastólica', '82 mmHg');
+      await hasValues('130', '82');
+      await field('Sistólica').fill('1');
+      await pasteIn('Sistólica', '24');
+      await hasValues('124', '82');
+      // Na Diastólica, o par também vale para os dois: antes ela ficava com o 121.
+      await pasteIn('Diastólica', '121/79');
+      await hasValues('121', '79');
+
+      await button(page, 'Salvar medição').click();
+      await copy('118 x 76'); // Antes da janela, que não deixa o foco sair dela.
+      await button(page, 'Medir novamente').click();
+      form = page.getByRole('dialog');
+      await pasteIn('Sistólica');
+      await hasValues('118', '76');
+    }));
+
   test('No alto contraste do sistema, o botão Salvar e a legenda do gráfico não perdem as cores', () =>
     withSignedInPage('alto-contraste', async ({ page }) => {
       await page.emulateMedia({ forcedColors: 'active' });

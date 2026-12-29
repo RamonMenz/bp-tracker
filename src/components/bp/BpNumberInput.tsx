@@ -4,6 +4,7 @@ import { Keyboard, Platform, TextInput, useWindowDimensions, View, type TextInpu
 import { Text } from '@/components/ui/Text';
 import { invalidField } from '@/components/ui/web-semantics';
 import { isUnfinishedNumber } from '@/features/readings/reading-field-errors';
+import { usePastedReading } from '@/features/readings/usePastedReading';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
 
@@ -21,6 +22,8 @@ export interface BpNumberInputProps {
   unit?: string;
   /** Disparado quando o texto atinge `maxLength` — usado para focar o próximo campo. */
   onDigitsComplete?: () => void;
+  /** Na Web, recebe um par colado, como "120/80", para preencher os dois campos. */
+  onPastePair?: (systolic: string, diastolic: string) => void;
   /** Aparece na hora, menos enquanto o número está sendo digitado e ainda pode ficar certo. */
   errorMessage?: string;
   returnKeyType?: TextInputProps['returnKeyType'];
@@ -43,7 +46,7 @@ const IDLE_MS = 4000;
  * a borda vermelha sozinha não comunicaria nada a quem não distingue a cor (CLAUDE.md §4.7).
  */
 export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function BpNumberInput(
-  { label, value, onChangeText, maxLength, min, max, reserveThreeDigits = false, unit, onDigitsComplete, errorMessage, returnKeyType, onSubmitEditing, editable = true, autoComplete },
+  { label, value, onChangeText, maxLength, min, max, reserveThreeDigits = false, unit, onDigitsComplete, onPastePair, errorMessage, returnKeyType, onSubmitEditing, editable = true, autoComplete },
   ref,
 ) {
   const scheme = useColorScheme();
@@ -79,6 +82,12 @@ export const BpNumberInput = forwardRef<TextInput, BpNumberInputProps>(function 
       onDigitsComplete?.();
     }
   }
+
+  usePastedReading(isFocused && editable, (pasted) => {
+    if (pasted.kind === 'number') handleChangeText(pasted.value);
+    else onPastePair?.(pasted.systolic, pasted.diastolic);
+    return pasted.kind === 'number' || onPastePair !== undefined;
+  });
 
   return (
     <View className="flex-1 gap-1.5" style={{ minWidth: Math.max(reserveThreeDigits ? 152 : 120, LABEL_WIDTH * fontScale) }}>
