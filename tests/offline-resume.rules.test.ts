@@ -222,6 +222,33 @@ test('observação corrigida sem rede não desfaz, ao reabrir, os valores corrig
   });
 });
 
+test.each(['criação e correção no servidor', 'só a criação no servidor'])(
+  'registrada e corrigida antes de fechar, com %s: reabrir não desfaz a correção de outro aparelho', async (reached) => {
+    await openApp({ online: false });
+    const added = await repo.addReading(ALICE, INPUT);
+    await repo.updateReading(ALICE, added.readingId, { ...INPUT, note: 'depois do café' }, () => undefined, ['note']);
+    const copy = new Map(mockDisk);
+    await openApp({ online: true });
+    await synchronize(await resume());
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      await updateDoc(doc(admin.firestore() as unknown as Firestore, READINGS_PATH, added.readingId), {
+        systolic: 119, ...(reached.startsWith('só') ? { note: null } : undefined),
+      });
+    });
+
+    // O app fechou sem saber que as escritas chegaram.
+    copy.forEach((value, key) => mockDisk.set(key, value));
+    await openApp({ online: true });
+    await synchronize(await resume());
+    await waitForPendingWrites(phone);
+    await testEnv.withSecurityRulesDisabled(async (admin) => {
+      const saved = await getDoc(doc(admin.firestore() as unknown as Firestore, READINGS_PATH, added.readingId));
+      expect(saved.data()).toMatchObject({ systolic: 119, note: 'depois do café' });
+    });
+    expect(mockDisk.size).toBe(0);
+  },
+);
+
 test('recusa mantém a cópia para a próxima abertura; com a conta em exclusão nada é recriado', async () => {
   await openApp({ online: false });
   await repo.addReading(ALICE, INPUT);

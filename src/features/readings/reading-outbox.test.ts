@@ -82,6 +82,16 @@ test('média gravada por cima preserva a origem e sobrevive à confirmação da 
   await create.confirm();
 });
 
+test('a cópia guarda só o que foi corrigido, somando correções seguidas, e depois da criação aceita também', async () => {
+  const create = outbox.recordInOutbox('alice', 'm1', { kind: 'create', input: INPUT });
+  await outbox.recordInOutbox('alice', 'm1', { kind: 'update', input: INPUT, changed: ['measuredAt'] }).stored;
+  await outbox.recordInOutbox('alice', 'm1', { kind: 'update', input: INPUT, changed: ['values'] }).stored;
+  const saved = () => JSON.parse([...mockDisk.values()][0]) as unknown;
+  expect(saved()).toMatchObject({ kind: 'create', amended: true, changed: ['values', 'measuredAt'] });
+  await create.confirm();
+  expect(saved()).toMatchObject({ kind: 'update', changed: ['values', 'measuredAt'] });
+});
+
 test('mudança feita enquanto a cópia anterior é apagada também sai quando confirmada', async () => {
   for (const write of [{ kind: 'update', input: AVERAGE }, { kind: 'delete' }] as const) {
     const create = outbox.recordInOutbox('alice', 'm1', { kind: 'create', input: INPUT });
