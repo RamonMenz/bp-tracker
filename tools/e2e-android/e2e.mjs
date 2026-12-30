@@ -1009,29 +1009,27 @@ inPart('2')('num celular pequeno com gestos e letra no máximo, todas as telas p
 
 inPart('2')('quando o aviso de pendente some, a linha do Histórico não muda de altura, em qualquer tamanho de letra', () => withOldReadings(async () => {
   const problems = [];
-  /** Só com a linha inteira à vista: cortada pela borda, a altura lida seria menor. */
+  /** Só com a linha inteira à vista, longe da data presa no topo e da barra de abas: cortada, a altura lida seria menor. */
+  const [highest, lowest] = [display.height * 0.2, display.height * 0.8];
   const heightOf = async (row) => {
-    const find = (screen) => {
-      const [element] = pick(screen, row);
-      const [tab] = pick(screen, /^Ajustes/);
-      return element && tab && element.top > display.height * 0.1 && element.bottom < tab.top - 20 ? element : undefined;
-    };
+    const find = screen => pick(screen, row).find(({ top, bottom }) => top > highest && bottom < lowest);
     const screen = await until(`a linha inteira de ${row}`, find, {
-      act: (seen) => { if (pick(seen, row)[0]?.top <= display.height * 0.1) scrollUp(); else scrollDown(); },
+      act: (seen) => { if (pick(seen, row)[0]?.top <= highest) scrollUp(); else scrollDown(); },
     });
     const { top, bottom } = find(screen);
     return bottom - top;
   };
   try {
+    // Sempre a medição do meio: a última não sobe o bastante para sair de perto da barra de abas.
     for (const [index, scale] of ['1.0', '1.3', '2.0'].entries()) {
       shell('settings', 'put', 'system', 'font_scale', scale);
       await restartApp();
-      const [before, after] = [`18${index + 1} por 11${index + 1}`, `17${index + 1} por 11${index + 1}`];
+      const [before, after] = [`1${8 - index}2 por 112`, `1${7 - index}2 por 112`];
       await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
       await tap(new RegExp(`^${before}`), shows('Editar medição'));
       setAirplaneMode(true);
       await sleep(3000);
-      await fill('Sistólica', `17${index + 1}`);
+      await fill('Sistólica', `1${7 - index}2`);
       await tap('Salvar alterações', shows('Tendência'), { search: scrollUp });
       const pending = await heightOf(new RegExp(`^${after}.*pendente`));
       capture(`pendente-letra-${scale}`);
