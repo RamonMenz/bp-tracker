@@ -72,6 +72,25 @@ describe('useConsentGate', () => {
     expect(mockReplace).toHaveBeenCalledWith('/consent');
   });
 
+  it('aceite de uma versão mais nova, dado em outro aparelho já atualizado, também vale', async () => {
+    const { result } = await renderGate({ user: USER, isLoading: false });
+
+    await emitConsent({ version: '2999-01-01', acceptedAt: new Date() });
+
+    expect(mockReplace).not.toHaveBeenCalled();
+    expect(result.current.hasConsent).toBe(true);
+    expect(result.current.getHasConsent()).toBe(true);
+  });
+
+  it('versão que não é uma data não conta como aceite', async () => {
+    const { result } = await renderGate({ user: USER, isLoading: false });
+
+    await emitConsent({ version: 'rascunho', acceptedAt: new Date() });
+
+    expect(mockReplace).toHaveBeenCalledWith('/consent');
+    expect(result.current.getHasConsent()).toBe(false);
+  });
+
   it('não navega e libera hasConsent quando o aceite da versão vigente existe', async () => {
     const { result } = await renderGate({ user: USER, isLoading: false });
 

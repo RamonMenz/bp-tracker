@@ -2,20 +2,20 @@ import type { User } from 'firebase/auth';
 import { useEffect, useRef, useState } from 'react';
 
 import { subscribePrivacyConsent } from '@/features/auth/auth.repo';
-import { PRIVACY_POLICY_VERSION } from '@/lib/legal';
+import { coversCurrentPolicy } from '@/lib/legal';
 import { logError } from '@/lib/logger';
 import type { AcceptedPrivacyConsent } from '@/types/models';
 
 /**
  * - `loading`: ainda não há resposta confiável do servidor para ESTE usuário.
- * - `accepted`: há aceite gravado no servidor para a versão vigente da política.
+ * - `accepted`: há aceite gravado no servidor para a versão vigente da política, ou para uma mais nova.
  * - `required`: não há aceite, ou ele é de uma versão anterior.
  */
 export type PrivacyConsentStatus = 'loading' | 'accepted' | 'required';
 
 export interface UsePrivacyConsentResult {
   status: PrivacyConsentStatus;
-  /** Aceite da versão vigente — `null` fora do status `accepted`. */
+  /** Aceite que vale para a versão vigente — `null` fora do status `accepted`. */
   consent: AcceptedPrivacyConsent | null;
   getHasConsent: () => boolean;
 }
@@ -69,14 +69,14 @@ export function usePrivacyConsent(user: User | null, sessionEpoch: object | null
   const getHasConsent = () => {
     const current = currentSnapshot.current;
     return current !== null && current.uid === uid && current.sessionEpoch === sessionEpoch
-      && current.consent?.version === PRIVACY_POLICY_VERSION;
+      && coversCurrentPolicy(current.consent?.version);
   };
 
   if (!snapshot || snapshot.uid !== uid || snapshot.sessionEpoch !== sessionEpoch) {
     return { status: 'loading', consent: null, getHasConsent };
   }
 
-  return snapshot.consent?.version === PRIVACY_POLICY_VERSION
+  return snapshot.consent && coversCurrentPolicy(snapshot.consent.version)
     ? { status: 'accepted', consent: snapshot.consent, getHasConsent }
     : { status: 'required', consent: null, getHasConsent };
 }

@@ -1,6 +1,8 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 
+import { PRIVACY_POLICY_URL } from './legal';
+
 const read = (file: string) => readFileSync(path.resolve(__dirname, '../..', file), 'utf8');
 
 const policy = read('public/privacidade.html')
@@ -57,6 +59,12 @@ describe('política de privacidade', () => {
 
   it('não esconde que o relatório de erro leva o identificador da conta', () => {
     expect(policy).toContain('Ele pode conter também o identificador interno da sua conta');
+  });
+
+  it('fica no endereço que o app abre', () => {
+    const { pathname, protocol } = new URL(PRIVACY_POLICY_URL);
+    expect(protocol).toBe('https:');
+    expect(read(`public${pathname}`)).toContain('<title>Política de Privacidade — Aferi</title>');
   });
 
   it('não cita serviços que o app não usa hoje', () => {

@@ -128,9 +128,9 @@
 </ol>
 </nav>
 
-<h2 id="controlador">1. Quem é o controlador e como falar com o encarregado</h2>
-<p>O controlador dos dados tratados pelo Aferi é <span class="fill">[PREENCHER: nome completo ou razão social do controlador]</span>, <span class="fill">[PREENCHER: CPF ou CNPJ, se aplicável]</span>.</p>
-<p>Para qualquer assunto relacionado a esta política ou aos seus dados pessoais, fale com o encarregado pelo tratamento de dados (DPO) pelo e-mail <span class="fill">[PREENCHER: e-mail do encarregado]</span>.</p>
+<h2 id="controlador">1. Quem é o controlador e como falar com ele</h2>
+<p>O controlador dos dados tratados pelo Aferi é <span class="fill">[PREENCHER: nome]</span>, pessoa física, autor do aplicativo.</p>
+<p>Para qualquer assunto relacionado a esta política ou aos seus dados pessoais, escreva para <span class="fill">[PREENCHER: e-mail]</span>. Quem responde é o próprio controlador. Por ser um projeto pequeno, o Aferi não tem um encarregado (DPO) indicado à parte: este e-mail é o canal de comunicação com você e com a Autoridade Nacional de Proteção de Dados (ANPD).</p>
 
 <h2 id="dados">2. Quais dados tratamos e para quê</h2>
 
@@ -203,7 +203,7 @@
       <li><em>Firebase Authentication</em> — login com a conta Google;</li>
       <li><em>Cloud Firestore</em> — banco de dados onde ficam perfil, medições e preferências;</li>
       <li><em>Firebase Crashlytics</em> — relatórios de erro no Android;</li>
-      <li><em>Firebase App Check</em> — sinais de que o acesso vem do app legítimo, pelo Play Integrity (Android) e pelo reCAPTCHA Enterprise (web), ambos do Google. Hoje eles não bloqueiam acessos.</li>
+      <li><em>Firebase App Check</em> — quando ativado, sinais de que o acesso vem do app legítimo, pelo Play Integrity (Android) e pelo reCAPTCHA Enterprise (web), ambos do Google. Hoje ele não bloqueia acessos.</li>
     </ul>
   </li>
   <li><strong>Vercel</strong> — hospedagem da versão web do app e desta página. Como qualquer servidor web, recebe dados técnicos de acesso (como endereço IP e navegador) ao entregar as páginas.</li>
@@ -223,7 +223,7 @@
 <ul>
   <li><strong>Conta, medições e preferências:</strong> enquanto sua conta existir. Medições que você exclui são apagadas do banco de dados. Ao excluir a conta, tudo isso é apagado (veja a seção 10).</li>
   <li><strong>Marca de conta excluída:</strong> fica guardado, sem prazo, um registro vazio com o identificador interno da conta excluída. Ele impede que um aparelho sem internet grave dados de novo depois da exclusão.</li>
-  <li><strong>Relatórios de erro:</strong> Crashlytics por <span class="fill">[PREENCHER: prazo de retenção configurado no Crashlytics]</span>; Sentry por <span class="fill">[PREENCHER: prazo de retenção configurado no Sentry]</span>.</li>
+  <li><strong>Relatórios de erro:</strong> no Crashlytics (Android), 90 dias; no Sentry (web), <span class="fill">[PREENCHER: 30 ou 90 dias, conforme o plano]</span>. Depois disso, o próprio prestador começa a apagá-los.</li>
 </ul>
 <p>Cópias residuais nos sistemas dos prestadores (por exemplo, em backups internos do Google) são eliminadas conforme os prazos de exclusão de cada prestador.</p>
 
@@ -255,7 +255,7 @@
   <li><strong>Portabilidade:</strong> no Histórico, “Exportar CSV” gera um arquivo que abre em planilhas, e “Gerar relatório PDF”, um relatório para imprimir ou enviar.</li>
   <li><strong>Eliminação e revogação:</strong> exclua medições individualmente ou a conta inteira (seção 10).</li>
 </ul>
-<p>Para qualquer outro pedido, escreva para <span class="fill">[PREENCHER: e-mail do encarregado]</span>. Responderemos nos prazos da LGPD.</p>
+<p>Para qualquer outro pedido, escreva para <span class="fill">[PREENCHER: e-mail]</span>. Responderemos nos prazos da LGPD.</p>
 
 <h2 id="exclusao">10. Como excluir sua conta e todos os seus dados</h2>
 <p>Você pode excluir sua conta a qualquer momento pelo próprio app, com internet:</p>
