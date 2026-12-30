@@ -117,7 +117,7 @@ export function ReadingRow({
               handleDeletePress();
             }
           }}
-          className="min-h-[48px] flex-1 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1"
+          className="min-h-[50px] flex-1 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1"
         >
           {/* Largura mínima do valor: sem espaço ao lado dele, o selo desce em vez de cobri-lo. */}
           <View className="flex-1 gap-1" style={{ minWidth: VALUE_MIN_WIDTH * fontScale }}>
@@ -133,14 +133,17 @@ export function ReadingRow({
               <ClockIcon size={13} color={palette.muted} strokeWidth={2} />
               <Text variant="caption">{formatTime(reading.measuredAt)}</Text>
               {reading.pulse !== null ? <Text variant="caption">· {reading.pulse} bpm</Text> : null}
-              {hasPendingWrites ? <Text variant="caption">· Pendente de sincronização</Text> : null}
             </View>
           </View>
 
           {isDeleting ? (
             <ActivityIndicator accessibilityLabel="Excluindo medição" color={palette.danger} />
           ) : (
-            <BpCategoryBadge category={category} size="sm" />
+            // O aviso cabe sob o selo, na altura mínima da linha: quando some, logo depois de salvar, a lista não pula.
+            <View className="items-end">
+              <BpCategoryBadge category={category} size="sm" />
+              {hasPendingWrites ? <Text variant="caption">Pendente</Text> : null}
+            </View>
           )}
 
           {/* Largura toda da linha, abaixo do selo: ao lado dele, a observação era cortada em poucas palavras. */}

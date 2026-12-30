@@ -74,9 +74,10 @@ export function VoiceRegistration({ getCurrentContext, onClose, onSaved }: {
         </View>
         {state.issue ? <Text accessibilityRole="alert">{WEB_VOICE_MESSAGES[state.issue]}</Text> : null}
         {review.inputIssue ? <Text accessibilityRole="alert">{review.inputIssue}</Text> : null}
+        {/* Com `key`: no mesmo botão, a ação nova só é ligada depois do texto novo, e o toque nesse intervalo se perdia. */}
         {state.phase === 'listening'
-          ? <Button ref={mainAction} label="Terminar fala" size="lg" onPress={finish} />
-          : <Button ref={mainAction} label={state.phase === 'idle' ? 'Começar a falar' : 'Falar novamente'} size="lg" disabled={busy} onPress={start} />}
+          ? <Button key="finish" ref={mainAction} label="Terminar fala" size="lg" onPress={finish} />
+          : <Button key="start" ref={mainAction} label={state.phase === 'idle' ? 'Começar a falar' : 'Falar novamente'} size="lg" disabled={busy} onPress={start} />}
         <Button label="Cancelar" variant="ghost" onPress={cancel} />
       </Card>
     </View>

@@ -13,7 +13,7 @@ import {
   visible, waitUntil, withEmptyContext, withSignedInPage,
 } from './harness.mjs';
 
-const PENDING = 'Pendente de sincronização';
+const PENDING = /^Pendente$/;
 const rows = page => page.getByRole('button', { name: /^\d+ por \d+/ }).filter({ visible: true });
 
 async function saveReading(page, systolic, diastolic) {
@@ -659,6 +659,29 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.match(download.suggestedFilename(), /\.csv$/);
     }));
 
+  test('Um clique na linha vale mesmo se o aviso de pendente some enquanto o botão do mouse está apertado', () =>
+    withSignedInPage('clique-no-pendente', async ({ context, page }) => {
+      await saveReading(page, 118, 76);
+      await openTab(page, 'Histórico');
+      await context.setOffline(true);
+      await page.getByRole('button', { name: /^118 por 76/ }).click();
+      await page.getByLabel('Sistólica', { exact: true }).filter({ visible: true }).fill('119');
+      await button(page, 'Salvar alterações').click();
+
+      const pending = page.getByText(PENDING).filter({ visible: true });
+      await pending.scrollIntoViewIfNeeded();
+      const heightOf = async () => (await rows(page).first().boundingBox()).height;
+      const pendingHeight = await heightOf();
+      const { x, y } = await pending.boundingBox();
+      await page.mouse.move(x + 5, y + 5);
+      await page.mouse.down();
+      await context.setOffline(false);
+      await pending.waitFor({ state: 'hidden' });
+      assert.equal(await heightOf(), pendingHeight, 'as medições de baixo não saem do lugar');
+      await page.mouse.up();
+      await button(page, 'Salvar alterações').waitFor();
+    }));
+
   test('Sem rede, corrigir volta ao Histórico e dá para excluir mais de uma medição', () =>
     withSignedInPage('offline-edicao', async ({ context, page, uid }) => {
       const readings = `users/${uid}/readings`;
@@ -934,6 +957,24 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
     }));
 
+  test('Por voz, um toque em Terminar fala assim que ele aparece já encerra a fala', () =>
+    withSignedInPage('voz-toque-imediato', async ({ page }) => {
+      await button(page, 'Registrar por voz').click();
+      await button(page, 'Começar a falar').waitFor();
+      // Logo que o texto muda na página, antes de qualquer outro trabalho da tela.
+      await page.evaluate(() => {
+        const observer = new MutationObserver(() => {
+          const finish = document.querySelector('[aria-label="Terminar fala"]');
+          if (!finish) return;
+          observer.disconnect();
+          finish.click();
+        });
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+      });
+      await button(page, 'Começar a falar').click();
+      await button(page, 'Confirmar e salvar medição').waitFor();
+    }));
+
   test('Pela fotografia, só com o teclado, o foco acompanha cada etapa e Esc fecha a câmera', () =>
     withSignedInPage('foto-teclado', async ({ page }) => {
       const camera = 'Câmera para fotografar o visor do aparelho';
@@ -1095,6 +1136,84 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
           [chosen === 'Escuro' ? 'rgb(11, 18, 32)' : 'rgb(248, 250, 252)']);
       }, { colorScheme: system }));
   }
+
+  test('Colar uma medição preenche os campos certos, sem cortar números', () =>
+    withSignedInPage('colar', async ({ page }) => {
+      let form = page;
+      const field = label => form.getByLabel(label, { exact: true }).filter({ visible: true });
+      // Copiado de verdade, de um texto fora do app.
+      const copy = async text => {
+        await page.evaluate(value => {
+          const source = document.createElement('textarea');
+          source.id = 'copied-from';
+          source.value = value;
+          source.style.cssText = 'position:fixed;top:0;left:0;z-index:9999';
+          document.body.append(source);
+          source.select();
+        }, text);
+        await page.keyboard.press('ControlOrMeta+c');
+        await page.evaluate(() => document.getElementById('copied-from').remove());
+      };
+      const pasteIn = async (label, text) => {
+        if (text) await copy(text);
+        await field(label).focus();
+        await page.keyboard.press('ControlOrMeta+v');
+      };
+      const hasValues = (systolic, diastolic) => waitUntil(async () =>
+        (await field('Sistólica').inputValue()) === systolic && (await field('Diastólica').inputValue()) === diastolic,
+      `${systolic} por ${diastolic} no formulário`);
+
+      await pasteIn('Sistólica', ' 130 ');
+      await hasValues('130', '');
+      await pasteIn('Diastólica', '82 mmHg');
+      await hasValues('130', '82');
+      await field('Sistólica').fill('1');
+      await pasteIn('Sistólica', '24');
+      await hasValues('124', '82');
+      // Na Diastólica, o par também vale para os dois: antes ela ficava com o 121.
+      await pasteIn('Diastólica', '121/79');
+      await hasValues('121', '79');
+
+      await button(page, 'Salvar medição').click();
+      await copy('118 x 76'); // Antes da janela, que não deixa o foco sair dela.
+      await button(page, 'Medir novamente').click();
+      form = page.getByRole('dialog');
+      await pasteIn('Sistólica');
+      await hasValues('118', '76');
+    }));
+
+  test('Com o espaçamento entre letras aumentado, as datas do gráfico aparecem inteiras', () =>
+    withSignedInPage('datas-do-grafico', async ({ page, uid }) => {
+      const writes = Array.from({ length: 28 }, (_, day) => {
+        const at = { timestampValue: new Date(Date.now() - (day * 24 + 1) * 3_600_000).toISOString() };
+        return { update: {
+          name: `projects/demo-aferi-e2e/databases/(default)/documents/users/${uid}/readings/dia${day}`,
+          fields: {
+            systolic: { integerValue: 120 + day % 9 }, diastolic: { integerValue: 76 + day % 5 }, pulse: { nullValue: null },
+            note: { nullValue: null }, source: { stringValue: 'manual' }, measuredAt: at, createdAt: at,
+          },
+        } };
+      });
+      await admin(`${FIRESTORE}:commit`, { method: 'POST', body: JSON.stringify({ writes }) });
+      await openTab(page, 'Histórico');
+      const dates = () => page.evaluate(() => [...document.querySelectorAll('[role=img] div')]
+        .filter(({ children, textContent }) => children.length === 0 && /^\d{2}\/\d{2}$/.test(textContent))
+        .filter(node => getComputedStyle(node).opacity !== '0')
+        .map(node => {
+          const { left, right } = node.getBoundingClientRect();
+          return { left, right, isCut: node.scrollWidth > node.clientWidth };
+        }));
+      await waitUntil(async () => (await dates()).length === 7, 'uma data por dia no espaçamento normal');
+      // O espaçamento que a WCAG 1.4.12 pede para o texto aguentar.
+      await page.addStyleTag({ content: '* { letter-spacing: .12em !important; word-spacing: .16em !important; line-height: 1.5 !important }' });
+      for (const days of ['7 dias', '30 dias']) {
+        await page.getByRole('radio', { name: `Ver tendência dos últimos ${days}` }).click();
+        await waitUntil(async () => {
+          const shown = await dates();
+          return shown.length > 2 && shown.every(({ left, isCut }, index) => !isCut && (index === 0 || left >= shown[index - 1].right));
+        }, `datas inteiras e separadas em ${days}`);
+      }
+    }, { viewport: { width: 360, height: 800 } }));
 
   test('No alto contraste do sistema, o botão Salvar e a legenda do gráfico não perdem as cores', () =>
     withSignedInPage('alto-contraste', async ({ page }) => {

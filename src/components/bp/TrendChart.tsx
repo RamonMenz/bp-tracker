@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
+import { ActivityIndicator, Pressable, Text as ChartLabel, useWindowDimensions, View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -41,6 +41,8 @@ const EDGE_SPACING = 20;
 /** Espaço que um rótulo "25/12" precisa no eixo X, com folga, na fonte padrão do sistema. */
 const X_LABEL_WIDTH = 36;
 
+const X_LABEL_FONT_SIZE = 12;
+
 /** Altura de um rótulo do eixo X, na fonte padrão (a do gifted-charts). */
 const X_LABEL_HEIGHT = 18;
 
@@ -78,12 +80,14 @@ function computeAxisRange(points: TrendDay[]): { yAxisOffset: number; maxValue: 
 export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading }: TrendChartProps) {
   const [window, setWindow] = useState<TrendWindow>(7);
   const [plotWidth, setPlotWidth] = useState(0);
+  const [sampleLabelWidth, setSampleLabelWidth] = useState(0);
   const { LineChart, hasFailed, retry } = useTrendLineChart();
   const scheme = useColorScheme();
   const palette = colors[scheme];
   // O gráfico reserva espaço fixo para os rótulos, que crescem com a fonte do sistema.
   const labelScale = Math.max(1, useWindowDimensions().fontScale);
-  const xLabelWidth = X_LABEL_WIDTH * labelScale;
+  // Com o espaçamento entre letras aumentado, uma data passa do reservado, e o gráfico a cortaria.
+  const xLabelWidth = Math.max(X_LABEL_WIDTH * labelScale, Math.ceil(sampleLabelWidth) + 1);
   const yLabelWidth = Y_AXIS_LABEL_WIDTH * labelScale;
   const edgeSpacing = Math.max(EDGE_SPACING, xLabelWidth / 2);
 
@@ -181,6 +185,14 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
           style={{ width: '100%', overflow: 'hidden' }}
           onLayout={(event) => setPlotWidth(event.nativeEvent.layout.width)}
         >
+          {/* Uma data invisível, só para saber a largura que as do eixo X ocupam neste aparelho. */}
+          <ChartLabel
+            aria-hidden
+            style={{ position: 'absolute', opacity: 0, fontSize: X_LABEL_FONT_SIZE }}
+            onLayout={(event) => setSampleLabelWidth(event.nativeEvent.layout.width)}
+          >
+            28/08
+          </ChartLabel>
           {plotWidth > 0 ? (
             <LineChart
               data={points.map((point, index) => ({ value: point.averageSystolic ?? undefined, label: xLabelFor(index) }))}
@@ -211,7 +223,7 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
               yAxisColor={palette.border}
               yAxisTextStyle={{ color: palette.muted, fontSize: 12 }}
               xAxisLabelTextStyle={{
-                color: palette.muted, fontSize: 12,
+                color: palette.muted, fontSize: X_LABEL_FONT_SIZE,
                 // `maxWidth` também: na Web, o Text se limita por padrão à largura do pai (a de um ponto).
                 width: xLabelWidth, maxWidth: xLabelWidth, marginLeft: (pointSpacing - xLabelWidth) / 2,
               }}

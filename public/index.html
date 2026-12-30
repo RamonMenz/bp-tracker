@@ -89,6 +89,11 @@
           visibility: hidden;
         }
       }
+      /* O navegador descarta o clique se o elemento apertado some antes de soltar, como o aviso de
+         pendente numa linha do Histórico. Assim quem recebe o aperto é sempre o próprio botão. */
+      [role='button'] * {
+        pointer-events: none;
+      }
       .dark {
         color-scheme: dark;
       }

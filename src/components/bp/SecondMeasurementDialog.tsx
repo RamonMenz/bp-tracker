@@ -71,6 +71,11 @@ export function SecondMeasurementDialog({
   const area = useMemo(() => ({ scroll: scrollRef, content: contentRef }), []);
   useRevealAboveKeyboard(area, saveRef, canSubmit);
 
+  const handlePastePair = (pastedSystolic: string, pastedDiastolic: string) => {
+    setSystolic(pastedSystolic);
+    setDiastolic(pastedDiastolic);
+  };
+
   return (
     <AppModal
       visible={visible}
@@ -110,6 +115,7 @@ export function SecondMeasurementDialog({
                 max={SYSTOLIC_MAX}
                 errorMessage={fieldErrors.systolic ?? undefined}
                 onDigitsComplete={() => diastolicRef.current?.focus()}
+                onPastePair={handlePastePair}
                 returnKeyType="next"
                 onSubmitEditing={() => diastolicRef.current?.focus()}
               />
@@ -124,6 +130,7 @@ export function SecondMeasurementDialog({
                 max={DIASTOLIC_MAX}
                 errorMessage={fieldErrors.diastolic ?? undefined}
                 onDigitsComplete={() => pulseRef.current?.focus()}
+                onPastePair={handlePastePair}
                 returnKeyType="next"
                 onSubmitEditing={() => pulseRef.current?.focus()}
               />
