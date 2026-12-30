@@ -216,6 +216,8 @@ describe('V3 Android · módulo reconhecedor SIMULADO', () => {
     await appState('blur'); // Desfoque produzido pelo próprio diálogo de permissão.
     await act(() => grant(true));
     const finish = await screen.findByRole('button', { name: 'Terminar fala' });
+    // Outro botão, e não o mesmo com texto novo: um dedo que já estava ali não aciona o que tomou o lugar.
+    expect(finish).not.toBe(start);
     await fireEvent.press(finish);
     await fireEvent.press(finish);
     expect(simulatedNativeVoice.requestMicrophonePermission).toHaveBeenCalledTimes(1);

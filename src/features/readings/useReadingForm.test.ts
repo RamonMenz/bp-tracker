@@ -3,7 +3,7 @@ import { AppState } from 'react-native';
 
 import type { Reading } from '@/types/models';
 
-import { clearReadingDraft, loadReadingDraft, saveReadingDraft } from './reading-draft';
+import { correctionDraft, newReadingDraft } from './reading-draft';
 import { NOTE_MAX_LENGTH } from './reading.schema';
 import { useReadingForm, type EditableReading } from './useReadingForm';
 
@@ -24,9 +24,8 @@ jest.mock('./useUpdateReading', () => ({
 }));
 
 jest.mock('./reading-draft', () => ({
-  clearReadingDraft: jest.fn(),
-  loadReadingDraft: jest.fn(() => null),
-  saveReadingDraft: jest.fn(),
+  newReadingDraft: { load: jest.fn(() => null), save: jest.fn(), clear: jest.fn() },
+  correctionDraft: { load: jest.fn(() => null), save: jest.fn(), clear: jest.fn() },
 }));
 
 function makeEditableReading(overrides: Partial<EditableReading> = {}): EditableReading {
@@ -540,16 +539,16 @@ describe('useReadingForm — página recarregada no meio da digitação', () => 
   });
 
   it('volta com o que estava digitado e avisa, até a medição ser salva', async () => {
-    jest.mocked(loadReadingDraft).mockReturnValueOnce(DRAFT);
+    jest.mocked(newReadingDraft.load).mockReturnValueOnce(DRAFT);
     const { result } = await renderHook(() => useReadingForm(undefined, 'ana'));
-    expect(loadReadingDraft).toHaveBeenCalledWith('ana');
+    expect(newReadingDraft.load).toHaveBeenCalledWith('ana');
     expect(result.current).toMatchObject({ systolic: '128', diastolic: '82', pulse: '70', note: 'sintética', measuredAt: CHOSEN, isRestored: true });
     expect(mockAddReading).not.toHaveBeenCalled();
 
     await act(async () => { await result.current.submit(); });
     expect(mockAddReading).toHaveBeenCalledWith(expect.objectContaining({ systolic: '128', measuredAt: CHOSEN }));
-    expect(clearReadingDraft).toHaveBeenCalledTimes(1);
-    expect(saveReadingDraft).toHaveBeenLastCalledWith('ana', { systolic: '', diastolic: '', pulse: '', note: '', chosenAt: null });
+    expect(newReadingDraft.clear).toHaveBeenCalledTimes(1);
+    expect(newReadingDraft.save).toHaveBeenLastCalledWith('ana', null);
     expect(result.current).toMatchObject({ systolic: '', isRestored: false });
   });
 
@@ -558,19 +557,44 @@ describe('useReadingForm — página recarregada no meio da digitação', () => 
     expect(result.current.isRestored).toBe(false);
     await act(async () => { result.current.setSystolic('120'); });
     await act(async () => { result.current.setDiastolic('80'); });
-    const typed = { systolic: '120', diastolic: '80', pulse: '', note: '', chosenAt: null };
-    expect(saveReadingDraft).toHaveBeenLastCalledWith('ana', typed);
+    const typed = { systolic: '120', diastolic: '80' };
+    expect(newReadingDraft.save).toHaveBeenLastCalledWith('ana', typed);
 
     mockAddReading.mockResolvedValueOnce(false);
     await act(async () => { await result.current.submit(); });
-    expect(clearReadingDraft).not.toHaveBeenCalled();
-    expect(saveReadingDraft).toHaveBeenLastCalledWith('ana', typed);
+    expect(newReadingDraft.clear).not.toHaveBeenCalled();
+    expect(newReadingDraft.save).toHaveBeenLastCalledWith('ana', typed);
   });
 
-  it('a correção de uma medição não usa nem mexe no que estava digitado', async () => {
-    const { result } = await renderHook(() => useReadingForm(makeEditableReading()));
+  it('a correção guarda só o que mudou, sem mexer na nova medição, e apaga ao sair da tela', async () => {
+    const { result, unmount } = await renderHook(() => useReadingForm(makeEditableReading(), 'ana'));
+    expect(correctionDraft.save).toHaveBeenLastCalledWith('ana', null);
     await act(async () => { result.current.setSystolic('131'); });
-    expect(loadReadingDraft).not.toHaveBeenCalled();
-    expect(saveReadingDraft).not.toHaveBeenCalled();
+    await act(async () => { result.current.setNote(''); });
+    await act(async () => { result.current.setMeasuredAt(CHOSEN); });
+    expect(correctionDraft.save).toHaveBeenLastCalledWith('ana', { readingId: 'reading-1', systolic: '131', note: '', chosenAt: CHOSEN.getTime() });
+    expect(newReadingDraft.load).not.toHaveBeenCalled();
+    expect(newReadingDraft.save).not.toHaveBeenCalled();
+
+    expect(correctionDraft.clear).not.toHaveBeenCalled();
+    await unmount();
+    expect(correctionDraft.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('a correção volta com o que mudou e, no resto, com a medição como está agora', async () => {
+    jest.mocked(correctionDraft.load).mockReturnValueOnce({ readingId: 'reading-1', systolic: '131', note: '' });
+    const { result } = await renderHook(() => useReadingForm(makeEditableReading({ diastolic: 84 }), 'ana'));
+    expect(result.current).toMatchObject({ systolic: '131', diastolic: '84', pulse: '70', note: '', isRestored: true });
+
+    mockUpdateReading.mockResolvedValueOnce(true);
+    await act(async () => { await result.current.submit(); });
+    expect(mockUpdateReading).toHaveBeenCalledWith('reading-1', expect.objectContaining({ systolic: '131', changed: ['values', 'note'] }));
+    expect(correctionDraft.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('o que se digitou na correção de uma medição não aparece em outra', async () => {
+    jest.mocked(correctionDraft.load).mockReturnValueOnce({ readingId: 'outra', systolic: '199' });
+    const { result } = await renderHook(() => useReadingForm(makeEditableReading(), 'ana'));
+    expect(result.current).toMatchObject({ systolic: '128', isRestored: false });
   });
 });

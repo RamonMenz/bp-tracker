@@ -22,7 +22,7 @@ import { useReadingSyncStatus } from '@/features/readings/reading-sync-status';
 import { useDailyCount } from '@/features/readings/useDailyCount';
 import { useLastReading } from '@/features/readings/useLastReading';
 import { useReadingForm } from '@/features/readings/useReadingForm';
-import { useSecondMeasurementFlow } from '@/features/readings/useSecondMeasurementFlow';
+import { useSecondMeasurementFlow, type SecondMeasurementFields } from '@/features/readings/useSecondMeasurementFlow';
 import { useFocusFromReminder } from '@/features/reminders/useFocusFromReminder';
 import { useReminderOffer } from '@/features/reminders/useReminderOffer';
 import { useReminderSettings } from '@/features/reminders/useReminderSettings';
@@ -39,7 +39,7 @@ const DISCLAIMER_DISMISSED_KEY = 'bp-tracker:disclaimer-dismissed';
 export default function RecordScreen() {
   const { user, sessionEpoch } = useSession();
   const form = useReadingForm(undefined, user?.uid);
-  const flow = useSecondMeasurementFlow();
+  const flow = useSecondMeasurementFlow(user?.uid);
   const isFocused = useIsFocused();
   const syncStatus = useReadingSyncStatus(sessionEpoch);
   const { lastReading, isLoading: isLastReadingLoading } = useLastReading();
@@ -93,7 +93,7 @@ export default function RecordScreen() {
   }
 
   /** A segunda medição vem do pop-up, em string — o fluxo trabalha com números. */
-  function handleSubmitSecondMeasurement(values: { systolic: string; diastolic: string; pulse: string }): void {
+  function handleSubmitSecondMeasurement(values: SecondMeasurementFields): void {
     void flow.submitSecondMeasurement({
       systolic: Number(values.systolic),
       diastolic: Number(values.diastolic),
@@ -170,6 +170,9 @@ export default function RecordScreen() {
           isSaving={flow.isSaving}
           saveError={flow.saveError}
           syncStatus={syncStatus}
+          fields={flow.fields}
+          onChangeFields={flow.setFields}
+          isRestored={flow.isRestored}
           onAccept={flow.acceptSecondMeasurement}
           onSubmitSecondMeasurement={handleSubmitSecondMeasurement}
           onDecline={flow.decline}

@@ -4,7 +4,7 @@ import { onIdTokenChanged, signOut, type User, type UserCredential } from 'fireb
 import type { ReactNode } from 'react';
 
 import { historyCopyStorage } from '@/features/readings/history-copy-storage';
-import { clearReadingDraftExcept } from '@/features/readings/reading-draft';
+import { clearReadingDraftsExcept } from '@/features/readings/reading-draft';
 import { clearExportedCsvFiles } from '@/lib/file';
 import { auth } from '@/services/firebase';
 import { clearLocalDatabase, localDatabaseReady, releaseLocalDatabase } from '@/services/firebase/local-database';
@@ -20,7 +20,7 @@ jest.mock('@/services/firebase/local-database', () => ({
   releaseLocalDatabase: jest.fn(),
 }));
 jest.mock('@/features/reminders/localReminders', () => ({ clearLocalRemindersExcept: jest.fn().mockResolvedValue(undefined) }));
-jest.mock('@/features/readings/reading-draft', () => ({ clearReadingDraftExcept: jest.fn() }));
+jest.mock('@/features/readings/reading-draft', () => ({ clearReadingDraftsExcept: jest.fn() }));
 jest.mock('@/lib/file', () => ({ clearExportedCsvFiles: jest.fn().mockResolvedValue(undefined) }));
 jest.mock('firebase/auth', () => ({ onIdTokenChanged: jest.fn(), signOut: jest.fn() }));
 jest.mock('./ensureUserProfile', () => ({ ensureUserProfile: jest.fn() }));
@@ -233,7 +233,7 @@ test('quem entra durante a limpeza do navegador só usa o banco depois dela', as
 test('o que foi digitado e não salvo só fica para a mesma conta', async () => {
   await renderHook(useSession, { wrapper });
   await act(async () => { authChanged(alice); authChanged(null); authChanged(bob); await flush(); });
-  expect(jest.mocked(clearReadingDraftExcept).mock.calls).toEqual([[alice.uid], [null], [bob.uid]]);
+  expect(jest.mocked(clearReadingDraftsExcept).mock.calls).toEqual([[alice.uid], [null], [bob.uid]]);
 });
 test('abrir e sair apagam os CSVs exportados; renovar o token não', async () => {
   await renderHook(useSession, { wrapper });

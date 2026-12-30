@@ -54,7 +54,7 @@ const { useReadingForm } = jest.requireMock('@/features/readings/useReadingForm'
 };
 
 const setNoteMock = jest.fn();
-const submitMock = jest.fn<Promise<{ success: boolean; readingId: string | null }>, []>();
+const submitMock = jest.fn<Promise<{ success: boolean; readingId: string | null; measuredAt: Date }>, []>();
 
 function buildForm(overrides: Record<string, unknown> = {}) {
   return {
@@ -179,7 +179,7 @@ describe('RecordScreen — campo de observação', () => {
  */
 describe('RecordScreen — sugestão de segunda medição', () => {
   beforeEach(() => {
-    submitMock.mockResolvedValue({ success: true, readingId: 'reading-1' });
+    submitMock.mockResolvedValue({ success: true, readingId: 'reading-1', measuredAt: new Date(2026, 7, 14, 8) });
   });
 
   it('não mostra nada sobre segunda medição antes de salvar a primeira', async () => {
@@ -296,7 +296,7 @@ describe('RecordScreen — sugestão de segunda medição', () => {
   });
 
   it('não sugere segunda medição quando o salvamento falha', async () => {
-    submitMock.mockResolvedValue({ success: false, readingId: null });
+    submitMock.mockResolvedValue({ success: false, readingId: null, measuredAt: new Date(2026, 7, 14, 8) });
 
     await render(<RecordScreen />);
 

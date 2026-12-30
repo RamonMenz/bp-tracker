@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { TriangleAlertIcon } from '@/components/ui/icons';
+import { useSession } from '@/features/auth/useSession';
 import { useReadingForm, type EditableReading } from '@/features/readings/useReadingForm';
 import { useReading } from '@/features/readings/useReading';
 import { useReturnToHistory } from '@/features/readings/useReturnToHistory';
@@ -24,7 +25,8 @@ const NOT_FOUND_MESSAGE = 'Essa medição não está mais disponível. Ela pode 
  * ficaria quando o histórico terminasse de carregar.
  */
 function EditReadingFormCard({ reading, onDone }: { reading: EditableReading; onDone: () => void }) {
-  const form = useReadingForm(reading);
+  const { user } = useSession();
+  const form = useReadingForm(reading, user?.uid);
 
   async function handleSave(): Promise<void> {
     const { success } = await form.submit();

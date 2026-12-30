@@ -1007,6 +1007,49 @@ inPart('2')('num celular pequeno com gestos e letra no máximo, todas as telas p
   }
 }));
 
+inPart('2')('quando o aviso de pendente some, a linha do Histórico não muda de altura, em qualquer tamanho de letra', () => withOldReadings(async () => {
+  const problems = [];
+  /** Só com a linha inteira à vista: cortada pela borda, a altura lida seria menor. */
+  const heightOf = async (row) => {
+    const find = (screen) => {
+      const [element] = pick(screen, row);
+      const [tab] = pick(screen, /^Ajustes/);
+      return element && tab && element.top > display.height * 0.1 && element.bottom < tab.top - 20 ? element : undefined;
+    };
+    const screen = await until(`a linha inteira de ${row}`, find, {
+      act: (seen) => { if (pick(seen, row)[0]?.top <= display.height * 0.1) scrollUp(); else scrollDown(); },
+    });
+    const { top, bottom } = find(screen);
+    return bottom - top;
+  };
+  try {
+    for (const [index, scale] of ['1.0', '1.3', '2.0'].entries()) {
+      shell('settings', 'put', 'system', 'font_scale', scale);
+      await restartApp();
+      const [before, after] = [`18${index + 1} por 11${index + 1}`, `17${index + 1} por 11${index + 1}`];
+      await tap(/^Histórico/, shows('Tendência'), { timeout: 120_000 });
+      await tap(new RegExp(`^${before}`), shows('Editar medição'));
+      setAirplaneMode(true);
+      await sleep(3000);
+      await fill('Sistólica', `17${index + 1}`);
+      await tap('Salvar alterações', shows('Tendência'), { search: scrollUp });
+      const pending = await heightOf(new RegExp(`^${after}.*pendente`));
+      capture(`pendente-letra-${scale}`);
+      setAirplaneMode(false);
+      const sent = new RegExp(`^${after}(?!.*pendente)`);
+      await until('o aviso some', shows(sent), { timeout: 120_000 });
+      const synced = await heightOf(sent);
+      capture(`enviada-letra-${scale}`);
+      report(`# letra ${scale}: linha de ${pending} px com o aviso e ${synced} px sem ele`);
+      if (pending !== synced) problems.push(`letra ${scale}: ${pending} px com o aviso, ${synced} px sem ele`);
+    }
+    assert.deepEqual(problems, []);
+  } finally {
+    setAirplaneMode(false);
+    shell('settings', 'put', 'system', 'font_scale', '1.0');
+  }
+}));
+
 inPart('3')('com o celular deitado, o que foi digitado continua e dá para terminar a medição', () => withOldReadings(async () => {
   const problems = [];
   const show = async (name) => {
