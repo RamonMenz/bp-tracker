@@ -125,7 +125,7 @@ export function ReadingRow({
               handleDeletePress();
             }
           }}
-          className="min-h-[50px] flex-1 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1"
+          className="min-h-[52px] flex-1 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1"
         >
           {/* Largura mínima do valor: sem espaço ao lado dele, o selo desce em vez de cobri-lo. */}
           <View className="flex-1 gap-1" style={{ minWidth: VALUE_MIN_WIDTH * fontScale }}>
