@@ -13,7 +13,7 @@ import {
   visible, waitUntil, withEmptyContext, withSignedInPage,
 } from './harness.mjs';
 
-const PENDING = 'Pendente de sincronização';
+const PENDING = /^Pendente$/;
 const rows = page => page.getByRole('button', { name: /^\d+ por \d+/ }).filter({ visible: true });
 
 async function saveReading(page, systolic, diastolic) {
@@ -659,6 +659,29 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.match(download.suggestedFilename(), /\.csv$/);
     }));
 
+  test('Um clique na linha vale mesmo se o aviso de pendente some enquanto o botão do mouse está apertado', () =>
+    withSignedInPage('clique-no-pendente', async ({ context, page }) => {
+      await saveReading(page, 118, 76);
+      await openTab(page, 'Histórico');
+      await context.setOffline(true);
+      await page.getByRole('button', { name: /^118 por 76/ }).click();
+      await page.getByLabel('Sistólica', { exact: true }).filter({ visible: true }).fill('119');
+      await button(page, 'Salvar alterações').click();
+
+      const pending = page.getByText(PENDING).filter({ visible: true });
+      await pending.scrollIntoViewIfNeeded();
+      const heightOf = async () => (await rows(page).first().boundingBox()).height;
+      const pendingHeight = await heightOf();
+      const { x, y } = await pending.boundingBox();
+      await page.mouse.move(x + 5, y + 5);
+      await page.mouse.down();
+      await context.setOffline(false);
+      await pending.waitFor({ state: 'hidden' });
+      assert.equal(await heightOf(), pendingHeight, 'as medições de baixo não saem do lugar');
+      await page.mouse.up();
+      await button(page, 'Salvar alterações').waitFor();
+    }));
+
   test('Sem rede, corrigir volta ao Histórico e dá para excluir mais de uma medição', () =>
     withSignedInPage('offline-edicao', async ({ context, page, uid }) => {
       const readings = `users/${uid}/readings`;
@@ -932,6 +955,24 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await pressByKeyboard(page, 'Não, obrigado');
       await waitForFocus(page, 'Registrar medição');
       await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+    }));
+
+  test('Por voz, um toque em Terminar fala assim que ele aparece já encerra a fala', () =>
+    withSignedInPage('voz-toque-imediato', async ({ page }) => {
+      await button(page, 'Registrar por voz').click();
+      await button(page, 'Começar a falar').waitFor();
+      // Logo que o texto muda na página, antes de qualquer outro trabalho da tela.
+      await page.evaluate(() => {
+        const observer = new MutationObserver(() => {
+          const finish = document.querySelector('[aria-label="Terminar fala"]');
+          if (!finish) return;
+          observer.disconnect();
+          finish.click();
+        });
+        observer.observe(document.body, { subtree: true, childList: true, attributes: true });
+      });
+      await button(page, 'Começar a falar').click();
+      await button(page, 'Confirmar e salvar medição').waitFor();
     }));
 
   test('Pela fotografia, só com o teclado, o foco acompanha cada etapa e Esc fecha a câmera', () =>

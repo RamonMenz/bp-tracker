@@ -30,7 +30,7 @@ de alvos de toque a cada PR, com a versão do Playwright fixada no próprio work
 | — | Corrigir uma medição não leva os valores da que foi aberta antes; Cancelar descarta o rascunho |
 | — | Com o campo de data aberto, o primeiro clique em Salvar medição e em Exportar vale, com a data escolhida |
 | — | Sem rede, corrigir uma medição volta ao Histórico e dá para excluir mais de uma; tudo sobe quando a rede volta |
-| W1/W2 | Salvar offline mostra "Pendente de sincronização"; com a rede de volta, um registro a mais no servidor, sem duplicar, inclusive após recarregar. O CSV exportado sem rede avisa que pode estar incompleto e traz a pendente |
+| W1/W2 | Salvar offline mostra "Pendente"; com a rede de volta, um registro a mais no servidor, sem duplicar, inclusive após recarregar. O CSV exportado sem rede avisa que pode estar incompleto e traz a pendente |
 | — | Sem servidor nem cache, o Histórico diz que as medições não carregaram, e não que a conta está vazia |
 | — | Com a conta aberta, recarregar sem rede ou com o servidor mudo (sinal fraco) abre o app, sem ficar carregando |
 | — | Fechada e reaberta sem internet, a Web abre com as medições, registra e envia quando a rede volta; só arquivos do app ficam guardados |

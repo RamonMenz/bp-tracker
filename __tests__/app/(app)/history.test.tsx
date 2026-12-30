@@ -131,12 +131,14 @@ beforeEach(() => {
 it('mostra o selo só enquanto a linha está pendente e mantém uma única medição ao sincronizar', async () => {
   useReadings.mockReturnValue({ readings: [{ ...READING, hasPendingWrites: true }], isLoading: false, error: null, isServerConfirmed: true });
   const { rerender } = await render(<HistoryScreen />);
-  expect(screen.getByText(/Pendente de sincronização/)).toBeOnTheScreen();
+  expect(screen.getByText('Pendente')).toBeOnTheScreen();
+  expect(screen.getByRole('button', { name: /^\d+ por \d+.*pendente de sincronização/ })).toBeOnTheScreen();
   expect(screen.getAllByLabelText(/^Excluir medição de/)).toHaveLength(1);
 
   useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: true });
   await rerender(<HistoryScreen />);
-  expect(screen.queryByText(/Pendente de sincronização/)).toBeNull();
+  expect(screen.queryByText('Pendente')).toBeNull();
+  expect(screen.queryByRole('button', { name: /pendente de sincronização/ })).toBeNull();
   expect(screen.getAllByLabelText(/^Excluir medição de/)).toHaveLength(1);
 });
 
