@@ -7,7 +7,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 // barra de abas — mesmo motivo de history.test.tsx e settings.test.tsx.
 import RecordScreen from '../../../app/(app)/index';
 
-jest.mock('@/features/auth/useSession', () => ({ useSession: () => ({ sessionEpoch: null }) }));
+jest.mock('@/features/auth/useSession', () => ({ useSession: () => ({ user: { uid: 'conta-sintetica' }, sessionEpoch: null }) }));
 
 let mockIsFocused = true;
 jest.mock('expo-router', () => ({
@@ -85,6 +85,21 @@ beforeEach(() => {
   useLastReading.mockReturnValue({ lastReading: null, isLoading: false });
   useReadingForm.mockReturnValue(buildForm());
   mockUpdateReading.mockResolvedValue(true);
+});
+
+describe('RecordScreen — página recarregada no meio da digitação', () => {
+  it('pede os campos desta conta e avisa quando eles voltaram, com o pulso à vista', async () => {
+    useReadingForm.mockReturnValue(buildForm({ pulse: '70', isRestored: true }));
+    await render(<RecordScreen />);
+    expect(useReadingForm).toHaveBeenCalledWith(undefined, 'conta-sintetica');
+    expect(screen.getByText(/Os campos estão como você deixou/)).toBeTruthy();
+    expect(screen.getByLabelText('Pulso')).toBeTruthy();
+  });
+
+  it('sem nada recuperado, não mostra aviso', async () => {
+    await render(<RecordScreen />);
+    expect(screen.queryByText(/Os campos estão como você deixou/)).toBeNull();
+  });
 });
 
 describe('RecordScreen — campo de observação', () => {

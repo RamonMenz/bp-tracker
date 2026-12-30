@@ -83,6 +83,9 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
   return (
     <Card className="gap-4">
       <SectionHeader title={title} icon={ActivityIcon} />
+      {form.isRestored ? (
+        <Text variant="caption">A página recarregou. Os campos estão como você deixou; confira antes de salvar.</Text>
+      ) : null}
 
       {/* Usa parte do padding do cartão para manter o par lado a lado a 360 px. */}
       <View className="-mx-2 flex-row flex-wrap items-start gap-1.5">

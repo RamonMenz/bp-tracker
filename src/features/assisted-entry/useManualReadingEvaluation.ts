@@ -29,7 +29,7 @@ export function useManualReadingEvaluation() {
     setPulse: value => edit('pulse', value), setNote: value => edit('note', value), setMeasuredAt: value => edit('measuredAt', value),
     fieldErrors: { ...computeBpFieldErrors(draft), note: draft.note.length > NOTE_MAX_LENGTH ? 'Observação muito longa.' : null },
     previewCategory: parsed.success ? classifyBloodPressure(parsed.data.systolic, parsed.data.diastolic) : null,
-    canSubmit: parsed.success && !confirmed, isSaving: false, submitError: null,
+    canSubmit: parsed.success && !confirmed, isSaving: false, submitError: null, isRestored: false,
     submit: async () => {
       if (parsed.success) setConfirmed(true);
       return { success: parsed.success, readingId: null, measuredAt: draft.measuredAt };
