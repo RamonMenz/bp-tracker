@@ -905,6 +905,18 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await button(other, 'Salvar medição').waitFor();
       assert.equal(await field(other, 'Sistólica').inputValue(), '', 'outra aba começa vazia');
 
+      // Antes de salvar qualquer medição: logo depois, sair pode perguntar sobre o que ainda não foi confirmado.
+      assert.equal((await kept()).length, 1);
+      await openTab(page, 'Ajustes');
+      await signOutButton(page).click();
+      await button(page, 'Entrar com Google').waitFor();
+      assert.deepEqual(await kept(), [], 'sair apaga o que estava guardado');
+      await button(page, 'Entrar com Google').click();
+      await button(page, 'Salvar medição').waitFor();
+      assert.equal(await field(page, 'Sistólica').inputValue(), '');
+
+      await field(page, 'Sistólica').fill('129');
+      await field(page, 'Diastólica').fill('83');
       await button(page, 'Salvar medição').click();
       await button(page, 'Não, obrigado').click();
       await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
@@ -924,16 +936,6 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await button(page, 'Salvar medição').waitFor();
       assert.equal(await field(page, 'Sistólica').inputValue(), '');
       assert.deepEqual(await kept(), []);
-
-      await field(page, 'Sistólica').fill('132');
-      assert.equal((await kept()).length, 1);
-      await openTab(page, 'Ajustes');
-      await signOutButton(page).click();
-      await button(page, 'Entrar com Google').waitFor();
-      assert.deepEqual(await kept(), [], 'sair apaga o que estava guardado');
-      await button(page, 'Entrar com Google').click();
-      await button(page, 'Salvar medição').waitFor();
-      assert.equal(await field(page, 'Sistólica').inputValue(), '');
     }));
 
   test('Rolar a página no meio da digitação não tira o cursor do campo', () =>
