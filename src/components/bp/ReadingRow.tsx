@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, useWindowDimensions, View } from 'react-native';
 
 import { Text } from '@/components/ui/Text';
@@ -42,6 +43,9 @@ const GROUP_HORIZONTAL_MARGIN = 16;
 /** Cabe "200/130" na fonte padrão do sistema. */
 const VALUE_MIN_WIDTH = 90;
 
+/** Abaixo desta largura, em dp por tamanho de letra, o selo desce para baixo do valor, e o aviso ocupa uma linha a mais. */
+const NARROW_WIDTH = 260;
+
 export function ReadingRow({
   id,
   reading,
@@ -53,7 +57,11 @@ export function ReadingRow({
 }: ReadingRowProps) {
   const scheme = useColorScheme();
   const palette = colors[scheme];
-  const { fontScale } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  // Guarda a medição, e não um "sim": a lista reaproveita esta linha para outra.
+  const [lastPendingId, setLastPendingId] = useState<string | null>(null);
+  if (hasPendingWrites && lastPendingId !== id) setLastPendingId(id);
+  const keepsPendingLine = lastPendingId === id && width / fontScale < NARROW_WIDTH;
   const category = classifyBloodPressure(reading.systolic, reading.diastolic);
   const categoryPalette = categoryColors[scheme][category];
 
@@ -140,9 +148,10 @@ export function ReadingRow({
             <ActivityIndicator accessibilityLabel="Excluindo medição" color={palette.danger} />
           ) : (
             // O aviso cabe sob o selo, na altura mínima da linha: quando some, logo depois de salvar, a lista não pula.
+            // Com pouca largura ele não cabe, e a linha dele continua ocupada.
             <View className="items-end">
               <BpCategoryBadge category={category} size="sm" />
-              {hasPendingWrites ? <Text variant="caption">Pendente</Text> : null}
+              {hasPendingWrites || keepsPendingLine ? <Text variant="caption">{hasPendingWrites ? 'Pendente' : '\u00A0'}</Text> : null}
             </View>
           )}
 

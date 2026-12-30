@@ -659,28 +659,30 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.match(download.suggestedFilename(), /\.csv$/);
     }));
 
-  test('Um clique na linha vale mesmo se o aviso de pendente some enquanto o botão do mouse está apertado', () =>
-    withSignedInPage('clique-no-pendente', async ({ context, page }) => {
-      await saveReading(page, 118, 76);
-      await openTab(page, 'Histórico');
-      await context.setOffline(true);
-      await page.getByRole('button', { name: /^118 por 76/ }).click();
-      await page.getByLabel('Sistólica', { exact: true }).filter({ visible: true }).fill('119');
-      await button(page, 'Salvar alterações').click();
+  for (const [where, width] of [['', 412], [', com zoom de 200%', 206]]) {
+    test(`Um clique na linha vale mesmo se o aviso de pendente some enquanto o botão do mouse está apertado${where}`, () =>
+      withSignedInPage(`clique-no-pendente-${width}`, async ({ context, page }) => {
+        await saveReading(page, 118, 76);
+        await openTab(page, 'Histórico');
+        await context.setOffline(true);
+        await page.getByRole('button', { name: /^118 por 76/ }).click();
+        await page.getByLabel('Sistólica', { exact: true }).filter({ visible: true }).fill('119');
+        await button(page, 'Salvar alterações').click();
 
-      const pending = page.getByText(PENDING).filter({ visible: true });
-      await pending.scrollIntoViewIfNeeded();
-      const heightOf = async () => (await rows(page).first().boundingBox()).height;
-      const pendingHeight = await heightOf();
-      const { x, y } = await pending.boundingBox();
-      await page.mouse.move(x + 5, y + 5);
-      await page.mouse.down();
-      await context.setOffline(false);
-      await pending.waitFor({ state: 'hidden' });
-      assert.equal(await heightOf(), pendingHeight, 'as medições de baixo não saem do lugar');
-      await page.mouse.up();
-      await button(page, 'Salvar alterações').waitFor();
-    }));
+        const pending = page.getByText(PENDING).filter({ visible: true });
+        await pending.scrollIntoViewIfNeeded();
+        const heightOf = async () => (await rows(page).first().boundingBox()).height;
+        const pendingHeight = await heightOf();
+        const { x, y } = await pending.boundingBox();
+        await page.mouse.move(x + 5, y + 5);
+        await page.mouse.down();
+        await context.setOffline(false);
+        await pending.waitFor({ state: 'hidden' });
+        assert.equal(await heightOf(), pendingHeight, 'as medições de baixo não saem do lugar');
+        await page.mouse.up();
+        await button(page, 'Salvar alterações').waitFor();
+      }, { viewport: { width, height: 800 } }));
+  }
 
   test('Sem rede, corrigir volta ao Histórico e dá para excluir mais de uma medição', () =>
     withSignedInPage('offline-edicao', async ({ context, page, uid }) => {
