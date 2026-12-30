@@ -2,6 +2,7 @@ import { onIdTokenChanged, signOut as firebaseSignOut, type User } from 'firebas
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 
 import { clearHistoryCopy, clearHistoryCopyExcept } from '@/features/readings/history-copy.repo';
+import { clearReadingDraftExcept } from '@/features/readings/reading-draft';
 import { clearReadingOutbox, clearReadingOutboxExcept } from '@/features/readings/reading-outbox';
 import { clearLocalRemindersExcept } from '@/features/reminders/localReminders';
 import { clearExportedCsvFiles } from '@/lib/file';
@@ -68,6 +69,7 @@ function useSessionState(): UseSessionResult {
       });
       // Ao abrir, sair ou trocar de conta, nenhum CSV exportado continua no armazenamento do app.
       void clearExportedCsvFiles();
+      clearReadingDraftExcept(nextUser?.uid ?? null);
       if (nextUser === null) {
         if (!isOpening) releaseLocalDatabase();
         setIsLoading(false);
