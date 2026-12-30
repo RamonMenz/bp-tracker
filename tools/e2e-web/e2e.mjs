@@ -882,6 +882,60 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await visible(page, 'Média das duas medições');
     }));
 
+  test('Recarregar no meio da digitação devolve os campos, só nesta aba e até salvar ou sair', () =>
+    withSignedInPage('rascunho', async ({ context, page, uid }) => {
+      const field = (tab, name) => tab.getByLabel(name, { exact: true });
+      const kept = () => page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('bp-tracker:')));
+      const notice = page.getByText(/^A página recarregou/);
+      await field(page, 'Sistólica').fill('128');
+      await field(page, 'Diastólica').fill('82');
+      await button(page, 'Pulso e observação').click();
+      await field(page, 'Pulso').fill('70');
+      await field(page, 'Observação').fill('Digitação sintética');
+      assert.equal(await notice.count(), 0);
+
+      await page.reload();
+      await notice.waitFor();
+      for (const [name, value] of [['Sistólica', '128'], ['Diastólica', '82'], ['Pulso', '70'], ['Observação', 'Digitação sintética']]) {
+        assert.equal(await field(page, name).inputValue(), value, name);
+      }
+      assert.equal((await listDocuments(`users/${uid}/readings`)).length, 0, 'nada é salvo sozinho');
+      const other = await context.newPage();
+      await other.goto(page.url());
+      await button(other, 'Salvar medição').waitFor();
+      assert.equal(await field(other, 'Sistólica').inputValue(), '', 'outra aba começa vazia');
+
+      await button(page, 'Salvar medição').click();
+      await button(page, 'Não, obrigado').click();
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      assert.deepEqual(await kept(), [], 'salvar apaga o que estava guardado');
+      await page.reload();
+      await button(page, 'Salvar medição').waitFor();
+      assert.equal(await field(page, 'Sistólica').inputValue(), '');
+
+      // Meia hora com a página fechada: não volta.
+      await field(page, 'Sistólica').fill('131');
+      await page.evaluate(() => {
+        const [key] = Object.keys(sessionStorage).filter(name => name.startsWith('bp-tracker:'));
+        const stored = JSON.parse(sessionStorage.getItem(key));
+        sessionStorage.setItem(key, JSON.stringify({ ...stored, changedAt: stored.changedAt - 30 * 60_000 }));
+      });
+      await page.reload();
+      await button(page, 'Salvar medição').waitFor();
+      assert.equal(await field(page, 'Sistólica').inputValue(), '');
+      assert.deepEqual(await kept(), []);
+
+      await field(page, 'Sistólica').fill('132');
+      assert.equal((await kept()).length, 1);
+      await openTab(page, 'Ajustes');
+      await signOutButton(page).click();
+      await button(page, 'Entrar com Google').waitFor();
+      assert.deepEqual(await kept(), [], 'sair apaga o que estava guardado');
+      await button(page, 'Entrar com Google').click();
+      await button(page, 'Salvar medição').waitFor();
+      assert.equal(await field(page, 'Sistólica').inputValue(), '');
+    }));
+
   test('Rolar a página no meio da digitação não tira o cursor do campo', () =>
     withSignedInPage('rolar-digitando', async ({ page }) => {
       const field = page.getByLabel('Sistólica', { exact: true });

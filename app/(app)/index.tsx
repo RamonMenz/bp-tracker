@@ -37,10 +37,10 @@ export { ErrorScreen as ErrorBoundary } from '@/screens/ErrorScreen';
 const DISCLAIMER_DISMISSED_KEY = 'bp-tracker:disclaimer-dismissed';
 
 export default function RecordScreen() {
-  const form = useReadingForm();
+  const { user, sessionEpoch } = useSession();
+  const form = useReadingForm(undefined, user?.uid);
   const flow = useSecondMeasurementFlow();
   const isFocused = useIsFocused();
-  const { sessionEpoch } = useSession();
   const syncStatus = useReadingSyncStatus(sessionEpoch);
   const { lastReading, isLoading: isLastReadingLoading } = useLastReading();
   const dailyCount = useDailyCount();

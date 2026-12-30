@@ -5,6 +5,7 @@ import { AppState } from 'react-native';
 import { classifyBloodPressure, type BpCategory } from '@/domain/bp-classification';
 import type { Reading } from '@/types/models';
 
+import { clearReadingDraft, loadReadingDraft, saveReadingDraft } from './reading-draft';
 import { computeBpFieldErrors, isBpPairValid } from './reading-field-errors';
 import { NOTE_MAX_LENGTH, type ReadingChange } from './reading.schema';
 import { useAddReading } from './useAddReading';
@@ -54,6 +55,8 @@ export interface UseReadingFormResult {
   submit: () => Promise<{ success: boolean; readingId: string | null; measuredAt: Date }>;
   isSaving: boolean;
   submitError: string | null;
+  /** A página recarregou no meio da digitação, e os campos voltaram como estavam. Só na Web, até salvar. */
+  isRestored: boolean;
 }
 
 // Mesma regra dos campos numéricos: só acusa erro quando o conteúdo já ultrapassa o limite, nunca
@@ -108,8 +111,10 @@ function isSameReading(a: Reading, b: Reading): boolean {
  * O modo é decidido na montagem: quem abre o formulário em modo edição deve montá-lo apenas depois
  * de ter a medição em mãos — senão os campos nasceriam vazios e continuariam vazios. É o que a rota
  * de edição faz.
+ *
+ * Com `draftUid`, no modo criação, o que está digitado resiste a um recarregamento da página (ver reading-draft).
  */
-export function useReadingForm(initialReading?: EditableReading): UseReadingFormResult {
+export function useReadingForm(initialReading?: EditableReading, draftUid?: string): UseReadingFormResult {
   const add = useAddReading();
   const update = useUpdateReading();
 
@@ -118,13 +123,16 @@ export function useReadingForm(initialReading?: EditableReading): UseReadingForm
 
   // A medição como veio do servidor: é em relação a ela que se sabe o que a pessoa mudou.
   const [original, setOriginal] = useState(initialReading);
-  const [systolic, setSystolic] = useState(() => numberToField(initialReading?.systolic));
-  const [diastolic, setDiastolic] = useState(() => numberToField(initialReading?.diastolic));
-  const [pulse, setPulse] = useState(() => numberToField(initialReading?.pulse));
-  const [note, setNote] = useState(() => initialReading?.note ?? '');
+  const [draft, setDraft] = useState(() => (draftUid === undefined ? null : loadReadingDraft(draftUid)));
+  const [systolic, setSystolic] = useState(() => draft?.systolic ?? numberToField(initialReading?.systolic));
+  const [diastolic, setDiastolic] = useState(() => draft?.diastolic ?? numberToField(initialReading?.diastolic));
+  const [pulse, setPulse] = useState(() => draft?.pulse ?? numberToField(initialReading?.pulse));
+  const [note, setNote] = useState(() => draft?.note ?? initialReading?.note ?? '');
   // Sem escolha manual, a medição é de "agora", e agora é quando ela é salva: a tela fica montada com o
   // app em segundo plano, e o horário em que abriu pode ser o da medição anterior, horas antes.
-  const [chosenAt, setChosenAt] = useState<Date | null>(() => initialReading?.measuredAt ?? null);
+  const [chosenAt, setChosenAt] = useState<Date | null>(() =>
+    typeof draft?.chosenAt === 'number' ? new Date(draft.chosenAt) : (initialReading?.measuredAt ?? null),
+  );
   const [shownNow, setShownNow] = useState(() => new Date());
   const measuredAt = chosenAt ?? shownNow;
 
@@ -145,6 +153,10 @@ export function useReadingForm(initialReading?: EditableReading): UseReadingForm
     });
     return () => subscription.remove();
   }, []);
+
+  useEffect(() => {
+    if (draftUid !== undefined) saveReadingDraft(draftUid, { systolic, diastolic, pulse, note, chosenAt: chosenAt?.getTime() ?? null });
+  }, [draftUid, systolic, diastolic, pulse, note, chosenAt]);
 
   function handleSystolicChange(value: string): void {
     // Também cobre o app que ficou aberto na tela, sem sair do primeiro plano.
@@ -195,6 +207,8 @@ export function useReadingForm(initialReading?: EditableReading): UseReadingForm
     const success = result !== false;
 
     if (success) {
+      // Já, e não quando os campos esvaziarem: recarregar neste intervalo traria de volta uma medição salva.
+      if (draftUid !== undefined) clearReadingDraft();
       // Falha de háptico (aparelho sem motor, web) não pode derrubar um salvamento que deu certo.
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
 
@@ -208,6 +222,7 @@ export function useReadingForm(initialReading?: EditableReading): UseReadingForm
       setNote('');
       setChosenAt(null);
       setShownNow(new Date());
+      setDraft(null);
     }
 
     return { success, readingId: success ? result : null, measuredAt: savedAt };
@@ -230,5 +245,6 @@ export function useReadingForm(initialReading?: EditableReading): UseReadingForm
     submit,
     isSaving: isEditing ? update.isSaving : add.isSaving,
     submitError: isEditing ? update.error : add.error,
+    isRestored: draft !== null,
   };
 }
