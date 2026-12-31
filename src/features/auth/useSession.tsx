@@ -71,7 +71,12 @@ function useSessionState(): UseSessionResult {
       void clearExportedCsvFiles();
       clearReadingDraftsExcept(nextUser?.uid ?? null);
       if (nextUser === null) {
-        if (!isOpening) releaseLocalDatabase();
+        if (isOpening) {
+          // A página pode ter fechado antes de a saída terminar de apagar a cópia. O que ainda não foi enviado fica.
+          void clearLocalDatabase().catch(() => {
+            logError('firestore.copy.opening', new Error('Não foi possível apagar a cópia que ficou no navegador.'));
+          });
+        } else releaseLocalDatabase();
         setIsLoading(false);
         return;
       }

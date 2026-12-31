@@ -286,7 +286,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
         const cache = await caches.open('aferi-app');
         return (await cache.keys()).map(({ url }) => new URL(url).pathname).sort();
       });
-      const keeps = (...files) => waitUntil(async () => (await kept()).join() === files.join(), `arquivos guardados: ${files.join(', ')}`);
+      const keeps = (...files) => waitUntil(async () => (await kept()).join() === files.join(), `arquivos guardados: ${files.join(', ')}`)
+        .catch(async ({ message }) => assert.fail(`${message}; havia ${await kept()}`));
 
       assert.match(await open(), /versão 1/);
       await keeps('/', '/_expo/static/js/v1.js');
@@ -761,6 +762,41 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await openTab(other, 'Registrar');
       await saveReading(other, 124, 80);
       await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 2, 'a aba voltou a gravar');
+    }));
+
+  test('Se a página fechou antes de a saída terminar, abrir o site de novo apaga a cópia que ficou', () =>
+    withSignedInPage('sair-interrompido', async ({ page, uid }) => {
+      await saveReading(page, 126, 81);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      // Sem a confirmação do servidor, a medição conta como não enviada, e a cópia ficaria de propósito.
+      await waitUntil(() => page.evaluate(async () => {
+        const settle = (request) => new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        const { name } = (await indexedDB.databases()).find((database) => database.name.startsWith('firestore/'));
+        const database = await settle(indexedDB.open(name));
+        try {
+          return await settle(database.transaction('mutations').objectStore('mutations').count()) === 0;
+        } finally {
+          database.close();
+        }
+      }), 'medição confirmada pelo servidor');
+      const origin = new URL(page.url()).origin;
+      // Um arquivo do export: mesma origem, sem o app. A sessão acaba, e nada mais foi apagado.
+      await page.goto(`${origin}/metadata.json`);
+      await page.evaluate(() => new Promise((resolve) => {
+        const request = indexedDB.deleteDatabase('firebaseLocalStorageDb');
+        request.onsuccess = resolve;
+      }));
+      assert.ok(await browserKeeps(page, uid), 'a cópia ficou');
+
+      await page.goto(origin);
+      await button(page, 'Entrar com Google').waitFor();
+      await waitUntil(async () => !(await browserKeeps(page, uid)), 'cópia apagada ao abrir');
+      await button(page, 'Entrar com Google').click();
+      await openTab(page, 'Histórico');
+      await page.getByRole('button', { name: /^126 por 81/ }).waitFor();
     }));
 
   test('Sair não apaga do navegador a medição não enviada de outra conta', () =>
