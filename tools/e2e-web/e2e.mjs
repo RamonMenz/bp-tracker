@@ -945,6 +945,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       const field = name => page.getByLabel(name, { exact: true }).filter({ visible: true });
       const kept = () => page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('bp-tracker:')));
       const notice = page.getByText(/^A página recarregou/).filter({ visible: true });
+      // O servidor recebe a medição antes de a página ter a confirmação, e só então ela apaga o que guardou.
+      const nothingKept = () => waitUntil(async () => (await kept()).length === 0, 'nada guardado na aba');
       const values = async () => (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => `${fields.systolic.integerValue}/${fields.diastolic.integerValue}`);
 
       await field('Sistólica').fill('120');
@@ -963,7 +965,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await second.getByLabel('Diastólica', { exact: true }).fill('90');
       await button(page, 'Salvar segunda medição').click();
       await waitUntil(async () => (await values()).join() === '125/85', 'uma medição só, com a média');
-      assert.deepEqual(await kept(), []);
+      await nothingKept();
       await page.reload();
       await button(page, 'Salvar medição').waitFor();
       assert.equal(await second.count(), 0, 'depois de salva, não volta');
@@ -986,7 +988,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await notice.waitFor();
       await button(page, 'Salvar alterações').click();
       await waitUntil(async () => (await values()).join() === '127/85', 'correção no servidor');
-      assert.deepEqual(await kept(), []);
+      await nothingKept();
     }));
 
   test('Rolar a página no meio da digitação não tira o cursor do campo', () =>
