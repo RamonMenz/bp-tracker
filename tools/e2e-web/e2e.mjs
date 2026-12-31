@@ -945,20 +945,28 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       const field = name => page.getByLabel(name, { exact: true }).filter({ visible: true });
       const onServer = async () => (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => fields.systolic.integerValue).sort();
       const wanted = [];
+      // O teste pode terminar com a janela na tela, no meio deste toque.
+      await page.addLocatorHandler(button(page, 'Não, obrigado'), (decline) => decline.click().catch(() => undefined));
       // `null`: assim que o Firestore grava no navegador, antes de a tela responder. Os outros, em milésimos, variam o instante.
       for (const [index, delay] of [null, null, 10, 20, null, null, 40, 60].entries()) {
         const systolic = String(121 + index);
         wanted.push(systolic);
-        await field('Sistólica').fill(systolic);
-        await field('Diastólica').fill('80');
+        // A janela da segunda medição segura o foco enquanto está na tela: o que se digita não chega aos campos.
+        await waitUntil(async () => {
+          await field('Sistólica').fill(systolic);
+          await field('Diastólica').fill('80');
+          return await field('Sistólica').inputValue() === systolic && await field('Diastólica').inputValue() === '80';
+        }, 'os números nos campos');
         const save = await button(page, 'Salvar medição').elementHandle();
         const loaded = page.waitForEvent('load');
         await save.evaluate((element, wait) => {
           if (wait === null) {
             const open = IDBDatabase.prototype.transaction;
+            // Uma vez só: outra recarga, com a primeira a meio, cortaria o carregamento do app.
+            const reload = () => { if (!globalThis.__isReloading) { globalThis.__isReloading = true; location.reload(); } };
             IDBDatabase.prototype.transaction = function (...args) {
               const transaction = open.apply(this, args);
-              if (args[1] === 'readwrite' && [args[0]].flat().includes('mutations')) transaction.addEventListener('complete', () => location.reload());
+              if (args[1] === 'readwrite' && [args[0]].flat().includes('mutations')) transaction.addEventListener('complete', reload);
               return transaction;
             };
           } else setTimeout(() => location.reload(), wait);
@@ -972,13 +980,15 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
           await page.waitForTimeout(700);
           await waitUntil(async () => await typed() === '' || !(await onServer()).includes(systolic), `${systolic}, já salva, sair do formulário`);
         }
-        if (await typed() !== '') {
-          const isTapped = await button(page, 'Salvar medição').click({ timeout: 1000 }).then(() => true, () => false);
-          if (isTapped) await button(page, 'Não, obrigado').click({ timeout: 5000 }).catch(() => undefined);
-          await waitUntil(async () => await typed() === '', 'os campos vazios depois de salvar de novo');
-        }
+        await waitUntil(async () => {
+          if (await typed() === '') return true;
+          // Sem o clique, a página pode ter esvaziado os campos antes, ou só estar lenta.
+          await button(page, 'Salvar medição').click({ timeout: 1000 }).catch(() => undefined);
+          return false;
+        }, 'os campos vazios depois de salvar de novo');
       }
-      await waitUntil(async () => (await onServer()).join() === wanted.join(), 'cada medição uma vez no servidor');
+      await waitUntil(async () => (await onServer()).join() === wanted.join(), 'cada medição uma vez no servidor')
+        .catch(async ({ message }) => assert.fail(`${message}; havia ${await onServer()}`));
     }));
 
   test('Recarregar no meio da correção ou da segunda medição devolve os campos, e a média vai para a mesma medição', () =>
