@@ -1,5 +1,5 @@
 // Uso ao acaso do app Web real: salva, mede de novo, corrige, exclui, perde a rede, recarrega no meio, usa
-// uma segunda aba, sai da conta e deixa outra pessoa usar o mesmo navegador. No fim, com rede, o servidor e o Histórico têm de mostrar exatamente o
+// uma segunda aba, sai da conta (às vezes recarregando ao sair) e deixa outra pessoa usar o mesmo navegador. No fim, com rede, o servidor e o Histórico têm de mostrar exatamente o
 // que a tela disse que guardou. Fora do CI; ver README.md. USO_RODADAS, USO_SEMENTE e USO_PARALELO
 // ampliam a busca ou repetem uma falha.
 import assert from 'node:assert/strict';
@@ -67,7 +67,7 @@ async function runScenario(seed) {
         // Só os arquivos do app voltam a ser alcançáveis, como numa aba que o navegador ainda tem guardada.
         await context.setOffline(false);
         await page.reload();
-        await page.getByRole('tab', { name: 'Registrar' }).waitFor();
+        await page.getByRole('tab', { name: 'Registrar' }).or(button(page, 'Entrar com Google')).first().waitFor();
       };
       const watch = page => page.on('dialog', dialog => dialog.dismiss());
       watch(first);
@@ -108,7 +108,10 @@ async function runScenario(seed) {
         await visibleField(page, 'Sistólica').fill(String(pair.systolic));
         await visibleField(page, 'Diastólica').fill(String(pair.diastolic));
         note(`salva ${version.label}`);
-        await button(page, 'Salvar medição').click();
+        if (random.next() < 0.2) {
+          note('com dois toques');
+          await button(page, 'Salvar medição').evaluate(element => { element.click(); element.click(); });
+        } else await button(page, 'Salvar medição').click();
         if (await interrupt(page)) {
           // Os números voltaram: a pessoa salva de novo, às vezes antes de o app conferir se já estavam salvos.
           await sleep(random.below(400));
@@ -199,17 +202,37 @@ async function runScenario(seed) {
         await goTo(page, 'Ajustes');
         await page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true }).click();
         const anyway = button(page, 'Sair mesmo assim');
+        const isInterrupted = random.next() < 0.3;
+        const reloadHere = async () => {
+          await sleep(random.below(120));
+          note('recarrega ao sair');
+          await reload(page);
+          // Se a saída não chegou a valer, a pessoa sai de novo.
+          if (await button(page, 'Entrar com Google').count() === 0) await signOut(page);
+        };
+        // Às vezes a página recarrega antes de o aviso aparecer; às vezes, depois de confirmar.
+        if (isInterrupted && random.next() < 0.5) return reloadHere();
         await anyway.or(button(page, 'Entrar com Google')).first().waitFor();
         if (await anyway.count() > 0) {
           note('sai mesmo assim');
           await anyway.click();
         }
+        if (isInterrupted) return reloadHere();
         for (const open of pages) await button(open, 'Entrar com Google').waitFor();
+        if (random.next() < 0.3) {
+          note('recarrega na entrada');
+          await reload(random.pick(pages));
+        }
       };
       const signIn = async (page, who) => {
         if (isOffline) await setOffline(false);
         await page.evaluate(value => { globalThis.__aferiE2EAccount = value; }, who);
-        await button(page, 'Entrar com Google').click();
+        for (const open of pages) await button(open, 'Entrar com Google').waitFor();
+        const other = pages.find(open => open !== page);
+        if (other && random.next() < 0.3) {
+          note('a outra aba abre enquanto esta entra');
+          await Promise.all([reload(other), sleep(random.below(1500)).then(() => button(page, 'Entrar com Google').click())]);
+        } else await button(page, 'Entrar com Google').click();
         if (who === visitor && !hasVisited) {
           await page.getByRole('checkbox').click();
           await button(page, 'Continuar').click();
