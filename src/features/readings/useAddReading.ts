@@ -19,7 +19,8 @@ export interface ReadingFormValues {
 }
 
 export interface UseAddReadingResult {
-  addReading: (values: ReadingFormValues) => Promise<string | false>;
+  /** Repetir com o mesmo `readingId` não cria outra medição. */
+  addReading: (values: ReadingFormValues, readingId?: string) => Promise<string | false>;
   isSaving: boolean;
   error: string | null;
 }
@@ -34,7 +35,7 @@ export function useAddReading(): UseAddReadingResult {
   const [error, setError] = useState<string | null>(null);
   const saving = useRef(false);
 
-  async function addReading(values: ReadingFormValues): Promise<string | false> {
+  async function addReading(values: ReadingFormValues, readingId?: string): Promise<string | false> {
     if (saving.current) return false;
     if (user === null) {
       setError(NOT_SIGNED_IN_MESSAGE);
@@ -69,7 +70,7 @@ export function useAddReading(): UseAddReadingResult {
         return false;
       }
 
-      const write = await persistReading(user.uid, input);
+      const write = await persistReading(user.uid, input, readingId);
       if (sessionEpoch) {
         trackReadingSync(sessionEpoch, write);
         if (getSessionEpoch() !== sessionEpoch) return false;

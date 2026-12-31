@@ -109,7 +109,17 @@ async function runScenario(seed) {
         await visibleField(page, 'Diastólica').fill(String(pair.diastolic));
         note(`salva ${version.label}`);
         await button(page, 'Salvar medição').click();
-        if (await interrupt(page)) return;
+        if (await interrupt(page)) {
+          // Os números voltaram: a pessoa salva de novo, às vezes antes de o app conferir se já estavam salvos.
+          await sleep(random.below(400));
+          if (await visibleField(page, 'Sistólica').inputValue() !== String(pair.systolic)) return;
+          note(`salva de novo ${version.label}`);
+          // Sem o clique, o app conferiu antes e esvaziou os campos.
+          const isTapped = await button(page, 'Salvar medição').click({ timeout: 1000 }).then(() => true, () => false);
+          if (isTapped) await button(page, 'Não, obrigado').click({ timeout: 3000 }).catch(() => undefined);
+          await waitUntil(async () => await visibleField(page, 'Sistólica').inputValue() === '', 'os campos vazios depois de salvar de novo');
+          return;
+        }
         await button(page, 'Medir novamente').waitFor();
         version.isTold = true;
         if (random.next() < 0.6) {
@@ -127,7 +137,17 @@ async function runScenario(seed) {
         versions.push(average);
         note(`segunda medição de ${version.label}, média ${average.label}`);
         await button(page, 'Salvar segunda medição').click();
-        if (await interrupt(page)) return;
+        if (await interrupt(page)) {
+          // A janela volta com o que foi digitado, a não ser que a página já soubesse que a média foi salva.
+          const saveAgain = button(page, 'Salvar segunda medição');
+          if (!await saveAgain.waitFor({ timeout: 1500 }).then(() => true, () => false)) return;
+          if (random.next() < 0.5) {
+            await button(page, 'Cancelar').click();
+            return;
+          }
+          note('salva de novo a segunda');
+          await saveAgain.click();
+        }
         await button(page, 'Concluir').waitFor();
         average.isTold = true;
         await button(page, 'Concluir').click();

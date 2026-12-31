@@ -5,7 +5,7 @@ import { fetchServerTime } from '@/services/firebase/server-time';
 import type { ReadingInput } from '@/types/models';
 
 import { clearReadingOutbox, hasUnsyncedReadings } from './reading-outbox';
-import { addReading, updateReading, deleteReading, getAllReadings, type ReadingWrite } from './readings.repo';
+import { addReading, updateReading, deleteReading, getAllReadings, watchForReading, type ReadingWrite } from './readings.repo';
 
 jest.mock('@/services/firebase', () => ({ firestore: {} }));
 jest.mock('@/services/firebase/server-time', () => ({ fetchServerTime: jest.fn() }));
@@ -29,6 +29,31 @@ beforeEach(() => {
 test.each(['manual', 'photo', 'voice'] as const)('cria %s no caminho do dono, somente whitelist e timestamp do servidor', async source => {
   await expect(addReading('alice', { ...INPUT, source })).resolves.toEqual({ readingId: 'synthetic-id', status: 'synchronized' });
   expect(mockAdd).toHaveBeenCalledWith({ id: 'synthetic-id', path: 'users/alice/readings/synthetic-id' }, { ...INPUT, source, createdAt: 'SERVER-TIME' });
+});
+test('com o id já escolhido, grava nele: salvar de novo não cria outra medição', async () => {
+  await addReading('alice', INPUT, 'id-1');
+  expect(mockAdd).toHaveBeenCalledWith('users/alice/readings/id-1', expect.objectContaining({ systolic: 125 }));
+});
+test('procura a medição até achar ou até o servidor dizer que ela não existe', () => {
+  const answer = (exists: boolean, fromCache: boolean) => {
+    const next = jest.mocked(onSnapshot).mock.lastCall?.[2] as unknown as (snapshot: unknown) => void;
+    next({ exists: () => exists, metadata: { fromCache } });
+  };
+  const stop = jest.fn();
+  jest.mocked(onSnapshot).mockReturnValue(stop);
+  const onFound = jest.fn();
+  watchForReading('alice', 'id-1', onFound);
+  expect(jest.mocked(onSnapshot).mock.lastCall?.[0]).toBe('users/alice/readings/id-1');
+  answer(false, true);
+  expect(stop).not.toHaveBeenCalled();
+  answer(true, true);
+  expect(onFound).toHaveBeenCalledTimes(1);
+  expect(stop).toHaveBeenCalledTimes(1);
+
+  watchForReading('alice', 'id-2', onFound);
+  answer(false, false);
+  expect(onFound).toHaveBeenCalledTimes(1);
+  expect(stop).toHaveBeenCalledTimes(2);
 });
 test('update preserva source existente por omissão, createdAt e detalhes da sessão', async () => {
   const input = { ...INPUT, sessionReadings: [

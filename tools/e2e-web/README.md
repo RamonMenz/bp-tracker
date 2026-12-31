@@ -38,10 +38,12 @@ de alvos de toque a cada PR, com a versão do Playwright fixada no próprio work
 | — | Entrar sem rede diz por que não funcionou |
 | — | Sair com medição não enviada avisa antes; ela sobe quando a mesma conta entra de novo no navegador |
 | — | Sair e excluir a conta apagam a cópia das medições do navegador, também com outra aba aberta, que volta a funcionar no login seguinte; a medição não enviada de outra conta é preservada |
+| — | Se a página fechou antes de a saída terminar, abrir o site de novo apaga a cópia que ficou |
 | — | Com zoom de 200%: os diálogos rolam, a segunda medição é salva e o selo não cobre o valor no Histórico |
 | — | O convite da segunda medição não cobre outra aba e, horas depois, não junta a medição nova à antiga |
 | — | Só com o teclado, Enter leva de campo em campo até Salvar, sem salvar sozinho |
 | — | Recarregar no meio da digitação devolve os campos, só na mesma aba, por até 30 minutos; salvar e sair os apagam |
+| — | Recarregar logo depois de tocar em Salvar não perde a medição nem a devolve ao formulário para ser salva de novo |
 | — | O mesmo ao corrigir uma medição e na segunda medição, cuja média vai para a mesma medição; Cancelar descarta |
 | — | Rolar a página no meio da digitação não tira o cursor do campo |
 | — | Por voz (simulada) e pela fotografia, só com o teclado, o foco acompanha cada etapa, e Esc fecha a câmera |

@@ -286,7 +286,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
         const cache = await caches.open('aferi-app');
         return (await cache.keys()).map(({ url }) => new URL(url).pathname).sort();
       });
-      const keeps = (...files) => waitUntil(async () => (await kept()).join() === files.join(), `arquivos guardados: ${files.join(', ')}`);
+      const keeps = (...files) => waitUntil(async () => (await kept()).join() === files.join(), `arquivos guardados: ${files.join(', ')}`)
+        .catch(async ({ message }) => assert.fail(`${message}; havia ${await kept()}`));
 
       assert.match(await open(), /versão 1/);
       await keeps('/', '/_expo/static/js/v1.js');
@@ -763,6 +764,41 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 2, 'a aba voltou a gravar');
     }));
 
+  test('Se a página fechou antes de a saída terminar, abrir o site de novo apaga a cópia que ficou', () =>
+    withSignedInPage('sair-interrompido', async ({ page, uid }) => {
+      await saveReading(page, 126, 81);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição no servidor');
+      // Sem a confirmação do servidor, a medição conta como não enviada, e a cópia ficaria de propósito.
+      await waitUntil(() => page.evaluate(async () => {
+        const settle = (request) => new Promise((resolve, reject) => {
+          request.onsuccess = () => resolve(request.result);
+          request.onerror = () => reject(request.error);
+        });
+        const { name } = (await indexedDB.databases()).find((database) => database.name.startsWith('firestore/'));
+        const database = await settle(indexedDB.open(name));
+        try {
+          return await settle(database.transaction('mutations').objectStore('mutations').count()) === 0;
+        } finally {
+          database.close();
+        }
+      }), 'medição confirmada pelo servidor');
+      const origin = new URL(page.url()).origin;
+      // Um arquivo do export: mesma origem, sem o app. A sessão acaba, e nada mais foi apagado.
+      await page.goto(`${origin}/metadata.json`);
+      await page.evaluate(() => new Promise((resolve) => {
+        const request = indexedDB.deleteDatabase('firebaseLocalStorageDb');
+        request.onsuccess = resolve;
+      }));
+      assert.ok(await browserKeeps(page, uid), 'a cópia ficou');
+
+      await page.goto(origin);
+      await button(page, 'Entrar com Google').waitFor();
+      await waitUntil(async () => !(await browserKeeps(page, uid)), 'cópia apagada ao abrir');
+      await button(page, 'Entrar com Google').click();
+      await openTab(page, 'Histórico');
+      await page.getByRole('button', { name: /^126 por 81/ }).waitFor();
+    }));
+
   test('Sair não apaga do navegador a medição não enviada de outra conta', () =>
     withSignedInPage('deixou-pendente', async ({ context, page, uid, account }) => {
       await context.setOffline(true);
@@ -940,11 +976,64 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.deepEqual(await kept(), []);
     }));
 
+  test('Recarregar logo depois de tocar em Salvar não perde a medição nem a devolve para ser salva de novo', () =>
+    withSignedInPage('recarga-ao-salvar', async ({ page, uid }) => {
+      const field = name => page.getByLabel(name, { exact: true }).filter({ visible: true });
+      const onServer = async () => (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => fields.systolic.integerValue).sort();
+      const wanted = [];
+      // O teste pode terminar com a janela na tela, no meio deste toque.
+      await page.addLocatorHandler(button(page, 'Não, obrigado'), (decline) => decline.click().catch(() => undefined));
+      // `null`: assim que o Firestore grava no navegador, antes de a tela responder. Os outros, em milésimos, variam o instante.
+      for (const [index, delay] of [null, null, 10, 20, null, null, 40, 60].entries()) {
+        const systolic = String(121 + index);
+        wanted.push(systolic);
+        // A janela da segunda medição segura o foco enquanto está na tela: o que se digita não chega aos campos.
+        await waitUntil(async () => {
+          await field('Sistólica').fill(systolic);
+          await field('Diastólica').fill('80');
+          return await field('Sistólica').inputValue() === systolic && await field('Diastólica').inputValue() === '80';
+        }, 'os números nos campos');
+        const save = await button(page, 'Salvar medição').elementHandle();
+        const loaded = page.waitForEvent('load');
+        await save.evaluate((element, wait) => {
+          if (wait === null) {
+            const open = IDBDatabase.prototype.transaction;
+            // Uma vez só: outra recarga, com a primeira a meio, cortaria o carregamento do app.
+            const reload = () => { if (!globalThis.__isReloading) { globalThis.__isReloading = true; location.reload(); } };
+            IDBDatabase.prototype.transaction = function (...args) {
+              const transaction = open.apply(this, args);
+              if (args[1] === 'readwrite' && [args[0]].flat().includes('mutations')) transaction.addEventListener('complete', reload);
+              return transaction;
+            };
+          } else setTimeout(() => location.reload(), wait);
+          element.click();
+        }, delay);
+        await loaded;
+        await button(page, 'Salvar medição').waitFor();
+        const typed = () => field('Sistólica').inputValue();
+        // Metade das vezes, a pessoa salva de novo antes de a página saber que a medição já estava salva.
+        if (index % 2 === 0) {
+          await page.waitForTimeout(700);
+          await waitUntil(async () => await typed() === '' || !(await onServer()).includes(systolic), `${systolic}, já salva, sair do formulário`);
+        }
+        await waitUntil(async () => {
+          if (await typed() === '') return true;
+          // Sem o clique, a página pode ter esvaziado os campos antes, ou só estar lenta.
+          await button(page, 'Salvar medição').click({ timeout: 1000 }).catch(() => undefined);
+          return false;
+        }, 'os campos vazios depois de salvar de novo');
+      }
+      await waitUntil(async () => (await onServer()).join() === wanted.join(), 'cada medição uma vez no servidor')
+        .catch(async ({ message }) => assert.fail(`${message}; havia ${await onServer()}`));
+    }));
+
   test('Recarregar no meio da correção ou da segunda medição devolve os campos, e a média vai para a mesma medição', () =>
     withSignedInPage('rascunho-correcao', async ({ page, uid }) => {
       const field = name => page.getByLabel(name, { exact: true }).filter({ visible: true });
       const kept = () => page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('bp-tracker:')));
       const notice = page.getByText(/^A página recarregou/).filter({ visible: true });
+      // O servidor recebe a medição antes de a página ter a confirmação, e só então ela apaga o que guardou.
+      const nothingKept = () => waitUntil(async () => (await kept()).length === 0, 'nada guardado na aba');
       const values = async () => (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => `${fields.systolic.integerValue}/${fields.diastolic.integerValue}`);
 
       await field('Sistólica').fill('120');
@@ -963,7 +1052,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await second.getByLabel('Diastólica', { exact: true }).fill('90');
       await button(page, 'Salvar segunda medição').click();
       await waitUntil(async () => (await values()).join() === '125/85', 'uma medição só, com a média');
-      assert.deepEqual(await kept(), []);
+      await nothingKept();
       await page.reload();
       await button(page, 'Salvar medição').waitFor();
       assert.equal(await second.count(), 0, 'depois de salva, não volta');
@@ -986,7 +1075,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await notice.waitFor();
       await button(page, 'Salvar alterações').click();
       await waitUntil(async () => (await values()).join() === '127/85', 'correção no servidor');
-      assert.deepEqual(await kept(), []);
+      await nothingKept();
     }));
 
   test('Rolar a página no meio da digitação não tira o cursor do campo', () =>

@@ -204,22 +204,26 @@ test('a cópia do Histórico sai com a conta e quando outra entra; a sessão exp
   expect(await disk.owners()).toEqual([]);
 });
 
-test('a cópia do navegador só é apagada por quem pede para sair, e uma falha nisso não impede a saída', async () => {
+test('a cópia do navegador é apagada ao sair e ao abrir sem ninguém, e uma falha nisso não impede nada', async () => {
   const { result } = await renderHook(useSession, { wrapper });
+  // Uma saída anterior pode ter sido interrompida.
+  jest.mocked(clearLocalDatabase).mockRejectedValueOnce(new Error('bloqueado'));
   await act(async () => { authChanged(null); await flush(); });
+  expect(clearLocalDatabase).toHaveBeenCalledTimes(1);
+  expect(result.current.isLoading).toBe(false);
   expect(releaseLocalDatabase).not.toHaveBeenCalled();
   await act(async () => { authChanged(alice); await flush(); pending.get(alice.uid)!(); await flush(); });
 
   // Sessão expirada ou encerrada em outra aba: só solta o banco.
   await act(async () => { authChanged(null); await flush(); });
   expect(releaseLocalDatabase).toHaveBeenCalledTimes(1);
-  expect(clearLocalDatabase).not.toHaveBeenCalled();
+  expect(clearLocalDatabase).toHaveBeenCalledTimes(1);
 
   await act(async () => { authChanged(alice); await flush(); pending.get(alice.uid)!(); await flush(); });
   jest.mocked(signOut).mockResolvedValueOnce(undefined);
   jest.mocked(clearLocalDatabase).mockRejectedValueOnce(new Error('bloqueado'));
   await act(async () => { await result.current.signOut(); });
-  expect(clearLocalDatabase).toHaveBeenCalledTimes(1);
+  expect(clearLocalDatabase).toHaveBeenCalledTimes(2);
 });
 test('quem entra durante a limpeza do navegador só usa o banco depois dela', async () => {
   let finish = () => undefined as void;
