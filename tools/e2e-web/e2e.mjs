@@ -943,29 +943,42 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
   test('Recarregar logo depois de tocar em Salvar não perde a medição nem a devolve para ser salva de novo', () =>
     withSignedInPage('recarga-ao-salvar', async ({ page, uid }) => {
       const field = name => page.getByLabel(name, { exact: true }).filter({ visible: true });
+      const onServer = async () => (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => fields.systolic.integerValue).sort();
       const wanted = [];
-      // O intervalo entre gravar e a tela responder é de poucos milésimos, e varia: por isso vários instantes.
-      for (const [index, delay] of [0, 10, 20, 30, 40, 50, 60, 80].entries()) {
+      // `null`: assim que o Firestore grava no navegador, antes de a tela responder. Os outros, em milésimos, variam o instante.
+      for (const [index, delay] of [null, null, 10, 20, null, null, 40, 60].entries()) {
         const systolic = String(121 + index);
         wanted.push(systolic);
         await field('Sistólica').fill(systolic);
         await field('Diastólica').fill('80');
         const save = await button(page, 'Salvar medição').elementHandle();
         const loaded = page.waitForEvent('load');
-        await save.evaluate((element, wait) => { element.click(); setTimeout(() => location.reload(), wait); }, delay);
+        await save.evaluate((element, wait) => {
+          if (wait === null) {
+            const open = IDBDatabase.prototype.transaction;
+            IDBDatabase.prototype.transaction = function (...args) {
+              const transaction = open.apply(this, args);
+              if (args[1] === 'readwrite' && [args[0]].flat().includes('mutations')) transaction.addEventListener('complete', () => location.reload());
+              return transaction;
+            };
+          } else setTimeout(() => location.reload(), wait);
+          element.click();
+        }, delay);
         await loaded;
         await button(page, 'Salvar medição').waitFor();
-        await page.waitForTimeout(700);
-        // Quem vê os números de volta salva de novo.
-        if (await field('Sistólica').inputValue() !== '') {
-          const saved = (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => fields.systolic.integerValue);
-          assert.ok(!saved.includes(systolic), `${systolic} voltou ao formulário já salva (${delay} ms)`);
-          await button(page, 'Salvar medição').click();
-          await button(page, 'Não, obrigado').click();
+        const typed = () => field('Sistólica').inputValue();
+        // Metade das vezes, a pessoa salva de novo antes de a página saber que a medição já estava salva.
+        if (index % 2 === 0) {
+          await page.waitForTimeout(700);
+          await waitUntil(async () => await typed() === '' || !(await onServer()).includes(systolic), `${systolic}, já salva, sair do formulário`);
+        }
+        if (await typed() !== '') {
+          const isTapped = await button(page, 'Salvar medição').click({ timeout: 1000 }).then(() => true, () => false);
+          if (isTapped) await button(page, 'Não, obrigado').click({ timeout: 5000 }).catch(() => undefined);
+          await waitUntil(async () => await typed() === '', 'os campos vazios depois de salvar de novo');
         }
       }
-      const onServer = async () => (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => fields.systolic.integerValue).sort().join();
-      await waitUntil(async () => await onServer() === wanted.join(), 'cada medição uma vez no servidor');
+      await waitUntil(async () => (await onServer()).join() === wanted.join(), 'cada medição uma vez no servidor');
     }));
 
   test('Recarregar no meio da correção ou da segunda medição devolve os campos, e a média vai para a mesma medição', () =>
