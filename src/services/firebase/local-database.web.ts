@@ -12,7 +12,35 @@ import { app, firestore, renewFirestore } from './firebase.web';
 /** Uma aba congelada pelo navegador pode segurar o banco: a pessoa não fica esperando por ela. */
 const CLEAR_WAIT_MS = 3000;
 
+/** Existe enquanto uma limpeza não termina: se a página fechar no meio, a próxima abertura a refaz. */
+const CLEARING_KEY = 'bp-tracker:clearing-copy';
+
 let work: Promise<void> = Promise.resolve();
+
+/** Chamar antes de encerrar a sessão que terá a cópia apagada. */
+export function announceLocalClearing(): void {
+  try {
+    window.localStorage.setItem(CLEARING_KEY, '1');
+  } catch {
+    // Sem a anotação, a limpeza acontece do mesmo jeito; só não é refeita se for interrompida.
+    logError('firestore.copy.announce', new Error('Não foi possível anotar a limpeza da cópia.'));
+  }
+}
+
+/**
+ * Ao abrir sem ninguém conectado. Só com a anotação: apagar o banco encerra o Firestore das outras abas, e uma
+ * delas pode estar entrando na conta neste momento.
+ */
+export async function finishInterruptedClearing(): Promise<void> {
+  let isPending: boolean;
+  try {
+    isPending = window.localStorage.getItem(CLEARING_KEY) !== null;
+  } catch {
+    // Armazenamento bloqueado: a cópia também não foi para o disco.
+    return;
+  }
+  if (isPending) await clearLocalDatabase();
+}
 
 /**
  * Ao fim da sessão, em todas as abas: solta o banco. Quando uma aba o apaga, o SDK encerra o Firestore das
@@ -36,13 +64,14 @@ export function localDatabaseReady(): Promise<void> {
  * excluída (`deletedUid`) não conta: o servidor já não o aceita. Só chamar sem ninguém conectado.
  */
 export async function clearLocalDatabase(deletedUid?: string): Promise<void> {
+  announceLocalClearing();
   const previous = work;
   const ended = renewFirestore();
   const clearing = (async () => {
     await previous;
     await ended;
-    if (await hasUnsentWrites((uid) => uid !== deletedUid)) return;
-    await clearIndexedDbPersistence(firestore);
+    if (!await hasUnsentWrites((uid) => uid !== deletedUid)) await clearIndexedDbPersistence(firestore);
+    forgetLocalClearing();
   })();
   work = clearing.catch(() => undefined);
 
@@ -56,6 +85,14 @@ export async function clearLocalDatabase(deletedUid?: string): Promise<void> {
     ]);
   } finally {
     clearTimeout(timer);
+  }
+}
+
+function forgetLocalClearing(): void {
+  try {
+    window.localStorage.removeItem(CLEARING_KEY);
+  } catch {
+    logError('firestore.copy.forget', new Error('Não foi possível apagar a anotação da limpeza.'));
   }
 }
 
