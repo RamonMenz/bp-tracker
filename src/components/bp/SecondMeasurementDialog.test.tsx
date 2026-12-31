@@ -1,7 +1,14 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react-native';
+import { useState } from 'react';
 import { Keyboard, Platform } from 'react-native';
 
-import { SecondMeasurementDialog } from './SecondMeasurementDialog';
+import { SecondMeasurementDialog as ControlledDialog, type SecondMeasurementDialogProps } from './SecondMeasurementDialog';
+
+/** Os campos moram em quem usa o pop-up. */
+function SecondMeasurementDialog(props: Omit<SecondMeasurementDialogProps, 'values' | 'onChangeValues'>) {
+  const [values, setValues] = useState({ systolic: '', diastolic: '', pulse: '' });
+  return <ControlledDialog {...props} values={values} onChangeValues={setValues} />;
+}
 
 const onSubmit = jest.fn();
 const onCancel = jest.fn();

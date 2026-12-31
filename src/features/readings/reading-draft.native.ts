@@ -1,14 +1,12 @@
-import type { ReadingDraft } from './reading-draft.web';
+import type { DraftSlot, ReadingDraft, SecondMeasurementDraft } from './reading-draft.web';
 
 export type { ReadingDraft };
 
 /** Só na Web: no Android a página não recarrega, e nada do que se digita vai para o disco antes de salvar. */
-export function loadReadingDraft(_uid: string): ReadingDraft | null {
-  return null;
-}
+const NO_DRAFT = { load: () => null, save: () => undefined, clear: () => undefined };
 
-export function saveReadingDraft(_uid: string, _draft: ReadingDraft): void {}
+export const newReadingDraft: DraftSlot<ReadingDraft> = NO_DRAFT;
+export const correctionDraft: DraftSlot<ReadingDraft & { readingId: string }> = NO_DRAFT;
+export const secondMeasurementDraft: DraftSlot<SecondMeasurementDraft> = NO_DRAFT;
 
-export function clearReadingDraft(): void {}
-
-export function clearReadingDraftExcept(_uid: string | null): void {}
+export function clearReadingDraftsExcept(_uid: string | null): void {}

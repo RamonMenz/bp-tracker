@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type ReactNode, type RefObject } from 'react';
+import { useMemo, useRef, type ReactNode, type RefObject } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
 
 import { BpNumberInput } from '@/components/bp/BpNumberInput';
@@ -11,6 +11,7 @@ import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Text } from '@/components/ui/Text';
 import { useRevealAboveKeyboard } from '@/components/ui/useRevealAboveKeyboard';
 import { computeBpFieldErrors, isBpPairValid } from '@/features/readings/reading-field-errors';
+import type { SecondMeasurementFields } from '@/features/readings/useSecondMeasurementFlow';
 import { DIASTOLIC_MAX, DIASTOLIC_MIN, PULSE_MAX, PULSE_MIN, SYSTOLIC_MAX, SYSTOLIC_MIN } from '@/features/readings/reading.schema';
 
 export interface SecondMeasurementDialogProps {
@@ -20,7 +21,11 @@ export interface SecondMeasurementDialogProps {
    *  cru (CLAUDE.md §4.3). */
   error: string | null;
   feedback?: ReactNode;
-  onSubmit: (values: { systolic: string; diastolic: string; pulse: string }) => void;
+  values: SecondMeasurementFields;
+  onChangeValues: (values: SecondMeasurementFields) => void;
+  /** Os campos voltaram depois de a página recarregar (useSecondMeasurementFlow.isRestored). */
+  isRestored?: boolean;
+  onSubmit: (values: SecondMeasurementFields) => void;
   onCancel: () => void;
 }
 
@@ -37,7 +42,7 @@ export interface SecondMeasurementDialogProps {
  * `useSecondMeasurementFlow.submitSecondMeasurement`). Repetir o formulário grande aqui pediria
  * ao usuário para redigitar contexto que já existe.
  *
- * Componente burro (CLAUDE.md §3.4): guarda apenas o rascunho dos próprios campos. Não salva, não
+ * Componente burro (CLAUDE.md §3.4): os campos moram em `useSecondMeasurementFlow`. Não salva, não
  * decide quando fechar e NÃO limpa os campos ao receber um `error` — depois de uma falha o
  * usuário precisa poder tocar "Salvar segunda medição" de novo sem redigitar nada. Quem consome
  * decide fechar ou manter aberto.
@@ -47,18 +52,18 @@ export function SecondMeasurementDialog({
   isSaving,
   error,
   feedback,
+  values,
+  onChangeValues,
+  isRestored = false,
   onSubmit,
   onCancel,
 }: SecondMeasurementDialogProps) {
-  const [systolic, setSystolic] = useState('');
-  const [diastolic, setDiastolic] = useState('');
-  const [pulse, setPulse] = useState('');
+  const { systolic, diastolic, pulse } = values;
 
   const diastolicRef = useRef<TextInput>(null);
   const pulseRef = useRef<TextInput>(null);
   const saveRef = useRef<View>(null);
 
-  const values = { systolic, diastolic, pulse };
   // Mesmas regras do formulário grande (reading-field-errors.ts), não uma segunda cópia delas.
   const fieldErrors = computeBpFieldErrors(values);
 
@@ -72,8 +77,7 @@ export function SecondMeasurementDialog({
   useRevealAboveKeyboard(area, saveRef, canSubmit);
 
   const handlePastePair = (pastedSystolic: string, pastedDiastolic: string) => {
-    setSystolic(pastedSystolic);
-    setDiastolic(pastedDiastolic);
+    onChangeValues({ ...values, systolic: pastedSystolic, diastolic: pastedDiastolic });
   };
 
   return (
@@ -102,6 +106,9 @@ export function SecondMeasurementDialog({
                 Digite os valores da nova leitura. A observação e o horário continuam sendo os da primeira
                 medição.
               </Text>
+              {isRestored ? (
+                <Text variant="caption">A página recarregou. Os campos estão como você deixou; confira antes de salvar.</Text>
+              ) : null}
             </View>
 
             <View className="flex-row flex-wrap items-start gap-3">
@@ -109,7 +116,7 @@ export function SecondMeasurementDialog({
                 label="Sistólica"
                 unit="mmHg"
                 value={systolic}
-                onChangeText={setSystolic}
+                onChangeText={(value) => onChangeValues({ ...values, systolic: value })}
                 maxLength={3}
                 min={SYSTOLIC_MIN}
                 max={SYSTOLIC_MAX}
@@ -124,7 +131,7 @@ export function SecondMeasurementDialog({
                 label="Diastólica"
                 unit="mmHg"
                 value={diastolic}
-                onChangeText={setDiastolic}
+                onChangeText={(value) => onChangeValues({ ...values, diastolic: value })}
                 maxLength={3}
                 min={DIASTOLIC_MIN}
                 max={DIASTOLIC_MAX}
@@ -144,7 +151,7 @@ export function SecondMeasurementDialog({
                 label="Pulso"
                 unit="bpm"
                 value={pulse}
-                onChangeText={setPulse}
+                onChangeText={(value) => onChangeValues({ ...values, pulse: value })}
                 maxLength={3}
                 min={PULSE_MIN}
                 max={PULSE_MAX}

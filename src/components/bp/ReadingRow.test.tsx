@@ -4,6 +4,9 @@ import type { Reading } from '@/types/models';
 
 import { ReadingRow } from './ReadingRow';
 
+let mockWindow = { width: 411, height: 800, scale: 2, fontScale: 1 };
+jest.mock('react-native/Libraries/Utilities/useWindowDimensions', () => ({ __esModule: true, default: () => mockWindow }));
+
 function makeReading(overrides: Partial<Reading> = {}): Reading {
   return {
     systolic: 128,
@@ -287,5 +290,36 @@ describe('ReadingRow — média de uma sessão de duas medições', () => {
 
     expect(screen.queryByText(/Média de 2 medições/)).toBeNull();
     expect(screen.getByLabelText(/^128 por 82/).props.accessibilityLabel).not.toContain('média de 2 medições');
+  });
+});
+
+describe('ReadingRow — o aviso de pendente some sem mexer na lista', () => {
+  const RESERVED = '\u00A0';
+  const row = (id: string, hasPendingWrites: boolean) => (
+    <ReadingRow id={id} reading={makeReading()} hasPendingWrites={hasPendingWrites} onRequestDelete={jest.fn()} onRequestEdit={jest.fn()} />
+  );
+  const setWindow = (width: number, fontScale: number) => { mockWindow = { ...mockWindow, width, fontScale }; };
+
+  afterEach(() => setWindow(411, 1));
+
+  it.each([['letra no máximo', 411, 2], ['zoom de 200%', 206, 1]])('com %s, a linha do aviso continua ocupada, só na medição que o mostrou', async (_name, width, fontScale) => {
+    setWindow(width, fontScale);
+    const { rerender } = await render(row('a', false));
+    expect(screen.queryByText(RESERVED, { normalizer: text => text })).toBeNull();
+    await rerender(row('a', true));
+    expect(screen.getByText('Pendente')).toBeTruthy();
+    await rerender(row('a', false));
+    expect(screen.queryByText('Pendente')).toBeNull();
+    expect(screen.getByText(RESERVED, { normalizer: text => text })).toBeTruthy();
+    // A lista reaproveita a mesma linha para outra medição.
+    await rerender(row('b', false));
+    expect(screen.queryByText(RESERVED, { normalizer: text => text })).toBeNull();
+  });
+
+  it('com largura de sobra, o aviso cabe ao lado do valor e nada fica reservado', async () => {
+    setWindow(411, 1.3);
+    const { rerender } = await render(row('a', true));
+    await rerender(row('a', false));
+    expect(screen.queryByText(RESERVED, { normalizer: text => text })).toBeNull();
   });
 });
