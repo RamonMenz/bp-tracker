@@ -594,6 +594,42 @@ describe('useReadingForm — página recarregada no meio da digitação', () => 
     expect(newReadingDraft.clear).toHaveBeenCalledTimes(1);
   });
 
+  it('um toque em Salvar com a medição já salva, antes de os campos esvaziarem na tela, não grava nada', async () => {
+    jest.mocked(newReadingDraft.load).mockReturnValueOnce({ ...DRAFT, savingAs: 'id-1' });
+    const { result } = await renderHook(() => useReadingForm(undefined, 'ana'));
+    const shown = result.current;
+    await act(async () => {
+      jest.mocked(watchForReading).mock.calls[0][2]();
+      expect(await shown.submit()).toMatchObject({ success: false });
+    });
+    expect(mockAddReading).not.toHaveBeenCalled();
+
+    // O mesmo no toque duplo, e a medição seguinte é gravada normalmente.
+    for (const systolic of ['120', '121']) {
+      await act(async () => { result.current.setSystolic(systolic); });
+      await act(async () => { result.current.setDiastolic('80'); });
+      const typed = result.current;
+      await act(async () => { await Promise.all([typed.submit(), typed.submit()]); await typed.submit(); });
+      expect(result.current.systolic).toBe('');
+    }
+    expect(mockAddReading.mock.calls.map(([values]) => values)).toEqual([
+      expect.objectContaining({ systolic: '120' }), expect.objectContaining({ systolic: '121' }),
+    ]);
+  });
+
+  it('salva de novo antes de a página saber que já estava salva, só a gravação esvazia os campos', async () => {
+    jest.mocked(newReadingDraft.load).mockReturnValueOnce({ ...DRAFT, savingAs: 'id-1' });
+    const { result } = await renderHook(() => useReadingForm(undefined, 'ana'));
+    let finish = (_id: string) => undefined as void;
+    mockAddReading.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const saving = result.current.submit();
+    await act(async () => { jest.mocked(watchForReading).mock.calls[0][2](); });
+    // Esvaziar já deixaria digitar a seguinte, que a gravação ainda em curso levaria ao terminar.
+    expect(result.current.systolic).toBe('128');
+    await act(async () => { finish('id-1'); await saving; });
+    expect(result.current.systolic).toBe('');
+  });
+
   it('recarregada sem ter gravado, devolve os números e salva com o mesmo id, mesmo corrigidos', async () => {
     jest.mocked(newReadingDraft.load).mockReturnValueOnce({ ...DRAFT, savingAs: 'id-1' });
     const { result } = await renderHook(() => useReadingForm(undefined, 'ana'));
