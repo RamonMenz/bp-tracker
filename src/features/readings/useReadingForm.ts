@@ -1,5 +1,5 @@
 import * as Haptics from 'expo-haptics';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { classifyBloodPressure, type BpCategory } from '@/domain/bp-classification';
@@ -8,6 +8,7 @@ import type { Reading } from '@/types/models';
 import { correctionDraft, newReadingDraft, type ReadingDraft } from './reading-draft';
 import { computeBpFieldErrors, isBpPairValid } from './reading-field-errors';
 import { NOTE_MAX_LENGTH, type ReadingChange } from './reading.schema';
+import { createReadingId, watchForReading } from './readings.repo';
 import { useAddReading } from './useAddReading';
 import { useUpdateReading } from './useUpdateReading';
 
@@ -87,7 +88,7 @@ function hasSameBpValues(
 }
 
 /** Só o que a pessoa mudou: o resto volta da medição, que pode ter sido corrigida em outro aparelho. */
-function changedFields(current: Required<Omit<ReadingDraft, 'chosenAt'>> & { chosenAt: Date | null }, original?: Reading): ReadingDraft | null {
+function changedFields(current: Required<Omit<ReadingDraft, 'chosenAt' | 'savingAs'>> & { chosenAt: Date | null }, original?: Reading): ReadingDraft | null {
   const draft: ReadingDraft = {
     ...(current.systolic !== numberToField(original?.systolic) && { systolic: current.systolic }),
     ...(current.diastolic !== numberToField(original?.diastolic) && { diastolic: current.diastolic }),
@@ -154,6 +155,12 @@ export function useReadingForm(initialReading?: EditableReading, draftUid?: stri
   );
   const [shownNow, setShownNow] = useState(() => new Date());
   const measuredAt = chosenAt ?? shownNow;
+  /**
+   * A medição nova que está nestes campos: o id com que é gravada e em que ponto está. Depois de salva, vale até os
+   * campos esvaziarem na tela. Antes disso, outro toque em Salvar ainda leva estes números, e ao terminar esvaziaria
+   * o que já fosse da medição seguinte.
+   */
+  const attempt = useRef<{ id?: string; status: 'open' | 'saving' | 'saved' }>({ id: draft?.savingAs, status: 'open' });
 
   // Corrigida em outro aparelho com o formulário aberto: o que ninguém mexeu aqui passa a mostrar o valor novo.
   // A gravação deste aparelho não conta: se for recusada, a medição volta atrás, e o que foi digitado tem de ficar.
@@ -174,14 +181,39 @@ export function useReadingForm(initialReading?: EditableReading, draftUid?: stri
   }, []);
 
   useEffect(() => {
-    if (draftUid === undefined) return;
     const changed = changedFields({ systolic, diastolic, pulse, note, chosenAt }, original);
-    if (original === undefined) newReadingDraft.save(draftUid, changed);
+    if (changed === null && attempt.current.status !== 'saving') attempt.current = { status: 'open' };
+    if (draftUid === undefined) return;
+    if (original === undefined) newReadingDraft.save(draftUid, changed && { ...changed, savingAs: attempt.current.id });
     else correctionDraft.save(draftUid, changed && { ...changed, readingId: original.id });
   }, [draftUid, original, systolic, diastolic, pulse, note, chosenAt]);
 
   // Recarregar a página não passa por aqui: só cancelar, salvar ou trocar de tela.
   useEffect(() => (isEditing ? () => correctionDraft.clear() : undefined), [isEditing]);
+
+  // A página recarregou depois do toque em Salvar e antes da resposta. Se deu tempo de gravar, devolver os números
+  // faria a pessoa salvar a mesma medição de novo.
+  useEffect(() => {
+    const readingId = attempt.current.id;
+    if (draftUid === undefined || readingId === undefined) return;
+    return watchForReading(draftUid, readingId, () => {
+      // Se a pessoa já salvou de novo, com o mesmo id, quem esvazia os campos é aquela gravação.
+      if (attempt.current.id !== readingId || attempt.current.status !== 'open') return;
+      attempt.current.status = 'saved';
+      newReadingDraft.clear();
+      startOver();
+    });
+  }, [draftUid]);
+
+  function startOver(): void {
+    setSystolic('');
+    setDiastolic('');
+    setPulse('');
+    setNote('');
+    setChosenAt(null);
+    setShownNow(new Date());
+    setDraft(null);
+  }
 
   function handleSystolicChange(value: string): void {
     // Também cobre o app que ficou aberto na tela, sem sair do primeiro plano.
@@ -229,8 +261,15 @@ export function useReadingForm(initialReading?: EditableReading, draftUid?: stri
       return { success, readingId: null, measuredAt: savedAt };
     }
 
-    const result = await add.addReading(values);
+    if (attempt.current.status !== 'open') return { success: false, readingId: null, measuredAt: savedAt };
+    attempt.current.status = 'saving';
+    if (draftUid !== undefined) {
+      attempt.current.id ??= createReadingId(draftUid);
+      newReadingDraft.save(draftUid, { ...changedFields({ systolic, diastolic, pulse, note, chosenAt }), savingAs: attempt.current.id });
+    }
+    const result = await add.addReading(values, attempt.current.id);
     const success = result !== false;
+    attempt.current.status = success ? 'saved' : 'open';
 
     if (success) {
       // Já, e não quando os campos esvaziarem: recarregar neste intervalo traria de volta uma medição salva.
@@ -242,13 +281,7 @@ export function useReadingForm(initialReading?: EditableReading, draftUid?: stri
       // próximo registro começar do zero na mesma tela. Na edição isso faria o formulário piscar
       // em branco antes da tela sair de cena; quem chamou decide o que fazer com o `success`
       // devolvido aqui (a rota de edição volta para o histórico).
-      setSystolic('');
-      setDiastolic('');
-      setPulse('');
-      setNote('');
-      setChosenAt(null);
-      setShownNow(new Date());
-      setDraft(null);
+      startOver();
     }
 
     return { success, readingId: success ? result : null, measuredAt: savedAt };

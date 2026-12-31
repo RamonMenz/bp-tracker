@@ -254,12 +254,38 @@ async function settleChanges(
   }
 }
 
-export async function addReading(uid: string, input: ReadingInput): Promise<ReadingWrite> {
+function newReadingReference(uid: string): DocumentReference {
+  return doc(collection(firestore, readingsCollectionPath(uid)));
+}
+
+/** Para quem precisa saber o id antes de `addReading` gravar. */
+export function createReadingId(uid: string): string {
+  return newReadingReference(uid).id;
+}
+
+/**
+ * Avisa se esta medição já foi gravada, neste aparelho ou no servidor. É uma escuta, e não uma consulta: logo
+ * depois de abrir, o Firestore ainda não conhece a conta e responde que não há nada.
+ */
+export function watchForReading(uid: string, readingId: string, onFound: () => void): Unsubscribe {
+  const unsubscribe = onSnapshot(
+    doc(firestore, readingDocPath(uid, readingId)),
+    { includeMetadataChanges: true },
+    (snapshot) => {
+      if (snapshot.exists()) onFound();
+      if (snapshot.exists() || !snapshot.metadata.fromCache) unsubscribe();
+    },
+    () => logError('readings.watch', new Error('reading-watch-failed'), { uid }),
+  );
+  return unsubscribe;
+}
+
+export async function addReading(uid: string, input: ReadingInput, readingId?: string): Promise<ReadingWrite> {
   try {
     // Validação também na fronteira do repositório. Campos extras são rejeitados,
     // inclusive mídia/transcrição/confiança; createdAt continua exclusivo do servidor.
     const validated = parseReadingInput(input);
-    const reference = doc(collection(firestore, readingsCollectionPath(uid)));
+    const reference = readingId === undefined ? newReadingReference(uid) : doc(firestore, readingDocPath(uid, readingId));
     const write = settleCreation(reference, validated);
     const ticket = recordInOutbox(uid, reference.id, { kind: 'create', input: validated });
     return await waitForLocalWrite(reference, write, ticket);

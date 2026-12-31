@@ -15,6 +15,8 @@ const draftSchema = z.object({
   note: z.string().max(NOTE_MAX_LENGTH).optional(),
   /** Só o horário escolhido à mão, em milissegundos: sem escolha, a medição é da hora em que for salva. */
   chosenAt: z.number().optional(),
+  /** Salvar já foi tocado: o id com que a medição foi, ou não, gravada antes de a página recarregar. */
+  savingAs: z.string().optional(),
 });
 const secondSchema = z.object({
   acceptedAt: z.number(),

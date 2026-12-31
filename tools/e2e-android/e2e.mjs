@@ -137,10 +137,12 @@ function tap(target, isDone, { timeout = 90_000, search } = {}) {
     timeout,
     act: (screen) => {
       const [element] = pick(screen, target);
-      // Meio escondido atrás da barra de abas, o toque cairia nela; numa nesga de poucos pixels, cairia na borda.
+      // Meio escondido atrás da barra de abas, o toque cairia nela; numa nesga de poucos pixels, cairia na borda,
+      // também na de um diálogo, que cobre as abas.
       const [tab] = pick(screen, /^Ajustes/);
       const isSliver = element && element.bottom - element.top < MIN_VISIBLE_PX;
-      if (element && tab && element.top < tab.top && (isSliver || element.bottom > tab.top - 20)) {
+      const isBehindTabs = element && tab && element.top < tab.top && element.bottom > tab.top - 20;
+      if (isBehindTabs || (isSliver && (!tab || element.top < tab.top))) {
         if (element.y > display.height / 2) scrollDown(); else scrollUp();
       } else if (element && Date.now() - lastTap > 10_000) {
         pressAt(element);
