@@ -2,6 +2,7 @@ import { act, renderHook } from '@testing-library/react-native';
 
 import type { SessionReading } from '@/domain/session-average';
 
+import { secondMeasurementDraft } from './reading-draft';
 import { useSecondMeasurementFlow, type FirstMeasurement } from './useSecondMeasurementFlow';
 
 const mockUpdateReading = jest.fn<Promise<boolean>, [string, unknown]>();
@@ -11,6 +12,10 @@ const mockUpdateReading = jest.fn<Promise<boolean>, [string, unknown]>();
 // escrita vira um mock que só registra a chamada, sem puxar useSession/Firebase de verdade.
 jest.mock('./useUpdateReading', () => ({
   useUpdateReading: () => ({ updateReading: mockUpdateReading, isSaving: false, error: null }),
+}));
+
+jest.mock('./reading-draft', () => ({
+  secondMeasurementDraft: { load: jest.fn(() => null), save: jest.fn(), clear: jest.fn() },
 }));
 
 const READING_A: FirstMeasurement = {
@@ -354,5 +359,67 @@ describe('useSecondMeasurementFlow', () => {
 
     expect(result.current.state).toBe('summary');
     expect(result.current.average).toEqual(averageBeforeExtraCall);
+  });
+});
+
+describe('useSecondMeasurementFlow — página recarregada na segunda medição', () => {
+  const ACCEPTED_AT = new Date(2026, 7, 14, 8, 1, 0).getTime();
+  const LIMIT = ACCEPTED_AT + 10 * 60_000;
+  const TYPED = { systolic: '130', diastolic: '90', pulse: '80' };
+  const DRAFT = { acceptedAt: ACCEPTED_AT, first: { ...READING_A, measuredAt: READING_A.measuredAt.getTime() }, typed: TYPED };
+
+  beforeEach(() => {
+    jest.useFakeTimers({ now: ACCEPTED_AT });
+    jest.clearAllMocks();
+    mockUpdateReading.mockResolvedValue(true);
+  });
+  afterEach(() => jest.useRealTimers());
+
+  it('guarda depois do convite aceito, a cada mudança, e apaga ao cancelar', async () => {
+    const { result } = await renderHook(() => useSecondMeasurementFlow('ana'));
+    await act(async () => { result.current.handleReadingSaved(READING_A); });
+    expect(secondMeasurementDraft.save).not.toHaveBeenCalled();
+    await act(async () => { result.current.acceptSecondMeasurement(); });
+    expect(secondMeasurementDraft.save).toHaveBeenLastCalledWith('ana', { ...DRAFT, typed: { systolic: '', diastolic: '', pulse: '' } }, LIMIT);
+    await act(async () => { result.current.setFields(TYPED); });
+    expect(secondMeasurementDraft.save).toHaveBeenLastCalledWith('ana', DRAFT, LIMIT);
+    expect(result.current.isRestored).toBe(false);
+
+    await act(async () => { result.current.decline(); });
+    expect(secondMeasurementDraft.clear).toHaveBeenCalledTimes(1);
+    expect(result.current.fields.systolic).toBe('');
+  });
+
+  it('volta à segunda medição, com os campos, e a média vai para a medição de antes', async () => {
+    jest.mocked(secondMeasurementDraft.load).mockReturnValueOnce(DRAFT);
+    const { result } = await renderHook(() => useSecondMeasurementFlow('ana'));
+    expect(result.current).toMatchObject({ state: 'measuring', fields: TYPED, isRestored: true });
+
+    mockUpdateReading.mockResolvedValueOnce(false);
+    await act(async () => { await result.current.submitSecondMeasurement(READING_B); });
+    expect(secondMeasurementDraft.clear).not.toHaveBeenCalled();
+
+    await act(async () => { await result.current.submitSecondMeasurement(READING_B); });
+    expect(mockUpdateReading).toHaveBeenLastCalledWith('reading-1', expect.objectContaining({
+      systolic: '125', diastolic: '85', pulse: '75', note: 'Antes do café.', measuredAt: READING_A.measuredAt,
+    }));
+    expect(result.current.state).toBe('summary');
+    expect(secondMeasurementDraft.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('sem nada digitado, volta à segunda medição sem dizer que os campos voltaram', async () => {
+    jest.mocked(secondMeasurementDraft.load).mockReturnValueOnce({ ...DRAFT, typed: { systolic: '', diastolic: '', pulse: '' } });
+    const { result } = await renderHook(() => useSecondMeasurementFlow('ana'));
+    expect(result.current).toMatchObject({ state: 'measuring', isRestored: false });
+  });
+
+  it('recarregar não dá mais tempo: a sessão se encerra 10 minutos depois do convite aceito', async () => {
+    jest.mocked(secondMeasurementDraft.load).mockReturnValueOnce(DRAFT);
+    jest.setSystemTime(LIMIT - 5_000);
+    const { result } = await renderHook(() => useSecondMeasurementFlow('ana'));
+    expect(result.current.state).toBe('measuring');
+    await act(async () => { jest.advanceTimersByTime(5_000); });
+    expect(result.current.state).toBe('idle');
+    expect(secondMeasurementDraft.clear).toHaveBeenCalled();
   });
 });

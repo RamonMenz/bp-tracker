@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { computeSessionAverage, type SessionReading } from '@/domain/session-average';
 
+import { secondMeasurementDraft } from './reading-draft';
 import { useUpdateReading } from './useUpdateReading';
 
 /**
@@ -16,6 +17,11 @@ const SUGGESTED_INTERVAL_SECONDS = 60;
  * tela no lembrete seguinte, e a medição nova viraria média dentro da antiga em vez de um registro.
  */
 const STEP_LIMIT_MS = 10 * 60_000;
+
+/** Os campos da segunda medição, como estão digitados. */
+export type SecondMeasurementFields = Record<'systolic' | 'diastolic' | 'pulse', string>;
+
+const NO_FIELDS: SecondMeasurementFields = { systolic: '', diastolic: '', pulse: '' };
 
 export type SecondMeasurementState = 'idle' | 'offer' | 'measuring' | 'summary';
 
@@ -71,6 +77,10 @@ export interface UseSecondMeasurementFlowResult {
    * mantém o estado em 'measuring', com `saveError` preenchido, para o usuário tentar de novo.
    */
   submitSecondMeasurement: (second: SessionReading) => Promise<boolean>;
+  fields: SecondMeasurementFields;
+  setFields: (fields: SecondMeasurementFields) => void;
+  /** A página recarregou com algo digitado na segunda medição, e os campos voltaram como estavam. Só na Web. */
+  isRestored: boolean;
   /**
    * Reflete o `isSaving` de useUpdateReading — só é relevante durante 'measuring', enquanto
    * `submitSecondMeasurement` está em voo.
@@ -102,21 +112,28 @@ export interface UseSecondMeasurementFlowResult {
  *
  * Uma etapa parada por 10 minutos encerra a sessão: a próxima medição é um registro novo.
  *
+ * Com `draftUid`, a segunda medição já aceita resiste a um recarregamento da página (ver reading-draft).
+ *
  * Não bloqueia nada: `secondsRemaining` é só o texto do contador, nunca uma condição de
  * habilitar/desabilitar botão.
  */
-export function useSecondMeasurementFlow(): UseSecondMeasurementFlowResult {
+export function useSecondMeasurementFlow(draftUid?: string): UseSecondMeasurementFlowResult {
   const update = useUpdateReading();
 
-  const [state, setState] = useState<SecondMeasurementState>('idle');
+  const [draft, setDraft] = useState(() => (draftUid === undefined ? null : secondMeasurementDraft.load(draftUid)));
+  const [state, setState] = useState<SecondMeasurementState>(draft === null ? 'idle' : 'measuring');
+  const [fields, setFields] = useState(draft?.typed ?? NO_FIELDS);
   const [secondsRemaining, setSecondsRemaining] = useState(0);
   const [average, setAverage] = useState<SessionReading | null>(null);
 
   // Guardada para poder calcular a média quando a segunda medição chegar E para saber QUAL
   // documento atualizar (firstReading.id) — não faz parte do resultado exposto pelo hook.
-  const [firstReading, setFirstReading] = useState<FirstMeasurement | null>(null);
+  const [firstReading, setFirstReading] = useState<FirstMeasurement | null>(
+    draft === null ? null : { ...draft.first, measuredAt: new Date(draft.first.measuredAt) },
+  );
 
   const savedAt = useRef(0);
+  const acceptedAt = useRef(draft?.acceptedAt ?? 0);
 
   // Conta pelo relógio, e não pelos disparos: com o app em segundo plano o interval fica parado, e o
   // primeiro disparo na volta precisa saber quanto tempo passou.
@@ -125,7 +142,7 @@ export function useSecondMeasurementFlow(): UseSecondMeasurementFlowResult {
       return;
     }
 
-    const enteredAt = Date.now();
+    const enteredAt = state === 'measuring' ? acceptedAt.current : Date.now();
     const interval = setInterval(() => {
       const now = Date.now();
       if (now - enteredAt >= STEP_LIMIT_MS) {
@@ -138,7 +155,20 @@ export function useSecondMeasurementFlow(): UseSecondMeasurementFlowResult {
     return () => clearInterval(interval);
   }, [state]);
 
+  useEffect(() => {
+    if (draftUid === undefined || state !== 'measuring' || firstReading === null) return;
+    const { id, systolic, diastolic, pulse, note, measuredAt } = firstReading;
+    secondMeasurementDraft.save(draftUid, {
+      acceptedAt: acceptedAt.current,
+      first: { id, systolic, diastolic, pulse, note, measuredAt: measuredAt.getTime() },
+      typed: fields,
+    }, acceptedAt.current + STEP_LIMIT_MS);
+  }, [draftUid, state, firstReading, fields]);
+
   function reset(): void {
+    secondMeasurementDraft.clear();
+    setFields(NO_FIELDS);
+    setDraft(null);
     setState('idle');
     setFirstReading(null);
     setAverage(null);
@@ -185,6 +215,8 @@ export function useSecondMeasurementFlow(): UseSecondMeasurementFlowResult {
     });
 
     if (success) {
+      // Já, e não quando o resumo fechar: recarregar neste intervalo traria de volta uma medição salva.
+      secondMeasurementDraft.clear();
       setAverage(nextAverage);
       setState('summary');
     }
@@ -197,6 +229,7 @@ export function useSecondMeasurementFlow(): UseSecondMeasurementFlowResult {
       return;
     }
 
+    acceptedAt.current = Date.now();
     setState('measuring');
   }
 
@@ -223,6 +256,9 @@ export function useSecondMeasurementFlow(): UseSecondMeasurementFlowResult {
     handleReadingSaved,
     acceptSecondMeasurement,
     submitSecondMeasurement,
+    fields,
+    setFields,
+    isRestored: draft !== null && Object.values(draft.typed).some((value) => value !== ''),
     isSaving: update.isSaving,
     saveError: update.error,
     decline,

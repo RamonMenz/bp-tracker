@@ -1,8 +1,15 @@
 import { fireEvent, render, screen } from '@testing-library/react-native';
+import { useState } from 'react';
 
 import type { SessionReading } from '@/domain/session-average';
 
-import { SecondMeasurementCard } from './SecondMeasurementCard';
+import { SecondMeasurementCard as ControlledCard, type SecondMeasurementCardProps } from './SecondMeasurementCard';
+
+/** Os campos moram em `useSecondMeasurementFlow`. */
+function SecondMeasurementCard(props: Omit<SecondMeasurementCardProps, 'fields' | 'onChangeFields'>) {
+  const [fields, setFields] = useState({ systolic: '', diastolic: '', pulse: '' });
+  return <ControlledCard {...props} fields={fields} onChangeFields={setFields} />;
+}
 
 const AVERAGE: SessionReading = { systolic: 125, diastolic: 85, pulse: 75 };
 

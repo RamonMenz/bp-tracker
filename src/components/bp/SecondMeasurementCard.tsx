@@ -1,6 +1,6 @@
 import type { SessionReading } from '@/domain/session-average';
 import type { ReadingSyncStatus } from '@/features/readings/reading-sync-status';
-import type { SecondMeasurementState } from '@/features/readings/useSecondMeasurementFlow';
+import type { SecondMeasurementFields, SecondMeasurementState } from '@/features/readings/useSecondMeasurementFlow';
 
 import { ReadingSyncFeedback } from './ReadingSyncFeedback';
 import { SecondMeasurementDialog } from './SecondMeasurementDialog';
@@ -17,7 +17,11 @@ export interface SecondMeasurementCardProps {
   saveError: string | null;
   syncStatus?: ReadingSyncStatus;
   onAccept: () => void;
-  onSubmitSecondMeasurement: (values: { systolic: string; diastolic: string; pulse: string }) => void;
+  /** `useSecondMeasurementFlow.fields`, `setFields` e `isRestored` — os campos do pop-up de 'measuring'. */
+  fields: SecondMeasurementFields;
+  onChangeFields: (fields: SecondMeasurementFields) => void;
+  isRestored?: boolean;
+  onSubmitSecondMeasurement: (values: SecondMeasurementFields) => void;
   onDecline: () => void;
   onDismissSummary: () => void;
 }
@@ -42,6 +46,9 @@ export function SecondMeasurementCard({
   isSaving,
   saveError,
   syncStatus,
+  fields,
+  onChangeFields,
+  isRestored,
   onAccept,
   onSubmitSecondMeasurement,
   onDecline,
@@ -72,6 +79,9 @@ export function SecondMeasurementCard({
         isSaving={isSaving}
         error={saveError}
         feedback={feedback}
+        values={fields}
+        onChangeValues={onChangeFields}
+        isRestored={isRestored}
         onSubmit={onSubmitSecondMeasurement}
         onCancel={onDecline}
       />

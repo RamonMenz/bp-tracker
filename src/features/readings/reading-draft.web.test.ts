@@ -6,7 +6,7 @@ jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 
 const KEY = 'bp-tracker:reading-draft';
 const MINUTE = 60_000;
-const draft: ReadingDraft = { systolic: '128', diastolic: '8', pulse: '', note: 'sintética', chosenAt: null };
+const draft: ReadingDraft = { systolic: '128', diastolic: '8', note: 'sintética' };
 
 let stored: Map<string, string>;
 let repo: typeof import('./reading-draft.web');
@@ -44,22 +44,22 @@ afterEach(() => {
 });
 
 it('devolve à mesma conta o que estava digitado quando a página recarrega', () => {
-  repo.saveReadingDraft('ana', draft);
+  repo.newReadingDraft.save('ana', draft);
   reloadPage();
-  expect(repo.loadReadingDraft('ana')).toEqual(draft);
+  expect(repo.newReadingDraft.load('ana')).toEqual(draft);
 });
 
 it('não entrega a outra conta, e apaga', () => {
-  repo.saveReadingDraft('ana', draft);
+  repo.newReadingDraft.save('ana', draft);
   reloadPage();
-  expect(repo.loadReadingDraft('bia')).toBeNull();
+  expect(repo.newReadingDraft.load('bia')).toBeNull();
   expect(stored.has(KEY)).toBe(false);
 });
 
 it('com a página aberta, some 30 minutos depois da última mudança', () => {
-  repo.saveReadingDraft('ana', draft);
+  repo.newReadingDraft.save('ana', draft);
   jest.advanceTimersByTime(20 * MINUTE);
-  repo.saveReadingDraft('ana', { ...draft, diastolic: '82' });
+  repo.newReadingDraft.save('ana', { ...draft, diastolic: '82' });
   jest.advanceTimersByTime(30 * MINUTE - 1);
   expect(stored.has(KEY)).toBe(true);
   jest.advanceTimersByTime(1);
@@ -67,48 +67,88 @@ it('com a página aberta, some 30 minutos depois da última mudança', () => {
 });
 
 it('com a página fechada, não volta depois de 30 minutos', () => {
-  repo.saveReadingDraft('ana', draft);
+  repo.newReadingDraft.save('ana', draft);
   reloadPage();
   jest.setSystemTime(Date.now() + 30 * MINUTE);
-  expect(repo.loadReadingDraft('ana')).toBeNull();
+  expect(repo.newReadingDraft.load('ana')).toBeNull();
   expect(stored.has(KEY)).toBe(false);
 });
 
 it('recarregar sem mudar nada não renova o prazo', () => {
-  repo.saveReadingDraft('ana', draft);
+  repo.newReadingDraft.save('ana', draft);
   jest.advanceTimersByTime(20 * MINUTE);
   reloadPage();
-  repo.saveReadingDraft('ana', repo.loadReadingDraft('ana')!);
+  repo.newReadingDraft.save('ana', repo.newReadingDraft.load('ana')!);
   jest.advanceTimersByTime(10 * MINUTE);
   expect(stored.has(KEY)).toBe(false);
 });
 
 it('se o relógio voltou, descarta em vez de guardar por mais tempo', () => {
-  repo.saveReadingDraft('ana', draft);
+  repo.newReadingDraft.save('ana', draft);
   jest.setSystemTime(Date.now() - MINUTE);
-  expect(repo.loadReadingDraft('ana')).toBeNull();
+  expect(repo.newReadingDraft.load('ana')).toBeNull();
 });
 
-it('apagar todos os campos apaga o que estava guardado', () => {
-  repo.saveReadingDraft('ana', draft);
-  repo.saveReadingDraft('ana', { systolic: '', diastolic: '', pulse: '', note: '', chosenAt: null });
+it('sem nada digitado, apaga o que estava guardado', () => {
+  repo.newReadingDraft.save('ana', draft);
+  repo.newReadingDraft.save('ana', null);
   expect(stored.has(KEY)).toBe(false);
 });
 
 it.each([['bia'], [null]])('ao entrar ou sair, com %s, apaga o que era de outra conta', (uid) => {
-  repo.saveReadingDraft('ana', draft);
-  repo.clearReadingDraftExcept('ana');
+  repo.newReadingDraft.save('ana', draft);
+  repo.clearReadingDraftsExcept('ana');
   expect(stored.has(KEY)).toBe(true);
-  repo.clearReadingDraftExcept(uid);
+  repo.clearReadingDraftsExcept(uid);
   expect(stored.has(KEY)).toBe(false);
+});
+
+it('nova medição, correção e segunda medição não se misturam, e sair apaga as três', () => {
+  const now = Date.now();
+  const correction = { readingId: 'm1', systolic: '131' };
+  const second = {
+    acceptedAt: now,
+    first: { id: 'm2', systolic: 120, diastolic: 80, pulse: null, note: null, measuredAt: now },
+    typed: { systolic: '12', diastolic: '', pulse: '' },
+  };
+  repo.newReadingDraft.save('ana', draft);
+  repo.correctionDraft.save('ana', correction);
+  repo.secondMeasurementDraft.save('ana', second, now + 10 * MINUTE);
+  reloadPage();
+  repo.clearReadingDraftsExcept('ana');
+  expect(repo.newReadingDraft.load('ana')).toEqual(draft);
+  expect(repo.correctionDraft.load('ana')).toEqual(correction);
+  expect(repo.secondMeasurementDraft.load('ana')).toEqual(second);
+  repo.clearReadingDraftsExcept(null);
+  expect(stored.size).toBe(0);
+});
+
+it('some no prazo mesmo que, depois de recarregar, ninguém volte à tela em que foi digitado', () => {
+  repo.newReadingDraft.save('ana', draft);
+  reloadPage();
+  repo.clearReadingDraftsExcept('ana');
+  jest.advanceTimersByTime(30 * MINUTE);
+  expect(stored.size).toBe(0);
+});
+
+it('a segunda medição some no prazo da sessão, contado do convite aceito, mesmo digitando', () => {
+  const acceptedAt = Date.now();
+  const first = { id: 'm2', systolic: 120, diastolic: 80, pulse: null, note: null, measuredAt: acceptedAt };
+  const save = (systolic: string) =>
+    repo.secondMeasurementDraft.save('ana', { acceptedAt, first, typed: { systolic, diastolic: '', pulse: '' } }, acceptedAt + 10 * MINUTE);
+  save('12');
+  jest.advanceTimersByTime(9 * MINUTE);
+  save('128');
+  jest.advanceTimersByTime(MINUTE);
+  expect(stored.size).toBe(0);
 });
 
 it.each([
   ['texto que não é JSON', '128 por 82'],
-  ['outro formato', JSON.stringify({ uid: 'ana', changedAt: Date.now(), draft: { ...draft, systolic: 'abc' } })],
+  ['outro formato', JSON.stringify({ uid: 'ana', changedAt: Date.now(), expiresAt: Date.now() + MINUTE, draft: { ...draft, systolic: 'abc' } })],
 ])('descarta %s, sem levar o conteúdo para o relatório de erro', (_name, text) => {
   stored.set(KEY, text);
-  expect(repo.loadReadingDraft('ana')).toBeNull();
+  expect(repo.newReadingDraft.load('ana')).toBeNull();
   expect(stored.has(KEY)).toBe(false);
   expect(JSON.stringify(jest.mocked(logError).mock.calls.map(([scope, error]) => [scope, String(error)]))).not.toMatch(/128|abc/);
 });
@@ -116,9 +156,9 @@ it.each([
 it('com o armazenamento bloqueado, segue sem guardar e registra o problema uma vez só', () => {
   const blocked = () => { throw new Error('SecurityError'); };
   stubStorage({ getItem: blocked, setItem: blocked, removeItem: blocked });
-  expect(repo.loadReadingDraft('ana')).toBeNull();
-  repo.saveReadingDraft('ana', draft);
-  repo.saveReadingDraft('ana', { ...draft, systolic: '129' });
-  repo.clearReadingDraftExcept(null);
+  expect(repo.newReadingDraft.load('ana')).toBeNull();
+  repo.newReadingDraft.save('ana', draft);
+  repo.newReadingDraft.save('ana', { ...draft, systolic: '129' });
+  repo.clearReadingDraftsExcept(null);
   expect(logError).toHaveBeenCalledTimes(1);
 });
