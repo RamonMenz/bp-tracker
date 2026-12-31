@@ -21,6 +21,7 @@ jest.mock('expo-router', () => ({
 
 jest.mock('@/features/auth/useSession', () => ({ useSession: () => ({ user: { uid: 'conta-sintetica' } }) }));
 
+jest.mock('@/features/readings/readings.repo', () => ({}));
 jest.mock('@/features/readings/useReadings', () => ({
   useReadings: jest.fn(),
 }));

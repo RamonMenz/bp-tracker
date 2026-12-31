@@ -5,9 +5,10 @@ import type { Reading } from '@/types/models';
 
 import { correctionDraft, newReadingDraft } from './reading-draft';
 import { NOTE_MAX_LENGTH } from './reading.schema';
+import { watchForReading } from './readings.repo';
 import { useReadingForm, type EditableReading } from './useReadingForm';
 
-const mockAddReading = jest.fn<Promise<string | false>, [unknown]>();
+const mockAddReading = jest.fn<Promise<string | false>, [unknown, string?]>();
 const mockUpdateReading = jest.fn<Promise<boolean>, [string, unknown]>();
 
 // useReadingForm delega a persistência a useAddReading/useUpdateReading — que, por sua vez, puxam
@@ -22,6 +23,8 @@ jest.mock('./useAddReading', () => ({
 jest.mock('./useUpdateReading', () => ({
   useUpdateReading: () => ({ updateReading: mockUpdateReading, isSaving: false, error: null }),
 }));
+
+jest.mock('./readings.repo', () => ({ createReadingId: jest.fn(() => 'id-novo'), watchForReading: jest.fn(() => jest.fn()) }));
 
 jest.mock('./reading-draft', () => ({
   newReadingDraft: { load: jest.fn(() => null), save: jest.fn(), clear: jest.fn() },
@@ -72,7 +75,7 @@ describe('useReadingForm — campo de observação', () => {
 
     expect(mockAddReading).toHaveBeenCalledTimes(1);
     expect(mockAddReading).toHaveBeenCalledWith(
-      expect.objectContaining({ systolic: '120', diastolic: '80', note: 'Medi após caminhada.' }),
+      expect.objectContaining({ systolic: '120', diastolic: '80', note: 'Medi após caminhada.' }), undefined,
     );
   });
 
@@ -486,7 +489,7 @@ describe('useReadingForm — horário da medição', () => {
     jest.setSystemTime(AFTERNOON);
 
     const saved = await fillAndSubmit(result);
-    expect(mockAddReading).toHaveBeenCalledWith(expect.objectContaining({ measuredAt: AFTERNOON }));
+    expect(mockAddReading).toHaveBeenCalledWith(expect.objectContaining({ measuredAt: AFTERNOON }), undefined);
     // A segunda medição atualiza o mesmo documento com este horário.
     expect(saved?.measuredAt).toEqual(AFTERNOON);
   });
@@ -496,7 +499,7 @@ describe('useReadingForm — horário da medição', () => {
     await fillAndSubmit(result);
     jest.setSystemTime(AFTERNOON);
     await fillAndSubmit(result);
-    expect(mockAddReading).toHaveBeenLastCalledWith(expect.objectContaining({ measuredAt: AFTERNOON }));
+    expect(mockAddReading).toHaveBeenLastCalledWith(expect.objectContaining({ measuredAt: AFTERNOON }), undefined);
   });
 
   it('mostra a hora atual ao começar a digitar e ao voltar para o app', async () => {
@@ -524,7 +527,7 @@ describe('useReadingForm — horário da medição', () => {
     await act(async () => { result.current.setMeasuredAt(chosen); });
     jest.setSystemTime(AFTERNOON);
     await fillAndSubmit(result);
-    expect(mockAddReading).toHaveBeenLastCalledWith(expect.objectContaining({ measuredAt: chosen }));
+    expect(mockAddReading).toHaveBeenLastCalledWith(expect.objectContaining({ measuredAt: chosen }), undefined);
     expect(result.current.measuredAt).toEqual(AFTERNOON);
   });
 });
@@ -546,7 +549,7 @@ describe('useReadingForm — página recarregada no meio da digitação', () => 
     expect(mockAddReading).not.toHaveBeenCalled();
 
     await act(async () => { await result.current.submit(); });
-    expect(mockAddReading).toHaveBeenCalledWith(expect.objectContaining({ systolic: '128', measuredAt: CHOSEN }));
+    expect(mockAddReading).toHaveBeenCalledWith(expect.objectContaining({ systolic: '128', measuredAt: CHOSEN }), 'id-novo');
     expect(newReadingDraft.clear).toHaveBeenCalledTimes(1);
     expect(newReadingDraft.save).toHaveBeenLastCalledWith('ana', null);
     expect(result.current).toMatchObject({ systolic: '', isRestored: false });
@@ -563,7 +566,42 @@ describe('useReadingForm — página recarregada no meio da digitação', () => 
     mockAddReading.mockResolvedValueOnce(false);
     await act(async () => { await result.current.submit(); });
     expect(newReadingDraft.clear).not.toHaveBeenCalled();
-    expect(newReadingDraft.save).toHaveBeenLastCalledWith('ana', typed);
+    expect(newReadingDraft.save).toHaveBeenLastCalledWith('ana', { ...typed, savingAs: 'id-novo' });
+  });
+
+  it('anota o id antes de gravar: a página pode recarregar antes da resposta', async () => {
+    const { result } = await renderHook(() => useReadingForm(undefined, 'ana'));
+    await act(async () => { result.current.setSystolic('120'); });
+    await act(async () => { result.current.setDiastolic('80'); });
+    mockAddReading.mockImplementationOnce(async () => {
+      expect(newReadingDraft.save).toHaveBeenLastCalledWith('ana', { systolic: '120', diastolic: '80', savingAs: 'id-novo' });
+      return 'id-novo';
+    });
+    await act(async () => { await result.current.submit(); });
+    expect(mockAddReading).toHaveBeenCalledWith(expect.anything(), 'id-novo');
+
+    // A medição seguinte não herda o id.
+    await act(async () => { result.current.setSystolic('121'); });
+    expect(newReadingDraft.save).toHaveBeenLastCalledWith('ana', { systolic: '121' });
+  });
+
+  it('recarregada depois de gravar, abre vazia em vez de devolver uma medição já salva', async () => {
+    jest.mocked(newReadingDraft.load).mockReturnValueOnce({ ...DRAFT, savingAs: 'id-1' });
+    const { result } = await renderHook(() => useReadingForm(undefined, 'ana'));
+    expect(watchForReading).toHaveBeenCalledWith('ana', 'id-1', expect.any(Function));
+    await act(async () => { jest.mocked(watchForReading).mock.calls[0][2](); });
+    expect(result.current).toMatchObject({ systolic: '', diastolic: '', pulse: '', note: '', isRestored: false });
+    expect(newReadingDraft.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('recarregada sem ter gravado, devolve os números e salva com o mesmo id, mesmo corrigidos', async () => {
+    jest.mocked(newReadingDraft.load).mockReturnValueOnce({ ...DRAFT, savingAs: 'id-1' });
+    const { result } = await renderHook(() => useReadingForm(undefined, 'ana'));
+    expect(result.current).toMatchObject({ systolic: '128', isRestored: true });
+    await act(async () => { result.current.setSystolic('130'); });
+    expect(newReadingDraft.save).toHaveBeenLastCalledWith('ana', { ...DRAFT, systolic: '130', savingAs: 'id-1' });
+    await act(async () => { await result.current.submit(); });
+    expect(mockAddReading).toHaveBeenCalledWith(expect.objectContaining({ systolic: '130' }), 'id-1');
   });
 
   it('a correção guarda só o que mudou, sem mexer na nova medição, e apaga ao sair da tela', async () => {

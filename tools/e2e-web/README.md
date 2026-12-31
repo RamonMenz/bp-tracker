@@ -42,6 +42,7 @@ de alvos de toque a cada PR, com a versão do Playwright fixada no próprio work
 | — | O convite da segunda medição não cobre outra aba e, horas depois, não junta a medição nova à antiga |
 | — | Só com o teclado, Enter leva de campo em campo até Salvar, sem salvar sozinho |
 | — | Recarregar no meio da digitação devolve os campos, só na mesma aba, por até 30 minutos; salvar e sair os apagam |
+| — | Recarregar logo depois de tocar em Salvar não perde a medição nem a devolve ao formulário para ser salva de novo |
 | — | O mesmo ao corrigir uma medição e na segunda medição, cuja média vai para a mesma medição; Cancelar descarta |
 | — | Rolar a página no meio da digitação não tira o cursor do campo |
 | — | Por voz (simulada) e pela fotografia, só com o teclado, o foco acompanha cada etapa, e Esc fecha a câmera |

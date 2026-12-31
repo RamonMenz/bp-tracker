@@ -15,5 +15,5 @@ test('hook manual continua manual mesmo com origem e conteúdo assistido injetad
     measuredAt: new Date('2026-01-02T10:00:00Z'), source: 'photo', transcript: 'SENTINELA' };
   await act(async () => { await result.current.addReading(values); });
   expect(addReading).toHaveBeenCalledWith('alice', { systolic: 120, diastolic: 80, pulse: null,
-    note: null, measuredAt: values.measuredAt, source: 'manual', sessionReadings: null });
+    note: null, measuredAt: values.measuredAt, source: 'manual', sessionReadings: null }, undefined);
 });

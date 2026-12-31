@@ -940,6 +940,34 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.deepEqual(await kept(), []);
     }));
 
+  test('Recarregar logo depois de tocar em Salvar não perde a medição nem a devolve para ser salva de novo', () =>
+    withSignedInPage('recarga-ao-salvar', async ({ page, uid }) => {
+      const field = name => page.getByLabel(name, { exact: true }).filter({ visible: true });
+      const wanted = [];
+      // O intervalo entre gravar e a tela responder é de poucos milésimos, e varia: por isso vários instantes.
+      for (const [index, delay] of [0, 10, 20, 30, 40, 50, 60, 80].entries()) {
+        const systolic = String(121 + index);
+        wanted.push(systolic);
+        await field('Sistólica').fill(systolic);
+        await field('Diastólica').fill('80');
+        const save = await button(page, 'Salvar medição').elementHandle();
+        const loaded = page.waitForEvent('load');
+        await save.evaluate((element, wait) => { element.click(); setTimeout(() => location.reload(), wait); }, delay);
+        await loaded;
+        await button(page, 'Salvar medição').waitFor();
+        await page.waitForTimeout(700);
+        // Quem vê os números de volta salva de novo.
+        if (await field('Sistólica').inputValue() !== '') {
+          const saved = (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => fields.systolic.integerValue);
+          assert.ok(!saved.includes(systolic), `${systolic} voltou ao formulário já salva (${delay} ms)`);
+          await button(page, 'Salvar medição').click();
+          await button(page, 'Não, obrigado').click();
+        }
+      }
+      const onServer = async () => (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => fields.systolic.integerValue).sort().join();
+      await waitUntil(async () => await onServer() === wanted.join(), 'cada medição uma vez no servidor');
+    }));
+
   test('Recarregar no meio da correção ou da segunda medição devolve os campos, e a média vai para a mesma medição', () =>
     withSignedInPage('rascunho-correcao', async ({ page, uid }) => {
       const field = name => page.getByLabel(name, { exact: true }).filter({ visible: true });
