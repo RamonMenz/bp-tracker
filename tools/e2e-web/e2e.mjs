@@ -22,6 +22,8 @@ async function saveReading(page, systolic, diastolic) {
   await button(page, 'Salvar medição').click();
   // O convite para a segunda medição só aparece depois de o salvamento terminar.
   await button(page, 'Não, obrigado').click();
+  // Enquanto fecha, a janela segura o foco: o que se digitasse não chegaria aos campos.
+  await button(page, 'Não, obrigado').waitFor({ state: 'hidden' });
 }
 
 const signOutButton = page => page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true });
@@ -68,6 +70,27 @@ async function pressByKeyboard(page, name) {
     await page.keyboard.press('Tab');
   }
   assert.fail(`o Tab não chegou a "${name}"`);
+}
+
+/**
+ * Toca e recarrega. `wait` em milésimos, ou `null`: assim que o Firestore grava no navegador, antes de a tela responder.
+ */
+async function clickAndReload(page, target, wait) {
+  const loaded = page.waitForEvent('load');
+  await target.evaluate((element, wait) => {
+    if (wait === null) {
+      const open = IDBDatabase.prototype.transaction;
+      // Uma vez só: outra recarga, com a primeira a meio, cortaria o carregamento do app.
+      const reload = () => { if (!globalThis.__isReloading) { globalThis.__isReloading = true; location.reload(); } };
+      IDBDatabase.prototype.transaction = function (...args) {
+        const transaction = open.apply(this, args);
+        if (args[1] === 'readwrite' && [args[0]].flat().includes('mutations')) transaction.addEventListener('complete', reload);
+        return transaction;
+      };
+    } else setTimeout(() => location.reload(), wait);
+    element.click();
+  }, wait);
+  await loaded;
 }
 
 // Em paralelo: cada teste tem perfil de navegador e conta próprios. Todos de uma vez, a abertura do app
@@ -427,7 +450,10 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
         await second.getByLabel('Diastólica', { exact: true }).fill('80');
         await second.getByRole('button', { name: /^Salvar/ }).click();
         await context.setOffline(false);
-        await waitUntil(() => saved(2), 'segunda medição com a hora certa', 30_000);
+        await waitUntil(() => saved(2), 'segunda medição com a hora certa', 30_000).catch(async ({ message }) => {
+          const found = (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => `${fields.systolic.integerValue} às ${fields.measuredAt.timestampValue}`);
+          assert.fail(`${message}; às ${new Date().toISOString()} havia ${found.join(', ')}; na tela: ${await page.locator('body').innerText()}`);
+        });
         await waitUntil(async () => (await listDocuments(`users/${uid}/readings`))
           .some(({ fields }) => fields.systolic.integerValue === '128' && fields.diastolic.integerValue === '82'), 'média das duas leituras', 30_000);
       }));
@@ -1008,22 +1034,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
           await field('Diastólica').fill('80');
           return await field('Sistólica').inputValue() === systolic && await field('Diastólica').inputValue() === '80';
         }, 'os números nos campos');
-        const save = await button(page, 'Salvar medição').elementHandle();
-        const loaded = page.waitForEvent('load');
-        await save.evaluate((element, wait) => {
-          if (wait === null) {
-            const open = IDBDatabase.prototype.transaction;
-            // Uma vez só: outra recarga, com a primeira a meio, cortaria o carregamento do app.
-            const reload = () => { if (!globalThis.__isReloading) { globalThis.__isReloading = true; location.reload(); } };
-            IDBDatabase.prototype.transaction = function (...args) {
-              const transaction = open.apply(this, args);
-              if (args[1] === 'readwrite' && [args[0]].flat().includes('mutations')) transaction.addEventListener('complete', reload);
-              return transaction;
-            };
-          } else setTimeout(() => location.reload(), wait);
-          element.click();
-        }, delay);
-        await loaded;
+        await clickAndReload(page, button(page, 'Salvar medição'), delay);
         await button(page, 'Salvar medição').waitFor();
         const typed = () => field('Sistólica').inputValue();
         // Metade das vezes, a pessoa salva de novo antes de a página saber que a medição já estava salva.
@@ -1040,6 +1051,33 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       }
       await waitUntil(async () => (await onServer()).join() === wanted.join(), 'cada medição uma vez no servidor')
         .catch(async ({ message }) => assert.fail(`${message}; havia ${await onServer()}`));
+    }));
+
+  test('Recarregar logo depois de salvar a segunda medição não a pede de novo', () =>
+    withSignedInPage('recarga-na-segunda', async ({ page, uid }) => {
+      const second = page.getByRole('dialog', { name: 'Segunda medição' });
+      for (const [index, wait] of [null, null, 10, 30].entries()) {
+        const systolic = 120 + 10 * index;
+        await page.getByLabel('Sistólica', { exact: true }).filter({ visible: true }).fill(String(systolic));
+        await page.getByLabel('Diastólica', { exact: true }).filter({ visible: true }).fill('80');
+        await button(page, 'Salvar medição').click();
+        await button(page, 'Medir novamente').click();
+        await second.getByLabel('Sistólica', { exact: true }).fill(String(systolic + 4));
+        await second.getByLabel('Diastólica', { exact: true }).fill('80');
+        await clickAndReload(page, button(page, 'Salvar segunda medição'), wait);
+        await page.getByRole('tab', { name: 'Registrar' }).waitFor();
+        const isSaved = async () => (await listDocuments(`users/${uid}/readings`))
+          .some(({ fields }) => fields.systolic.integerValue === String(systolic + 2));
+        const saveAgain = button(page, 'Salvar segunda medição');
+        // Recarregada antes de gravar, a janela volta com o que foi digitado, e a pessoa salva de novo.
+        await waitUntil(isSaved, 'a média no servidor', 3000).catch(() => saveAgain.click());
+        await waitUntil(isSaved, 'a média no servidor');
+        await saveAgain.waitFor({ state: 'hidden' });
+        // Sem o resultado, a página já o tinha recebido antes de recarregar.
+        if (await button(page, 'Concluir').count() > 0) await button(page, 'Concluir').click();
+        await button(page, 'Concluir').waitFor({ state: 'hidden' });
+      }
+      assert.equal((await listDocuments(`users/${uid}/readings`)).length, 4, 'uma medição por vez');
     }));
 
   test('Recarregar no meio da correção ou da segunda medição devolve os campos, e a média vai para a mesma medição', () =>

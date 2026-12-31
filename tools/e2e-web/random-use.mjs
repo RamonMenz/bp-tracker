@@ -141,15 +141,17 @@ async function runScenario(seed) {
         note(`segunda medição de ${version.label}, média ${average.label}`);
         await button(page, 'Salvar segunda medição').click();
         if (await interrupt(page)) {
-          // A janela volta com o que foi digitado, a não ser que a página já soubesse que a média foi salva.
+          // A janela volta com o que foi digitado, ou já com o resultado, se a média foi salva. Pode trocar a qualquer
+          // instante: sem o clique, a página conferiu antes.
           const saveAgain = button(page, 'Salvar segunda medição');
-          if (!await saveAgain.waitFor({ timeout: 1500 }).then(() => true, () => false)) return;
+          await saveAgain.or(button(page, 'Concluir')).first().waitFor({ timeout: 1500 }).catch(() => undefined);
+          if (await saveAgain.count() === 0 && await button(page, 'Concluir').count() === 0) return;
           if (random.next() < 0.5) {
-            await button(page, 'Cancelar').click();
-            return;
+            if (await button(page, 'Cancelar').click({ timeout: 1000 }).then(() => true, () => false)) return;
+          } else {
+            note('salva de novo a segunda');
+            await saveAgain.click({ timeout: 1000 }).catch(() => undefined);
           }
-          note('salva de novo a segunda');
-          await saveAgain.click();
         }
         await button(page, 'Concluir').waitFor();
         average.isTold = true;
