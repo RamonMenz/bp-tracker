@@ -659,28 +659,30 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.match(download.suggestedFilename(), /\.csv$/);
     }));
 
-  test('Um clique na linha vale mesmo se o aviso de pendente some enquanto o botão do mouse está apertado', () =>
-    withSignedInPage('clique-no-pendente', async ({ context, page }) => {
-      await saveReading(page, 118, 76);
-      await openTab(page, 'Histórico');
-      await context.setOffline(true);
-      await page.getByRole('button', { name: /^118 por 76/ }).click();
-      await page.getByLabel('Sistólica', { exact: true }).filter({ visible: true }).fill('119');
-      await button(page, 'Salvar alterações').click();
+  for (const [where, width] of [['', 412], [', com zoom de 200%', 206]]) {
+    test(`Um clique na linha vale mesmo se o aviso de pendente some enquanto o botão do mouse está apertado${where}`, () =>
+      withSignedInPage(`clique-no-pendente-${width}`, async ({ context, page }) => {
+        await saveReading(page, 118, 76);
+        await openTab(page, 'Histórico');
+        await context.setOffline(true);
+        await page.getByRole('button', { name: /^118 por 76/ }).click();
+        await page.getByLabel('Sistólica', { exact: true }).filter({ visible: true }).fill('119');
+        await button(page, 'Salvar alterações').click();
 
-      const pending = page.getByText(PENDING).filter({ visible: true });
-      await pending.scrollIntoViewIfNeeded();
-      const heightOf = async () => (await rows(page).first().boundingBox()).height;
-      const pendingHeight = await heightOf();
-      const { x, y } = await pending.boundingBox();
-      await page.mouse.move(x + 5, y + 5);
-      await page.mouse.down();
-      await context.setOffline(false);
-      await pending.waitFor({ state: 'hidden' });
-      assert.equal(await heightOf(), pendingHeight, 'as medições de baixo não saem do lugar');
-      await page.mouse.up();
-      await button(page, 'Salvar alterações').waitFor();
-    }));
+        const pending = page.getByText(PENDING).filter({ visible: true });
+        await pending.scrollIntoViewIfNeeded();
+        const heightOf = async () => (await rows(page).first().boundingBox()).height;
+        const pendingHeight = await heightOf();
+        const { x, y } = await pending.boundingBox();
+        await page.mouse.move(x + 5, y + 5);
+        await page.mouse.down();
+        await context.setOffline(false);
+        await pending.waitFor({ state: 'hidden' });
+        assert.equal(await heightOf(), pendingHeight, 'as medições de baixo não saem do lugar');
+        await page.mouse.up();
+        await button(page, 'Salvar alterações').waitFor();
+      }, { viewport: { width, height: 800 } }));
+  }
 
   test('Sem rede, corrigir volta ao Histórico e dá para excluir mais de uma medição', () =>
     withSignedInPage('offline-edicao', async ({ context, page, uid }) => {
@@ -930,11 +932,60 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await page.evaluate(() => {
         const [key] = Object.keys(sessionStorage).filter(name => name.startsWith('bp-tracker:'));
         const stored = JSON.parse(sessionStorage.getItem(key));
-        sessionStorage.setItem(key, JSON.stringify({ ...stored, changedAt: stored.changedAt - 30 * 60_000 }));
+        sessionStorage.setItem(key, JSON.stringify({ ...stored, changedAt: stored.changedAt - 30 * 60_000, expiresAt: stored.expiresAt - 30 * 60_000 }));
       });
       await page.reload();
       await button(page, 'Salvar medição').waitFor();
       assert.equal(await field(page, 'Sistólica').inputValue(), '');
+      assert.deepEqual(await kept(), []);
+    }));
+
+  test('Recarregar no meio da correção ou da segunda medição devolve os campos, e a média vai para a mesma medição', () =>
+    withSignedInPage('rascunho-correcao', async ({ page, uid }) => {
+      const field = name => page.getByLabel(name, { exact: true }).filter({ visible: true });
+      const kept = () => page.evaluate(() => Object.keys(sessionStorage).filter(key => key.startsWith('bp-tracker:')));
+      const notice = page.getByText(/^A página recarregou/).filter({ visible: true });
+      const values = async () => (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => `${fields.systolic.integerValue}/${fields.diastolic.integerValue}`);
+
+      await field('Sistólica').fill('120');
+      await field('Diastólica').fill('80');
+      await button(page, 'Salvar medição').click();
+      await button(page, 'Medir novamente').click();
+      const second = page.getByRole('dialog', { name: 'Segunda medição' });
+      await second.waitFor();
+      await page.reload();
+      await second.waitFor();
+      assert.equal(await notice.count(), 0, 'nada tinha sido digitado');
+      await second.getByLabel('Sistólica', { exact: true }).fill('130');
+      await page.reload();
+      await notice.waitFor();
+      assert.equal(await second.getByLabel('Sistólica', { exact: true }).inputValue(), '130');
+      await second.getByLabel('Diastólica', { exact: true }).fill('90');
+      await button(page, 'Salvar segunda medição').click();
+      await waitUntil(async () => (await values()).join() === '125/85', 'uma medição só, com a média');
+      assert.deepEqual(await kept(), []);
+      await page.reload();
+      await button(page, 'Salvar medição').waitFor();
+      assert.equal(await second.count(), 0, 'depois de salva, não volta');
+
+      await openTab(page, 'Histórico');
+      await page.getByRole('button', { name: /^125 por 85/ }).click();
+      await field('Sistólica').fill('126');
+      await button(page, 'Pulso e observação').filter({ visible: true }).click();
+      await field('Observação').fill('Correção sintética');
+      await page.reload();
+      await notice.waitFor();
+      assert.deepEqual([await field('Sistólica').inputValue(), await field('Diastólica').inputValue(), await field('Observação').inputValue()], ['126', '85', 'Correção sintética']);
+      await button(page, 'Cancelar').click();
+      await page.getByRole('button', { name: /^125 por 85/ }).click();
+      await button(page, 'Salvar alterações').waitFor();
+      assert.equal(await field('Sistólica').inputValue(), '125', 'cancelar descarta');
+      assert.deepEqual(await kept(), []);
+      await field('Sistólica').fill('127');
+      await page.reload();
+      await notice.waitFor();
+      await button(page, 'Salvar alterações').click();
+      await waitUntil(async () => (await values()).join() === '127/85', 'correção no servidor');
       assert.deepEqual(await kept(), []);
     }));
 

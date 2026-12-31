@@ -66,8 +66,9 @@ export function AndroidVoiceRegistration({ getCurrentContext, onClose, onSaved, 
       {issue ? <Text accessibilityRole="alert">{issue}</Text> : null}
       {review.inputIssue ? <Text accessibilityRole="alert">{review.inputIssue}</Text> : null}
       {state.phase === 'listening'
-        ? <Button label="Terminar fala" onPress={finish} />
-        : !capabilityLost && <Button label={state.phase === 'idle' ? 'Começar a falar' : 'Falar novamente'} disabled={busy} onPress={start} />}
+        // Com `key`, um dedo que já estava no botão anterior não aciona o que tomou o lugar dele.
+        ? <Button key="finish" label="Terminar fala" onPress={finish} />
+        : !capabilityLost && <Button key="start" label={state.phase === 'idle' ? 'Começar a falar' : 'Falar novamente'} disabled={busy} onPress={start} />}
       <Button label="Cancelar" variant="ghost" onPress={cancel} />
     </Card>
   );
