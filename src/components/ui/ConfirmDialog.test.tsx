@@ -1,7 +1,23 @@
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
+import { SafeAreaInsetsContext } from 'react-native-safe-area-context';
 
 import { ConfirmDialog, type ConfirmDialogProps } from './ConfirmDialog';
 import { SETTLE_MS } from './useIsSettled';
+
+it('deixa livres o relógio e os botões do sistema', async () => {
+  await render(
+    <SafeAreaInsetsContext.Provider value={{ top: 24, right: 0, bottom: 48, left: 0 }}>
+      <ConfirmDialog visible title="Excluir medição?" message="Sintética" confirmLabel="Excluir" onConfirm={jest.fn()} onCancel={jest.fn()} />
+    </SafeAreaInsetsContext.Provider>,
+  );
+
+  const margins = screen.container
+    .queryAll(({ type }) => type === 'View')
+    .map(({ props }) => StyleSheet.flatten(props.style))
+    .filter((style) => style?.paddingTop === 24 && style.paddingBottom === 48);
+  expect(margins).toHaveLength(1);
+});
 
 const onConfirm = jest.fn();
 const dialog = (props: Partial<ConfirmDialogProps> = {}) => (
@@ -16,7 +32,7 @@ beforeEach(() => {
 });
 afterEach(() => jest.useRealTimers());
 
-test('o segundo toque de um toque duplo não confirma uma ação destrutiva', async () => {
+it('o segundo toque de um toque duplo não confirma uma ação destrutiva', async () => {
   await render(dialog());
   await wait(SETTLE_MS - 1);
   await confirm();
@@ -27,7 +43,7 @@ test('o segundo toque de um toque duplo não confirma uma ação destrutiva', as
   expect(onConfirm).toHaveBeenCalledTimes(1);
 });
 
-test('ao trocar de etapa com o diálogo aberto, a espera recomeça', async () => {
+it('ao trocar de etapa com o diálogo aberto, a espera recomeça', async () => {
   const { rerender } = await render(dialog());
   await wait(SETTLE_MS);
   await rerender(dialog({ title: 'Tem certeza?', confirmLabel: 'Excluir definitivamente' }));
@@ -39,7 +55,7 @@ test('ao trocar de etapa com o diálogo aberto, a espera recomeça', async () =>
   expect(onConfirm).toHaveBeenCalledTimes(1);
 });
 
-test('reaberto para outra medição, com o mesmo título, também espera', async () => {
+it('reaberto para outra medição, com o mesmo título, também espera', async () => {
   const { rerender } = await render(dialog());
   await wait(SETTLE_MS);
   await rerender(dialog({ visible: false }));
@@ -48,7 +64,7 @@ test('reaberto para outra medição, com o mesmo título, também espera', async
   expect(onConfirm).not.toHaveBeenCalled();
 });
 
-test('uma ação que não é destrutiva responde na hora', async () => {
+it('uma ação que não é destrutiva responde na hora', async () => {
   await render(dialog({ isDestructive: false, confirmLabel: 'Exportar mesmo assim' }));
   await confirm('Exportar mesmo assim');
   expect(onConfirm).toHaveBeenCalledTimes(1);
