@@ -37,6 +37,8 @@ export default function AppLayout() {
 
   return (
     <Tabs
+      // Com o dedo na aba por mais de meio segundo, a biblioteca só emite isto, e o toque não abria nada.
+      screenListeners={({ navigation, route }) => ({ tabLongPress: () => navigation.navigate(route.name) })}
       screenOptions={({ navigation }) => ({
         // Sem header do navegador: cada tela desenha o próprio título dentro do conteúdo, o que
         // evita a barra dupla (header + título) e dá a leitura de app nativo pedida no redesign.
