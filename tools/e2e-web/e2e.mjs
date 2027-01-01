@@ -919,6 +919,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
         const [saved] = await listDocuments(`users/${uid}/readings`);
         return saved?.fields.systolic.integerValue === '145';
       }, 'média das duas medições salva');
+      // Nesta tela, a aba fica sob "Concluir": tocada logo em seguida, contaria como um toque duplo.
+      await page.waitForTimeout(600);
 
       // O selo da categoria não cobre o valor da pressão.
       await openTab(page, 'Histórico');
@@ -1299,23 +1301,40 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
         await target.click({ trial: true });
         const box = await target.boundingBox();
         const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        await page.evaluate(() => {
+          globalThis.__taps = [];
+          globalThis.addEventListener('pointerdown', (event) => globalThis.__taps.push(event.timeStamp), true);
+        });
         await page.mouse.click(x, y);
         await page.waitForTimeout(200);
         await page.mouse.click(x, y);
         // Mais que a animação da janela: dá tempo de o engano aparecer.
         await page.waitForTimeout(800);
+        const [first, second] = await page.evaluate(() => globalThis.__taps);
+        return second - first;
       };
       const dialogs = page.getByRole('dialog').filter({ visible: true });
       await saveReading(page, 118, 76);
       await openTab(page, 'Histórico');
+      const history = page.url();
+      const tapTwiceInHistory = async (name, openIt = async () => {}) => {
+        // Com a máquina ocupada, os toques podem sair longe demais para contar como um toque duplo.
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          await page.goto(history);
+          await rows(page).first().waitFor();
+          await openIt();
+          if (await tapTwice(name) < 450) return;
+        }
+        assert.fail(`nenhum toque duplo em "${name}" saiu a tempo`);
+      };
       for (const name of ['Exportar CSV', 'Gerar relatório PDF']) {
-        await tapTwice(name);
+        await tapTwiceInHistory(name);
         assert.equal(await dialogs.count(), 1, `"${name}" fica aberto`);
-        await button(page, 'Cancelar').click();
-        await dialogs.waitFor({ state: 'hidden' });
       }
-      await page.getByRole('button', { name: /^118 por 76/ }).filter({ visible: true }).click();
-      await tapTwice('Cancelar');
+      await tapTwiceInHistory('Cancelar', async () => {
+        await rows(page).first().click();
+        await visible(page, 'Salvar alterações');
+      });
       await visible(page, 'Exportar CSV');
       assert.equal(await dialogs.count(), 0, 'sair da correção não abre outra janela');
 
@@ -1324,6 +1343,28 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await page.getByRole('button', { name: /^Como usar o app/ }).click();
       await tapTwice('Próximo');
       await visible(page, 'O que significa cada categoria');
+    }, { viewport: { width: 412, height: 915 } }));
+
+  test('Ao abrir o Histórico, a lista não pula quando o gráfico aparece', () =>
+    withSignedInPage('historico-sem-pulo', async ({ page }) => {
+      await saveReading(page, 118, 76);
+      await openTab(page, 'Histórico');
+      await rows(page).first().waitFor();
+      await page.addInitScript(() => {
+        globalThis.__rowTops = new Set();
+        const look = () => {
+          const row = document.querySelector('[role=button][aria-label^="118 por 76"]');
+          if (row) globalThis.__rowTops.add(Math.round(row.getBoundingClientRect().top));
+          requestAnimationFrame(look);
+        };
+        look();
+      });
+      await page.reload();
+      await rows(page).first().waitFor();
+      await page.getByText('100', { exact: true }).filter({ visible: true }).first().waitFor();
+      await page.waitForTimeout(500);
+      const tops = await page.evaluate(() => [...globalThis.__rowTops]);
+      assert.ok(Math.max(...tops) - Math.min(...tops) <= 2, `a linha mudou de altura na tela: ${tops}`);
     }, { viewport: { width: 412, height: 915 } }));
 
   test('Conta nova, só com o teclado: Espaço marca a autorização e as boas-vindas vão do começo ao fim', () =>

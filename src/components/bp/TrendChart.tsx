@@ -46,6 +46,9 @@ const X_LABEL_FONT_SIZE = 12;
 /** Altura de um rótulo do eixo X, na fonte padrão (a do gifted-charts). */
 const X_LABEL_HEIGHT = 18;
 
+/** O que o gifted-charts soma à altura pedida, na fonte padrão: folga no topo e rótulos do eixo X. */
+const CHART_EXTRA_HEIGHT = 32;
+
 const SECTION_COUNT = 4;
 /** Comprimento do traço e do espaço, na linha e na legenda. */
 const DIASTOLIC_DASH = [6, 3];
@@ -89,6 +92,9 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
   // Com o espaçamento entre letras aumentado, uma data passa do reservado, e o gráfico a cortaria.
   const xLabelWidth = Math.max(X_LABEL_WIDTH * labelScale, Math.ceil(sampleLabelWidth) + 1);
   const yLabelWidth = Y_AXIS_LABEL_WIDTH * labelScale;
+  const labelsExtraHeight = X_LABEL_HEIGHT * (labelScale - 1);
+  // Reservada desde o começo: senão a lista abaixo pula quando o gráfico aparece, e o toque cai em outro lugar.
+  const reservedHeight = CHART_HEIGHT + CHART_EXTRA_HEIGHT + labelsExtraHeight;
   const edgeSpacing = Math.max(EDGE_SPACING, xLabelWidth / 2);
 
   const points = window === 7 ? trend7d : trend30d;
@@ -154,7 +160,7 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
       {!isLoading && periodAverage !== null ? <PeriodAverageLine average={periodAverage} days={window} /> : null}
 
       {isLoading || (points.length > 0 && LineChart === null && !hasFailed) ? (
-        <View style={{ height: CHART_HEIGHT }} className="items-center justify-center">
+        <View style={{ height: reservedHeight }} className="items-center justify-center">
           <ActivityIndicator accessibilityLabel="Carregando tendência" color={palette.primary} />
         </View>
       ) : points.length === 0 ? (
@@ -206,7 +212,7 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
               yAxisLabelWidth={yLabelWidth}
               formatYLabel={(label) => String(Math.round(Number(label)))}
               xAxisLabelsHeight={X_LABEL_HEIGHT * labelScale}
-              labelsExtraHeight={X_LABEL_HEIGHT * (labelScale - 1)}
+              labelsExtraHeight={labelsExtraHeight}
               color={palette.primary}
               color2={palette.muted}
               thickness={2.5}
@@ -232,7 +238,7 @@ export function TrendChart({ trend7d, trend30d, average7d, average30d, isLoading
               endSpacing={edgeSpacing}
             />
           ) : (
-            <View style={{ height: CHART_HEIGHT }} />
+            <View style={{ height: reservedHeight }} />
           )}
         </View>
       )}
