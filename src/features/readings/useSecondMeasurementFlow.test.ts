@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import type { SessionReading } from '@/domain/session-average';
 
 import { secondMeasurementDraft } from './reading-draft';
+import { watchForAverage } from './readings.repo';
 import { useSecondMeasurementFlow, type FirstMeasurement } from './useSecondMeasurementFlow';
 
 const mockUpdateReading = jest.fn<Promise<boolean>, [string, unknown]>();
@@ -17,6 +18,8 @@ jest.mock('./useUpdateReading', () => ({
 jest.mock('./reading-draft', () => ({
   secondMeasurementDraft: { load: jest.fn(() => null), save: jest.fn(), clear: jest.fn() },
 }));
+
+jest.mock('./readings.repo', () => ({ watchForAverage: jest.fn(() => jest.fn()) }));
 
 const READING_A: FirstMeasurement = {
   id: 'reading-1',
@@ -405,6 +408,41 @@ describe('useSecondMeasurementFlow — página recarregada na segunda medição'
     }));
     expect(result.current.state).toBe('summary');
     expect(secondMeasurementDraft.clear).toHaveBeenCalledTimes(1);
+  });
+
+  it('recarregada depois de a média ter sido gravada, mostra o resultado em vez de pedir a segunda medição de novo', async () => {
+    jest.mocked(secondMeasurementDraft.load).mockReturnValueOnce(DRAFT);
+    const stop = jest.fn();
+    jest.mocked(watchForAverage).mockReturnValueOnce(stop);
+    const { result } = await renderHook(() => useSecondMeasurementFlow('ana'));
+    expect(watchForAverage).toHaveBeenCalledWith('ana', 'reading-1', expect.any(Function));
+
+    const average = { systolic: 125, diastolic: 85, pulse: 75 };
+    await act(async () => { jest.mocked(watchForAverage).mock.calls[0][2](average); });
+    expect(result.current).toMatchObject({ state: 'summary', average });
+    expect(secondMeasurementDraft.clear).toHaveBeenCalledTimes(1);
+    expect(stop).toHaveBeenCalledTimes(1);
+    expect(mockUpdateReading).not.toHaveBeenCalled();
+  });
+
+  it('salva de novo antes de a página saber, só essa gravação mostra o resultado', async () => {
+    jest.mocked(secondMeasurementDraft.load).mockReturnValueOnce(DRAFT);
+    const { result } = await renderHook(() => useSecondMeasurementFlow('ana'));
+    let finish = (_success: boolean) => undefined as void;
+    mockUpdateReading.mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    const saving = result.current.submitSecondMeasurement(READING_B);
+    // Senão a pessoa poderia fechar o resultado e vê-lo aparecer outra vez quando a gravação terminasse.
+    await act(async () => { jest.mocked(watchForAverage).mock.calls[0][2]({ systolic: 125, diastolic: 85, pulse: 75 }); });
+    expect(result.current.state).toBe('measuring');
+    await act(async () => { finish(true); await saving; });
+    expect(result.current.state).toBe('summary');
+  });
+
+  it('sem recarregar, não procura nada', async () => {
+    const { result } = await renderHook(() => useSecondMeasurementFlow('ana'));
+    await act(async () => { result.current.handleReadingSaved(READING_A); });
+    await act(async () => { result.current.acceptSecondMeasurement(); });
+    expect(watchForAverage).not.toHaveBeenCalled();
   });
 
   it('sem nada digitado, volta à segunda medição sem dizer que os campos voltaram', async () => {

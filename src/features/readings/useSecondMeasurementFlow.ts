@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { computeSessionAverage, type SessionReading } from '@/domain/session-average';
 
 import { secondMeasurementDraft } from './reading-draft';
+import { watchForAverage } from './readings.repo';
 import { useUpdateReading } from './useUpdateReading';
 
 /**
@@ -134,6 +135,7 @@ export function useSecondMeasurementFlow(draftUid?: string): UseSecondMeasuremen
 
   const savedAt = useRef(0);
   const acceptedAt = useRef(draft?.acceptedAt ?? 0);
+  const isSubmitting = useRef(false);
 
   // Conta pelo relógio, e não pelos disparos: com o app em segundo plano o interval fica parado, e o
   // primeiro disparo na volta precisa saber quanto tempo passou.
@@ -164,6 +166,25 @@ export function useSecondMeasurementFlow(draftUid?: string): UseSecondMeasuremen
       typed: fields,
     }, acceptedAt.current + STEP_LIMIT_MS);
   }, [draftUid, state, firstReading, fields]);
+
+  // A página recarregou depois do toque em Salvar e antes da resposta. Se deu tempo de gravar, pedir a segunda
+  // medição de novo faria a pessoa repetir o que já está salvo.
+  const restoredId = draft?.first.id;
+  useEffect(() => {
+    if (draftUid === undefined || restoredId === undefined) return;
+    return watchForAverage(draftUid, restoredId, (saved) => {
+      // Se a pessoa já salvou de novo, quem mostra o resultado é aquela gravação.
+      if (!isSubmitting.current) showSummary(saved);
+    });
+  }, [draftUid, restoredId]);
+
+  function showSummary(saved: SessionReading): void {
+    // Já, e não quando o resumo fechar: recarregar neste intervalo traria de volta uma medição salva.
+    secondMeasurementDraft.clear();
+    setDraft(null);
+    setAverage(saved);
+    setState('summary');
+  }
 
   function reset(): void {
     secondMeasurementDraft.clear();
@@ -201,6 +222,7 @@ export function useSecondMeasurementFlow(draftUid?: string): UseSecondMeasuremen
 
     const nextAverage = computeSessionAverage(firstReading, second);
 
+    isSubmitting.current = true;
     const success = await update.updateReading(firstReading.id, {
       systolic: String(nextAverage.systolic),
       diastolic: String(nextAverage.diastolic),
@@ -214,12 +236,9 @@ export function useSecondMeasurementFlow(draftUid?: string): UseSecondMeasuremen
       changed: ['values'],
     });
 
-    if (success) {
-      // Já, e não quando o resumo fechar: recarregar neste intervalo traria de volta uma medição salva.
-      secondMeasurementDraft.clear();
-      setAverage(nextAverage);
-      setState('summary');
-    }
+    isSubmitting.current = false;
+
+    if (success) showSummary(nextAverage);
 
     return success;
   }

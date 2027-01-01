@@ -5,7 +5,7 @@ import { fetchServerTime } from '@/services/firebase/server-time';
 import type { ReadingInput } from '@/types/models';
 
 import { clearReadingOutbox, hasUnsyncedReadings } from './reading-outbox';
-import { addReading, updateReading, deleteReading, getAllReadings, watchForReading, type ReadingWrite } from './readings.repo';
+import { addReading, updateReading, deleteReading, getAllReadings, watchForAverage, watchForReading, type ReadingWrite } from './readings.repo';
 
 jest.mock('@/services/firebase', () => ({ firestore: {} }));
 jest.mock('@/services/firebase/server-time', () => ({ fetchServerTime: jest.fn() }));
@@ -52,6 +52,29 @@ test('procura a medição até achar ou até o servidor dizer que ela não exist
 
   watchForReading('alice', 'id-2', onFound);
   answer(false, false);
+  expect(onFound).toHaveBeenCalledTimes(1);
+  expect(stop).toHaveBeenCalledTimes(2);
+});
+test('procura a média até achar ou até o servidor dizer que a medição ainda é uma só', () => {
+  const sessionReadings = [{ systolic: 120, diastolic: 80, pulse: 70 }, { systolic: 130, diastolic: 90, pulse: 80 }];
+  const answer = (data: object | null, metadata: object) => {
+    const next = jest.mocked(onSnapshot).mock.lastCall?.[2] as unknown as (snapshot: unknown) => void;
+    next({ exists: () => data !== null, get: (field: string) => (data as Record<string, unknown>)?.[field], metadata });
+  };
+  const stop = jest.fn();
+  jest.mocked(onSnapshot).mockReturnValue(stop);
+  const onFound = jest.fn();
+  const single = { systolic: 120, diastolic: 80, pulse: 70, sessionReadings: null };
+  watchForAverage('alice', 'id-1', onFound);
+  answer(null, { fromCache: true });
+  answer(single, { fromCache: true });
+  expect(stop).not.toHaveBeenCalled();
+  answer({ systolic: 125, diastolic: 85, pulse: 75, sessionReadings }, { fromCache: true });
+  expect(onFound).toHaveBeenCalledWith({ systolic: 125, diastolic: 85, pulse: 75 });
+  expect(stop).toHaveBeenCalledTimes(1);
+
+  watchForAverage('alice', 'id-1', onFound);
+  answer(single, { fromCache: false });
   expect(onFound).toHaveBeenCalledTimes(1);
   expect(stop).toHaveBeenCalledTimes(2);
 });

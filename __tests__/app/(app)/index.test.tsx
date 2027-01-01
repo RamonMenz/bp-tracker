@@ -42,6 +42,7 @@ const mockUpdateReading = jest.fn<Promise<boolean>, [string, unknown]>();
 // abaixo). useSecondMeasurementFlow, porém, roda REAL, e agora chama useUpdateReading por baixo
 // (para persistir a média da segunda medição) — que, por sua vez, puxa useSession e todo o SDK do
 // Firebase. Mocked no nível do hook de escrita, mesmo padrão já usado em edit-reading.test.tsx.
+jest.mock('@/features/readings/readings.repo', () => ({}));
 jest.mock('@/features/readings/useUpdateReading', () => ({
   useUpdateReading: () => ({ updateReading: mockUpdateReading, isSaving: false, error: null }),
 }));
