@@ -398,6 +398,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await button(page, 'Gerar relatório PDF').click();
       await button(page, 'Preparar relatório').click();
       await page.getByText('Revisar relatório').waitFor({ timeout: 25_000 });
+      // No começo da revisão, e não dentro da prévia: lá, o teclado ficaria preso no leitor de PDF do navegador.
+      await waitForFocus(page, 'Revisar relatório');
       const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Salvar PDF').click()]);
       const pdf = readFileSync(await download.path(), 'latin1');
 
