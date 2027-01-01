@@ -578,6 +578,18 @@ test('Voltar na edição leva ao Histórico e descarta o que foi digitado', asyn
   await waitFor(/^125 por 85.*medido às/);
 });
 
+test('segurar o dedo numa aba também a abre', async () => {
+  // Um toque só por aba: repetido, como em `tap`, esconderia a falha.
+  const hold = async (name, isDone) => {
+    const [{ x, y }] = pick(await waitFor(name), name);
+    shell('input', 'swipe', String(x), String(y), String(x), String(y), '900');
+    await until(`${name} aberta`, isDone);
+  };
+  await hold(/^Ajustes/, shows('Lembretes'));
+  await hold(/^Registrar/, shows('Nova medição'));
+  await hold(/^Histórico/, screen => isGone('Nova medição')(screen) && shows(/^(Tendência|Nenhuma medição ainda)/)(screen));
+});
+
 test('o número pela metade só é acusado depois de fechar o teclado', async () => {
   await restartApp();
   const field = screen => pick(screen, 'Sistólica').find(({ isField }) => isField);

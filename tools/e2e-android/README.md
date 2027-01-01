@@ -18,6 +18,7 @@ passos do [roteiro em aparelho](../../docs/roteiro-aparelho-2026-12-22.md):
 | — | Com o servidor mudo (sinal fraco), o app abre em segundos, com a conta mantida |
 | — | A hora de uma medição salva pode ser corrigida pelo celular, e a correção chega ao servidor |
 | — | Voltar na edição leva ao Histórico, e reabrir a medição não traz o que foi digitado |
+| — | Segurar o dedo numa aba também a abre |
 | A6/W7 | Com a letra normal e no máximo do Android: o teclado não cobre o campo em uso em Registrar, na segunda medição e na edição; nenhum texto encosta na borda; os botões dos diálogos de exportação são alcançáveis; a página rola com o dedo sobre um campo de número; a tecla de avançar leva da sistólica à diastólica |
 | A7 | Nos temas claro e escuro, o relógio e os botões do sistema aparecem em todas as telas, da entrada aos Ajustes |
 | — | Num celular pequeno (360 dp), com gestos e a letra no máximo: o caminho inteiro, da medição à apresentação, pode ser usado, e cada passo da apresentação abre do começo |

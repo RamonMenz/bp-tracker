@@ -1345,6 +1345,14 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await visible(page, 'O que significa cada categoria');
     }, { viewport: { width: 412, height: 915 } }));
 
+  test('Segurar o dedo numa aba também a abre', () =>
+    withSignedInPage('aba-segurada', async ({ page }) => {
+      for (const [name, text] of [['Histórico', 'Nenhuma medição ainda'], ['Ajustes', 'Lembretes'], ['Registrar', 'Nova medição']]) {
+        await page.getByRole('tab', { name }).click({ delay: 900 });
+        await visible(page, text);
+      }
+    }));
+
   test('Ao abrir o Histórico, a lista não pula quando o gráfico aparece', () =>
     withSignedInPage('historico-sem-pulo', async ({ page }) => {
       await saveReading(page, 118, 76);

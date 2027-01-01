@@ -53,6 +53,7 @@ de alvos de toque a cada PR, com a versão do Playwright fixada no próprio work
 | — | Um toque duplo não pula a confirmação de excluir a conta nem a medição |
 | — | O segundo toque de um toque duplo não aciona o que apareceu no mesmo lugar |
 | — | Ao abrir o Histórico, a lista não pula quando o gráfico aparece |
+| — | Segurar o dedo numa aba também a abre |
 | — | Leitor de tela: títulos, estados e nomes na árvore de acessibilidade; a exclusão diz qual medição será apagada |
 | — | Endereço que não existe: página em português, com saída para o início |
 | W3 | Fotografia sem números (câmera simulada, quadro escuro): só a mensagem de nada lido, sem revisão nem escrita |
