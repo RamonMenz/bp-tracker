@@ -199,7 +199,7 @@ export async function withEmptyContext(run) {
  * Voz SIMULADA, posta antes de a página carregar: consultar a real derruba o Chromium sem tela. Ao terminar,
  * "reconhece" sempre a mesma medição.
  */
-function fakeVoice() {
+export function fakeVoice() {
   const soon = action => setTimeout(action, 20);
   globalThis.SpeechRecognition = class {
     static available = async () => 'available';

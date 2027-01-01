@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { AppModal } from './AppModal';
@@ -5,6 +6,8 @@ import { Button } from './Button';
 import { Card } from './Card';
 import { DialogBackdrop } from './DialogBackdrop';
 import { Text } from './Text';
+import { focusOnWebIfLost } from './focusOnWeb';
+import { useIsSettled } from './useIsSettled';
 
 export interface ConfirmDialogProps {
   visible: boolean;
@@ -46,6 +49,17 @@ export function ConfirmDialog({
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
+  // Um toque duplo no botão que trouxe até aqui cairia nesta ação, às vezes no mesmo lugar da tela.
+  const isSettled = useIsSettled(visible && isDestructive ? title : null);
+  const cancelButton = useRef<View>(null);
+  const confirmButton = useRef<View>(null);
+  const hasCancel = onCancel !== undefined;
+
+  // O mesmo diálogo troca de etapa, e o botão em uso pode ter sido desativado.
+  useEffect(() => {
+    if (visible && !isBusy) focusOnWebIfLost(hasCancel ? cancelButton : confirmButton);
+  }, [visible, title, isBusy, hasCancel]);
+
   // Sem `onCancel` não há o que cancelar: o confirmar vira o "OK" que só dispensa o aviso.
   const handleDismiss = isBusy ? () => undefined : (onCancel ?? onConfirm);
 
@@ -81,11 +95,13 @@ export function ConfirmDialog({
                 react-native-web foca o primeiro descendente focável ao abrir, então a ação neutra
                 é a que recebe o foco inicial — e a ordem de leitura bate com a ordem visual. */}
             <View className="mt-2 gap-3">
-              {onCancel ? <Button label={cancelLabel} variant="secondary" onPress={onCancel} /> : null}
+              {onCancel ? <Button ref={cancelButton} label={cancelLabel} variant="secondary" onPress={onCancel} /> : null}
               <Button
+                ref={confirmButton}
                 label={confirmLabel}
                 variant={isDestructive ? 'destructive' : 'primary'}
                 onPress={onConfirm}
+                disabled={!isSettled}
                 loading={isBusy}
               />
             </View>

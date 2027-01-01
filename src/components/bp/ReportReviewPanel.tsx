@@ -5,6 +5,7 @@ import { Button } from '@/components/ui/Button';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Text } from '@/components/ui/Text';
 import { focusOnWebIfLost } from '@/components/ui/focusOnWeb';
+import { focusTarget } from '@/components/ui/web-semantics';
 import { TriangleAlertIcon } from '@/components/ui/icons';
 import type { ReportReview } from '@/features/report/useReportPdf';
 import { colors } from '@/theme/colors';
@@ -63,7 +64,7 @@ export function ReportReviewPanel({
 
   return (
     <View className="gap-4">
-      <View ref={title} tabIndex={-1}>
+      <View ref={title} {...focusTarget()}>
         <Text variant="sectionHeader" accessibilityRole="header">Revisar relatório</Text>
       </View>
 

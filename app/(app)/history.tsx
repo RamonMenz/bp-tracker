@@ -14,7 +14,9 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
-import { mainLandmark } from '@/components/ui/web-semantics';
+import { useFocusAfterDialog } from '@/components/ui/useFocusAfterDialog';
+import { useFocusOnArrival } from '@/components/ui/useFocusOnArrival';
+import { mainLandmark, namedFocusTarget } from '@/components/ui/web-semantics';
 import { ClipboardListIcon, DownloadIcon, FileTextIcon, HeartPulseIcon, TriangleAlertIcon } from '@/components/ui/icons';
 import { useSession } from '@/features/auth/useSession';
 import { useExportCsv } from '@/features/export/useExportCsv';
@@ -147,8 +149,12 @@ export default function HistoryScreen() {
   /** Ponto de pouso do foco enquanto o diálogo de exclusão está aberto — ver
    *  `handleRequestDelete`. Fica FORA da FlashList de propósito (é irmão dela, não filho). */
   const deleteFocusAnchorRef = useRef<View>(null);
+  const { leaveFromHere } = useFocusOnArrival(deleteFocusAnchorRef, !isPaused);
+  // Enquanto exporta, o botão fica desativado, e o navegador larga o foco dele.
+  const exportButtonRef = useFocusAfterDialog(isExporting);
 
   function handleRequestEdit(readingId: string): void {
+    leaveFromHere();
     router.push(`/(app)/edit-reading/${readingId}`);
   }
 
@@ -252,7 +258,7 @@ export default function HistoryScreen() {
       {/* Âncora de foco do diálogo de exclusão (ver handleRequestDelete). Vazia, sem tamanho e
           absoluta: não desenha nada nem ocupa espaço. Vem ANTES da lista para que o próximo Tab,
           depois de o diálogo fechar, entre no histórico em vez de sair da tela. */}
-      <View ref={deleteFocusAnchorRef} className="absolute h-0 w-0" />
+      <View ref={deleteFocusAnchorRef} {...namedFocusTarget('Histórico')} className="absolute h-0 w-0" />
 
       <FlashList
         data={items}
@@ -275,6 +281,7 @@ export default function HistoryScreen() {
             <TrendChart trend7d={trend7d} trend30d={trend30d} average7d={average7d} average30d={average30d} isLoading={isTrendLoading} />
 
             <Button
+              ref={exportButtonRef}
               label="Exportar CSV"
               variant="secondary"
               icon={DownloadIcon}
