@@ -398,6 +398,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await button(page, 'Gerar relatório PDF').click();
       await button(page, 'Preparar relatório').click();
       await page.getByText('Revisar relatório').waitFor({ timeout: 25_000 });
+      // No começo da revisão, e não dentro da prévia: lá, o teclado ficaria preso no leitor de PDF do navegador.
+      await waitForFocus(page, 'Revisar relatório');
       const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Salvar PDF').click()]);
       const pdf = readFileSync(await download.path(), 'latin1');
 
@@ -1557,6 +1559,47 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await open.click();
       await button(page, 'Abrir câmera').waitFor();
     }));
+
+  for (const [name, opened] of [['fotografia', 'Abrir câmera'], ['voz', 'Começar a falar']]) {
+    test(`Se o sinal some ao abrir o registro por ${name}, o app avisa, e ele só abre para quem esperou`, () =>
+      withSignedInPage(`${name}-muda`, async ({ context, page, uid }) => {
+        let held = [];
+        const late = /\/_expo\/static\/js\/web\/(Photo|Voice)Registration/;
+        const open = button(page, `Registrar por ${name}`);
+        const notice = page.getByText(new RegExp(`^O registro por ${name} ainda está carregando`));
+        const openWithoutSignal = async () => {
+          held = [];
+          await context.route(late, (route) => { held.push(route); });
+          await open.click();
+          await notice.waitFor();
+          assert.ok(held.length > 0, 'o download ficou sem resposta');
+        };
+        const signalReturns = async () => {
+          await Promise.all(held.map((route) => route.continue()));
+          await context.unroute(late);
+        };
+
+        await openWithoutSignal();
+        await signalReturns();
+        await button(page, opened).waitFor();
+        assert.equal(await notice.count(), 0);
+
+        // Quem desistiu e salvou à mão não é interrompido quando o download chega.
+        await page.evaluate(() => caches.delete('aferi-app'));
+        await page.reload();
+        await open.waitFor();
+        await openWithoutSignal();
+        await saveReading(page, 118, 76);
+        await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição feita à mão');
+        const arrived = page.waitForResponse(late);
+        await signalReturns();
+        await arrived;
+        await page.waitForTimeout(500);
+        assert.equal(await button(page, opened).count(), 0);
+        await open.click();
+        await button(page, opened).waitFor();
+      }));
+  }
 
   test('Outro site não consegue abrir o app dentro da própria página', () => withEmptyContext(async (context) => {
     // Um servidor de verdade: numa página simulada, o Chromium recusaria a moldura por outro motivo.

@@ -54,6 +54,7 @@ de alvos de toque a cada PR, com a versão do Playwright fixada no próprio work
 | W3 | Fotografia sem números (câmera simulada, quadro escuro): só a mensagem de nada lido, sem revisão nem escrita |
 | W4 | Aviso fixo de que a Web não tem lembretes, sem controles de lembrete |
 | W6 | Primeira abertura da fotografia sem rede: mensagem calma; com a rede de volta, abre |
+| — | Se o sinal some ao abrir o registro por fotografia ou por voz, o app avisa, e ele só abre para quem esperou |
 | Exclusão de conta | Perfil, medições, aparelhos e acesso apagados; `accountDeletions/{uid}` criado e vazio; outra conta intacta |
 
 W5 e W7 (leitura visual e fonte do sistema no máximo) continuam no roteiro em aparelho.

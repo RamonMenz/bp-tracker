@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Text } from '@/components/ui/Text';
 import { focusOnWebIfLost } from '@/components/ui/focusOnWeb';
 import { isWebPhotoEnabled, useAssistedWriteContext } from '@/features/assisted-entry/useAssistedWriteContext';
+import { useIsSlow } from '@/features/auth/useIsSlow';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
 
 import { loadPhotoRegistration } from './loadPhotoRegistration.web';
@@ -23,6 +24,7 @@ function AvailablePhotoEntry({ onSaved, getCurrentContext }: PhotoEntryProps & {
 }) {
   const [RegistrationView, setRegistrationView] = useState<Registration | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const isSlow = useIsSlow(isLoading);
   const [loadError, setLoadError] = useState<'offline' | 'unavailable' | null>(null);
   const active = useRef(false);
   const pending = useRef<Promise<unknown> | null>(null);
@@ -83,6 +85,7 @@ function AvailablePhotoEntry({ onSaved, getCurrentContext }: PhotoEntryProps & {
   return <View className="gap-2">
     <Text>{EXPERIMENTAL_LABEL}</Text>
     <Button ref={entry} label="Registrar por fotografia" variant="secondary" loading={isLoading} onPress={open} />
+    {isSlow ? <Text accessibilityLiveRegion="polite" role="status">O registro por fotografia ainda está carregando. Sua conexão parece lenta. Se preferir, use o registro manual.</Text> : null}
     {loadError === 'offline' ? <Text accessibilityLiveRegion="polite" role="status">{OFFLINE_LOAD_MESSAGE}</Text> : null}
     {loadError === 'unavailable' ? <Text accessibilityRole="alert">Não foi possível abrir o registro por fotografia. Tente novamente ou use o registro manual.</Text> : null}
   </View>;

@@ -1,8 +1,10 @@
+import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/ui/Button';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Text } from '@/components/ui/Text';
+import { focusOnWebIfLost } from '@/components/ui/focusOnWeb';
 import { TriangleAlertIcon } from '@/components/ui/icons';
 import type { ReportReview } from '@/features/report/useReportPdf';
 import { colors } from '@/theme/colors';
@@ -45,6 +47,7 @@ export function ReportReviewPanel({
 }: ReportReviewPanelProps) {
   const scheme = useColorScheme();
   const palette = colors[scheme];
+  const title = useRef<View>(null);
   const isPartial = !review.isCoverageConfirmed;
   const isShare = deliveryMode === 'share';
   const saveLabel = isShare
@@ -55,9 +58,14 @@ export function ReportReviewPanel({
       ? 'Salvar recorte parcial em PDF'
       : 'Salvar PDF';
 
+  // O botão que trouxe até aqui sumiu. Sem isto, na Web o foco pode cair dentro da prévia do PDF.
+  useEffect(() => focusOnWebIfLost(title), []);
+
   return (
     <View className="gap-4">
-      <Text variant="sectionHeader" accessibilityRole="header">Revisar relatório</Text>
+      <View ref={title} tabIndex={-1}>
+        <Text variant="sectionHeader" accessibilityRole="header">Revisar relatório</Text>
+      </View>
 
       <View className="gap-1">
         <Text variant="body">{review.requestedPeriod}</Text>
