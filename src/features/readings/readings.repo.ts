@@ -18,6 +18,7 @@ import {
   type DocumentData,
   type FieldValue,
   type DocumentReference,
+  type DocumentSnapshot,
   type FirestoreError,
   type Query,
   type QueryConstraint,
@@ -25,6 +26,7 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore';
 
+import type { SessionReading } from '@/domain/session-average';
 import { readingDocPath, readingsCollectionPath } from '@/lib/firestore-paths';
 import { logError } from '@/lib/logger';
 import type { ReportSourceReading, ReportSourceSnapshot } from '@/lib/report/report-model';
@@ -38,7 +40,7 @@ import { subscribeInWindows, type HistoryWindow, type OlderReadings, type Readin
 import {
   hasUnsyncedReadings, isOutboxEnabled, recordInOutbox, takeInterruptedWrites, type OutboxEntry, type OutboxTicket,
 } from './reading-outbox';
-import { parseReading, parseReadingInput, READING_CHANGES, type ReadingChange } from './reading.schema';
+import { parseReading, parseReadingInput, READING_CHANGES, sessionReadingSchema, type ReadingChange } from './reading.schema';
 
 type ReadingWritePayload = ReadingInput & { createdAt: FieldValue };
 
@@ -268,12 +270,31 @@ export function createReadingId(uid: string): string {
  * depois de abrir, o Firestore ainda não conhece a conta e responde que não há nada.
  */
 export function watchForReading(uid: string, readingId: string, onFound: () => void): Unsubscribe {
+  return watchUntil(uid, readingId, (snapshot) => {
+    if (!snapshot.exists()) return false;
+    onFound();
+    return true;
+  });
+}
+
+/** O mesmo para a segunda medição: avisa se esta já guarda a média das duas. */
+export function watchForAverage(uid: string, readingId: string, onFound: (average: SessionReading) => void): Unsubscribe {
+  return watchUntil(uid, readingId, (snapshot) => {
+    if (!snapshot.exists() || !Array.isArray(snapshot.get('sessionReadings'))) return false;
+    const average = sessionReadingSchema.safeParse({
+      systolic: snapshot.get('systolic'), diastolic: snapshot.get('diastolic'), pulse: snapshot.get('pulse'),
+    });
+    if (average.success) onFound(average.data);
+    return average.success;
+  });
+}
+
+function watchUntil(uid: string, readingId: string, isFound: (snapshot: DocumentSnapshot) => boolean): Unsubscribe {
   const unsubscribe = onSnapshot(
     doc(firestore, readingDocPath(uid, readingId)),
     { includeMetadataChanges: true },
     (snapshot) => {
-      if (snapshot.exists()) onFound();
-      if (snapshot.exists() || !snapshot.metadata.fromCache) unsubscribe();
+      if (isFound(snapshot) || !snapshot.metadata.fromCache) unsubscribe();
     },
     () => logError('readings.watch', new Error('reading-watch-failed'), { uid }),
   );

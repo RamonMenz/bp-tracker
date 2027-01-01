@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 import { after, before, describe, test } from 'node:test';
 
 import {
-  admin, BROWSER, button, deleteAuthAccount, fakeCamera, findUid, FIRESTORE, getDocument, listDocuments, openTab, registerForms, serveApp, startApp, stopApp,
+  admin, BROWSER, button, deleteAuthAccount, fakeCamera, fakeVoice, findUid, FIRESTORE, getDocument, listDocuments, openTab, registerForms, serveApp, startApp, stopApp,
   visible, waitUntil, withEmptyContext, withSignedInPage,
 } from './harness.mjs';
 
@@ -22,6 +22,8 @@ async function saveReading(page, systolic, diastolic) {
   await button(page, 'Salvar medição').click();
   // O convite para a segunda medição só aparece depois de o salvamento terminar.
   await button(page, 'Não, obrigado').click();
+  // Enquanto fecha, a janela segura o foco: o que se digitasse não chegaria aos campos.
+  await button(page, 'Não, obrigado').waitFor({ state: 'hidden' });
 }
 
 const signOutButton = page => page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true });
@@ -68,6 +70,27 @@ async function pressByKeyboard(page, name) {
     await page.keyboard.press('Tab');
   }
   assert.fail(`o Tab não chegou a "${name}"`);
+}
+
+/**
+ * Toca e recarrega. `wait` em milésimos, ou `null`: assim que o Firestore grava no navegador, antes de a tela responder.
+ */
+async function clickAndReload(page, target, wait) {
+  const loaded = page.waitForEvent('load');
+  await target.evaluate((element, wait) => {
+    if (wait === null) {
+      const open = IDBDatabase.prototype.transaction;
+      // Uma vez só: outra recarga, com a primeira a meio, cortaria o carregamento do app.
+      const reload = () => { if (!globalThis.__isReloading) { globalThis.__isReloading = true; location.reload(); } };
+      IDBDatabase.prototype.transaction = function (...args) {
+        const transaction = open.apply(this, args);
+        if (args[1] === 'readwrite' && [args[0]].flat().includes('mutations')) transaction.addEventListener('complete', reload);
+        return transaction;
+      };
+    } else setTimeout(() => location.reload(), wait);
+    element.click();
+  }, wait);
+  await loaded;
 }
 
 // Em paralelo: cada teste tem perfil de navegador e conta próprios. Todos de uma vez, a abertura do app
@@ -375,6 +398,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await button(page, 'Gerar relatório PDF').click();
       await button(page, 'Preparar relatório').click();
       await page.getByText('Revisar relatório').waitFor({ timeout: 25_000 });
+      // No começo da revisão, e não dentro da prévia: lá, o teclado ficaria preso no leitor de PDF do navegador.
+      await waitForFocus(page, 'Revisar relatório');
       const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Salvar PDF').click()]);
       const pdf = readFileSync(await download.path(), 'latin1');
 
@@ -427,7 +452,10 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
         await second.getByLabel('Diastólica', { exact: true }).fill('80');
         await second.getByRole('button', { name: /^Salvar/ }).click();
         await context.setOffline(false);
-        await waitUntil(() => saved(2), 'segunda medição com a hora certa', 30_000);
+        await waitUntil(() => saved(2), 'segunda medição com a hora certa', 30_000).catch(async ({ message }) => {
+          const found = (await listDocuments(`users/${uid}/readings`)).map(({ fields }) => `${fields.systolic.integerValue} às ${fields.measuredAt.timestampValue}`);
+          assert.fail(`${message}; às ${new Date().toISOString()} havia ${found.join(', ')}; na tela: ${await page.locator('body').innerText()}`);
+        });
         await waitUntil(async () => (await listDocuments(`users/${uid}/readings`))
           .some(({ fields }) => fields.systolic.integerValue === '128' && fields.diastolic.integerValue === '82'), 'média das duas leituras', 30_000);
       }));
@@ -783,13 +811,28 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
         }
       }), 'medição confirmada pelo servidor');
       const origin = new URL(page.url()).origin;
-      // Um arquivo do export: mesma origem, sem o app. A sessão acaba, e nada mais foi apagado.
-      await page.goto(`${origin}/metadata.json`);
+      // Um arquivo do export: mesma origem, sem o app.
+      const away = `${origin}/metadata.json`;
+
+      // A sessão acabou sem ninguém pedir para sair: a cópia fica, e abrir não mexe no que outra aba possa estar usando.
+      await page.goto(away);
       await page.evaluate(() => new Promise((resolve) => {
         const request = indexedDB.deleteDatabase('firebaseLocalStorageDb');
         request.onsuccess = resolve;
       }));
-      assert.ok(await browserKeeps(page, uid), 'a cópia ficou');
+      await page.goto(origin);
+      await button(page, 'Entrar com Google').waitFor();
+      await page.waitForTimeout(1500);
+      assert.ok(await browserKeeps(page, uid), 'sessão perdida: a cópia fica');
+      await button(page, 'Entrar com Google').click();
+
+      await openTab(page, 'Ajustes');
+      // A limpeza nunca termina, e a página fecha com a sessão já encerrada.
+      await page.evaluate(() => { IDBFactory.prototype.deleteDatabase = () => ({}); });
+      await signOutButton(page).click();
+      await button(page, 'Entrar com Google').waitFor();
+      await page.goto(away);
+      assert.ok(await browserKeeps(page, uid), 'saída interrompida: a cópia ficou');
 
       await page.goto(origin);
       await button(page, 'Entrar com Google').waitFor();
@@ -797,6 +840,23 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await button(page, 'Entrar com Google').click();
       await openTab(page, 'Histórico');
       await page.getByRole('button', { name: /^126 por 81/ }).waitFor();
+    }));
+
+  test('Sem rede e com tudo enviado, sair não fala em medições não enviadas e apaga a cópia', () =>
+    withSignedInPage('sair-sem-rede', async ({ context, page, uid }) => {
+      await saveReading(page, 126, 81);
+      await visible(page, 'Medição sincronizada');
+      // Ao abrir, o app regrava o perfil, e sem o servidor isso fica na fila.
+      await context.route(/^http:\/\/127\.0\.0\.1:(8080|9099)\//, (route) => route.abort('internetdisconnected'));
+      await page.reload();
+      await openTab(page, 'Histórico');
+      await page.getByRole('button', { name: /^126 por 81/ }).waitFor();
+      await openTab(page, 'Ajustes');
+      await signOutButton(page).click();
+      const isWarned = button(page, 'Sair mesmo assim');
+      await isWarned.or(button(page, 'Entrar com Google')).first().waitFor();
+      assert.equal(await isWarned.count(), 0, 'nada a avisar');
+      await waitUntil(async () => !(await browserKeeps(page, uid)), 'cópia apagada do navegador');
     }));
 
   test('Sair não apaga do navegador a medição não enviada de outra conta', () =>
@@ -993,22 +1053,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
           await field('Diastólica').fill('80');
           return await field('Sistólica').inputValue() === systolic && await field('Diastólica').inputValue() === '80';
         }, 'os números nos campos');
-        const save = await button(page, 'Salvar medição').elementHandle();
-        const loaded = page.waitForEvent('load');
-        await save.evaluate((element, wait) => {
-          if (wait === null) {
-            const open = IDBDatabase.prototype.transaction;
-            // Uma vez só: outra recarga, com a primeira a meio, cortaria o carregamento do app.
-            const reload = () => { if (!globalThis.__isReloading) { globalThis.__isReloading = true; location.reload(); } };
-            IDBDatabase.prototype.transaction = function (...args) {
-              const transaction = open.apply(this, args);
-              if (args[1] === 'readwrite' && [args[0]].flat().includes('mutations')) transaction.addEventListener('complete', reload);
-              return transaction;
-            };
-          } else setTimeout(() => location.reload(), wait);
-          element.click();
-        }, delay);
-        await loaded;
+        await clickAndReload(page, button(page, 'Salvar medição'), delay);
         await button(page, 'Salvar medição').waitFor();
         const typed = () => field('Sistólica').inputValue();
         // Metade das vezes, a pessoa salva de novo antes de a página saber que a medição já estava salva.
@@ -1025,6 +1070,33 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       }
       await waitUntil(async () => (await onServer()).join() === wanted.join(), 'cada medição uma vez no servidor')
         .catch(async ({ message }) => assert.fail(`${message}; havia ${await onServer()}`));
+    }));
+
+  test('Recarregar logo depois de salvar a segunda medição não a pede de novo', () =>
+    withSignedInPage('recarga-na-segunda', async ({ page, uid }) => {
+      const second = page.getByRole('dialog', { name: 'Segunda medição' });
+      for (const [index, wait] of [null, null, 10, 30].entries()) {
+        const systolic = 120 + 10 * index;
+        await page.getByLabel('Sistólica', { exact: true }).filter({ visible: true }).fill(String(systolic));
+        await page.getByLabel('Diastólica', { exact: true }).filter({ visible: true }).fill('80');
+        await button(page, 'Salvar medição').click();
+        await button(page, 'Medir novamente').click();
+        await second.getByLabel('Sistólica', { exact: true }).fill(String(systolic + 4));
+        await second.getByLabel('Diastólica', { exact: true }).fill('80');
+        await clickAndReload(page, button(page, 'Salvar segunda medição'), wait);
+        await page.getByRole('tab', { name: 'Registrar' }).waitFor();
+        const isSaved = async () => (await listDocuments(`users/${uid}/readings`))
+          .some(({ fields }) => fields.systolic.integerValue === String(systolic + 2));
+        const saveAgain = button(page, 'Salvar segunda medição');
+        // Recarregada antes de gravar, a janela volta com o que foi digitado, e a pessoa salva de novo.
+        await waitUntil(isSaved, 'a média no servidor', 3000).catch(() => saveAgain.click());
+        await waitUntil(isSaved, 'a média no servidor');
+        await saveAgain.waitFor({ state: 'hidden' });
+        // Sem o resultado, a página já o tinha recebido antes de recarregar.
+        if (await button(page, 'Concluir').count() > 0) await button(page, 'Concluir').click();
+        await button(page, 'Concluir').waitFor({ state: 'hidden' });
+      }
+      assert.equal((await listDocuments(`users/${uid}/readings`)).length, 4, 'uma medição por vez');
     }));
 
   test('Recarregar no meio da correção ou da segunda medição devolve os campos, e a média vai para a mesma medição', () =>
@@ -1121,6 +1193,133 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await keyboard(0);
       await waitUntil(async () => (await button(page, 'Cancelar').boundingBox()).y > before, 'pop-up de volta ao centro');
     }, { viewport: { width: 390, height: 844 } }));
+
+  test('Só com o teclado, o foco nunca se perde: chegada, correção, exclusão, relatórios e saída', () =>
+    withSignedInPage('foco', async ({ page, uid }) => {
+      const pressOn = async (name, role = 'button') => {
+        const target = page.getByRole(role, { name, exact: true }).filter({ visible: true }).last();
+        // `trial` espera o botão aceitar o toque, sem tocar.
+        await target.click({ trial: true });
+        await target.focus();
+        await page.keyboard.press('Enter');
+      };
+      await waitForFocus(page, 'Registrar medição');
+      await pressOn('Entendi, fechar este aviso');
+      await waitForFocus(page, 'Registrar medição');
+      await saveReading(page, 118, 76);
+      await saveReading(page, 131, 84);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 2, 'medições no servidor');
+      await openTab(page, 'Histórico');
+
+      // Cancelar ou salvar devolve à linha aberta: a lista pode ser longa.
+      const row = page.getByRole('button', { name: /^118 por 76/ }).filter({ visible: true });
+      const isOnRow = (name) => waitUntil(() => page.evaluate((start) => (document.activeElement.getAttribute('aria-label') ?? '').startsWith(start), name), `foco na linha ${name}`);
+      await row.focus();
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Editar medição');
+      await pressOn('Cancelar');
+      await isOnRow('118 por 76');
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Editar medição');
+      await page.getByLabel('Sistólica', { exact: true }).last().fill('119');
+      await pressOn('Salvar alterações');
+      await isOnRow('119 por 76');
+
+      await pressOn('Exportar CSV');
+      await Promise.all([page.waitForEvent('download'), pressOn('Exportar')]);
+      await waitForFocus(page, 'Exportar CSV');
+      await pressOn('Gerar relatório PDF');
+      await pressOn('Preparar relatório');
+      await waitForFocus(page, 'Revisar relatório');
+      await pressOn('Alterar período');
+      await waitForFocus(page, 'Período do relatório');
+      await page.keyboard.press('Escape');
+      await waitForFocus(page, 'Gerar relatório PDF');
+
+      await page.getByRole('button', { name: /^Excluir medição de/ }).first().focus();
+      await page.keyboard.press('Enter');
+      await pressOn('Excluir');
+      await waitUntil(async () => (await rows(page).count()) === 1, 'uma medição na lista');
+      await waitForFocus(page, 'Histórico');
+
+      await openTab(page, 'Ajustes');
+      await page.getByRole('radio', { name: 'Escuro', exact: true }).focus();
+      await page.keyboard.press('Space');
+      await page.getByRole('radio', { name: 'Escuro', exact: true, checked: true }).waitFor();
+      await pressOn('Sair');
+      await waitForFocus(page, 'Aferi');
+      // Quem já autorizou e já viu as boas-vindas cai direto em Registrar.
+      await pressOn('Entrar com Google');
+      await waitForFocus(page, 'Registrar medição');
+    }));
+
+  test('Um toque duplo não pula a confirmação de excluir: nem da conta, nem da medição', () =>
+    withSignedInPage('toque-duplo', async ({ page, uid }) => {
+      await saveReading(page, 118, 76);
+      await openTab(page, 'Ajustes');
+      for (const pressTwice of [
+        async () => {
+          const box = await button(page, 'Continuar').boundingBox();
+          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+          await page.mouse.click(x, y);
+          await page.waitForTimeout(250);
+          await page.mouse.click(x, y);
+        },
+        async () => {
+          await button(page, 'Continuar').focus();
+          await page.keyboard.press('Enter');
+          await page.keyboard.press('Enter');
+        },
+      ]) {
+        await button(page, 'Excluir minha conta').click();
+        // `trial` espera o botão aceitar o toque, sem tocar.
+        await button(page, 'Continuar').click({ trial: true });
+        await pressTwice();
+        await page.waitForTimeout(1000);
+        assert.equal(await page.getByText(/^(Excluindo conta|Conta excluída)$/).count(), 0);
+        assert.ok(await getDocument(`users/${uid}`), 'a conta continua');
+        if (await button(page, 'Cancelar').count() > 0) await button(page, 'Cancelar').click();
+        await button(page, 'Cancelar').waitFor({ state: 'hidden' });
+      }
+
+      // O diálogo abre por cima da lixeira: o segundo toque cai onde "Excluir" estiver.
+      await openTab(page, 'Histórico');
+      await page.getByRole('button', { name: /^Excluir medição de/ }).click();
+      await button(page, 'Excluir').click({ force: true });
+      await page.waitForTimeout(1000);
+      assert.equal((await listDocuments(`users/${uid}/readings`)).length, 1, 'a medição continua');
+      await button(page, 'Excluir').click();
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 0, 'excluir de propósito funciona');
+    }));
+
+  test('Conta nova, só com o teclado: Espaço marca a autorização e as boas-vindas vão do começo ao fim', () =>
+    withEmptyContext(async (context) => {
+      await context.addInitScript(() => { globalThis.__aferiE2EAccount = { sub: 'e2e-chegada', email: 'chegada@example.com', name: 'Conta chegada' }; });
+      await context.addInitScript(fakeVoice);
+      const page = await context.newPage();
+      await page.goto('http://127.0.0.1:8097/');
+      // Sem consultar a página até lá: para o navegador, a consulta do Playwright conta como um toque.
+      await new Promise((resolve) => { setTimeout(resolve, 3000); });
+      assert.equal(await page.evaluate(() => document.activeElement === document.body), true, 'abrir a página não mexe no foco');
+      await button(page, 'Entrar com Google').waitFor();
+      await pressByKeyboard(page, 'Entrar com Google');
+      await waitForFocus(page, 'Sua autorização para guardar suas medições');
+      const box = page.getByRole('checkbox');
+      await box.focus();
+      await page.keyboard.press('Space');
+      assert.equal(await box.getAttribute('aria-checked'), 'true');
+      await page.keyboard.press('Space');
+      assert.equal(await box.getAttribute('aria-checked'), 'false');
+      await page.keyboard.press('Space');
+      await pressByKeyboard(page, 'Continuar');
+      await waitForFocus(page, 'Boas-vindas ao Aferi');
+      await pressByKeyboard(page, 'Próximo');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Pronto para começar');
+      await pressByKeyboard(page, 'Começar a registrar');
+      await waitForFocus(page, 'Registrar medição');
+    }));
 
   test('Por voz, só com o teclado, o foco acompanha cada etapa até a medição ser salva', () =>
     withSignedInPage('voz-teclado', async ({ page, uid }) => {
@@ -1487,6 +1686,47 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await open.click();
       await button(page, 'Abrir câmera').waitFor();
     }));
+
+  for (const [name, opened] of [['fotografia', 'Abrir câmera'], ['voz', 'Começar a falar']]) {
+    test(`Se o sinal some ao abrir o registro por ${name}, o app avisa, e ele só abre para quem esperou`, () =>
+      withSignedInPage(`${name}-muda`, async ({ context, page, uid }) => {
+        let held = [];
+        const late = /\/_expo\/static\/js\/web\/(Photo|Voice)Registration/;
+        const open = button(page, `Registrar por ${name}`);
+        const notice = page.getByText(new RegExp(`^O registro por ${name} ainda está carregando`));
+        const openWithoutSignal = async () => {
+          held = [];
+          await context.route(late, (route) => { held.push(route); });
+          await open.click();
+          await notice.waitFor();
+          assert.ok(held.length > 0, 'o download ficou sem resposta');
+        };
+        const signalReturns = async () => {
+          await Promise.all(held.map((route) => route.continue()));
+          await context.unroute(late);
+        };
+
+        await openWithoutSignal();
+        await signalReturns();
+        await button(page, opened).waitFor();
+        assert.equal(await notice.count(), 0);
+
+        // Quem desistiu e salvou à mão não é interrompido quando o download chega.
+        await page.evaluate(() => caches.delete('aferi-app'));
+        await page.reload();
+        await open.waitFor();
+        await openWithoutSignal();
+        await saveReading(page, 118, 76);
+        await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 1, 'medição feita à mão');
+        const arrived = page.waitForResponse(late);
+        await signalReturns();
+        await arrived;
+        await page.waitForTimeout(500);
+        assert.equal(await button(page, opened).count(), 0);
+        await open.click();
+        await button(page, opened).waitFor();
+      }));
+  }
 
   test('Outro site não consegue abrir o app dentro da própria página', () => withEmptyContext(async (context) => {
     // Um servidor de verdade: numa página simulada, o Chromium recusaria a moldura por outro motivo.

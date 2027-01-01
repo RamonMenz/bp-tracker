@@ -5,6 +5,7 @@ import { ReadingForm } from '@/components/bp/ReadingForm';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Screen } from '@/components/ui/Screen';
+import { ScreenTitle } from '@/components/ui/ScreenTitle';
 import { Text } from '@/components/ui/Text';
 import { TriangleAlertIcon } from '@/components/ui/icons';
 import { useSession } from '@/features/auth/useSession';
@@ -90,7 +91,8 @@ export default function EditReadingScreen() {
 
   return (
     <Screen>
-      <Text variant="title">Editar medição</Text>
+      {/* Montado a cada abertura, para receber o foco também a partir da segunda. */}
+      <ScreenTitle key={String(isFocused)}>Editar medição</ScreenTitle>
 
       <View className="gap-4">
         {/* Esta rota é uma aba oculta: continua montada depois de sair, e o mesmo formulário serviria

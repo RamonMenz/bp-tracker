@@ -9,7 +9,7 @@ import { syncLocalReminders } from '@/features/reminders/localReminders';
 import { accountDeletionDocPath, devicesCollectionPath, readingsCollectionPath, userDocPath } from '@/lib/firestore-paths';
 import { logError } from '@/lib/logger';
 import { auth } from '@/services/firebase';
-import { clearLocalDatabase } from '@/services/firebase/local-database';
+import { announceLocalClearing, clearLocalDatabase } from '@/services/firebase/local-database';
 
 import { accountDeletionExists, userProfileExists, writeUserProfile } from './auth.repo';
 import { deleteAccount, finishDeletionDoneElsewhere, hasPendingAccountDeletion } from './deleteAccount';
@@ -37,7 +37,10 @@ jest.mock('firebase/firestore/lite', () => ({
   writeBatch: jest.fn(),
 }));
 jest.mock('@/services/firebase', () => ({ auth: { currentUser: null }, app: {}, firestore: {} }));
-jest.mock('@/services/firebase/local-database', () => ({ clearLocalDatabase: jest.fn().mockResolvedValue(undefined) }));
+jest.mock('@/services/firebase/local-database', () => ({
+  announceLocalClearing: jest.fn(),
+  clearLocalDatabase: jest.fn().mockResolvedValue(undefined),
+}));
 jest.mock('@/lib/logger', () => ({ logError: jest.fn() }));
 jest.mock('./reauthenticateWithGoogle', () => ({ reauthenticateWithGoogle: jest.fn() }));
 // O Jest CommonJS troca só o import() pelo require do repositório real.
@@ -301,7 +304,12 @@ it('apaga a cópia do Histórico antes do Auth e fica recuperável se não conse
 });
 
 it('apaga a cópia do navegador depois do Auth, e uma falha nisso não desfaz a exclusão', async () => {
+  jest.mocked(announceLocalClearing).mockImplementationOnce(() => {
+    // Antes: se a página fechar logo depois, a próxima abertura sabe que falta apagar.
+    expect(mockDeleteUser).not.toHaveBeenCalled();
+  });
   jest.mocked(clearLocalDatabase).mockImplementationOnce(async () => {
+    expect(announceLocalClearing).toHaveBeenCalled();
     expect(mockDeleteUser).toHaveBeenCalled();
     throw new Error('bloqueado');
   });

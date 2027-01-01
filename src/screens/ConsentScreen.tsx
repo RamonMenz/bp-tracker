@@ -6,6 +6,7 @@ import { Card } from '@/components/ui/Card';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Screen } from '@/components/ui/Screen';
+import { ScreenTitle } from '@/components/ui/ScreenTitle';
 import { Text } from '@/components/ui/Text';
 import { ChevronRightIcon, ShieldCheckIcon, SquareCheckIcon, SquareIcon } from '@/components/ui/icons';
 import { colors } from '@/theme/colors';
@@ -60,9 +61,7 @@ export function ConsentScreen({
         <View className="h-16 w-16 items-center justify-center rounded-3xl bg-light-primaryTint dark:bg-dark-primaryTint">
           <ShieldCheckIcon size={32} color={palette.primary} strokeWidth={2} />
         </View>
-        <Text variant="title" accessibilityRole="header" className="text-center">
-          Sua autorização para guardar suas medições
-        </Text>
+        <ScreenTitle className="text-center">Sua autorização para guardar suas medições</ScreenTitle>
       </View>
 
       <Card className="gap-3">

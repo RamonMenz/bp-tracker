@@ -18,6 +18,8 @@ const toggleNotificationsMock = jest.fn<Promise<boolean>, [boolean]>();
 const updateReminderTimesMock = jest.fn<boolean, [string[]]>();
 const mockPush = jest.fn();
 
+// A espera contra o toque duplo é testada em ConfirmDialog.test.tsx.
+jest.mock('@/components/ui/useIsSettled', () => ({ useIsSettled: () => true }));
 jest.mock('@/features/readings/readings.repo', () => ({ checkUnsentOnSignOut: jest.fn().mockResolvedValue('none') }));
 jest.mock('expo-router', () => ({
   useRouter: () => ({ push: mockPush }),

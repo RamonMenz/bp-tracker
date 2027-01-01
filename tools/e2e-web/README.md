@@ -38,20 +38,25 @@ de alvos de toque a cada PR, com a versão do Playwright fixada no próprio work
 | — | Entrar sem rede diz por que não funcionou |
 | — | Sair com medição não enviada avisa antes; ela sobe quando a mesma conta entra de novo no navegador |
 | — | Sair e excluir a conta apagam a cópia das medições do navegador, também com outra aba aberta, que volta a funcionar no login seguinte; a medição não enviada de outra conta é preservada |
+| — | Sem rede e com tudo enviado, sair não fala em medições não enviadas e apaga a cópia |
 | — | Se a página fechou antes de a saída terminar, abrir o site de novo apaga a cópia que ficou |
 | — | Com zoom de 200%: os diálogos rolam, a segunda medição é salva e o selo não cobre o valor no Histórico |
 | — | O convite da segunda medição não cobre outra aba e, horas depois, não junta a medição nova à antiga |
 | — | Só com o teclado, Enter leva de campo em campo até Salvar, sem salvar sozinho |
 | — | Recarregar no meio da digitação devolve os campos, só na mesma aba, por até 30 minutos; salvar e sair os apagam |
 | — | Recarregar logo depois de tocar em Salvar não perde a medição nem a devolve ao formulário para ser salva de novo |
+| — | Recarregar logo depois de salvar a segunda medição não a pede de novo |
 | — | O mesmo ao corrigir uma medição e na segunda medição, cuja média vai para a mesma medição; Cancelar descarta |
 | — | Rolar a página no meio da digitação não tira o cursor do campo |
 | — | Por voz (simulada) e pela fotografia, só com o teclado, o foco acompanha cada etapa, e Esc fecha a câmera |
+| — | Só com o teclado, o foco nunca se perde: chegada, correção, exclusão, relatórios e saída; numa conta nova, Espaço marca a autorização |
+| — | Um toque duplo não pula a confirmação de excluir a conta nem a medição |
 | — | Leitor de tela: títulos, estados e nomes na árvore de acessibilidade; a exclusão diz qual medição será apagada |
 | — | Endereço que não existe: página em português, com saída para o início |
 | W3 | Fotografia sem números (câmera simulada, quadro escuro): só a mensagem de nada lido, sem revisão nem escrita |
 | W4 | Aviso fixo de que a Web não tem lembretes, sem controles de lembrete |
 | W6 | Primeira abertura da fotografia sem rede: mensagem calma; com a rede de volta, abre |
+| — | Se o sinal some ao abrir o registro por fotografia ou por voz, o app avisa, e ele só abre para quem esperou |
 | Exclusão de conta | Perfil, medições, aparelhos e acesso apagados; `accountDeletions/{uid}` criado e vazio; outra conta intacta |
 
 W5 e W7 (leitura visual e fonte do sistema no máximo) continuam no roteiro em aparelho.

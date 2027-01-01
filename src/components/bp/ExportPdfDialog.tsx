@@ -9,6 +9,8 @@ import { DialogBackdrop } from '@/components/ui/DialogBackdrop';
 import { InlineFeedback } from '@/components/ui/InlineFeedback';
 import { Text } from '@/components/ui/Text';
 import { CalendarDaysIcon } from '@/components/ui/icons';
+import { useFocusAfterDialog } from '@/components/ui/useFocusAfterDialog';
+import { focusTarget } from '@/components/ui/web-semantics';
 import type { ReportPeriodRequest } from '@/features/report/report-pdf-platform.types';
 import type { ReportReview, ReportStage } from '@/features/report/useReportPdf';
 import { formatShortDate } from '@/lib/datetime';
@@ -100,6 +102,7 @@ export function ExportPdfDialog({
 
   const isGenerating = stage === 'preparing';
   const isReviewing = stage === 'review' && review !== null;
+  const periodTitle = useFocusAfterDialog(isReviewing || isGenerating);
   const isCustom = shortcut === 'custom';
   const isCustomRangeInverted = isCustom && isDayBefore(customEnd, customStart);
   const canGenerate = !isCustomRangeInverted && !isGenerating;
@@ -133,7 +136,9 @@ export function ExportPdfDialog({
               />
             ) : (
               <>
-                <Text variant="sectionHeader" accessibilityRole="header">Período do relatório</Text>
+                <View ref={periodTitle} {...focusTarget()}>
+                  <Text variant="sectionHeader" accessibilityRole="header">Período do relatório</Text>
+                </View>
 
                 <Text variant="body">
                   {deliveryMode === 'share'

@@ -7,6 +7,7 @@ import { ActivityIndicator, View } from 'react-native';
 import { AppStatusBar } from '@/components/ui/AppStatusBar';
 import { GestureRoot } from '@/components/ui/GestureRoot';
 import { usePageTitle } from '@/components/ui/usePageTitle';
+import { useSpaceOnChoices } from '@/components/ui/useSpaceOnChoices';
 import { AccountDeletionProvider } from '@/features/auth/AccountDeletionProvider';
 import { useAuthRedirect } from '@/features/auth/useAuthRedirect';
 import { SessionProvider, useSession } from '@/features/auth/useSession';
@@ -59,6 +60,7 @@ function RootNavigator() {
 export default function RootLayout() {
   const scheme = useColorScheme();
   useEffect(registerAppShell, []);
+  useSpaceOnChoices();
 
   return (
     <GestureRoot style={{ flex: 1 }}>

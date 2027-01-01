@@ -66,7 +66,7 @@ const SYSTOLIC_GT_DIASTOLIC_RULE = {
   message: 'A sistólica deve ser maior que a diastólica.',
 };
 
-const sessionReadingSchema = z
+export const sessionReadingSchema = z
   .object({ systolic: systolicField, diastolic: diastolicField, pulse: pulseField })
   .strict()
   .refine(SYSTOLIC_GT_DIASTOLIC_RULE.check, {

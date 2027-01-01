@@ -12,4 +12,8 @@ export function hasUnsentWritesOf(_uid: string): Promise<boolean> {
   return Promise.resolve(true);
 }
 
+export function announceLocalClearing(): void {}
+
+export async function finishInterruptedClearing(): Promise<void> {}
+
 export async function clearLocalDatabase(_deletedUid?: string): Promise<void> {}
