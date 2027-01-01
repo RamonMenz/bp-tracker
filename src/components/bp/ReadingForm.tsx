@@ -61,7 +61,6 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
   const scheme = useColorScheme();
   const palette = colors[scheme];
 
-  const [isPickerOpen, setIsPickerOpen] = useState(false);
   // Fechados por padrão para o formulário de registro caber numa dobra só — mas, na edição de uma
   // medição que já tem pulso e/ou observação, nascem abertos: esconder dado já preenchido seria
   // pior do que a dobra extra. Semente de useState (calculada uma vez), não estado derivado: o
@@ -200,20 +199,20 @@ export function ReadingForm({ form, title, submitLabel, onSubmit, systolicRef }:
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Horário da medição: ${formatShortDateTime(form.measuredAt)}. Toque para editar.`}
-          onPress={() => setIsPickerOpen(true)}
+          onPress={() => form.setIsPickingTime(true)}
           className="min-h-[48px] flex-row items-center justify-center gap-2 rounded-2xl border border-light-controlBorder px-4 dark:border-dark-controlBorder"
         >
           <CalendarDaysIcon size={16} color={palette.muted} strokeWidth={2} />
           <Text variant="body">{formatShortDateTime(form.measuredAt)}</Text>
         </Pressable>
-        {isPickerOpen ? (
+        {form.isPickingTime ? (
           <DateTimeField
             value={form.measuredAt}
             mode="datetime"
             maximumDate={new Date()}
             accessibilityLabel="Horário da medição"
             onChange={form.setMeasuredAt}
-            onClose={() => setIsPickerOpen(false)}
+            onClose={() => form.setIsPickingTime(false)}
           />
         ) : null}
       </View>

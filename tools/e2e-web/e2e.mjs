@@ -1345,6 +1345,40 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await visible(page, 'O que significa cada categoria');
     }, { viewport: { width: 412, height: 915 } }));
 
+  test('Num computador que dormiu com o site aberto, o dia e a hora se acertam sozinhos', () =>
+    withSignedInPage('dormiu', async ({ page }) => {
+      const HOUR = 60 * 60_000;
+      // 22:30 de dois dias atrás em São Paulo, sempre no passado: as rules recusam medição no futuro.
+      const night = Math.floor((Date.now() - 3 * HOUR) / (24 * HOUR)) * 24 * HOUR - 24 * HOUR + 1.5 * HOUR;
+      await page.clock.install({ time: night });
+      await page.reload();
+      await button(page, 'Salvar medição').waitFor();
+      await saveReading(page, 118, 76);
+      await visible(page, 'Hoje: 1 de 3 medições');
+
+      // O relógio anda, mas a página não recebe nenhum aviso.
+      await page.clock.setSystemTime(night + 8.5 * HOUR);
+      await page.clock.runFor(61_000);
+      await visible(page, 'Hoje: 0 de 3 medições');
+      await visible(page, /^Ontem às 22:3\d$/);
+      await page.getByRole('button', { name: /^Horário da medição: .*, 07:0\d\./ }).waitFor();
+
+      // Com o campo de data aberto, o minuto que vira não mexe no que a pessoa está escolhendo.
+      await page.getByRole('button', { name: /^Horário da medição/ }).click();
+      const picker = page.locator('input[type="datetime-local"]');
+      const shown = await picker.inputValue();
+      await page.clock.runFor(3 * 60_000);
+      assert.equal(await picker.inputValue(), shown);
+      // Escape fecharia só o calendário do Chromium.
+      await picker.blur();
+      await picker.waitFor({ state: 'detached' });
+      await page.clock.runFor(61_000);
+      assert.equal(await page.getByRole('button', { name: new RegExp(shown.slice(-5)) }).count(), 0, 'fechado o campo, a hora volta a andar');
+
+      await openTab(page, 'Histórico');
+      await visible(page, /^ontem$/i);
+    }));
+
   test('Segurar o dedo numa aba também a abre', () =>
     withSignedInPage('aba-segurada', async ({ page }) => {
       for (const [name, text] of [['Histórico', 'Nenhuma medição ainda'], ['Ajustes', 'Lembretes'], ['Registrar', 'Nova medição']]) {

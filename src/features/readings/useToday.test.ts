@@ -42,3 +42,11 @@ it('ao voltar para o app, muda só se o dia mudou', async () => {
   await act(() => changeAppState('active'));
   expect(result.current).toEqual(new Date(2027, 0, 3));
 });
+
+it('num computador que dormiu sem avisar a página, muda em até um minuto depois de acordar', async () => {
+  const { result } = await renderHook(useToday);
+  // Dormindo, os timers param; ao acordar, retomam de onde estavam.
+  jest.setSystemTime(new Date(2027, 0, 1, 7, 0));
+  await act(() => jest.advanceTimersByTime(60_000));
+  expect(result.current).toEqual(new Date(2027, 0, 1));
+});

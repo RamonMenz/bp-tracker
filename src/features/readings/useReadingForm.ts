@@ -1,6 +1,5 @@
 import * as Haptics from 'expo-haptics';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AppState } from 'react-native';
 
 import { classifyBloodPressure, type BpCategory } from '@/domain/bp-classification';
 import type { Reading } from '@/types/models';
@@ -10,6 +9,7 @@ import { computeBpFieldErrors, isBpPairValid } from './reading-field-errors';
 import { NOTE_MAX_LENGTH, type ReadingChange } from './reading.schema';
 import { createReadingId, watchForReading } from './readings.repo';
 import { useAddReading } from './useAddReading';
+import { useMinuteTick } from './useMinuteTick';
 import { useUpdateReading } from './useUpdateReading';
 
 /**
@@ -40,6 +40,9 @@ export interface UseReadingFormResult {
   setPulse: (value: string) => void;
   setNote: (value: string) => void;
   setMeasuredAt: (value: Date) => void;
+  /** O seletor de data e hora está aberto. Enquanto isso, `measuredAt` não acompanha o relógio. */
+  isPickingTime: boolean;
+  setIsPickingTime: (isPicking: boolean) => void;
   fieldErrors: ReadingFieldErrors;
   /**
    * Categoria do par já digitado, ou null enquanto ele não for classificável. Sempre recalculada,
@@ -155,6 +158,7 @@ export function useReadingForm(initialReading?: EditableReading, draftUid?: stri
   );
   const [shownNow, setShownNow] = useState(() => new Date());
   const measuredAt = chosenAt ?? shownNow;
+  const [isPickingTime, setIsPickingTime] = useState(false);
   /**
    * A medição nova que está nestes campos: o id com que é gravada e em que ponto está. Depois de salva, vale até os
    * campos esvaziarem na tela. Antes disso, outro toque em Salvar ainda leva estes números, e ao terminar esvaziaria
@@ -173,12 +177,8 @@ export function useReadingForm(initialReading?: EditableReading, draftUid?: stri
     if (chosenAt?.getTime() === original.measuredAt.getTime()) setChosenAt(initialReading.measuredAt);
   }
 
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') setShownNow(new Date());
-    });
-    return () => subscription.remove();
-  }, []);
+  // Com o seletor aberto, um valor novo o faria recomeçar.
+  useMinuteTick(() => setShownNow(new Date()), chosenAt === null && !isPickingTime);
 
   useEffect(() => {
     const changed = changedFields({ systolic, diastolic, pulse, note, chosenAt }, original);
@@ -298,6 +298,8 @@ export function useReadingForm(initialReading?: EditableReading, draftUid?: stri
     setPulse,
     setNote,
     setMeasuredAt: setChosenAt,
+    isPickingTime,
+    setIsPickingTime,
     fieldErrors,
     previewCategory,
     canSubmit,
