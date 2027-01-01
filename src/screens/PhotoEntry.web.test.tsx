@@ -289,6 +289,26 @@ describe('Fotografia Web EXPERIMENTAL · câmera e canvas SIMULADOS, visor SINT�
     expect(mockCamera.environment.getUserMedia).not.toHaveBeenCalled();
   });
 
+  it('se a tela demora a ser baixada, avisa que o registro manual continua e abre quando ela chega', async () => {
+    mockExpoExtra.webPhotoEnabled = true;
+    let arrive = () => undefined as void;
+    mockLoadRegistration.mockReturnValueOnce(new Promise<void>((resolve) => { arrive = resolve; }));
+    await render(view());
+    jest.useFakeTimers();
+    try {
+      await fireEvent.press(screen.getByRole('button', { name: ENTRY }));
+      await act(() => jest.advanceTimersByTimeAsync(9_000));
+      expect(screen.queryByText(/ainda está carregando/)).toBeNull();
+      await act(() => jest.advanceTimersByTimeAsync(1_000));
+      expect(screen.getByText(/^O registro por fotografia ainda está carregando\..*registro manual/)).toBeOnTheScreen();
+      await act(async () => { arrive(); });
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(await screen.findByRole('button', { name: 'Abrir câmera' })).toBeOnTheScreen();
+    expect(screen.queryByText(/ainda está carregando/)).toBeNull();
+  });
+
   it('na primeira abertura offline, permite tentar de novo pelo mesmo botão ao voltar a rede', async () => {
     mockExpoExtra.webPhotoEnabled = true;
     mockNetwork.onLine = false;

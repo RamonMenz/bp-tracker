@@ -7,6 +7,7 @@ import { Text } from '@/components/ui/Text';
 import { focusOnWebIfLost } from '@/components/ui/focusOnWeb';
 import { isWebVoiceEnabled, useAssistedWriteContext } from '@/features/assisted-entry/useAssistedWriteContext';
 import { useWebVoiceCapability } from '@/features/assisted-entry/useWebVoiceCapability.web';
+import { useIsSlow } from '@/features/auth/useIsSlow';
 import type { AssistedWriteContext } from '@/features/readings/confirmed-assisted-reading';
 import { WEB_VOICE_MODEL_MESSAGES, type WebVoiceCapability } from '@/services/recognition/web-voice-capability.web';
 
@@ -33,6 +34,7 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
 }) {
   const [RegistrationView, setRegistrationView] = useState<Registration | null>(null);
   const [isLoading, setIsLoading] = useState(false);
+  const isSlow = useIsSlow(isLoading);
   const [hasLoadError, setHasLoadError] = useState(false);
   const active = useRef(false);
   const pending = useRef<Promise<unknown> | null>(null);
@@ -112,6 +114,7 @@ function AvailableVoiceEntry({ onSaved, getCurrentContext }: VoiceEntryProps & {
       {modelState === 'installing' ? <Button label="Cancelar instalação" variant="ghost" onPress={cancel} /> : null}
       {canRecheck ? <Button label="Verificar pacote novamente" variant="ghost" onPress={recheck} /> : null}
     </>}
+    {isSlow ? <Text accessibilityLiveRegion="polite" role="status">O registro por voz ainda está carregando. Sua conexão parece lenta. Se preferir, use o registro manual.</Text> : null}
     {hasLoadError ? <Text accessibilityRole="alert">Não foi possível abrir o registro por voz. Tente novamente ou use o registro manual.</Text> : null}
   </>;
 }

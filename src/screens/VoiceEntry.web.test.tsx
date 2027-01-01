@@ -24,7 +24,7 @@ jest.mock('@/features/readings/readings.repo', () => ({ addReading: jest.fn() })
 // Jest CommonJS não executa import() nativo. O módulo retornado é a tela real.
 jest.mock('./loadVoiceRegistration.web', () => ({
   loadVoiceRegistration: async () => {
-    mockLoadRegistration();
+    await mockLoadRegistration();
     return jest.requireActual('./VoiceRegistration.web');
   },
 }));
@@ -341,6 +341,27 @@ describe('V2 Web · reconhecedor do navegador SIMULADO', () => {
     expect(mockLoadRegistration).toHaveBeenCalledTimes(1);
     expect(instances).toHaveLength(0);
     expect(SimulatedSpeechRecognition.getUserMedia).not.toHaveBeenCalled();
+  });
+
+  it('se a captura demora a ser baixada, avisa que o registro manual continua e abre quando ela chega', async () => {
+    mockExpoExtra.webVoiceEnabled = true;
+    let arrive = () => undefined as void;
+    mockLoadRegistration.mockReturnValueOnce(new Promise<void>((resolve) => { arrive = resolve; }));
+    await render(view());
+    const entry = await screen.findByRole('button', { name: ENTRY });
+    jest.useFakeTimers();
+    try {
+      await fireEvent.press(entry);
+      await act(() => jest.advanceTimersByTimeAsync(9_000));
+      expect(screen.queryByText(/ainda está carregando/)).toBeNull();
+      await act(() => jest.advanceTimersByTimeAsync(1_000));
+      expect(screen.getByText(/^O registro por voz ainda está carregando\..*registro manual/)).toBeOnTheScreen();
+      await act(async () => { arrive(); });
+    } finally {
+      jest.useRealTimers();
+    }
+    expect(await screen.findByRole('button', { name: 'Começar a falar' })).toBeOnTheScreen();
+    expect(screen.queryByText(/ainda está carregando/)).toBeNull();
   });
 
   it('preserva a revisão no blur, confirma uma vez e aguarda ACK para oferecer segunda medição', async () => {

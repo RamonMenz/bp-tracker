@@ -7,15 +7,20 @@ import { Disclaimer } from '@/components/ui/Disclaimer';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
 import { HeartPulseIcon, TriangleAlertIcon } from '@/components/ui/icons';
+import { useIsSlow } from '@/features/auth/useIsSlow';
 import { useSession } from '@/features/auth/useSession';
 import { colors } from '@/theme/colors';
 import { useColorScheme } from '@/theme/useColorScheme';
+
+// O tempo inclui a escolha da conta, que pode demorar sem nada estar errado.
+const SLOW_MESSAGE = 'O login ainda não terminou. Conclua a escolha da conta na janela do Google ou verifique sua conexão.';
 
 export default function SignInScreen() {
   const { signIn } = useSession();
   const scheme = useColorScheme();
   const palette = colors[scheme];
   const [isSigningIn, setIsSigningIn] = useState(false);
+  const isSlow = useIsSlow(isSigningIn);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   async function handleSignIn(): Promise<void> {
@@ -43,7 +48,11 @@ export default function SignInScreen() {
       </View>
 
       <Card className="gap-3">
-        <Button label="Entrar com Google" size="lg" onPress={handleSignIn} loading={isSigningIn} />
+        <Button label="Entrar com Google" size="lg" onPress={() => { void handleSignIn(); }} loading={isSigningIn} />
+
+        {isSlow ? (
+          <Text variant="caption" accessibilityLiveRegion="polite" role="status">{SLOW_MESSAGE}</Text>
+        ) : null}
 
         {errorMessage ? (
           <View className="flex-row items-center gap-2">
