@@ -783,13 +783,28 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
         }
       }), 'medição confirmada pelo servidor');
       const origin = new URL(page.url()).origin;
-      // Um arquivo do export: mesma origem, sem o app. A sessão acaba, e nada mais foi apagado.
-      await page.goto(`${origin}/metadata.json`);
+      // Um arquivo do export: mesma origem, sem o app.
+      const away = `${origin}/metadata.json`;
+
+      // A sessão acabou sem ninguém pedir para sair: a cópia fica, e abrir não mexe no que outra aba possa estar usando.
+      await page.goto(away);
       await page.evaluate(() => new Promise((resolve) => {
         const request = indexedDB.deleteDatabase('firebaseLocalStorageDb');
         request.onsuccess = resolve;
       }));
-      assert.ok(await browserKeeps(page, uid), 'a cópia ficou');
+      await page.goto(origin);
+      await button(page, 'Entrar com Google').waitFor();
+      await page.waitForTimeout(1500);
+      assert.ok(await browserKeeps(page, uid), 'sessão perdida: a cópia fica');
+      await button(page, 'Entrar com Google').click();
+
+      await openTab(page, 'Ajustes');
+      // A limpeza nunca termina, e a página fecha com a sessão já encerrada.
+      await page.evaluate(() => { IDBFactory.prototype.deleteDatabase = () => ({}); });
+      await signOutButton(page).click();
+      await button(page, 'Entrar com Google').waitFor();
+      await page.goto(away);
+      assert.ok(await browserKeeps(page, uid), 'saída interrompida: a cópia ficou');
 
       await page.goto(origin);
       await button(page, 'Entrar com Google').waitFor();

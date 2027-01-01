@@ -8,7 +8,7 @@ import { clearLocalRemindersExcept } from '@/features/reminders/localReminders';
 import { clearExportedCsvFiles } from '@/lib/file';
 import { logError } from '@/lib/logger';
 import { auth } from '@/services/firebase';
-import { clearLocalDatabase, localDatabaseReady, releaseLocalDatabase } from '@/services/firebase/local-database';
+import { announceLocalClearing, clearLocalDatabase, finishInterruptedClearing, localDatabaseReady, releaseLocalDatabase } from '@/services/firebase/local-database';
 
 import { ensureUserProfile } from './ensureUserProfile';
 import { signInWithGoogle } from './signInWithGoogle';
@@ -72,8 +72,8 @@ function useSessionState(): UseSessionResult {
       clearReadingDraftsExcept(nextUser?.uid ?? null);
       if (nextUser === null) {
         if (isOpening) {
-          // A página pode ter fechado antes de a saída terminar de apagar a cópia. O que ainda não foi enviado fica.
-          void clearLocalDatabase().catch(() => {
+          // A página pode ter fechado antes de a saída terminar de apagar a cópia.
+          void finishInterruptedClearing().catch(() => {
             logError('firestore.copy.opening', new Error('Não foi possível apagar a cópia que ficou no navegador.'));
           });
         } else releaseLocalDatabase();
@@ -121,6 +121,7 @@ function useSessionState(): UseSessionResult {
 
   async function signOut(): Promise<void> {
     const uid = auth.currentUser?.uid;
+    announceLocalClearing();
     try {
       await firebaseSignOut(auth);
     } catch (error) {

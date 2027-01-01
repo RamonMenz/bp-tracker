@@ -7,7 +7,7 @@ import { syncLocalReminders } from '@/features/reminders/localReminders';
 import { clearStoredReminderSettings } from '@/features/reminders/reminder-settings.storage';
 import { logError } from '@/lib/logger';
 import { auth } from '@/services/firebase';
-import { clearLocalDatabase } from '@/services/firebase/local-database';
+import { announceLocalClearing, clearLocalDatabase } from '@/services/firebase/local-database';
 
 import { accountDeletionExists, subscribeAccountDeletion } from './auth.repo';
 import { loadAccountDeletionRepository } from './loadAccountDeletionRepository';
@@ -176,6 +176,7 @@ async function performDeletion(uid: string, shouldReauthenticate: boolean): Prom
 
   try {
     assertCurrentSession();
+    announceLocalClearing();
     await deleteUser(user);
   } catch (error) {
     const code = getErrorCode(error);
