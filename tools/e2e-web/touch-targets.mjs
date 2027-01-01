@@ -132,6 +132,15 @@ async function seedReadings(uid) {
 
 const DATE_INPUT = 'input[type^="date"]';
 
+/**
+ * A rolagem do Playwright põe botões diferentes no mesmo ponto da tela baixa. Sem a pausa, dois toques seguidos
+ * contariam como um toque duplo, que o app ignora (useIgnoreStrayTaps).
+ */
+async function tap(target) {
+  await new Promise(resolve => { setTimeout(resolve, 600); });
+  await target.click();
+}
+
 /** Sai do seletor pela perda de foco: Escape fecharia o diálogo inteiro, ou só o calendário do navegador. */
 async function closeDateInput(scope) {
   const input = scope.locator(DATE_INPUT);
@@ -144,10 +153,10 @@ async function measureRecord(page, results) {
   await button(page, 'Entendi, fechar este aviso').waitFor();
   await page.getByLabel('Sistólica', { exact: true }).fill('118');
   await page.getByLabel('Diastólica', { exact: true }).fill('76');
-  await button(page, 'Pulso e observação').click();
+  await tap(button(page, 'Pulso e observação'));
   await page.getByLabel('Pulso', { exact: true }).waitFor();
   await measureAll(page, screen, results);
-  await page.getByRole('button', { name: /^Horário da medição/ }).click();
+  await tap(page.getByRole('button', { name: /^Horário da medição/ }));
   await page.locator(DATE_INPUT).waitFor();
   await measureAll(page, screen, results, DATE_INPUT);
   await closeDateInput(page);
@@ -157,16 +166,16 @@ async function measurePhoto(page, results) {
   const known = new Set([...results.values()].map(({ control }) => control));
   const entry = new Map();
   await fakeCamera(page, { torch: true });
-  await button(page, 'Registrar por fotografia').click();
+  await tap(button(page, 'Registrar por fotografia'));
   await button(page, 'Abrir câmera').waitFor();
   await measureAll(page, 'Fotografia: entrada', entry);
   // O cartão fica dentro do Registrar: só entram os controles que ainda não estavam lá.
   for (const [key, value] of entry) if (!known.has(value.control)) results.set(key, value);
-  await button(page, 'Abrir câmera').click();
+  await tap(button(page, 'Abrir câmera'));
   await button(page, 'Ligar luz de apoio').waitFor();
   const viewer = page.getByRole('dialog');
   await measureAll(page, 'Fotografia: visor', results, INTERACTIVE, viewer);
-  await button(viewer, 'Cancelar').click();
+  await tap(button(viewer, 'Cancelar'));
 }
 
 async function measureHistory(page, results) {
@@ -190,7 +199,7 @@ async function measureHistory(page, results) {
 }
 
 async function measureExportDialog(page, results, screen, opener) {
-  await button(page, opener).click();
+  await tap(button(page, opener));
   const dialog = page.locator('[aria-modal="true"]').filter({ visible: true });
   await dialog.getByRole('radio', { name: 'Personalizado' }).waitFor();
   await page.waitForTimeout(400); // animação de abertura
@@ -219,11 +228,11 @@ async function measureScreens(page, uid) {
   await csv.waitFor({ state: 'detached' });
 
   const pdf = await measureExportDialog(page, results, 'Diálogo PDF', 'Gerar relatório PDF');
-  await pdf.getByRole('radio', { name: 'Últimos 30 dias' }).click();
-  await button(pdf, 'Preparar relatório').click();
+  await tap(pdf.getByRole('radio', { name: 'Últimos 30 dias' }));
+  await tap(button(pdf, 'Preparar relatório'));
   await pdf.getByRole('button', { name: /^Salvar/ }).waitFor();
   await measureAll(page, 'Diálogo PDF: revisão', results, INTERACTIVE, pdf);
-  await button(pdf, 'Cancelar').click();
+  await tap(button(pdf, 'Cancelar'));
   await pdf.waitFor({ state: 'detached' });
 
   await openTab(page, 'Ajustes');
