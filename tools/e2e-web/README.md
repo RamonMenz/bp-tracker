@@ -38,6 +38,7 @@ de alvos de toque a cada PR, com a versão do Playwright fixada no próprio work
 | — | Entrar sem rede diz por que não funcionou |
 | — | Sair com medição não enviada avisa antes; ela sobe quando a mesma conta entra de novo no navegador |
 | — | Sair e excluir a conta apagam a cópia das medições do navegador, também com outra aba aberta, que volta a funcionar no login seguinte; a medição não enviada de outra conta é preservada |
+| — | Sem rede e com tudo enviado, sair não fala em medições não enviadas e apaga a cópia |
 | — | Se a página fechou antes de a saída terminar, abrir o site de novo apaga a cópia que ficou |
 | — | Com zoom de 200%: os diálogos rolam, a segunda medição é salva e o selo não cobre o valor no Histórico |
 | — | O convite da segunda medição não cobre outra aba e, horas depois, não junta a medição nova à antiga |

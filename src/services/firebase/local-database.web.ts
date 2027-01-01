@@ -1,5 +1,6 @@
 import { clearIndexedDbPersistence } from 'firebase/firestore';
 
+import { userDocPath } from '@/lib/firestore-paths';
 import { logError } from '@/lib/logger';
 
 import { app, firestore, renewFirestore } from './firebase.web';
@@ -96,9 +97,21 @@ function forgetLocalClearing(): void {
   }
 }
 
-/** Se esta conta tem algo que o servidor ainda não confirmou. */
+/** Se esta conta tem alguma medição, correção ou exclusão que o servidor ainda não confirmou. */
 export function hasUnsentWritesOf(uid: string): Promise<boolean> {
   return hasUnsentWrites((owner) => owner === uid);
+}
+
+/**
+ * O perfil é regravado a cada abertura, e sem rede fica na fila: perdê-lo não custa nada, e contá-lo faria a saída
+ * avisar de medições que não existem e deixar a cópia no navegador. O que não for reconhecido conta como medição.
+ */
+function isProfileOnly(userId: unknown, mutations: unknown): boolean {
+  return typeof userId === 'string' && Array.isArray(mutations) && mutations.length > 0
+    && mutations.every((mutation: { update?: { name?: unknown } } | null) => {
+      const name = mutation?.update?.name;
+      return typeof name === 'string' && name.endsWith(`/documents/${userDocPath(userId)}`);
+    });
 }
 
 /**
@@ -124,8 +137,8 @@ function hasUnsentWrites(matches: (uid: unknown) => boolean): Promise<boolean> {
         writes.onsuccess = () => {
           const cursor = writes.result;
           if (cursor === null) return finish(false);
-          const { userId } = cursor.value as { userId?: unknown };
-          if (matches(userId)) return finish(true);
+          const { userId, mutations } = cursor.value as { userId?: unknown; mutations?: unknown };
+          if (matches(userId) && !isProfileOnly(userId, mutations)) return finish(true);
           cursor.continue();
         };
         writes.onerror = () => { database.close(); reject(new Error('local-database-unreadable')); };

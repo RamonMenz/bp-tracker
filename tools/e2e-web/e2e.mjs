@@ -840,6 +840,23 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await page.getByRole('button', { name: /^126 por 81/ }).waitFor();
     }));
 
+  test('Sem rede e com tudo enviado, sair não fala em medições não enviadas e apaga a cópia', () =>
+    withSignedInPage('sair-sem-rede', async ({ context, page, uid }) => {
+      await saveReading(page, 126, 81);
+      await visible(page, 'Medição sincronizada');
+      // Ao abrir, o app regrava o perfil, e sem o servidor isso fica na fila.
+      await context.route(/^http:\/\/127\.0\.0\.1:(8080|9099)\//, (route) => route.abort('internetdisconnected'));
+      await page.reload();
+      await openTab(page, 'Histórico');
+      await page.getByRole('button', { name: /^126 por 81/ }).waitFor();
+      await openTab(page, 'Ajustes');
+      await signOutButton(page).click();
+      const isWarned = button(page, 'Sair mesmo assim');
+      await isWarned.or(button(page, 'Entrar com Google')).first().waitFor();
+      assert.equal(await isWarned.count(), 0, 'nada a avisar');
+      await waitUntil(async () => !(await browserKeeps(page, uid)), 'cópia apagada do navegador');
+    }));
+
   test('Sair não apaga do navegador a medição não enviada de outra conta', () =>
     withSignedInPage('deixou-pendente', async ({ context, page, uid, account }) => {
       await context.setOffline(true);
