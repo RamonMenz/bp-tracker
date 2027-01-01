@@ -14,7 +14,9 @@ import { Card } from '@/components/ui/Card';
 import { Disclaimer } from '@/components/ui/Disclaimer';
 import { Screen } from '@/components/ui/Screen';
 import { Text } from '@/components/ui/Text';
+import { focusOnWebIfLost } from '@/components/ui/focusOnWeb';
 import { useFocusAfterDialog } from '@/components/ui/useFocusAfterDialog';
+import { useFocusOnArrival } from '@/components/ui/useFocusOnArrival';
 import { focusTarget } from '@/components/ui/web-semantics';
 import type { SessionReading } from '@/domain/session-average';
 import { useSession } from '@/features/auth/useSession';
@@ -110,6 +112,7 @@ export default function RecordScreen() {
   // gap-4 = tokens.spacing.lg, o mesmo espaçamento que o Screen já aplicava entre estes filhos.
   const isSecondMeasurementOpen = flow.state !== 'idle';
   const titleRef = useFocusAfterDialog(isSecondMeasurementOpen);
+  useFocusOnArrival(titleRef, isFocused);
 
   return (
     <Screen>
@@ -135,7 +138,7 @@ export default function RecordScreen() {
         {/* Um cartão por vez acima do formulário: o aviso volta depois da resposta ao convite. */}
         {showDisclaimer && reminderOffer === null ? (
           <Card>
-            <Disclaimer onDismiss={handleDismissDisclaimer} />
+            <Disclaimer onDismiss={() => { handleDismissDisclaimer(); focusOnWebIfLost(titleRef); }} />
           </Card>
         ) : null}
 

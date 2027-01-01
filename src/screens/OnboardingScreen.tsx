@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Disclaimer } from '@/components/ui/Disclaimer';
 import { Screen } from '@/components/ui/Screen';
+import { ScreenTitle } from '@/components/ui/ScreenTitle';
 import { Text } from '@/components/ui/Text';
 import {
   ActivityIcon,
@@ -266,7 +267,7 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
       {step === 1 ? (
         <View style={{ gap: tokens.spacing.lg }}>
           <View style={{ gap: tokens.spacing.sm }}>
-            <Text variant="title">Boas-vindas ao Aferi</Text>
+            <ScreenTitle>Boas-vindas ao Aferi</ScreenTitle>
             <Text variant="body" color={palette.muted}>
               Registre sua pressão em poucos segundos, sem esquecer — 3 vezes ao dia.
             </Text>
@@ -283,7 +284,7 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
       {step === 2 ? (
         <View style={{ gap: tokens.spacing.lg }}>
           <View style={{ gap: tokens.spacing.sm }}>
-            <Text variant="title">Como medir do jeito certo</Text>
+            <ScreenTitle>Como medir do jeito certo</ScreenTitle>
             <Text variant="body" color={palette.muted}>
               Medir sempre do mesmo jeito deixa seus registros comparáveis entre si.
             </Text>
@@ -300,7 +301,7 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
       {step === 3 ? (
         <View style={{ gap: tokens.spacing.lg }}>
           <View style={{ gap: tokens.spacing.sm }}>
-            <Text variant="title">O que significa cada categoria</Text>
+            <ScreenTitle>O que significa cada categoria</ScreenTitle>
             {/* O MESMO componente (e portanto o mesmo texto) que a Home e Ajustes já mostram — o
                 app não pode ter duas redações diferentes de "registra, não diagnostica". */}
             <Disclaimer />
@@ -323,7 +324,7 @@ export function OnboardingScreen({ onFinish }: OnboardingScreenProps) {
           passo final — e um deles com número fixo já ficou para trás ao inserir um passo novo. */}
       {step === TOTAL_STEPS ? (
         <View style={{ gap: tokens.spacing.sm }}>
-          <Text variant="title">Pronto para começar</Text>
+          <ScreenTitle>Pronto para começar</ScreenTitle>
           <Text variant="body" color={palette.muted}>
             Sua próxima medição já pode ser registrada na tela inicial.
           </Text>

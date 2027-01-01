@@ -9,7 +9,7 @@ import { createServer } from 'node:http';
 import { after, before, describe, test } from 'node:test';
 
 import {
-  admin, BROWSER, button, deleteAuthAccount, fakeCamera, findUid, FIRESTORE, getDocument, listDocuments, openTab, registerForms, serveApp, startApp, stopApp,
+  admin, BROWSER, button, deleteAuthAccount, fakeCamera, fakeVoice, findUid, FIRESTORE, getDocument, listDocuments, openTab, registerForms, serveApp, startApp, stopApp,
   visible, waitUntil, withEmptyContext, withSignedInPage,
 } from './harness.mjs';
 
@@ -1194,6 +1194,65 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await waitUntil(async () => (await button(page, 'Cancelar').boundingBox()).y > before, 'pop-up de volta ao centro');
     }, { viewport: { width: 390, height: 844 } }));
 
+  test('Só com o teclado, o foco nunca se perde: chegada, correção, exclusão, relatórios e saída', () =>
+    withSignedInPage('foco', async ({ page, uid }) => {
+      const pressOn = async (name, role = 'button') => {
+        const target = page.getByRole(role, { name, exact: true }).filter({ visible: true }).last();
+        // `trial` espera o botão aceitar o toque, sem tocar.
+        await target.click({ trial: true });
+        await target.focus();
+        await page.keyboard.press('Enter');
+      };
+      await waitForFocus(page, 'Registrar medição');
+      await pressOn('Entendi, fechar este aviso');
+      await waitForFocus(page, 'Registrar medição');
+      await saveReading(page, 118, 76);
+      await saveReading(page, 131, 84);
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 2, 'medições no servidor');
+      await openTab(page, 'Histórico');
+
+      // Cancelar ou salvar devolve à linha aberta: a lista pode ser longa.
+      const row = page.getByRole('button', { name: /^118 por 76/ }).filter({ visible: true });
+      const isOnRow = (name) => waitUntil(() => page.evaluate((start) => (document.activeElement.getAttribute('aria-label') ?? '').startsWith(start), name), `foco na linha ${name}`);
+      await row.focus();
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Editar medição');
+      await pressOn('Cancelar');
+      await isOnRow('118 por 76');
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Editar medição');
+      await page.getByLabel('Sistólica', { exact: true }).last().fill('119');
+      await pressOn('Salvar alterações');
+      await isOnRow('119 por 76');
+
+      await pressOn('Exportar CSV');
+      await Promise.all([page.waitForEvent('download'), pressOn('Exportar')]);
+      await waitForFocus(page, 'Exportar CSV');
+      await pressOn('Gerar relatório PDF');
+      await pressOn('Preparar relatório');
+      await waitForFocus(page, 'Revisar relatório');
+      await pressOn('Alterar período');
+      await waitForFocus(page, 'Período do relatório');
+      await page.keyboard.press('Escape');
+      await waitForFocus(page, 'Gerar relatório PDF');
+
+      await page.getByRole('button', { name: /^Excluir medição de/ }).first().focus();
+      await page.keyboard.press('Enter');
+      await pressOn('Excluir');
+      await waitUntil(async () => (await rows(page).count()) === 1, 'uma medição na lista');
+      await waitForFocus(page, 'Histórico');
+
+      await openTab(page, 'Ajustes');
+      await page.getByRole('radio', { name: 'Escuro', exact: true }).focus();
+      await page.keyboard.press('Space');
+      await page.getByRole('radio', { name: 'Escuro', exact: true, checked: true }).waitFor();
+      await pressOn('Sair');
+      await waitForFocus(page, 'Aferi');
+      // Quem já autorizou e já viu as boas-vindas cai direto em Registrar.
+      await pressOn('Entrar com Google');
+      await waitForFocus(page, 'Registrar medição');
+    }));
+
   test('Um toque duplo não pula a confirmação de excluir: nem da conta, nem da medição', () =>
     withSignedInPage('toque-duplo', async ({ page, uid }) => {
       await saveReading(page, 118, 76);
@@ -1231,6 +1290,35 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       assert.equal((await listDocuments(`users/${uid}/readings`)).length, 1, 'a medição continua');
       await button(page, 'Excluir').click();
       await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 0, 'excluir de propósito funciona');
+    }));
+
+  test('Conta nova, só com o teclado: Espaço marca a autorização e as boas-vindas vão do começo ao fim', () =>
+    withEmptyContext(async (context) => {
+      await context.addInitScript(() => { globalThis.__aferiE2EAccount = { sub: 'e2e-chegada', email: 'chegada@example.com', name: 'Conta chegada' }; });
+      await context.addInitScript(fakeVoice);
+      const page = await context.newPage();
+      await page.goto('http://127.0.0.1:8097/');
+      // Sem consultar a página até lá: para o navegador, a consulta do Playwright conta como um toque.
+      await new Promise((resolve) => { setTimeout(resolve, 3000); });
+      assert.equal(await page.evaluate(() => document.activeElement === document.body), true, 'abrir a página não mexe no foco');
+      await button(page, 'Entrar com Google').waitFor();
+      await pressByKeyboard(page, 'Entrar com Google');
+      await waitForFocus(page, 'Sua autorização para guardar suas medições');
+      const box = page.getByRole('checkbox');
+      await box.focus();
+      await page.keyboard.press('Space');
+      assert.equal(await box.getAttribute('aria-checked'), 'true');
+      await page.keyboard.press('Space');
+      assert.equal(await box.getAttribute('aria-checked'), 'false');
+      await page.keyboard.press('Space');
+      await pressByKeyboard(page, 'Continuar');
+      await waitForFocus(page, 'Boas-vindas ao Aferi');
+      await pressByKeyboard(page, 'Próximo');
+      await page.keyboard.press('Enter');
+      await page.keyboard.press('Enter');
+      await waitForFocus(page, 'Pronto para começar');
+      await pressByKeyboard(page, 'Começar a registrar');
+      await waitForFocus(page, 'Registrar medição');
     }));
 
   test('Por voz, só com o teclado, o foco acompanha cada etapa até a medição ser salva', () =>

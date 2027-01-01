@@ -49,6 +49,7 @@ de alvos de toque a cada PR, com a versão do Playwright fixada no próprio work
 | — | O mesmo ao corrigir uma medição e na segunda medição, cuja média vai para a mesma medição; Cancelar descarta |
 | — | Rolar a página no meio da digitação não tira o cursor do campo |
 | — | Por voz (simulada) e pela fotografia, só com o teclado, o foco acompanha cada etapa, e Esc fecha a câmera |
+| — | Só com o teclado, o foco nunca se perde: chegada, correção, exclusão, relatórios e saída; numa conta nova, Espaço marca a autorização |
 | — | Um toque duplo não pula a confirmação de excluir a conta nem a medição |
 | — | Leitor de tela: títulos, estados e nomes na árvore de acessibilidade; a exclusão diz qual medição será apagada |
 | — | Endereço que não existe: página em português, com saída para o início |
