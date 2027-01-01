@@ -1292,6 +1292,40 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 0, 'excluir de propósito funciona');
     }));
 
+  test('O segundo toque de um toque duplo não aciona o que apareceu no mesmo lugar', () =>
+    withSignedInPage('segundo-toque', async ({ page }) => {
+      const tapTwice = async (name) => {
+        const target = button(page, name).filter({ visible: true }).last();
+        await target.click({ trial: true });
+        const box = await target.boundingBox();
+        const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+        await page.mouse.click(x, y);
+        await page.waitForTimeout(200);
+        await page.mouse.click(x, y);
+        // Mais que a animação da janela: dá tempo de o engano aparecer.
+        await page.waitForTimeout(800);
+      };
+      const dialogs = page.getByRole('dialog').filter({ visible: true });
+      await saveReading(page, 118, 76);
+      await openTab(page, 'Histórico');
+      for (const name of ['Exportar CSV', 'Gerar relatório PDF']) {
+        await tapTwice(name);
+        assert.equal(await dialogs.count(), 1, `"${name}" fica aberto`);
+        await button(page, 'Cancelar').click();
+        await dialogs.waitFor({ state: 'hidden' });
+      }
+      await page.getByRole('button', { name: /^118 por 76/ }).filter({ visible: true }).click();
+      await tapTwice('Cancelar');
+      await visible(page, 'Exportar CSV');
+      assert.equal(await dialogs.count(), 0, 'sair da correção não abre outra janela');
+
+      // No mesmo botão, cada toque vale.
+      await openTab(page, 'Ajustes');
+      await page.getByRole('button', { name: /^Como usar o app/ }).click();
+      await tapTwice('Próximo');
+      await visible(page, 'O que significa cada categoria');
+    }, { viewport: { width: 412, height: 915 } }));
+
   test('Conta nova, só com o teclado: Espaço marca a autorização e as boas-vindas vão do começo ao fim', () =>
     withEmptyContext(async (context) => {
       await context.addInitScript(() => { globalThis.__aferiE2EAccount = { sub: 'e2e-chegada', email: 'chegada@example.com', name: 'Conta chegada' }; });

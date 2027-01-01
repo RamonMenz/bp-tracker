@@ -6,6 +6,7 @@ import { ActivityIndicator, View } from 'react-native';
 
 import { AppStatusBar } from '@/components/ui/AppStatusBar';
 import { GestureRoot } from '@/components/ui/GestureRoot';
+import { useIgnoreStrayTaps } from '@/components/ui/useIgnoreStrayTaps';
 import { usePageTitle } from '@/components/ui/usePageTitle';
 import { useSpaceOnChoices } from '@/components/ui/useSpaceOnChoices';
 import { AccountDeletionProvider } from '@/features/auth/AccountDeletionProvider';
@@ -61,6 +62,7 @@ export default function RootLayout() {
   const scheme = useColorScheme();
   useEffect(registerAppShell, []);
   useSpaceOnChoices();
+  useIgnoreStrayTaps();
 
   return (
     <GestureRoot style={{ flex: 1 }}>
