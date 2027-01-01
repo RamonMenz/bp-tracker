@@ -1194,6 +1194,45 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await waitUntil(async () => (await button(page, 'Cancelar').boundingBox()).y > before, 'pop-up de volta ao centro');
     }, { viewport: { width: 390, height: 844 } }));
 
+  test('Um toque duplo não pula a confirmação de excluir: nem da conta, nem da medição', () =>
+    withSignedInPage('toque-duplo', async ({ page, uid }) => {
+      await saveReading(page, 118, 76);
+      await openTab(page, 'Ajustes');
+      for (const pressTwice of [
+        async () => {
+          const box = await button(page, 'Continuar').boundingBox();
+          const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+          await page.mouse.click(x, y);
+          await page.waitForTimeout(250);
+          await page.mouse.click(x, y);
+        },
+        async () => {
+          await button(page, 'Continuar').focus();
+          await page.keyboard.press('Enter');
+          await page.keyboard.press('Enter');
+        },
+      ]) {
+        await button(page, 'Excluir minha conta').click();
+        // `trial` espera o botão aceitar o toque, sem tocar.
+        await button(page, 'Continuar').click({ trial: true });
+        await pressTwice();
+        await page.waitForTimeout(1000);
+        assert.equal(await page.getByText(/^(Excluindo conta|Conta excluída)$/).count(), 0);
+        assert.ok(await getDocument(`users/${uid}`), 'a conta continua');
+        if (await button(page, 'Cancelar').count() > 0) await button(page, 'Cancelar').click();
+        await button(page, 'Cancelar').waitFor({ state: 'hidden' });
+      }
+
+      // O diálogo abre por cima da lixeira: o segundo toque cai onde "Excluir" estiver.
+      await openTab(page, 'Histórico');
+      await page.getByRole('button', { name: /^Excluir medição de/ }).click();
+      await button(page, 'Excluir').click({ force: true });
+      await page.waitForTimeout(1000);
+      assert.equal((await listDocuments(`users/${uid}/readings`)).length, 1, 'a medição continua');
+      await button(page, 'Excluir').click();
+      await waitUntil(async () => (await listDocuments(`users/${uid}/readings`)).length === 0, 'excluir de propósito funciona');
+    }));
+
   test('Por voz, só com o teclado, o foco acompanha cada etapa até a medição ser salva', () =>
     withSignedInPage('voz-teclado', async ({ page, uid }) => {
       await button(page, 'Registrar por voz').focus();

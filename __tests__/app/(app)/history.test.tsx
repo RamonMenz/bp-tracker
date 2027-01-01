@@ -15,6 +15,8 @@ import HistoryScreen from '../../../app/(app)/history';
 const deleteReadingMock = jest.fn<Promise<boolean>, [string]>();
 const mockPush = jest.fn();
 
+// A espera contra o toque duplo é testada em ConfirmDialog.test.tsx.
+jest.mock('@/components/ui/useIsSettled', () => ({ useIsSettled: () => true }));
 jest.mock('@/features/auth/useSession', () => ({ useSession: () => ({ sessionEpoch: null }) }));
 
 let mockIsFocused = true;
