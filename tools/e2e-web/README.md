@@ -54,6 +54,7 @@ de alvos de toque a cada PR, com a versão do Playwright fixada no próprio work
 | — | O segundo toque de um toque duplo não aciona o que apareceu no mesmo lugar |
 | — | Ao abrir o Histórico, a lista não pula quando o gráfico aparece |
 | — | Segurar o dedo numa aba também a abre |
+| — | O aviso de falta de internet não tira a lista do lugar, nem ao chegar nem ao sair |
 | — | Num computador que dormiu com o site aberto, o dia e a hora se acertam sozinhos |
 | — | Leitor de tela: títulos, estados e nomes na árvore de acessibilidade; a exclusão diz qual medição será apagada |
 | — | Endereço que não existe: página em português, com saída para o início |

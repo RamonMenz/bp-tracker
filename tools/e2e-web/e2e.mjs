@@ -219,7 +219,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       const lines = readFileSync(await download.path(), 'utf8').split('\r\n').slice(2);
       assert.equal(lines.length, 2, 'as duas medições no arquivo');
       assert.match(lines[0], /;124;79;.*;pendente$/);
-      await visible(page, /A lista mostra só as medições guardadas neste aparelho/);
+      await visible(page, /A lista mostra só o que está neste aparelho/);
 
       await context.setOffline(false);
       await waitUntil(async () => (await listDocuments(readings)).length === 2, 'sincronização da medição offline');
@@ -1415,6 +1415,28 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
 
       await openTab(page, 'Histórico');
       await visible(page, /^ontem$/i);
+    }));
+
+  test('O aviso de falta de internet não tira a lista do lugar, nem ao chegar nem ao sair', () =>
+    withSignedInPage('aviso-parado', async ({ context, page }) => {
+      await saveReading(page, 118, 76);
+      await context.route(/127\.0\.0\.1:8080/, route => route.abort('internetdisconnected'));
+      await page.reload();
+      await openTab(page, 'Histórico');
+      const placeOf = async locator => Math.round((await locator.boundingBox()).y);
+      const places = async () => [await placeOf(button(page, 'Exportar CSV')), await placeOf(rows(page).first())];
+      const notice = page.getByText(/A lista mostra só o que está neste aparelho/);
+      await rows(page).first().waitFor();
+      // O gráfico reserva o próprio lugar, mas chega depois.
+      await page.waitForTimeout(1000);
+      assert.equal(await notice.count(), 0);
+      const before = await places();
+
+      await notice.waitFor();
+      assert.deepEqual(await places(), before, 'o aviso chegou');
+      await context.unroute(/127\.0\.0\.1:8080/);
+      await notice.waitFor({ state: 'detached', timeout: 30_000 });
+      assert.deepEqual(await places(), before, 'o aviso saiu');
     }));
 
   test('Segurar o dedo numa aba também a abre', () =>
