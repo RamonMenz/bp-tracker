@@ -1,8 +1,8 @@
 # Aferi e med-tracker: comparação, ecossistema e próximos passos — 02/01/2027
 
-Partes B a E da análise. Os achados de cada app estão no próprio repositório: [Aferi](./analise-2027-01-02.md) e [med-tracker](https://github.com/RamonMenz/med-tracker/blob/staging/docs/analise-2027-01-02.md). "Sessões" são sessões do Claude Code; as estimativas são minhas e têm margem larga.
+Partes B a E da análise. Os achados de cada app estão no próprio repositório: [Aferi](./analise-2027-01-02.md) e [med-tracker](https://github.com/RamonMenz/med-tracker/blob/staging/docs/analise-2027-01-02.md). "Sessões" são sessões do Claude Code; as estimativas são minhas e têm margem larga. Este documento foi revisto no mesmo dia, com as respostas do autor: veja [Revisão](#revisão-de-02012027), no fim.
 
-**Resumo.** Manter dois apps, dois repositórios e projetos Firebase separados. Levar as correções de um para o outro à mão, com uma lista de portes. Juntar medições e doses num relatório feito no aparelho, sem nuvem comum. Código compartilhado só depois do TCC, e só se a cópia começar a doer.
+**Resumo.** Manter dois apps, dois repositórios e projetos Firebase separados. Levar as correções de um para o outro à mão, com uma lista de portes. Para ver medições e doses juntas, exportar os dois arquivos e pôr lado a lado. Código compartilhado só depois do TCC, e só se a cópia começar a doer.
 
 ---
 
@@ -10,7 +10,7 @@ Partes B a E da análise. Os achados de cada app estão no próprio repositório
 
 ### B.1 Quanto é igual de verdade
 
-Medi linha a linha, sem comentários nem importações: o med-tracker tem 10.552 linhas de código, e **712 delas (7%)** são iguais às do arquivo mais parecido do Aferi, que tem 23.594. Parte dessas é coincidência de estrutura.
+Medi linha a linha, sem comentários nem importações: o med-tracker tem 10.552 linhas de código, e **712 delas (7%)** são iguais às do arquivo mais parecido do Aferi, que tem 23.594. Parte dessas é coincidência de estrutura. O número depende do método: a revisão contou outro recorte, sem testes nem linhas triviais, e achou 16%. A conclusão é a mesma.
 
 | Área | Parecença (parte do arquivo do med-tracker que é igual) | O que fazer |
 |---|---|---|
@@ -25,42 +25,45 @@ Medi linha a linha, sem comentários nem importações: o med-tracker tem 10.552
 
 **Conclusão:** um pacote hoje economizaria poucas centenas de linhas. O que se perde com a cópia é outra coisa: **correção feita num app não chega ao outro**.
 
-### B.2 Divergências sem motivo registrado
+### B.2 Divergências
 
-| Tema | Aferi | med-tracker | Sugestão |
+A maioria tem motivo registrado. Duas não têm um do autor: o adiamento de 30 min, no Aferi, e a agenda depois de reiniciar.
+
+| Tema | Aferi | med-tracker | Situação |
 |---|---|---|---|
-| Adiar o lembrete | 30 min (D-099) | 15 min (DEC-14, "escopo pequeno") | Decidir. Podem ser diferentes, mas com motivo escrito |
-| Importância do canal de avisos | Padrão | Alta | Manter: o remédio tem mais urgência que a medição. Falta registrar |
-| Agenda depois de reiniciar ou atualizar | Deixa com a biblioteca; o módulo próprio só trata a troca de fuso | Módulo próprio refaz tudo | Testar no Aferi antes de mudar |
-| Ambientes | Um projeto Firebase | Dois, com pacote `.teste` | Aferi adotar antes do estudo |
-| APK | EAS, com cota mensal | GitHub Actions, sem cota | Manter até o TCC; depois, avaliar o modelo do med-tracker |
+| Adiar o lembrete | 30 min (D-099, escolha do assistente) | 15 min (DEC-14) | Sugestão: manter, porque o remédio costuma ter menos folga. Falta o autor confirmar |
+| Importância do canal de avisos | Padrão | Alta (DEC-74, que cita o Aferi) | Manter |
+| Agenda depois de reiniciar ou atualizar | Deixa com a biblioteca; o módulo próprio só trata a troca de fuso | Módulo próprio refaz tudo | O Aferi já testa isso no emulador desde 27/12 (`tools/e2e-android/e2e.mjs`). Não mudar |
+| Ambientes | Um projeto Firebase | Dois, com pacote `.teste` (DEC-08, DEC-85) | Aferi vai adotar; em preparo |
+| APK | EAS, com cota mensal | GitHub Actions, sem cota (DEC-82) | O APK de teste do Aferi passa para o GitHub; o de uso diário segue na EAS |
 | Dados do Google no banco | Nome, e-mail e foto | Nenhum (DEC-22) | Aferi guardar menos, numa mudança de rules planejada |
-| Tamanho do rótulo das abas | 12 px | 16 px (DEC-63) | Aferi adotar |
-| Node no CI, versões do React Native e do Reanimated | Mais antigas | Em dia | Alinhar |
+| Tamanho do rótulo das abas | 16 px, desde a PR #266 | 16 px (DEC-63) | Resolvido |
+| Node no CI | 22, desde a PR #265 | 22 | Resolvido. As Functions do Aferi seguem no 20 de propósito |
+| React Native e Reanimated | Mais antigos | Em dia | Alinhar, sem `--fix` |
 
 O formato do registro também difere (ledger num, SDD no outro). Essa diferença tem motivo, o TCC, e deve ficar.
 
 ### B.3 O que o Aferi deveria adotar
 
 1. Confirmar a identidade **antes** de apagar os dados na exclusão de conta.
-2. Rótulos das abas com 16 px, em barra que cresce com a letra.
-3. Regra contra a cópia de celular para celular e conferência das permissões do APK.
-4. Regras de arquitetura verificadas pelo ESLint.
-5. CI com Node 22, ações atuais, limite de tempo em todo job e sem credencial guardada no checkout.
+2. ~~Rótulos das abas com 16 px, em barra que cresce com a letra.~~ Feito (#266).
+3. ~~Regra contra a cópia de celular para celular~~ (feito, #264) e conferência das permissões do APK.
+4. Regras de arquitetura verificadas pelo ESLint. No med-tracker, elas cobrem `app/` e `src/domain/`.
+5. ~~CI com Node 22, ações atuais, limite de tempo em todo job e sem credencial guardada no checkout.~~ Feito (#265). Falta rodar o CI também em push na `staging`.
 6. Service worker que guarda a versão anterior até a próxima troca.
-7. Projeto Firebase e pacote de teste separados.
+7. Projeto Firebase e pacote de teste separados. Em preparo.
 8. CSV que protege textos parecidos com data, e SDK do Firebase silenciado.
 
 ### B.4 O que o med-tracker deveria adotar
 
-1. A correção do Safari 26.4 e a alternativa para armazenamento bloqueado ou cheio.
-2. Tela de erro em português.
-3. Cabeçalhos de segurança na Vercel.
+1. ~~A correção do Safari 26.4 e a alternativa para armazenamento bloqueado ou cheio.~~ Feito (#51). O armazenamento **quase** cheio falha nos dois apps.
+2. ~~Tela de erro em português.~~ Feito (#52).
+3. ~~Cabeçalhos de segurança na Vercel.~~ Feito (#51).
 4. Testes da Web no WebKit.
 5. Os dois cortes de peso (Zod e `re2js`): 12% a menos na abertura, medido.
-6. Título por tela, página inicial própria, ícone e manifesto.
+6. Título por tela, página inicial própria e manifesto. O ícone entrou na #54.
 7. Medição dos alvos de toque em todas as telas e as correções de foco e teclado, depois de testar cada uma.
-8. Um `CLAUDE.md`.
+8. ~~Um `CLAUDE.md`.~~ Feito (#50).
 
 ---
 
@@ -79,7 +82,7 @@ Elas se combinam. Dá para ter dois apps com dados separados num monorepo, por e
 |---|---|---|---|
 | Estrutura | Como está | Como está, com um dono para as rules | Um repositório, um app, módulos de pressão e de remédios |
 | Login | A mesma conta Google entra nos dois, mas cada projeto dá um `uid` diferente | Um `uid` só | Um login |
-| Dados | Isolados. Cota grátis para cada um | Coleções no mesmo banco. Só um banco por projeto tem cota grátis, e os dois a dividem | Um banco, uma cota |
+| Dados | Isolados. Cota grátis para cada um | Coleções no mesmo banco. Só um banco por projeto tem cota grátis, e os dois a dividem; bancos a mais exigem faturamento | Um banco, uma cota |
 | Rules | Cada app publica as suas | Um arquivo para os dois: publicar por um repositório apaga as do outro. Hoje são **incompatíveis**: `users/{uid}` tem campos obrigatórios diferentes em cada app | Reescrever as de um dos dois |
 | CI e publicação | Como está | Testes de rules dos dois a cada mudança | Um CI, maior; um defeito em remédios segura a pressão |
 | Custo de migração | 0 | 5 a 8 sessões, mais a migração dos seus dados | 15 ou mais |
@@ -98,51 +101,64 @@ Elas se combinam. Dá para ter dois apps com dados separados num monorepo, por e
 | EAS e Vercel | Nada muda | A EAS roda na pasta de cada app, com o `eas.json` dele. Na Vercel, dois projetos apontam para o mesmo repositório | O GitHub Packages pede token **até para pacote público**: um segredo a mais na Vercel, na EAS, no CI e em cada sessão. Instalar por tag do Git evita o token |
 | CI | Dois, independentes | Uma mudança no pacote testa os dois apps | Publicar, atualizar nos dois e testar |
 | Custo de migração | 0, e cerca de 1 sessão por rodada de portes | 4 a 6 sessões | 3 a 5, mais a manutenção das versões |
-| Riscos | Esquecer um porte | Os caminhos citados no ledger mudam, e a numeração dos PRs fica no repositório antigo | Muito processo para um autor e dois apps |
+| Riscos | Esquecer um porte | Os caminhos citados no ledger mudam, e a numeração dos PRs fica no repositório antigo. O `metro.config.js` do Aferi tem regras próprias, ligadas à pasta. O React Native teria de ser igual nos dois | Muito processo para um autor e dois apps |
 | Efeito no TCC | Nenhum | Ruim antes da defesa: quebra a trilha de evidências | Pequeno, se o Aferi ficar fora |
 
 **Turborepo:** só acrescenta cache e ordem de tarefas. Com dois apps e um autor, os workspaces do npm bastam.
 
 ### C.4 Medições e doses no mesmo período, sem inferência
 
-**O que é:** um relatório que mostra, para o mesmo período, as medições numa seção e as doses em outra, ambas por dia e hora.
+**Decisão do autor:** por enquanto, a necessidade é só dele. O caminho é **exportar os dois arquivos e mostrá-los lado a lado**. Não custa código nem consentimento novo, e nenhum app interpreta nada. O relatório conjunto sai do plano.
 
-**O que não faz:** não calcula pressão "com" e "sem" remédio, não marca doses sobre o gráfico da pressão, não aponta coincidência, não comenta. Pôr as duas coisas no mesmo gráfico já sugere causa. Diz apenas que são registros feitos pela pessoa, para ela mostrar a quem a acompanha.
+**Se um dia voltar, o que já se sabe:**
 
-**Como:** no aparelho, a partir de arquivo.
-
-1. O Aferi **já exporta** um CSV com data, hora, valores e origem. O protótipo lê esse arquivo no med-tracker e não muda nada no Aferi.
-2. A pessoa escolhe o arquivo, vê o período e gera o relatório. Nada sobe para a nuvem, e o conteúdo do arquivo não é guardado.
-3. Se for útil, os dois passam a exportar um formato comum e versionado, com identificação do app, versão, fuso e registros, e um teste que confere o formato nos dois lados.
-
-**Consentimento:** é uma finalidade nova. Precisa de um aviso próprio antes de abrir o arquivo e de uma linha na política do app que o lê.
-
-**Troca automática entre os apps, sem arquivo:** exigiria assinar os dois com a mesma chave ou declarar a chave de um no outro, o que o Android 12 passou a permitir. Não testei. Só vale se o arquivo incomodar.
+- O CSV do Aferi tem data, hora, sistólica, diastólica, pulso, `categoria`, `observacao`, medições da sessão e data de envio. Não tem origem nem fuso.
+- `categoria` é classificação clínica ("Elevada", "Crise"), e `observacao` é texto livre. O leitor teria de descartar as duas.
+- O relatório mostraria medições e doses em seções separadas. Não calcularia pressão "com" e "sem" remédio, não marcaria doses sobre o gráfico e não comentaria: pôr as duas coisas no mesmo gráfico já sugere causa.
+- É uma finalidade nova. No med-tracker, pede spec própria (constituição §9.1), aviso antes de abrir o arquivo e versão nova da política, que pede a autorização de novo a todos.
+- Troca automática entre os apps, sem arquivo, exigiria assinar os dois com a mesma chave ou declarar a chave de um no outro. Não testei.
 
 ### C.5 Dois apps avisando no mesmo celular
 
-- **Limite do Android:** os 500 alarmes são por app. Não há disputa.
+- **Limite do Android:** os alarmes de um app não gastam a cota do outro. O med-tracker provou o limite de 500 no emulador (T-106); não achei fonte oficial do número.
+- **Duas permissões, uma por app:** no Android 14 ou mais novo, o [alarme exato vem negado](https://developer.android.com/about/versions/14/changes/schedule-exact-alarms) em instalações novas. Quem usa os dois precisa liberar nos dois.
 - **O conflito real:** dois avisos no mesmo minuto, por exemplo às 08:00. Um app não enxerga a agenda do outro.
-- **Regra proposta:** nenhum app adia, cancela ou silencia o aviso do outro. O do remédio toca com importância alta; o da medição, com a padrão. Cada um tem nome e ícone próprios na barra.
+- **Regra proposta:** nenhum app adia, cancela ou silencia o aviso do outro. O do remédio toca com importância alta; o da medição, com a padrão. Cada um tem nome próprio na barra; ícone próprio, só o med-tracker (linha 29 da [análise do Aferi](./analise-2027-01-02.md)).
 - **O que dá para fazer agora:** uma frase em Ajustes dizendo que os horários podem ser mudados para não tocarem juntos.
 - **O que não fazer:** sugerir se é melhor medir antes ou depois do remédio. Isso é orientação médica.
 
-### C.6 Play Store: um ponto que os documentos não trazem
+### C.6 Publicar: duas exigências diferentes
 
-- A página de requisitos do Google Play diz que certos apps de saúde devem ser publicados por conta de **organização**, com número D-U-N-S, e cita apps médicos e de pesquisa com pessoas. **Não ficou claro** se um registro de pressão ou um lembrete de remédio se enquadra.
-- Os documentos dos dois projetos só contam com conta pessoal, US$ 25 e 12 testadores por 14 dias.
-- "Gestão de medicamentos" aparece como categoria na declaração de apps de saúde, que é obrigatória.
-- A loja pede exclusão de conta dentro do app **e** por um endereço na Web.
-- Li isso em resumos de busca: a rede desta sessão não abre o site de ajuda do Google. **Confira na página oficial antes de decidir.** O teste com 12 pessoas parece valer por app, mas também não confirmei.
+**O autor pretende publicar, sem data.** Por enquanto, só ele usa os apps.
+
+**1. Verificação de desenvolvedor do Android.** Vale também para APK instalado fora da loja, o caso de hoje.
+
+- No Brasil, está em vigor desde 30/09/2026 para quem instala por lojas participantes. Em 2027, [será ampliada](https://developer.android.com/developer-verification) a todos os apps, em todos os países.
+- Um APK sem registro não fica proibido: passa a exigir um [modo avançado](https://developer.android.com/developer-verification/guides/faq) no celular, com espera na primeira vez e um aviso, ou a instalação pelo computador (ADB).
+- A [conta limitada](https://developer.android.com/developer-verification/guides/limited-distribution) é grátis, não pede documento e serve para até 50 aparelhos. A completa custa US$ 25 e pede identificação. Quem tem conta na Play registra tudo por ela.
+- O registro é do pacote com a chave de assinatura: **guarde a chave dos dois apps**. As páginas não dizem se aceitam uma chave pública, como a do APK de teste.
+
+**2. Play Store.**
+
+- **O maior obstáculo é o tipo de conta.** A página de requisitos pede conta de **organização** para apps de saúde "como apps médicos e de pesquisa com pessoas". "Gestão de medicamentos" aparece entre as categorias médicas da declaração de saúde: o med-tracker provavelmente se enquadra, e o Aferi talvez.
+- Organização exige número D-U-N-S, ou seja, uma empresa. Não confirmei se MEI serve.
+- Conta pessoal exige 12 testadores por 14 dias seguidos. Parece valer por app.
+- Os dois casos pedem declaração de apps de saúde, aviso de que o app não é dispositivo médico, política publicada e exclusão de conta também por um endereço na Web.
+- **Anvisa:** o Aferi classifica a pressão ("Estágio 1", "Crise"). Não sei se isso o torna um dispositivo médico pela RDC 657/2022. Confira antes de publicar.
+
+Da Play Store, li só resumos de busca das páginas oficiais. As da verificação foram lidas na fonte.
+
+**Sugestão:** não pagar nada agora. Resolver primeiro o tipo de conta, e criar a conta limitada só se o modo avançado incomodar.
 
 ### C.7 Recomendação
 
 **1a com cópia e lista de portes.** Motivos:
 
-1. O Aferi precisa ficar estável e rastreável até a defesa.
-2. Os apps não precisam um do outro para funcionar, e o relatório conjunto não exige nuvem comum.
-3. Com só 7% de código igual, um pacote custaria mais do que renderia.
+1. Cada projeto Firebase dá um `uid` diferente, as rules de `users/{uid}` são incompatíveis, e excluir a conta num app bloquearia o outro.
+2. Os apps não precisam um do outro para funcionar, e ver medições e doses juntas não exige nuvem comum.
+3. Com pouco código igual, um pacote custaria mais do que renderia.
 4. É a única opção reversível sem migrar dados.
+5. O TCC começa no segundo semestre de 2027, ainda sem tema. Enquanto isso, o Aferi pode mudar, mas convém que continue inteiro e rastreável: ele ou o med-tracker pode vir a ser o objeto do estudo.
 
 Isto **muda o que dizia** `docs/plans/plano_de_ecossistema.md`, de 27/08/2026, que propunha monorepo e um só projeto Firebase. Aquele plano contava com lembretes por servidor, que nunca foram ao ar, e veio antes do med-tracker, que já decidiu por projetos próprios (DEC-08). Continua valendo dele: apps separados em vez de um só, consentimento por finalidade e não cobrar agora.
 
@@ -152,15 +168,17 @@ Isto **muda o que dizia** `docs/plans/plano_de_ecossistema.md`, de 27/08/2026, q
 
 | Fase | O que entra | Como desfazer | Quando |
 |---|---|---|---|
-| 0. Alinhar | Portes das listas B.3 e B.4, um PR por assunto. Uma lista simples de portes: o que foi, de onde veio e o PR | Reverter o PR | Agora |
-| 1. Relatório conjunto | Protótipo no med-tracker, lendo o CSV do Aferi | Apagar a tela; nada foi guardado | Depois de o med-tracker estar em uso |
-| 2. Formato comum | Exportação versionada nos dois | O CSV continua existindo | Depois de congelar a versão do estudo |
-| 3. Código comum | Só se um dos gatilhos de C.7 aparecer. Monorepo, começando pelo med-tracker e por cores e barras do sistema | O app volta a ter a própria cópia | Depois da defesa |
+| 0. Alinhar | O que sobrou das listas B.3 e B.4, um PR por assunto, com uma lista simples de portes: o que foi, de onde veio e o PR | Reverter o PR desfaz o código. **Não desfaz** APK instalado, rules publicadas nem política já aceita | Agora |
+| 1. Ambientes | Teste e produção separados nos dois apps | No Aferi, reverter o PR do ambiente e depois voltar as variáveis de Preview na Vercel. A região de um banco não muda depois de criado | Agora |
+| 2. Congelar para o TCC | Uma tag da versão do estudo; a partir dela, só correção de defeito | Não se aplica | Início do estudo, no segundo semestre de 2027 |
+| 3. Código comum | Só se um dos gatilhos de C.7 aparecer, e com os **dois** apps: um monorepo só com o med-tracker não traz ganho | Trabalhoso: histórico, Vercel, CI e caminhos mudam | Depois da defesa |
 | 4. Conta única | Só com usuários pedindo | Não é fácil de desfazer: por isso é a última | Sem data |
 
 ### C.9 O que não fazer agora
 
 - Juntar os apps num só, ou os bancos num só projeto.
+- Construir o relatório conjunto.
+- Pagar conta de loja antes de saber qual tipo serve.
 - Mover o repositório do Aferi ou mudar caminhos citados no ledger.
 - Publicar pacotes ou adotar Turborepo.
 - Subir para Expo 58, Firebase 13 ou TypeScript 7 antes de testar o APK atual.
@@ -172,268 +190,206 @@ O Aferi já tem uma boa fórmula: o verbo na primeira pessoa, no passado. Dá pa
 
 | Uso | Sugestão | Por quê | Cuidado |
 |---|---|---|---|
-| App de remédios | **Tomei** | Mesmo formato de "Aferi", e é o texto do botão principal do app | Palavra comum: difícil de registrar e de achar na busca |
-| App de remédios | **Dosei** | Mesmo formato, mais raro | Pode soar como quem define a dose |
+| App de remédios | **Dosei** | Mesmo formato de "Aferi", e raro | Pode soar como quem define a dose |
 | Ecossistema | **Caderneta** | Diz o que os apps fazem: anotar para consultar e mostrar | Lembra a caderneta de vacinação |
 | Ecossistema | **Registrei** | Mantém a família verbal | Pode soar como registro de marca ou de ponto |
 | Ecossistema | **Compasso** | Ideia de rotina e ritmo | Não diz que é de saúde |
 
-Minha escolha: **Caderneta**, com **Aferi** e **Tomei**. Evite "Cuida" e "Em dia": já existe o app "Cuida: Remédio em dia" na Play Store. Uma busca simples não achou apps de saúde com os nomes sugeridos, mas **não pesquisei marca no INPI, domínio nem a loja por dentro**.
+**"Tomei" está descartado:** já existe o [Tomei](https://play.google.com/store/apps/details?id=com.tomei.app), lembrete de remédio, na Play Store. Evite a família do verbo "tomar", que também tem "Tomou?", "Já Tomou" e "Tomely", e ainda "Cuida" e "Em dia", por causa do "Cuida: Remédio em dia".
+
+Não achei app de remédio chamado "Dosei", mas **não pesquisei marca no INPI, domínio nem a loja por dentro**. O nome pode esperar: o pacote do med-tracker já é neutro (DEC-88), e a decisão só é necessária antes da loja.
+
+**Inspiração no Tomei:** o autor gostou do app. Valem as ideias, não o nome, o ícone, os textos nem o desenho das telas. Pela descrição na loja, as mais úteis são a tela que abre sozinha na hora do remédio, o aviso que repete até a pessoa responder e o histórico por semana. Cada uma pede spec própria.
 
 ---
 
 ## Parte D — Backlog e prompts
 
-### D.1 Ordem sugerida
+### D.1 Ordem segura
 
-| Ordem | Tarefa | App | Depende de você ou de aparelho? | Sessões |
+| Ordem | Tarefa | App | Depende de | Sessões |
 |---|---|---|---|---|
-| **Onda 1, em paralelo** | | | | |
-| 1 | Web no iPhone e cabeçalhos de segurança (prompt 1) | med | Não | 1 |
-| 2 | Tela de erro em português (prompt 2) | med | Não | 1 |
-| 3 | `CLAUDE.md` e situação dos documentos (prompt 3) | med | Não | 1 |
-| 4 | CI atualizado (prompt 4) | Aferi | Não | 1 |
-| 5 | Sem cópia entre celulares (prompt 5) | Aferi | Só para conferir no próximo APK | 1 |
-| 6 | Abas com 16 px (prompt 6) | Aferi | Não | 1 |
-| **Onda 2, depois da PR #262** | | | | |
-| 7 | Ledger em dia: PRs #216 em diante | Aferi | Pergunta 1 | 1 a 2 |
-| 8 | Falhas do WebKit ainda sem causa: instabilidade ou defeito | Aferi | Não | 1 a 2 |
-| 9 | Exclusão de conta confirma a identidade antes | Aferi | Não | 1 |
-| 10 | Web no WebKit, no CI | med | Não | 1 |
-| 11 | Peso da Web: dois cortes | med | Não | 1 |
-| 12 | Service worker guarda a versão anterior | Aferi | Não | 1 |
-| 13 | Versões do React Native e do Reanimated | Aferi | Emulador do CI | 1 |
-| 14 | Regras de arquitetura no ESLint | Aferi | Não | 1 a 2 |
-| **Onda 3, com você** | | | | |
-| 15 | Proteger `main` e `staging` | med | Você, no GitHub | 0 |
-| 16 | Política de privacidade dos dois | os dois | Pergunta 5 | 1 |
-| 17 | APK novo e roteiro no celular | Aferi | Aparelho e cota da EAS | 0 a 1 |
-| 18 | Produção e dia inteiro de lembretes | med | Firebase, Vercel, aparelho | 1 |
-| 19 | Projeto Firebase de teste | Aferi | Pergunta 6 | 2 |
-| 20 | Relatório conjunto (fase 1) | med | Pergunta 7 | 2 a 3 |
-
-**Por que os seis prompts não conflitam:** cada um tem a sua lista de arquivos, sem repetição entre eles nem com a PR #262, aberta em 02/01. O que mais causaria conflito são os registros comuns (ledger, decisões, tarefas). Por isso, nenhum prompt os edita: a decisão vai na descrição do PR e é registrada depois, de uma vez.
+| **Agora** | | | | |
+| 1 | Ambiente de teste separado | Aferi | PR própria, já em preparo; depois, o autor cria o projeto | 1 |
+| 2 | Ledger em dia: PRs #217 em diante | Aferi | Nada. Uma sessão só: o arquivo é único | 1 a 2 |
+| 3 | Registrar as #51 e #52 (prompt 3) | med | Nada | 1 |
+| 4 | Sobras do CI (prompt 4) | Aferi | Nada | 1 |
+| **Depois, em série onde indicado** | | | | |
+| 5 | Permissões e ícone do aviso (prompt 5) | Aferi | Da 1: as duas mexem em `app.config.ts` | 1 |
+| 6 | Armazenamento quase cheio (prompt 1) | os dois | Da 3: as duas mexem em `specs/` | 1 |
+| 7 | Mensagem do erro no console (prompt 2) | med | Da 6: as duas mexem em `specs/` | 1 |
+| 8 | "Pendente" que não some no WebKit | Aferi | Da 6. **As tarefas 6, 8, 9 e 10 mexem em `tools/e2e-web/e2e.mjs`: uma por vez** | 1 a 2 |
+| 9 | Exclusão de conta confirma a identidade antes | Aferi | Da 8 | 1 |
+| 10 | Service worker guarda a versão anterior | Aferi | Da 9 | 1 |
+| 11 | Web no WebKit, no CI | med | Da 7 | 1 |
+| 12 | Peso da Web: dois cortes | med | Nada | 1 |
+| 13 | React Native e Reanimated, sem `--fix` | Aferi | Da 10; emulador do CI | 1 |
+| 14 | Regras de arquitetura no ESLint | Aferi | Da 13 | 1 a 2 |
+| **Com o autor** | | | | |
+| 15 | Proteger `main` e `staging` | med | GitHub | 0 |
+| 16 | Conferir no iPhone a #51 e o "Pendente" | os dois | iPhone com iOS 26.4 ou mais novo | 0 |
+| 17 | Política de privacidade do Aferi | Aferi | Região do Firestore, região e plano do Sentry | 1 |
+| 18 | Release, APK novo e roteiro no celular | Aferi | Das 5 e 10, para gastar um APK só | 0 a 1 |
+| 19 | Produção e dia inteiro de lembretes | med | Firebase, Vercel, aparelho | 1 |
 
 ### D.2 Prompts prontos
 
-Abra cada um numa sessão nova, só com o repositório indicado.
+Os seis prompts originais foram executados em 02/01/2027 (#50 a #52 no med-tracker, #264 a #266 no Aferi): **não rode de novo.** Três defeitos deles foram corrigidos aqui: proibir `specs/` deixou a spec para trás, a promessa de não haver conflito de arquivos falhou (a #266 precisou mexer em `tools/e2e-web/e2e.mjs`) e nada foi para o ledger. Do antigo prompt 6 só sobrou a conferência com TalkBack, no celular.
+
+Abra cada um numa sessão nova, com os repositórios indicados, e respeite a ordem acima.
 
 | Prompt | Modelo | Esforço | Por quê |
 |---|---|---|---|
-| 1. Web no iPhone e cabeçalhos | O mais capaz | Médio | Pouco código, mas mexe na conexão com o banco |
-| 2. Tela de erro | Intermediário | Alto | Muitas rotas, caminho conhecido |
-| 3. `CLAUDE.md` e documentos | O mais capaz | Médio | Exige ler tudo e escolher o que fica de fora |
-| 4. CI | Intermediário | Alto | Mecânico, com detalhes que não podem escapar |
-| 5. Sem cópia entre celulares | Intermediário | Médio | Porte pequeno, com teste |
-| 6. Abas com 16 px | O mais capaz | Alto | Visual, acessibilidade e várias restrições ao mesmo tempo |
+| 1. Armazenamento quase cheio | O mais capaz | Médio | Pouco código, mas mexe na gravação dos dados |
+| 2. Mensagem do erro no console | O mais capaz | Alto | Depende do código interno do Expo Router |
+| 3. Registrar as #51 e #52 | Intermediário | Médio | Documentos, com conferência no código |
+| 4. Sobras do CI | Intermediário | Médio | Mecânico |
+| 5. Permissões e ícone do aviso | O mais capaz | Alto | Bloquear demais quebra voz ou lembrete |
 
-#### Prompt 1 — med-tracker: Web no iPhone e cabeçalhos
+#### Prompt 1 — os dois repositórios: armazenamento quase cheio
+
+```text
+Repositórios: RamonMenz/bp-tracker e RamonMenz/med-tracker. Responda em português do Brasil.
+Em cada um, crie a branch fix/armazenamento-quase-cheio a partir de origin/staging atualizada. Um PR por repositório.
+Leia CLAUDE.md dos dois, constitution.md do med-tracker e src/services/firebase/firebase.web.ts dos dois.
+
+Problema: chooseLocalCache testa o localStorage gravando um texto vazio. Com poucos caracteres livres o teste passa, e
+depois o SDK do Firestore falha (QuotaExceededError e INTERNAL ASSERTION FAILED). No Aferi, com 60 livres, a medição não
+foi salva; com 400, foi.
+
+1. Primeiro, um teste que falha: encha o localStorage de verdade, deixe 20, 60, 120 e 400 caracteres livres, recarregue
+   e salve. Não simule trocando setItem: esse caso já existe e não pega o defeito.
+2. Meça quanto o SDK grava por aba, consulta e gravação pendente, e faça a sonda reservar isso com folga.
+   Explique no PR o valor escolhido e o que ainda pode falhar se o espaço acabar depois da abertura.
+3. Não apague nada do localStorage para abrir espaço.
+
+Mexa só em: firebase.web.ts, tools/e2e-web/e2e.mjs, o teste de unidade desse arquivo (no Aferi, pode criar) e, no
+med-tracker, specs/001-mvp/ (requisito e DEC; veja a numeração no CLAUDE.md). No Aferi não edite o ledger: escreva no PR
+a seção "Para o ledger". Se precisar de outro arquivo, pare e explique.
+
+Verificações: lint, typecheck, npm test e npm run test:e2e:web nos dois. Se o WebKit falhar no CI do Aferi, diga qual
+teste foi e se já falhava antes.
+Termine com um PR para staging em cada um, sem merge. Sem dados reais, segredos, produção ou deploy.
+```
+
+#### Prompt 2 — med-tracker: mensagem do erro no console
 
 ```text
 Repositório: RamonMenz/med-tracker. Responda em português do Brasil.
-Crie a branch fix/web-iphone-e-cabecalhos a partir de origin/staging atualizada.
+Crie a branch fix/erro-sem-mensagem-no-console a partir de origin/staging atualizada.
+Leia CLAUDE.md, constitution.md (§2.2 e §9), src/lib/logger.ts, src/components/ui/ErrorScreen.tsx e a PR #52.
 
-Antes de começar, leia constitution.md, src/services/firebase/firebase.web.ts, vercel.json e __tests__/vercel.test.ts.
+Problema: em produção, o React escreve no console o erro inteiro, com a mensagem, mesmo com a tela de erro. Uma mensagem
+pode conter nome de remédio.
 
-Objetivo: trazer três correções que o Aferi já tem. Use como referência, só para leitura, os arquivos públicos
-https://raw.githubusercontent.com/RamonMenz/bp-tracker/staging/src/services/firebase/firebase.web.ts
-https://raw.githubusercontent.com/RamonMenz/bp-tracker/staging/vercel.json
+1. Reproduza no build de produção da Web, com um erro sintético numa cópia descartável. Confira também no Android, pelo
+   logcat do emulador do CI; se não der, diga.
+2. Procure a forma suportada de trocar o onCaughtError com o Expo Router instalado, lendo o código em node_modules.
+   O registro deve passar por logError.
+3. Se exigir copiar ou remendar código interno do Expo Router, NÃO faça: registre a limitação e as opções no PR.
 
-1. Em firebase.web.ts, passe useFetchStreams: false ao initializeFirestore. Desde o Safari 26.4, o fetch em pedaços
-   segura o fim da resposta (firebase-js-sdk#9789). A opção existe no SDK, mas não no tipo público.
-2. No mesmo arquivo, escolha o cache conforme o localStorage: normal, várias abas; cheio (setItem falha), uma aba só;
-   bloqueado (ler window.localStorage falha), memória. Veja chooseLocalCache no Aferi.
-3. Em vercel.json, para todas as rotas: Content-Security-Policy "frame-ancestors 'none'; base-uri 'none'" e
-   X-Content-Type-Options "nosniff". Confira que as páginas /conferencia/ e /chave/, só da prévia, continuam funcionando.
-   Atenção: o teste atual procura o primeiro cabeçalho que serve para /app-sw.js.
+Mexa só em: arquivo de entrada (novo), campo main do package.json, src/lib/logger.ts, testes em __tests__/ e specs/001-mvp/.
+Não troque o console globalmente.
 
-Mexa só em: src/services/firebase/firebase.web.ts, vercel.json, __tests__/vercel.test.ts e um teste novo,
-__tests__/services/firebase-web.test.ts, com os três casos do cache e a opção useFetchStreams.
-Outras sessões trabalham em paralelo: se precisar de outro arquivo, pare e explique no PR. Não edite specs/, docs/ nem
-README: escreva a decisão e o motivo na descrição do PR, para registro posterior.
-
-Verificações obrigatórias: npm run lint, npm run typecheck, npm test e npm run test:e2e:web. Se faltar Java 21 ou
-Chromium, diga e use o resultado do CI. Diga também que o efeito no iPhone não foi conferido.
-
-Termine com um PR para staging, só PR, sem merge. Sem dados reais, sem segredos, sem produção: nenhum deploy, nenhum console.
+Verificações: lint, typecheck, npm test, npm run test:e2e:web e npx expo export -p android.
+Termine com um PR para staging, sem merge. Sem dados reais, segredos ou produção.
 ```
 
-#### Prompt 2 — med-tracker: tela de erro
+#### Prompt 3 — med-tracker: registrar as #51 e #52
 
 ```text
 Repositório: RamonMenz/med-tracker. Responda em português do Brasil.
-Crie a branch feat/tela-de-erro a partir de origin/staging atualizada.
+Crie a branch docs/registro-51-e-52 a partir de origin/staging atualizada.
+Leia CLAUDE.md, constitution.md (§9), specs/001-mvp/ e a descrição das PRs #51 e #52.
 
-Antes de começar, leia constitution.md (§1, §2, §6 e §7), app/_layout.tsx, app/+not-found.tsx e src/lib/logger.ts.
+As duas mudaram o comportamento sem mudar a spec. Registre, conferindo cada frase no código:
+1. Em spec.md, os requisitos: tela de erro em português; cópia local com armazenamento normal, cheio e bloqueado;
+   cabeçalhos de segurança.
+2. Em decisions.md, as decisões descritas nas duas PRs. Use o próximo número livre, seguindo o CLAUDE.md. Marque como
+   propostas do assistente as que o autor não aprovou por escrito.
+3. Em tasks.md, as tarefas e o que falta: conferir no iPhone; "Voltar" na tela de erro; mensagem do erro no console;
+   armazenamento quase cheio. Não marque como feito o que não foi executado.
+4. Em .env.example, o comentário que supõe que o projeto Firebase de teste não existe. Confirme a situação da T-003 antes.
 
-Problema: nenhuma rota exporta ErrorBoundary. Se uma tela falhar ao ser desenhada, a pessoa não vê nada em português.
-No Aferi, a mesma falta deixava o site em branco e fechava o app Android.
-
-Faça uma tela de erro e exporte-a como ErrorBoundary em app/_layout.tsx e em cada rota de app/(app), para que uma
-tela com defeito não derrube as outras abas. Referências públicas, só para leitura:
-https://raw.githubusercontent.com/RamonMenz/bp-tracker/staging/src/screens/ErrorScreen.tsx
-https://raw.githubusercontent.com/RamonMenz/bp-tracker/staging/src/screens/ErrorScreen.test.tsx
-https://raw.githubusercontent.com/RamonMenz/bp-tracker/staging/src/services/reopenApp.web.ts
-
-Requisitos:
-- Texto calmo, sem código de erro, que só afirme o que é verdade. Não diga o que fazer com uma dose.
-- Botão "Tentar novamente": no Android remonta a tela; na Web recarrega a página (par .native.ts e .web.ts).
-- O erro vai para logError, que já não registra a mensagem.
-- A tela precisa funcionar mesmo fora dos provedores de sessão e de tema.
-- Leitor de tela anuncia o erro; funciona no claro, no escuro e com letra grande.
-
-Mexa só em: app/_layout.tsx, rotas de app/(app)/** (só a linha de exportação), um componente novo em src/components/ui,
-o par novo para reabrir e um teste novo em __tests__/app/error-screen.test.tsx. O teste provoca um erro de verdade numa
-rota e confere que outra aba continua abrindo. Outras sessões trabalham em paralelo: se precisar de outro arquivo, pare
-e explique no PR. Não edite specs/, docs/ nem README: descreva a decisão no PR.
-
-Verificações obrigatórias: npm run lint, npm run typecheck, npm test e npm run test:e2e:web. Anexe ao PR a descrição do
-que aparece no claro, no escuro e com zoom de 200%, vista no Chromium.
-
-Termine com um PR para staging, só PR, sem merge. Sem dados reais, sem segredos, sem produção.
+Mexa só nesses quatro arquivos. Verificações: links e IDs existem, nenhum número repetido, npm test passa.
+Termine com um PR para staging, sem merge. Sem dados reais, segredos ou produção.
 ```
 
-#### Prompt 3 — med-tracker: CLAUDE.md e documentos
-
-```text
-Repositório: RamonMenz/med-tracker. Responda em português do Brasil.
-Crie a branch docs/claude-md-e-situacao a partir de origin/staging atualizada.
-
-Leia README.md, constitution.md, specs/001-mvp/ inteira e docs/. Confira no código e no histórico do Git antes de afirmar
-que algo está pronto.
-
-1. Crie CLAUDE.md na raiz, curto (até 80 linhas): o que é o app; onde está cada documento; os comandos do package.json;
-   o fluxo (branch a partir de staging, PR para staging, autor faz o merge); o que só o autor faz (consoles, chave,
-   aparelho, produção); como registrar decisões (DEC) e tarefas (T) sem duas sessões usarem o mesmo número; e as proibições
-   que mais importam: nada de orientação médica, nada de dado de saúde em log, nada de segredo. Aponte para a constituição
-   em vez de copiá-la.
-2. Corrija a situação dos documentos: spec.md linha 3 ("aguardando revisão"; o README diz que foi aprovada), plan.md
-   linha 5 ("Não há código ainda") e docs/status-2026-12-29.md, que diz que nenhum lembrete toca. No status, não reescreva
-   a história: acrescente no topo uma nota com a data e o que mudou desde então.
-3. No README, ponha um link para o CLAUDE.md e para o status.
-
-Mexa só em: CLAUDE.md, README.md, specs/001-mvp/spec.md (linha de situação), specs/001-mvp/plan.md (linha de situação) e
-docs/status-2026-12-29.md. Não mude requisitos, decisões nem tarefas. Outras sessões trabalham em paralelo: se precisar de
-outro arquivo, pare e explique no PR.
-
-Verificações obrigatórias: todos os links e caminhos citados existem; cada comando citado existe no package.json; npm test
-passa.
-
-Termine com um PR para staging, só PR, sem merge. Sem dados reais, sem segredos, sem produção.
-```
-
-#### Prompt 4 — Aferi: CI
+#### Prompt 4 — Aferi: sobras do CI
 
 ```text
 Repositório: RamonMenz/bp-tracker. Responda em português do Brasil.
-Crie a branch chore/ci-em-dia a partir de origin/staging atualizada.
+Crie a branch chore/ci-na-staging a partir de origin/staging atualizada.
+Leia CLAUDE.md, .github/workflows/ci.yml, .github/workflows/eas-build.yml e docs/eas-standalone.md.
 
-Leia CLAUDE.md e os três arquivos de .github/workflows. Use como referência, só para leitura, o CI do med-tracker:
-https://raw.githubusercontent.com/RamonMenz/med-tracker/staging/.github/workflows/ci.yml
+1. Em ci.yml, rode o CI também em push na staging: PRs mescladas em sequência não são testadas juntas. Atualize o
+   comentário do topo.
+2. Corrija os textos que dizem que o CI usa Node 20: PdfPreviewFrame.web.test.tsx:9, registerPushToken.web.test.ts:63 e
+   docs/eas-standalone.md, item 8. Mude só comentários, não os testes.
+3. O job "Build Android (development)" falhou na última execução (46193650267), ao baixar as variáveis da EAS. Leia o
+   log e escreva no PR a causa e o que o autor deve fazer. NÃO dispare o EAS Build: gasta cota.
 
-1. Node 22 nos jobs do app. No job das Cloud Functions, mantenha o que functions/package.json declara e diga isso no PR.
-2. As mesmas versões maiores das ações oficiais usadas no med-tracker, depois de ler o que muda em cada uma.
-3. timeout-minutes em todo job, com folga sobre a duração real das últimas execuções, que você deve consultar.
-4. persist-credentials: false nos checkouts.
-5. Em eas-build.yml, versão fixa do eas-cli no job development, igual à do job standalone-teste.
+Não mude os nomes dos jobs "App (lint, typecheck e testes)", "Cloud Functions (build e testes)" e "Security Rules
+(emulador do Firestore)", nem afrouxe verificação. As Functions seguem no Node 20 de propósito.
+Mexa só em ci.yml, nos dois testes e em docs/eas-standalone.md. Não edite o ledger: use a seção "Para o ledger" no PR.
 
-Não mude: os nomes dos jobs "App (lint, typecheck e testes)", "Cloud Functions (build e testes)" e "Security Rules
-(emulador do Firestore)", que são obrigatórios na proteção das branches; os testes; as verificações em PowerShell.
-Não pule nem afrouxe nenhuma verificação para ficar verde. Não dispare o EAS Build: ele gasta cota.
-
-Mexa só em .github/workflows/. Há outras PRs e sessões abertas: se precisar de outro arquivo, pare e explique no
-PR. Não edite o ledger (docs/relatorio/decisoes-e-evidencias.md): escreva decisões e evidências na descrição do PR.
-
-Verificações obrigatórias: YAML válido; CI do próprio PR, com a duração de cada job antes e depois. Se um teste do WebKit
-falhar, diga qual foi e se já falhava antes; se rodar de novo e passar, conte isso no PR.
-
-Termine com um PR para staging, só PR, sem merge. Sem dados reais, sem segredos, sem produção.
+Verificações: YAML válido, lint, typecheck, npm test e o CI do PR.
+Termine com um PR para staging, sem merge. Sem dados reais, segredos ou produção.
 ```
 
-#### Prompt 5 — Aferi: sem cópia entre celulares
+#### Prompt 5 — Aferi: permissões e ícone do aviso
 
 ```text
 Repositório: RamonMenz/bp-tracker. Responda em português do Brasil.
-Crie a branch fix/sem-copia-entre-celulares a partir de origin/staging atualizada.
+Só comece com a PR do ambiente de teste mesclada: as duas mexem em app.config.ts.
+Crie a branch fix/permissoes-e-icone-do-aviso a partir de origin/staging atualizada.
+Leia CLAUDE.md, app.config.ts, .github/workflows/android-e2e.yml, native-modules/*/android e __tests__/app-config.test.ts.
+Referência, só para leitura, no med-tracker (branch staging): app.json, assets/notification-icon.png e
+tools/check-apk-permissions.mjs.
 
-Leia CLAUDE.md, app.config.ts, tools/with-gwp-asan-off.js e tools/task07/AferiBackupRules.check.cjs.
+1. Liste as permissões do APK gerado pelo Android E2E, com a origem e o uso de cada uma, ANTES de bloquear qualquer coisa.
+2. Bloqueie em app.config.ts só as que o app comprovadamente não usa. Nunca bloqueie INTERNET, ACCESS_NETWORK_STATE,
+   RECORD_AUDIO, POST_NOTIFICATIONS, SCHEDULE_EXACT_ALARM, RECEIVE_BOOT_COMPLETED, VIBRATE nem WAKE_LOCK.
+   Na dúvida, deixe e diga.
+3. Crie tools/check-apk-permissions.mjs e chame-o no android-e2e.yml: permissão a mais ou a menos reprova.
+4. No mesmo workflow, confira que o manifesto traz android:dataExtractionRules. Hoje só allowBackup é conferido.
+5. Dê ao expo-notifications um ícone próprio (branco sobre fundo transparente) e a cor #2563EB. Mostre uma captura da
+   barra do emulador antes e depois.
 
-Problema: allowBackup: false desliga o backup na nuvem, mas do Android 12 em diante pode não impedir a cópia direta de um
-celular para outro. As medições são dado sensível de saúde.
+Mexa só em: app.config.ts, assets/notification-icon.png (novo), tools/check-apk-permissions.mjs (novo), android-e2e.yml e
+__tests__/app-config.test.ts. Não edite eas-build.yml nem o ledger: use a seção "Para o ledger" no PR.
 
-Traga o plugin que o med-tracker já usa (referência pública, só para leitura):
-https://raw.githubusercontent.com/RamonMenz/med-tracker/staging/tools/with-private-data.js
-Registre-o em app.config.ts e crie __tests__/app-config.test.ts, que confere: allowBackup desligado; o plugin na lista; o
-arquivo gerado exclui os nove domínios na cópia na nuvem e na passagem entre aparelhos; gerar duas vezes dá o mesmo
-resultado; o manifesto aponta para o arquivo.
-
-Mexa só em: app.config.ts, tools/with-private-data.js (novo) e __tests__/app-config.test.ts (novo). Não mude permissões:
-isso é outra tarefa. Há outras PRs e sessões abertas: se precisar de outro arquivo, pare e explique no PR. Não
-edite o ledger: escreva decisões e evidências na descrição do PR.
-
-Verificações obrigatórias: npm run lint, npm run typecheck e npm test. Depois, rode o workflow "Android E2E" do GitHub na
-sua branch, que compila o app num emulador sem usar a EAS, e diga o resultado. Não rode o EAS Build. Diga no PR que o
-efeito num celular real não foi conferido e que só vale a partir do próximo APK.
-
-Termine com um PR para staging, só PR, sem merge. Sem dados reais, sem segredos, sem produção.
-```
-
-#### Prompt 6 — Aferi: abas com 16 px
-
-```text
-Repositório: RamonMenz/bp-tracker. Responda em português do Brasil.
-Crie a branch fix/abas-com-letra-maior a partir de origin/staging atualizada.
-
-Leia CLAUDE.md (§1 e §4.7) e app/(app)/_layout.tsx inteiro, com os comentários: cada medida dali tem um motivo.
-
-Problema: os rótulos das abas têm 12 px numa barra de altura fixa. O projeto pede 16 px, e o público inclui pessoas idosas.
-
-Faça uma barra própria, com rótulo de 16 px que cresce com a letra do celular e passa para outra linha quando não cabe.
-Referência pública, só para leitura:
-https://raw.githubusercontent.com/RamonMenz/med-tracker/staging/src/components/ui/TabBar.tsx
-
-Precisa continuar valendo:
-- segurar o dedo numa aba abre a aba (hoje por tabLongPress, em screenListeners);
-- a edição de medição não vira uma quarta aba;
-- na Web, a aba inativa fica fora do foco do teclado e guarda a rolagem do Histórico;
-- a área segura de baixo; os temas claro e escuro; a aba aberta não indicada só por cor;
-- papel "tab" e estado selecionado para o leitor de tela; alvos de pelo menos 48×48.
-
-Mexa só em: app/(app)/_layout.tsx, src/components/ui/TabBar.tsx (novo) e src/components/ui/TabBar.test.tsx (novo). A PR #262
-mexe em app/(app)/history.tsx e em tools/e2e-web/e2e.mjs: não toque nesses arquivos. Se um teste dali falhar por causa da mudança, pare e explique no
-PR. Não edite o ledger: escreva decisões e evidências na descrição do PR.
-
-Verificações obrigatórias: npm run lint, npm run typecheck, npm test, npm run test:e2e:web e npm run check:touch-targets.
-Olhe no Chromium as três abas em 320, 390 e 1280 px, no claro e no escuro, e com zoom de 200%, e descreva no PR o que viu.
-
-Termine com um PR para staging, só PR, sem merge. Sem dados reais, sem segredos, sem produção.
+Verificações: lint, typecheck, npm test e o workflow Android E2E na sua branch, no Android 14 e no 10. Não rode o EAS
+Build. Diga que nada foi conferido em celular e que só vale no próximo APK.
+Termine com um PR para staging, sem merge. Sem dados reais, segredos ou produção.
 ```
 
 ---
 
-## Parte E — Perguntas que só você pode responder
+## Parte E — Respostas do autor, em 02/01/2027
 
-| # | Pergunta | O que a resposta decide | Se não responder |
+| # | Pergunta | Resposta | O que muda |
 |---|---|---|---|
-| 1 | O outro chat já está registrando no ledger os PRs #216 em diante? | Se abro essa tarefa ou se ela duplicaria trabalho | Não abro |
-| 2 | Qual é o tema do TCC, há orientação definida, e em que data a versão do estudo precisa estar congelada? | Até quando o Aferi pode mudar | Só correções pequenas no Aferi |
-| 3 | Algum dos dois terá outro usuário nos próximos seis meses? | Urgência da política, do App Check e de um coletor de erros no med-tracker | Suponho que não |
-| 4 | Pretende publicar na Play Store? Aceitaria abrir ou usar uma conta de organização? | Se vale preparar a loja | Não preparo |
-| 5 | Que nome e que e-mail podem aparecer como responsável na política? Servem para os dois apps? | Libera a política dos dois | As duas seguem como rascunho |
-| 6 | Posso planejar um projeto Firebase de teste para o Aferi? É grátis, mas você cria no console | Separar teste de produção antes do estudo | Fica como está |
-| 7 | O relatório com medições e doses é uma necessidade sua, ou uma ideia para o futuro? Para quem você mostraria? | Se a fase 1 existe | Fica no backlog |
-| 8 | Você tem ou consegue emprestado um iPhone? | Conferir a correção do Safari | Só o WebKit do CI |
-| 9 | O código de push do Aferi deve ficar, ir para um arquivo ou sair? | Uma tarefa de limpeza | Fica |
-| 10 | Adiar 30 min no Aferi e 15 min no med-tracker é de propósito? | Alinhar ou registrar o motivo | Registro como está |
-| 11 | Gosta de algum nome? "Tomei" e "Caderneta" são as minhas sugestões | Ícone, política e loja do med-tracker | Segue "med-tracker" |
+| 1 | Outro chat já registra no ledger as PRs #217 em diante? | Não sabe. Procurei em PRs, branches e conversas recentes, e não achei | A tarefa pode começar |
+| 2 | Tema do TCC e data de congelamento? | Começa no segundo semestre de 2027, sem tema definido | O Aferi pode mudar até lá (C.8) |
+| 3 | Nome e e-mail da política servem para os dois apps? | Sim, os da DEC-90 | Faltam a região do Firestore, a região e o plano do Sentry |
+| 4 | Pretende publicar e se registrar? | Acredita que sim, para os dois | C.6 |
+| 5 | Algum app terá outro usuário? | Só se publicar; por enquanto, só o autor | App Check e coletor de erros do med-tracker podem esperar |
+| 6 | Planejar ambientes de teste e produção? | Sim, nos dois apps | C.8, fase 1 |
+| 7 | O relatório conjunto é uma necessidade sua? | Só dele | Sai do plano (C.4) |
+| 8 | Tem acesso a um iPhone? | Sim | Conferir a correção do Safari e o "Pendente" que não some |
 
----
+**Ainda em aberto:**
+
+- **Código de push do Aferi:** fica, é arquivado ou sai? Sugestão: manter. O Aferi não lembra ninguém no iPhone, e o push de um site na Tela de Início seria o caminho.
+- **Adiar 30 min no Aferi e 15 no med-tracker:** pode ficar assim?
+- **Nome** do med-tracker e do ecossistema.
 
 ## Incertezas
 
 - Não vi os consoles, a produção nem um aparelho. O que depende deles está marcado.
-- Não sei se as falhas do WebKit que restam no CI são do teste ou do app. Só provei a causa de uma falha, no Chromium, já corrigida na PR #261.
-- As páginas do Google Play foram lidas em resumos de busca, não na fonte.
+- Não sei se o "Pendente" que não some no WebKit do CI é do teste ou do app. O teste num iPhone ajuda a separar.
+- As páginas do Google Play, do Firebase e do Expo foram lidas em resumos de busca, não na fonte. Não confirmei o token do GitHub Packages nem a EAS em monorepo.
 - As estimativas de sessões e de custo de migração são palpites informados.
 - Nada aqui é parecer jurídico: a parte de LGPD precisa de revisão de quem entende.
 
@@ -444,4 +400,24 @@ Termine com um PR para staging, só PR, sem merge. Sem dados reais, sem segredos
 - Firebase: [um projeto por app](https://firebase.google.com/docs/projects/dev-workflows/general-best-practices), [cota grátis do Firestore](https://firebase.google.com/docs/firestore/pricing)
 - Android: [permissão entre apps com chaves diferentes](https://developer.android.com/guide/topics/permissions/defining)
 - Google Play, só em resumo: [requisitos da conta](https://support.google.com/googleplay/android-developer/answer/10788890), [tipo de conta](https://support.google.com/googleplay/android-developer/answer/13634885), [declaração de apps de saúde](https://support.google.com/googleplay/android-developer/answer/14738291), [categorias de saúde](https://support.google.com/googleplay/android-developer/answer/13996367), [exclusão de conta](https://support.google.com/googleplay/android-developer/answer/13327111), [12 testadores](https://support.google.com/googleplay/android-developer/answer/14151465)
-- Nome já em uso: [Cuida: Remédio em dia](https://play.google.com/store/apps/details?id=com.cuida)
+- Android, verificação de desenvolvedor: [visão geral](https://developer.android.com/developer-verification), [perguntas frequentes](https://developer.android.com/developer-verification/guides/faq), [conta limitada](https://developer.android.com/developer-verification/guides/limited-distribution)
+- Anvisa: [perguntas e respostas sobre software como dispositivo médico](https://www.gov.br/anvisa/pt-br/assuntos/noticias-anvisa/2026/anvisa-publica-nova-versao-de-perguntas-e-respostas-sobre-software-como-dispositivo-medico), não lidas por dentro
+- Nomes já em uso: [Tomei](https://play.google.com/store/apps/details?id=com.tomei.app), [Cuida: Remédio em dia](https://play.google.com/store/apps/details?id=com.cuida)
+
+## Revisão de 02/01/2027
+
+Revisão adversarial, feita em outra sessão, com as respostas do autor. **A recomendação não mudou:** apps, repositórios e projetos Firebase separados, com cópia e lista de portes.
+
+| Parte | O que mudou |
+|---|---|
+| B.1 | O "7%" depende do método; a revisão achou 16% |
+| B.2 | O título dizia "sem motivo registrado", o que era falso para a maioria. Linhas resolvidas marcadas |
+| B.3 e B.4 | Itens já feitos riscados |
+| C.3 | Riscos do monorepo que faltavam |
+| C.4 | **Erro corrigido:** o CSV não tem "origem" e traz classificação clínica. O relatório conjunto saiu do plano |
+| C.5 | Alarme exato negado por padrão; o Aferi não tem ícone de aviso próprio |
+| C.6 | **Omissão corrigida:** a verificação de desenvolvedor. Conta de organização explicada |
+| C.7 e C.8 | O TCC começa no segundo semestre de 2027. "Como desfazer" ficou honesto, e entraram os ambientes e o congelamento |
+| C.10 | **Erro corrigido:** "Tomei" já existe, com a mesma finalidade |
+| D | Os seis prompts já tinham sido executados (#50 a #52 no med-tracker, #264 a #266 no Aferi). Entraram cinco novos, com a ordem refeita |
+| E | Perguntas trocadas pelas respostas |
