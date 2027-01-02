@@ -26,6 +26,21 @@ async function saveReading(page, systolic, diastolic) {
   await button(page, 'Não, obrigado').waitFor({ state: 'hidden' });
 }
 
+/**
+ * Espera a linha deixar de estar pendente. Quando a gravação e a consulta chegam juntas, na volta da internet, o emulador
+ * às vezes responde à consulta sem a medição que acabou de confirmar, e não a manda mais; o Firestore de produção
+ * garante que ela venha. Só nesse caso, mexer nela no servidor faz o emulador enviá-la.
+ */
+async function waitForConfirmation(pendingRow, uid) {
+  if (await pendingRow.waitFor({ state: 'detached', timeout: 8000 }).then(() => true, () => false)) return;
+  const readings = await listDocuments(`users/${uid}/readings`);
+  const latest = readings.reduce((a, b) => (a.createTime > b.createTime ? a : b));
+  await admin(`${FIRESTORE}/users/${uid}/readings/${latest.name.split('/').pop()}?updateMask.fieldPaths=updatedAt`, {
+    method: 'PATCH', body: JSON.stringify({ fields: { updatedAt: { timestampValue: new Date().toISOString() } } }),
+  });
+  await pendingRow.waitFor({ state: 'detached' });
+}
+
 const signOutButton = page => page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true });
 
 /** Procura a conta em tudo o que o Firestore guardou neste navegador. */
@@ -196,6 +211,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
 
       // O CSV avisa que pode faltar algo e leva também a medição que ainda não subiu.
       await button(page, 'Exportar CSV').click();
+      // Sem o gráfico, "Exportar" aparece sob o mesmo ponto: tocado logo em seguida, contaria como um toque duplo.
+      await page.waitForTimeout(600);
       await button(page, 'Exportar').click();
       await visible(page, 'O arquivo pode ficar incompleto');
       const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Exportar mesmo assim').click()]);
@@ -206,7 +223,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
 
       await context.setOffline(false);
       await waitUntil(async () => (await listDocuments(readings)).length === 2, 'sincronização da medição offline');
-      await offlineRow.waitFor({ state: 'detached' });
+      await waitForConfirmation(offlineRow, uid);
       assert.equal(await rows(page).count(), 2);
 
       // Recarregar relê o cache persistente e o servidor: uma escrita reenviada apareceria aqui.
@@ -1296,7 +1313,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
 
   test('O segundo toque de um toque duplo não aciona o que apareceu no mesmo lugar', () =>
     withSignedInPage('segundo-toque', async ({ page }) => {
-      const tapTwice = async (name) => {
+      const tapTwice = async (name, between = async () => true) => {
         const target = button(page, name).filter({ visible: true }).last();
         await target.click({ trial: true });
         const box = await target.boundingBox();
@@ -1307,30 +1324,51 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
         });
         await page.mouse.click(x, y);
         await page.waitForTimeout(200);
+        const isReady = await between(x, y);
         await page.mouse.click(x, y);
         // Mais que a animação da janela: dá tempo de o engano aparecer.
         await page.waitForTimeout(800);
         const [first, second] = await page.evaluate(() => globalThis.__taps);
-        return second - first;
+        return isReady ? second - first : Infinity;
       };
+      // O que fica sob o botão tocado depende das letras de cada máquina: o teste põe ali o "Cancelar" da janela.
+      const putCancelUnder = (x, y, isTyping = false) => page.evaluate(async ([left, top, hasInput]) => {
+        // O papel de "dialog" só vem com a janela já aberta.
+        const findCancel = () => [...document.querySelectorAll('[aria-modal=true] [role=button]')].find(element => element.textContent === 'Cancelar');
+        for (const start = performance.now(); !findCancel() && performance.now() - start < 200;) await new Promise(resolve => setTimeout(resolve, 10));
+        const cancel = findCancel();
+        if (!cancel) return false;
+        const dialog = cancel.closest('[aria-modal=true]');
+        const box = cancel.getBoundingClientRect();
+        dialog.style.transform = `translate(${left - box.x - box.width / 2}px, ${top - box.y - box.height / 2}px)`;
+        if (hasInput) cancel.dispatchEvent(new Event('input', { bubbles: true }));
+        return cancel.contains(document.elementFromPoint(left, top));
+      }, [x, y, isTyping]);
       const dialogs = page.getByRole('dialog').filter({ visible: true });
       await saveReading(page, 118, 76);
       await openTab(page, 'Histórico');
       const history = page.url();
-      const tapTwiceInHistory = async (name, openIt = async () => {}) => {
+      const tapTwiceInHistory = async (name, openIt = async () => {}, between = undefined) => {
+        const intervals = [];
         // Com a máquina ocupada, os toques podem sair longe demais para contar como um toque duplo.
         for (let attempt = 0; attempt < 5; attempt += 1) {
           await page.goto(history);
           await rows(page).first().waitFor();
           await openIt();
-          if (await tapTwice(name) < 450) return;
+          intervals.push(Math.round(await tapTwice(name, between)));
+          if (intervals.at(-1) < 450) return;
         }
-        assert.fail(`nenhum toque duplo em "${name}" saiu a tempo`);
+        assert.fail(`nenhum toque duplo em "${name}" saiu a tempo: ${intervals.join(', ')} ms`);
       };
       for (const name of ['Exportar CSV', 'Gerar relatório PDF']) {
-        await tapTwiceInHistory(name);
+        await tapTwiceInHistory(name, undefined, putCancelUnder);
+        // O navegador sobrecarregado pode demorar a desenhar a janela; fechada por engano, ela não volta.
+        await dialogs.first().waitFor();
         assert.equal(await dialogs.count(), 1, `"${name}" fica aberto`);
       }
+      // Quem digitou entre os dois toques viu o que apareceu: o segundo vale, e fecha a janela.
+      await tapTwiceInHistory('Exportar CSV', undefined, (x, y) => putCancelUnder(x, y, true));
+      await dialogs.waitFor({ state: 'hidden' });
       await tapTwiceInHistory('Cancelar', async () => {
         await rows(page).first().click();
         await visible(page, 'Salvar alterações');
@@ -1344,6 +1382,40 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await tapTwice('Próximo');
       await visible(page, 'O que significa cada categoria');
     }, { viewport: { width: 412, height: 915 } }));
+
+  test('Num computador que dormiu com o site aberto, o dia e a hora se acertam sozinhos', () =>
+    withSignedInPage('dormiu', async ({ page }) => {
+      const HOUR = 60 * 60_000;
+      // 22:30 de dois dias atrás em São Paulo, sempre no passado: as rules recusam medição no futuro.
+      const night = Math.floor((Date.now() - 3 * HOUR) / (24 * HOUR)) * 24 * HOUR - 24 * HOUR + 1.5 * HOUR;
+      await page.clock.install({ time: night });
+      await page.reload();
+      await button(page, 'Salvar medição').waitFor();
+      await saveReading(page, 118, 76);
+      await visible(page, 'Hoje: 1 de 3 medições');
+
+      // O relógio anda, mas a página não recebe nenhum aviso.
+      await page.clock.setSystemTime(night + 8.5 * HOUR);
+      await page.clock.runFor(61_000);
+      await visible(page, 'Hoje: 0 de 3 medições');
+      await visible(page, /^Ontem às 22:3\d$/);
+      await page.getByRole('button', { name: /^Horário da medição: .*, 07:0\d\./ }).waitFor();
+
+      // Com o campo de data aberto, o minuto que vira não mexe no que a pessoa está escolhendo.
+      await page.getByRole('button', { name: /^Horário da medição/ }).click();
+      const picker = page.locator('input[type="datetime-local"]');
+      const shown = await picker.inputValue();
+      await page.clock.runFor(3 * 60_000);
+      assert.equal(await picker.inputValue(), shown);
+      // Escape fecharia só o calendário do Chromium.
+      await picker.blur();
+      await picker.waitFor({ state: 'detached' });
+      await page.clock.runFor(61_000);
+      assert.equal(await page.getByRole('button', { name: new RegExp(shown.slice(-5)) }).count(), 0, 'fechado o campo, a hora volta a andar');
+
+      await openTab(page, 'Histórico');
+      await visible(page, /^ontem$/i);
+    }));
 
   test('Segurar o dedo numa aba também a abre', () =>
     withSignedInPage('aba-segurada', async ({ page }) => {

@@ -11,6 +11,7 @@ export function useManualReadingEvaluation() {
   const empty = () => ({ systolic: '', diastolic: '', pulse: '', note: '', measuredAt: new Date() });
   const [draft, setDraft] = useState(empty);
   const [confirmed, setConfirmed] = useState(false);
+  const [isPickingTime, setIsPickingTime] = useState(false);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', state => {
       if (state !== 'active') { setDraft(empty()); setConfirmed(false); }
@@ -24,7 +25,7 @@ export function useManualReadingEvaluation() {
   function edit<K extends keyof typeof draft>(key: K, value: typeof draft[K]) {
     setConfirmed(false); setDraft(previous => ({ ...previous, [key]: value }));
   }
-  const form: UseReadingFormResult = { ...draft,
+  const form: UseReadingFormResult = { ...draft, isPickingTime, setIsPickingTime,
     setSystolic: value => edit('systolic', value), setDiastolic: value => edit('diastolic', value),
     setPulse: value => edit('pulse', value), setNote: value => edit('note', value), setMeasuredAt: value => edit('measuredAt', value),
     fieldErrors: { ...computeBpFieldErrors(draft), note: draft.note.length > NOTE_MAX_LENGTH ? 'Observação muito longa.' : null },

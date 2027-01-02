@@ -29,7 +29,16 @@ export function useIgnoreStrayTaps(): void {
       last = { control, x, y, time };
     };
 
+    // Quem digitou entre os dois toques já viu o que apareceu.
+    const handleInput = () => {
+      last = null;
+    };
+
     window.addEventListener('click', handleClick, true);
-    return () => window.removeEventListener('click', handleClick, true);
+    window.addEventListener('input', handleInput, true);
+    return () => {
+      window.removeEventListener('click', handleClick, true);
+      window.removeEventListener('input', handleInput, true);
+    };
   }, []);
 }

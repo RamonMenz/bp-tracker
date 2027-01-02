@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
-import { AppState } from 'react-native';
+import { useState } from 'react';
 
 import { dayKey, startOfDay } from '@/lib/datetime';
+
+import { useMinuteTick } from './useMinuteTick';
 
 /**
  * O dia de hoje, à meia-noite local; muda de valor só quando o dia muda.
@@ -12,32 +13,10 @@ import { dayKey, startOfDay } from '@/lib/datetime';
 export function useToday(): Date {
   const [today, setToday] = useState(() => startOfDay(new Date()));
 
-  useEffect(() => {
-    let midnight: ReturnType<typeof setTimeout>;
-
-    function waitForMidnight(): void {
-      clearTimeout(midnight);
-      const now = new Date();
-      const next = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-      midnight = setTimeout(refresh, next.getTime() - now.getTime());
-    }
-
-    function refresh(): void {
-      const current = startOfDay(new Date());
-      setToday((previous) => (dayKey(previous) === dayKey(current) ? previous : current));
-      waitForMidnight();
-    }
-
-    waitForMidnight();
-    // O relógio do timer não anda com o celular dormindo; ao voltar, confere de novo.
-    const subscription = AppState.addEventListener('change', (state) => {
-      if (state === 'active') refresh();
-    });
-    return () => {
-      clearTimeout(midnight);
-      subscription.remove();
-    };
-  }, []);
+  useMinuteTick(() => {
+    const current = startOfDay(new Date());
+    setToday((previous) => (dayKey(previous) === dayKey(current) ? previous : current));
+  });
 
   return today;
 }

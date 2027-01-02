@@ -521,6 +521,18 @@ describe('useReadingForm — horário da medição', () => {
     expect(result.current.measuredAt).toEqual(later);
   });
 
+  it('com a tela aberta, o horário mostrado acompanha o relógio, e para enquanto se escolhe outro', async () => {
+    const { result } = await renderHook(() => useReadingForm());
+    await act(() => jest.advanceTimersByTime(3 * 60_000));
+    expect(result.current.measuredAt).toEqual(new Date(MORNING.getTime() + 3 * 60_000));
+
+    // O seletor recomeçaria do zero a cada valor novo.
+    await act(() => result.current.setIsPickingTime(true));
+    const shown = result.current.measuredAt;
+    await act(() => jest.advanceTimersByTime(3 * 60_000));
+    expect(result.current.measuredAt).toBe(shown);
+  });
+
   it('respeita o horário escolhido à mão, só para aquela medição', async () => {
     const { result } = await renderHook(() => useReadingForm());
     const chosen = new Date(2026, 11, 25, 7, 15);
