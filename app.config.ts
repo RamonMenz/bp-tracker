@@ -96,10 +96,12 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
     'expo-notifications',
     './tools/with-gwp-asan-off.js',
     './tools/with-picker-colors.js',
+    './tools/with-private-data.js',
   ],
   android: {
     // Medição é dado sensível de saúde: a cópia local do que ainda não foi enviado
-    // (src/features/readings/reading-outbox.ts) não pode ir para o backup do Google.
+    // (src/features/readings/reading-outbox.ts) não pode ir para o backup do Google. A passagem direta
+    // entre celulares é barrada à parte, por tools/with-private-data.js.
     allowBackup: false,
     // Não pode mudar depois de publicado na Play Store.
     package: 'com.ramonmenz.bptracker',
