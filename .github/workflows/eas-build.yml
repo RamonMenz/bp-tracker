@@ -42,21 +42,24 @@ jobs:
     name: Build Android (development)
     if: inputs.profile == 'development'
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: Checkout do repositório
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
 
       - name: Instalar dependências
         run: npm ci
 
       - name: Instalar eas-cli
-        run: npm install -g eas-cli
+        run: npm install -g eas-cli@27.11.0
 
       # Baixa as EXPO_PUBLIC_* já cadastradas na EAS (ver `eas env:create` no README de setup)
       # e materializa o google-services.json (variável de arquivo) — evita duplicar segredo
@@ -92,16 +95,18 @@ jobs:
       EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: 1234567890-fixture.apps.googleusercontent.com
     steps:
       - name: Checkout do repositório
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
 
       - name: Configurar Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
@@ -155,10 +160,12 @@ jobs:
       EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ci-placeholder
     steps:
       - name: Checkout do repositório
-        uses: actions/checkout@v4
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - name: Configurar Node.js
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@v6
         with:
           node-version: 22
           cache: npm
