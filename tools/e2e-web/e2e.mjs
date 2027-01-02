@@ -21,6 +21,9 @@ async function saveReading(page, systolic, diastolic) {
   await page.getByLabel('Diastólica', { exact: true }).fill(String(diastolic));
   await button(page, 'Salvar medição').click();
   // O convite para a segunda medição só aparece depois de o salvamento terminar.
+  await button(page, 'Não, obrigado').waitFor();
+  // Com zoom, ele pode aparecer sob "Salvar medição": tocado logo em seguida, contaria como um toque duplo.
+  await page.waitForTimeout(600);
   await button(page, 'Não, obrigado').click();
   // Enquanto fecha, a janela segura o foco: o que se digitasse não chegaria aos campos.
   await button(page, 'Não, obrigado').waitFor({ state: 'hidden' });
