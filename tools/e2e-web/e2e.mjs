@@ -26,6 +26,21 @@ async function saveReading(page, systolic, diastolic) {
   await button(page, 'Não, obrigado').waitFor({ state: 'hidden' });
 }
 
+/**
+ * Espera a linha deixar de estar pendente. Quando a gravação e a consulta chegam juntas, na volta da internet, o emulador
+ * às vezes responde à consulta sem a medição que acabou de confirmar, e não a manda mais; o Firestore de produção
+ * garante que ela venha. Só nesse caso, mexer nela no servidor faz o emulador enviá-la.
+ */
+async function waitForConfirmation(pendingRow, uid) {
+  if (await pendingRow.waitFor({ state: 'detached', timeout: 8000 }).then(() => true, () => false)) return;
+  const readings = await listDocuments(`users/${uid}/readings`);
+  const latest = readings.reduce((a, b) => (a.createTime > b.createTime ? a : b));
+  await admin(`${FIRESTORE}/users/${uid}/readings/${latest.name.split('/').pop()}?updateMask.fieldPaths=updatedAt`, {
+    method: 'PATCH', body: JSON.stringify({ fields: { updatedAt: { timestampValue: new Date().toISOString() } } }),
+  });
+  await pendingRow.waitFor({ state: 'detached' });
+}
+
 const signOutButton = page => page.getByRole('button', { name: 'Sair', exact: true }).filter({ visible: true });
 
 /** Procura a conta em tudo o que o Firestore guardou neste navegador. */
@@ -208,7 +223,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
 
       await context.setOffline(false);
       await waitUntil(async () => (await listDocuments(readings)).length === 2, 'sincronização da medição offline');
-      await offlineRow.waitFor({ state: 'detached' });
+      await waitForConfirmation(offlineRow, uid);
       assert.equal(await rows(page).count(), 2);
 
       // Recarregar relê o cache persistente e o servidor: uma escrita reenviada apareceria aqui.
