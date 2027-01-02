@@ -441,14 +441,14 @@ describe('HistoryScreen — sem resposta do servidor', () => {
   it('avisa que a lista pode estar incompleta e retira o aviso quando o servidor confirma', async () => {
     useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: false });
     const { rerender } = await render(<HistoryScreen />);
-    expect(screen.queryByText(/pode estar incompleta/)).toBeNull();
+    expect(screen.queryByText(/só o que está neste aparelho/)).toBeNull();
 
     await act(() => jest.advanceTimersByTime(3000));
-    expect(screen.getByText(/pode estar incompleta/)).toBeOnTheScreen();
+    expect(screen.getByText(/só o que está neste aparelho/)).toBeOnTheScreen();
 
     useReadings.mockReturnValue({ readings: [READING], isLoading: false, error: null, isServerConfirmed: true });
     await rerender(<HistoryScreen />);
-    expect(screen.queryByText(/pode estar incompleta/)).toBeNull();
+    expect(screen.queryByText(/só o que está neste aparelho/)).toBeNull();
   });
 
   it('perto do fim da lista, traz as mais antigas, e o rodapé diz o que falta', async () => {
