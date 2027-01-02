@@ -43,6 +43,15 @@ jobs:
     if: inputs.profile == 'development'
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # Valores FICTÍCIOS, pelo mesmo motivo do job standalone-teste, mais abaixo: sem eles o eas-cli não
+    # consegue avaliar o app.config.ts. Os valores reais da EAS os sobrescrevem.
+    env:
+      EXPO_PUBLIC_FIREBASE_API_KEY: ci-placeholder
+      EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN: ci-placeholder.invalid
+      EXPO_PUBLIC_FIREBASE_PROJECT_ID: ci-placeholder
+      EXPO_PUBLIC_FIREBASE_APP_ID: ci-placeholder
+      EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID: ci-placeholder
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ci-placeholder
     steps:
       - name: Checkout do repositório
         uses: actions/checkout@v6
@@ -63,9 +72,13 @@ jobs:
 
       # Baixa as EXPO_PUBLIC_* já cadastradas na EAS (ver `eas env:create` no README de setup)
       # e materializa o google-services.json (variável de arquivo) — evita duplicar segredo
-      # em dois lugares (GitHub Secrets e EAS Environment Variables).
+      # em dois lugares (GitHub Secrets e EAS Environment Variables). O .eas/.env (variáveis de
+      # arquivo) é apagado: não está no .gitignore e não deve subir com o projeto; o builder recebe
+      # as variáveis no servidor.
       - name: Baixar variáveis de ambiente do ambiente "development" na EAS
-        run: eas env:pull --environment development --non-interactive
+        run: |
+          eas env:pull --environment development --non-interactive
+          rm -rf .eas/.env
         env:
           EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
 
