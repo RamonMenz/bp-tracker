@@ -260,99 +260,104 @@ export default function HistoryScreen() {
           depois de o diálogo fechar, entre no histórico em vez de sair da tela. */}
       <View ref={deleteFocusAnchorRef} {...namedFocusTarget('Histórico')} className="absolute h-0 w-0" />
 
-      <FlashList
-        data={items}
-        keyExtractor={(item) => item.key}
-        getItemType={(item) => item.type}
-        stickyHeaderIndices={stickyHeaderIndices}
-        contentContainerStyle={{ paddingBottom: 24 }}
-        ListHeaderComponent={
-          <View style={tokens.page} className="gap-4 px-4 pb-1 pt-4">
-            <Text variant="title">Histórico</Text>
+      <View className="flex-1">
+        <FlashList
+          data={items}
+          keyExtractor={(item) => item.key}
+          getItemType={(item) => item.type}
+          stickyHeaderIndices={stickyHeaderIndices}
+          contentContainerStyle={{ paddingBottom: 24 }}
+          ListHeaderComponent={
+            <View style={tokens.page} className="gap-4 px-4 pb-1 pt-4">
+              <Text variant="title">Histórico</Text>
 
-            {isUnconfirmed ? (
-              <Card elevation="flat">
-                <Text variant="body">
-                  Sem resposta do servidor. A lista mostra só as medições guardadas neste aparelho e pode estar incompleta.
-                </Text>
-              </Card>
-            ) : null}
+              <TrendChart trend7d={trend7d} trend30d={trend30d} average7d={average7d} average30d={average30d} isLoading={isTrendLoading} />
 
-            <TrendChart trend7d={trend7d} trend30d={trend30d} average7d={average7d} average30d={average30d} isLoading={isTrendLoading} />
-
-            <Button
-              ref={exportButtonRef}
-              label="Exportar CSV"
-              variant="secondary"
-              icon={DownloadIcon}
-              onPress={() => setIsExportDialogOpen(true)}
-              loading={isExporting}
-            />
-
-            {/* Web (download) e Android (compartilhamento): independente do CSV, que continua igual. */}
-            {isReportPdfAvailable ? (
               <Button
-                label="Gerar relatório PDF"
+                ref={exportButtonRef}
+                label="Exportar CSV"
                 variant="secondary"
-                icon={FileTextIcon}
-                onPress={() => setIsReportDialogOpen(true)}
-                loading={reportStage === 'preparing'}
+                icon={DownloadIcon}
+                onPress={() => setIsExportDialogOpen(true)}
+                loading={isExporting}
               />
+
+              {/* Web (download) e Android (compartilhamento): independente do CSV, que continua igual. */}
+              {isReportPdfAvailable ? (
+                <Button
+                  label="Gerar relatório PDF"
+                  variant="secondary"
+                  icon={FileTextIcon}
+                  onPress={() => setIsReportDialogOpen(true)}
+                  loading={reportStage === 'preparing'}
+                />
+              ) : null}
+            </View>
+          }
+          ListFooterComponent={
+            older === 'more' || older === 'stalled' ? (
+              <Text variant="caption" className="px-4 pt-5 text-center">
+                {older === 'more'
+                  ? 'Carregando medições mais antigas…'
+                  : 'Se houver medições mais antigas, elas aparecem aqui quando a conexão voltar.'}
+              </Text>
+            ) : null
+          }
+          // Pede o trecho seguinte antes de a lista acabar na tela.
+          onEndReached={loadOlder}
+          onEndReachedThreshold={1.5}
+          renderItem={({ item }) =>
+            item.type === 'header' ? (
+              <View
+                style={tokens.page}
+                className="flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-1 bg-light-bg px-4 pb-2 pt-5 dark:bg-dark-bg"
+              >
+                <Text variant="label">{item.label}</Text>
+                <Text variant="caption">
+                  Média {item.averageSystolic} por {item.averageDiastolic}
+                </Text>
+              </View>
+            ) : (
+              <View style={tokens.page}>
+                <ReadingRow
+                  id={item.reading.id}
+                  reading={item.reading}
+                  hasPendingWrites={item.reading.hasPendingWrites}
+                  position={item.position}
+                  isDeleting={deletingIds.has(item.reading.id)}
+                  onRequestDelete={handleRequestDelete}
+                  onRequestEdit={handleRequestEdit}
+                />
+              </View>
+            )
+          }
+        />
+
+        {/* Fora da FlashList de propósito (BUG-07): dentro do ListHeaderComponent, o erro nascia no
+            topo absoluto da lista — quem excluía uma linha várias rolagens abaixo nunca via a
+            mensagem. Ancorado aqui, ela fica visível não importa até onde a lista tenha rolado. */}
+        {exportError || deleteError || pendingReportError || syncError ? (
+          <View pointerEvents="box-none" className="absolute inset-x-4 bottom-4 gap-2">
+            {syncError ? <InlineFeedback tone="danger" message={syncError} style={tokens.shadow.raised} /> : null}
+            {exportError ? <InlineFeedback tone="danger" message={exportError} style={tokens.shadow.raised} /> : null}
+            {deleteError ? <InlineFeedback tone="danger" message={deleteError} style={tokens.shadow.raised} /> : null}
+            {pendingReportError ? (
+              <InlineFeedback tone="danger" message={pendingReportError} style={tokens.shadow.raised} />
             ) : null}
           </View>
-        }
-        ListFooterComponent={
-          older === 'more' || older === 'stalled' ? (
-            <Text variant="caption" className="px-4 pt-5 text-center">
-              {older === 'more'
-                ? 'Carregando medições mais antigas…'
-                : 'Se houver medições mais antigas, elas aparecem aqui quando a conexão voltar.'}
-            </Text>
-          ) : null
-        }
-        // Pede o trecho seguinte antes de a lista acabar na tela.
-        onEndReached={loadOlder}
-        onEndReachedThreshold={1.5}
-        renderItem={({ item }) =>
-          item.type === 'header' ? (
-            <View
-              style={tokens.page}
-              className="flex-row flex-wrap items-baseline justify-between gap-x-3 gap-y-1 bg-light-bg px-4 pb-2 pt-5 dark:bg-dark-bg"
-            >
-              <Text variant="label">{item.label}</Text>
-              <Text variant="caption">
-                Média {item.averageSystolic} por {item.averageDiastolic}
-              </Text>
-            </View>
-          ) : (
-            <View style={tokens.page}>
-              <ReadingRow
-                id={item.reading.id}
-                reading={item.reading}
-                hasPendingWrites={item.reading.hasPendingWrites}
-                position={item.position}
-                isDeleting={deletingIds.has(item.reading.id)}
-                onRequestDelete={handleRequestDelete}
-                onRequestEdit={handleRequestEdit}
-              />
-            </View>
-          )
-        }
-      />
+        ) : null}
+      </View>
 
-      {/* Fora da FlashList de propósito (BUG-07): dentro do ListHeaderComponent, o erro nascia no
-          topo absoluto da lista — quem excluía uma linha várias rolagens abaixo nunca via a
-          mensagem. Ancorado aqui, ela fica visível não importa até onde a lista tenha rolado. */}
-      {exportError || deleteError || pendingReportError || syncError ? (
-        <View pointerEvents="box-none" className="absolute inset-x-4 bottom-4 gap-2">
-          {syncError ? <InlineFeedback tone="danger" message={syncError} style={tokens.shadow.raised} /> : null}
-          {exportError ? <InlineFeedback tone="danger" message={exportError} style={tokens.shadow.raised} /> : null}
-          {deleteError ? <InlineFeedback tone="danger" message={deleteError} style={tokens.shadow.raised} /> : null}
-          {pendingReportError ? (
-            <InlineFeedback tone="danger" message={pendingReportError} style={tokens.shadow.raised} />
-          ) : null}
-        </View>
-      ) : null}
+      {/* Fora da lista: chega com a tela já em uso, e dentro dela empurraria as medições para baixo de um toque. */}
+      <View accessibilityLiveRegion="polite">
+        {isUnconfirmed ? (
+          <View className="border-t border-light-border bg-light-surface dark:border-dark-border dark:bg-dark-surface">
+            <Text variant="caption" style={tokens.page} className="px-4 py-2.5">
+              Sem resposta do servidor. A lista mostra só o que está neste aparelho.
+            </Text>
+          </View>
+        ) : null}
+      </View>
 
       <ConfirmDialog
         visible={pendingDeleteId !== null}
