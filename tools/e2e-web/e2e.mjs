@@ -1298,7 +1298,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
 
   test('O segundo toque de um toque duplo não aciona o que apareceu no mesmo lugar', () =>
     withSignedInPage('segundo-toque', async ({ page }) => {
-      const tapTwice = async (name, between = async () => {}) => {
+      const tapTwice = async (name, between = async () => true) => {
         const target = button(page, name).filter({ visible: true }).last();
         await target.click({ trial: true });
         const box = await target.boundingBox();
@@ -1309,37 +1309,51 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
         });
         await page.mouse.click(x, y);
         await page.waitForTimeout(200);
-        await between();
+        const isReady = await between(x, y);
         await page.mouse.click(x, y);
         // Mais que a animação da janela: dá tempo de o engano aparecer.
         await page.waitForTimeout(800);
         const [first, second] = await page.evaluate(() => globalThis.__taps);
-        return second - first;
+        return isReady ? second - first : Infinity;
       };
+      // O que fica sob o botão tocado depende das letras de cada máquina: o teste põe ali o "Cancelar" da janela.
+      const putCancelUnder = (x, y, isTyping = false) => page.evaluate(async ([left, top, hasInput]) => {
+        // O papel de "dialog" só vem com a janela já aberta.
+        const findCancel = () => [...document.querySelectorAll('[aria-modal=true] [role=button]')].find(element => element.textContent === 'Cancelar');
+        for (const start = performance.now(); !findCancel() && performance.now() - start < 200;) await new Promise(resolve => setTimeout(resolve, 10));
+        const cancel = findCancel();
+        if (!cancel) return false;
+        const dialog = cancel.closest('[aria-modal=true]');
+        const box = cancel.getBoundingClientRect();
+        dialog.style.transform = `translate(${left - box.x - box.width / 2}px, ${top - box.y - box.height / 2}px)`;
+        if (hasInput) cancel.dispatchEvent(new Event('input', { bubbles: true }));
+        return cancel.contains(document.elementFromPoint(left, top));
+      }, [x, y, isTyping]);
       const dialogs = page.getByRole('dialog').filter({ visible: true });
       await saveReading(page, 118, 76);
       await openTab(page, 'Histórico');
       const history = page.url();
       const tapTwiceInHistory = async (name, openIt = async () => {}, between = undefined) => {
+        const intervals = [];
         // Com a máquina ocupada, os toques podem sair longe demais para contar como um toque duplo.
         for (let attempt = 0; attempt < 5; attempt += 1) {
           await page.goto(history);
           await rows(page).first().waitFor();
           await openIt();
-          if (await tapTwice(name, between) < 450) return;
+          intervals.push(Math.round(await tapTwice(name, between)));
+          if (intervals.at(-1) < 450) return;
         }
-        assert.fail(`nenhum toque duplo em "${name}" saiu a tempo`);
+        assert.fail(`nenhum toque duplo em "${name}" saiu a tempo: ${intervals.join(', ')} ms`);
       };
       for (const name of ['Exportar CSV', 'Gerar relatório PDF']) {
-        await tapTwiceInHistory(name);
+        await tapTwiceInHistory(name, undefined, putCancelUnder);
         // O navegador sobrecarregado pode demorar a desenhar a janela; fechada por engano, ela não volta.
         await dialogs.first().waitFor();
         assert.equal(await dialogs.count(), 1, `"${name}" fica aberto`);
       }
       // Quem digitou entre os dois toques viu o que apareceu: o segundo vale, e fecha a janela.
-      await tapTwiceInHistory('Exportar CSV', undefined, () =>
-        page.evaluate(() => { document.activeElement.dispatchEvent(new Event('input', { bubbles: true })); }));
-      assert.equal(await dialogs.count(), 0, 'depois de digitar, o toque seguinte vale');
+      await tapTwiceInHistory('Exportar CSV', undefined, (x, y) => putCancelUnder(x, y, true));
+      await dialogs.waitFor({ state: 'hidden' });
       await tapTwiceInHistory('Cancelar', async () => {
         await rows(page).first().click();
         await visible(page, 'Salvar alterações');
