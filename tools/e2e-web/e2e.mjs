@@ -196,6 +196,8 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
 
       // O CSV avisa que pode faltar algo e leva também a medição que ainda não subiu.
       await button(page, 'Exportar CSV').click();
+      // Sem o gráfico, "Exportar" aparece sob o mesmo ponto: tocado logo em seguida, contaria como um toque duplo.
+      await page.waitForTimeout(600);
       await button(page, 'Exportar').click();
       await visible(page, 'O arquivo pode ficar incompleto');
       const [download] = await Promise.all([page.waitForEvent('download'), button(page, 'Exportar mesmo assim').click()]);
@@ -1296,7 +1298,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
 
   test('O segundo toque de um toque duplo não aciona o que apareceu no mesmo lugar', () =>
     withSignedInPage('segundo-toque', async ({ page }) => {
-      const tapTwice = async (name) => {
+      const tapTwice = async (name, between = async () => {}) => {
         const target = button(page, name).filter({ visible: true }).last();
         await target.click({ trial: true });
         const box = await target.boundingBox();
@@ -1307,6 +1309,7 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
         });
         await page.mouse.click(x, y);
         await page.waitForTimeout(200);
+        await between();
         await page.mouse.click(x, y);
         // Mais que a animação da janela: dá tempo de o engano aparecer.
         await page.waitForTimeout(800);
@@ -1317,20 +1320,26 @@ describe('App Web nos emuladores', { concurrency: 8 }, () => {
       await saveReading(page, 118, 76);
       await openTab(page, 'Histórico');
       const history = page.url();
-      const tapTwiceInHistory = async (name, openIt = async () => {}) => {
+      const tapTwiceInHistory = async (name, openIt = async () => {}, between = undefined) => {
         // Com a máquina ocupada, os toques podem sair longe demais para contar como um toque duplo.
         for (let attempt = 0; attempt < 5; attempt += 1) {
           await page.goto(history);
           await rows(page).first().waitFor();
           await openIt();
-          if (await tapTwice(name) < 450) return;
+          if (await tapTwice(name, between) < 450) return;
         }
         assert.fail(`nenhum toque duplo em "${name}" saiu a tempo`);
       };
       for (const name of ['Exportar CSV', 'Gerar relatório PDF']) {
         await tapTwiceInHistory(name);
+        // O navegador sobrecarregado pode demorar a desenhar a janela; fechada por engano, ela não volta.
+        await dialogs.first().waitFor();
         assert.equal(await dialogs.count(), 1, `"${name}" fica aberto`);
       }
+      // Quem digitou entre os dois toques viu o que apareceu: o segundo vale, e fecha a janela.
+      await tapTwiceInHistory('Exportar CSV', undefined, () =>
+        page.evaluate(() => { document.activeElement.dispatchEvent(new Event('input', { bubbles: true })); }));
+      assert.equal(await dialogs.count(), 0, 'depois de digitar, o toque seguinte vale');
       await tapTwiceInHistory('Cancelar', async () => {
         await rows(page).first().click();
         await visible(page, 'Salvar alterações');
