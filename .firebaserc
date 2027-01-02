@@ -1,6 +1,7 @@
 {
   "projects": {
-    "staging": "bp-tracker-92558"
+    "producao": "bp-tracker-92558",
+    "teste": "aferi-teste"
   },
   "targets": {},
   "etags": {}

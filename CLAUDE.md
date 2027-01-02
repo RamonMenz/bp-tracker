@@ -45,10 +45,11 @@ npx expo start -c                # limpar cache do Metro (1º recurso em bug est
 
 ### Firebase
 ```bash
-firebase emulators:start                       # Auth + Firestore + Functions locais
-firebase deploy --only firestore:rules         # publicar security rules
-firebase deploy --only firestore:indexes       # publicar índices
-firebase deploy --only functions               # publicar Cloud Functions (exige o plano Blaze; hoje não implantadas)
+# deploy: sempre diga o projeto, primeiro `teste` e depois `producao` (apelidos do .firebaserc)
+firebase emulators:start                                 # Auth + Firestore + Functions locais
+firebase deploy --only firestore:rules --project teste   # publicar security rules
+firebase deploy --only firestore:indexes --project teste # publicar índices
+firebase deploy --only functions --project teste         # publicar Cloud Functions (exige o plano Blaze; hoje não implantadas)
 
 npm --prefix functions install                 # dependências das Functions
 npm --prefix functions run build               # compilar TS das Functions
@@ -69,11 +70,14 @@ npm run test:e2e:web             # e2e da Web com Playwright e emuladores de Aut
 ```bash
 eas build --profile development --platform android   # Dev Client
 eas build --profile standalone-teste --platform android # APK para testar no aparelho, com voz; também em Actions → EAS Build
+# "Teste Aferi", sem gastar cota da EAS: Actions → APK de teste (sai sozinho a cada merge na staging)
 eas build --profile production --platform android    # AAB para a Play Store
 npx expo export -p web                               # bundle web estático (a Vercel roda isto)
 ```
 
 A Web é publicada pela **Vercel** (`vercel.json`), sozinha, a cada merge na `main` (produção) e na `staging`; outras branches não são publicadas. Não há Firebase Hosting.
+
+**Dois ambientes, dois projetos Firebase** ([`docs/ambiente-de-teste.md`](./docs/ambiente-de-teste.md)): a prévia da `staging` e o "Teste Aferi" (`APP_VARIANT=teste`) usam o de teste; a `main` e o APK da EAS usam o de produção, com dados reais. `tools/firebase-environment.check.cjs` barra a troca entre eles: não contorne.
 
 **Regra:** ao adicionar um script novo ao `package.json`, atualize esta seção no mesmo commit.
 

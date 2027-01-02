@@ -5,6 +5,10 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 const { assertAssistedProductionFlags } = require('./tools/assisted-prod-flags.check.cjs') as {
   assertAssistedProductionFlags: (env: NodeJS.ProcessEnv) => void;
 };
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const { assertFirebaseEnvironment } = require('./tools/firebase-environment.check.cjs') as {
+  assertFirebaseEnvironment: (env: NodeJS.ProcessEnv) => void;
+};
 
 // Config pública por design — o que protege os dados são as Security Rules + App Check, não esconder a apiKey; o `.env.local` segue gitignored só para não fixar no repositório a qual projeto Firebase (dev/prod) cada ambiente aponta.
 type FirebaseExtra = {
@@ -154,8 +158,27 @@ const getAppConfig = ({ config }: ConfigContext): ExpoConfig => ({
   },
 });
 
+// "Teste Aferi" (APP_VARIANT=teste): outro pacote, para ficar no mesmo celular que o Aferi, e outra
+// cor no ícone, para não confundir os dois (docs/ambiente-de-teste.md).
+const asTestApp = (config: ExpoConfig): ExpoConfig => ({
+  ...config,
+  name: `Teste ${config.name}`,
+  scheme: `${config.scheme}-teste`,
+  android: {
+    ...config.android,
+    package: `${config.android?.package}.teste`,
+    adaptiveIcon: {
+      ...config.android?.adaptiveIcon,
+      // slate-800, o mesmo do texto em src/theme/colors.ts.
+      backgroundColor: '#1E293B',
+    },
+  },
+});
+
 // O Expo pode reutilizar o módulo ao ler a configuração com outro ambiente.
 export default (context: ConfigContext): ExpoConfig => {
   assertAssistedProductionFlags(process.env);
-  return getAppConfig(context);
+  assertFirebaseEnvironment(process.env);
+  const config = getAppConfig(context);
+  return process.env.APP_VARIANT === 'teste' ? asTestApp(config) : config;
 };

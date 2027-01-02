@@ -1,0 +1,134 @@
+name: APK de teste
+
+# "Teste Aferi", para instalar no celular ao lado do Aferi. Só fala com o projeto Firebase de teste
+# (docs/ambiente-de-teste.md) e não gasta a cota da EAS, porque é compilado aqui. O único segredo é o
+# google-services.json desse projeto: dele saem todas as variáveis. Não roda em PR, então código de
+# fora não chega a ele.
+on:
+  workflow_dispatch:
+  push:
+    branches: [staging]
+    paths-ignore:
+      - '**/*.md'
+      - '**/*.test.ts'
+      - '**/*.test.tsx'
+      - demos/**
+      - functions/**
+      - pocs/**
+      - tests/**
+      - tools/e2e-*/**
+      - firestore.rules
+      - vercel.json
+      - .github/workflows/android-e2e.yml
+      - .github/workflows/ci.yml
+      - .github/workflows/eas-build.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  segredo:
+    name: Conferir o segredo
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      pronto: ${{ steps.segredo.outputs.pronto }}
+    steps:
+      # Enquanto o projeto de teste não existir, não há o que compilar, e isso não é uma falha.
+      - name: Ver se o google-services.json de teste já foi cadastrado
+        id: segredo
+        env:
+          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON_TESTE }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES" ]; then
+            echo "pronto=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Sem APK: falta o segredo GOOGLE_SERVICES_JSON_TESTE (docs/ambiente-de-teste.md)."
+          fi
+
+  apk:
+    name: Compilar o "Teste Aferi"
+    needs: segredo
+    if: needs.segredo.outputs.pronto == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      APP_VARIANT: teste
+      EXPO_NO_DOTENV: '1'
+      EXPO_NO_TELEMETRY: '1'
+      # Voz ligada, como no APK de uso diário (perfil standalone-teste da EAS).
+      EXPO_PUBLIC_ANDROID_VOICE_ENABLED: 'true'
+    steps:
+      - name: Checkout do repositório
+        uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Configurar Java 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - name: Cache do Gradle
+        uses: actions/cache@v5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-teste-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - name: Instalar dependências
+        run: npm ci
+
+      - name: Ler a configuração do Firebase de teste
+        env:
+          GOOGLE_SERVICES: ${{ secrets.GOOGLE_SERVICES_JSON_TESTE }}
+        run: |
+          file="$RUNNER_TEMP/google-services.json"
+          printf '%s' "$GOOGLE_SERVICES" > "$file"
+          node tools/google-services-env.cjs "$file"
+          echo "GOOGLE_SERVICES_JSON=$file" >> "$GITHUB_ENV"
+
+      - name: Gerar o projeto Android
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Compilar
+        working-directory: android
+        run: |
+          ./gradlew :app:assembleRelease --no-daemon --console=plain -PreactNativeArchitectures=arm64-v8a
+          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/teste-aferi.apk"
+
+      # Com outra chave ou outro pacote, o login com o Google falharia no celular sem dizer o motivo.
+      - name: Conferir o pacote e a assinatura
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/aapt" dump badging "$RUNNER_TEMP/teste-aferi.apk" > "$RUNNER_TEMP/badging.txt"
+          grep -q "^package: name='com.ramonmenz.bptracker.teste' " "$RUNNER_TEMP/badging.txt" \
+            || { echo "::error::O APK não tem o pacote de teste"; exit 1; }
+          "$tools/apksigner" verify --print-certs "$RUNNER_TEMP/teste-aferi.apk" > "$RUNNER_TEMP/certs.txt"
+          grep -q 'SHA-1 digest: 5e8f16062ea3cd2c4a0d547876baa6f38cabf625' "$RUNNER_TEMP/certs.txt" \
+            || { echo "::error::O APK não foi assinado com a chave de teste"; exit 1; }
+          {
+            echo '### "Teste Aferi" pronto'
+            echo 'Baixe **teste-aferi.apk** em *Artifacts*, abaixo. Vale por 30 dias e serve para celulares de 64 bits.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      # Sem zip: no celular, o arquivo já abre o instalador.
+      - name: Guardar o APK
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ runner.temp }}/teste-aferi.apk
+          archive: false
+          retention-days: 30
+          if-no-files-found: error
