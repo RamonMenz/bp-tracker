@@ -27,7 +27,7 @@
      - O job standalone define essas seis com o valor `ci-placeholder`.
      - O env passado ao `expo config` é `{ ...process.env, ...variáveis da EAS }`, então, na avaliação final do `eas build`, os valores reais do ambiente `development` sobrescrevem os fictícios.
      - O builder da EAS nunca recebe esses valores: ele usa só o ambiente da EAS e o `env` do perfil.
-     - **Esta é a causa reproduzida da falha em 1 s**. Ela também afeta o job `development`, que foi mantido como estava a pedido e continuará falhando no `env:pull` até receber o mesmo bloco `env`.
+     - **Esta é a causa reproduzida da falha em 1 s**. Ela também afeta o job `development`, que na época foi mantido como estava a pedido. Em 02/01/2027 ele recebeu o mesmo bloco `env` e também passou a apagar `.eas/.env`.
 6. **Segurança do log.**
    - `EXPO_TOKEN` vem só de `secrets.EXPO_TOKEN` e entra só nos passos que falam com a EAS, nunca no `npm ci`.
    - `tools/eas/env-names.cjs` emite `::add-mask::` para cada valor com 6 ou mais caracteres e imprime só nomes. Nada usa `cat` ou `printenv` no arquivo.
@@ -122,7 +122,7 @@ O acesso a `docs.expo.dev` estava bloqueado neste ambiente. A doc foi lida no c�
 - **Pendências.**
   - Instalar e usar no aparelho, com voz (conta de teste), PDF e login Google. **Nada validado em aparelho.**
   - Conferir o App Check (Play Integrity) no APK fora da Play Store.
-  - O job `development` continua falhando no `env:pull` até receber o mesmo bloco `env` com `ci-placeholder`. Ele foi mantido como estava a pedido.
+  - O job `development` recebeu o bloco `env` com `ci-placeholder` em 02/01/2027, mas ainda não foi disparado depois disso (gasta cota).
   - O log da execução 46080650099 contém a URL do artefato. O autor pode apagar esse log em Actions, se quiser.
   - O commit `c142321` usa o tipo `ci(build)`, fora da tabela do CLAUDE.md. Corrigir no squash: a reescrita com force-push foi bloqueada pela política do ambiente.
 
