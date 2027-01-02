@@ -60,8 +60,8 @@ beforeEach(() => {
   mockSetDoc.mockResolvedValue(undefined);
 
   // Define o navigator inteiro em vez de só mutar `navigator.serviceWorker`: o global `navigator`
-  // só existe a partir do Node 21, e o CI roda em Node 20 — lá a mutação dava "navigator is not
-  // defined". `configurable` deixa o próximo beforeEach redefinir.
+  // só existe a partir do Node 21. O CI roda em Node 22, mas em versões anteriores a mutação dava
+  // "navigator is not defined". `configurable` deixa o próximo beforeEach redefinir.
   Object.defineProperty(global, 'navigator', {
     value: { serviceWorker: { register: mockServiceWorkerRegister } },
     configurable: true,

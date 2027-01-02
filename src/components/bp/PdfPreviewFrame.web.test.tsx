@@ -6,7 +6,7 @@ import { PdfPreviewFrame } from './PdfPreviewFrame.web';
  * O componente Web é importado pelo sufixo explícito: no Jest (preset nativo) `./PdfPreviewFrame`
  * resolveria para a versão nativa, que não renderiza nada.
  */
-// Node 20 (o do CI) não tem `navigator` global; o 22 tem. O teste instala o próprio e restaura o
+// O Node 20 não tem `navigator` global; o 22 (o do CI) tem. O teste instala o próprio e restaura o
 // descritor original, para não depender da versão do Node nem vazar para outras suítes.
 const ORIGINAL_NAVIGATOR = Object.getOwnPropertyDescriptor(globalThis, 'navigator');
 

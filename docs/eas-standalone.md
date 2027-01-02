@@ -33,7 +33,7 @@
    - `tools/eas/env-names.cjs` emite `::add-mask::` para cada valor com 6 ou mais caracteres e imprime só nomes. Nada usa `cat` ou `printenv` no arquivo.
    - A URL do artefato passa entre passos **por arquivo** em `$RUNNER_TEMP`. Na 2ª execução ela ia em `env:` do passo, e o GitHub imprime esse bloco no cabeçalho de cada passo, então a URL apareceu no log daquela execução (ver §6). O conserto veio na 3ª execução.
 7. **Um build por vez.** `concurrency: eas-build`, sem cancelar o que está em curso. Timeouts: 60 min no pré-voo e 180 min no build, porque a fila gratuita pode demorar. Se o job estourar o tempo, o build continua na EAS e pode ser acompanhado com o input `build_id`, que **não cria build novo**.
-8. **Versões fixadas no job novo.** Node 22: a doc do EAS CLI marca o Node 20 como obsoleto. `eas-cli@27.11.0`: a versão cujo código foi lido para estas decisões. O job `development` ficou como estava (Node 20, `eas-cli` mais recente, `--no-wait`).
+8. **Versões fixadas no job novo.** Node 22: a doc do EAS CLI marca o Node 20 como obsoleto. `eas-cli@27.11.0`: a versão cujo código foi lido para estas decisões. O job `development` ficou como estava na época (Node 20, `eas-cli` mais recente, `--no-wait`); desde a PR #265 ele também usa Node 22 e `eas-cli@27.11.0`, e continua com `--no-wait`.
 9. **Inspeção do APK sem gastar cota.** O workflow baixa o APK pronto e confere, imprimindo só contagens:
    - `assets/index.android.bundle` presente (JS embutido);
    - a voz presente no bundle e o módulo `expo/modules/aferivoice` nos dex;

@@ -1,14 +1,16 @@
 name: CI
 
-# Verificações a cada PR e a cada push em main. Nenhum job usa `secrets.*` de propósito: os
-# testes mockam o Firebase e as security rules rodam no emulador com um projectId fictício,
-# então nada aqui precisa de .env.local, google-services.json ou token. Se um dia algum job
-# precisar de variáveis, a fonte é a EAS (`eas env:pull`, como em eas-build.yml) — nunca
-# duplicar segredo em GitHub Secrets.
+# Verificações a cada PR e a cada push em main e em staging. O push na staging existe porque cada
+# PR é testada sozinha: duas que passam separadas podem quebrar juntas depois de mescladas.
+#
+# Nenhum job usa `secrets.*` de propósito: os testes mockam o Firebase e as security rules rodam
+# no emulador com um projectId fictício, então nada aqui precisa de .env.local,
+# google-services.json ou token. Se um dia algum job precisar de variáveis, a fonte é a EAS
+# (`eas env:pull`, como em eas-build.yml) — nunca duplicar segredo em GitHub Secrets.
 on:
   pull_request: {}
   push:
-    branches: [main]
+    branches: [main, staging]
 
 permissions:
   contents: read
